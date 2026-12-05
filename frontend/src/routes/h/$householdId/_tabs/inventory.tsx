@@ -5,6 +5,8 @@ import { useHousehold, useStock } from "../../../../data/queries";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
+import { HOLDABLE, useLongPress } from "../../../../ui/longPress";
+import { MoveSheet } from "../../../../ui/MoveSheet";
 import { agoLabel, byExpiry, isUnsure, relativeDay, type StockItem } from "../../../../ui/model";
 import {
   Avatar,
@@ -41,6 +43,8 @@ function Inventory() {
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
   const [locationId, setLocationId] = useState<string | null>(null);
+  const [moving, setMoving] = useState<StockItem | null>(null);
+  const onMove = (household?.locations.length ?? 0) > 1 ? setMoving : null;
 
   const items = stock.data ?? [];
   const shown = items.filter((i) => !locationId || i.location.id === locationId);
@@ -116,13 +120,21 @@ function Inventory() {
                         ),
                       )
                       .map((group) => (
-                        <FoodCard key={group.foodId} group={group} householdId={householdId} />
+                        <FoodCard
+                          key={group.foodId}
+                          group={group}
+                          householdId={householdId}
+                          onMove={onMove}
+                        />
                       ))}
                   </section>
                 ),
             )
           )}
         </>
+      )}
+      {moving && (
+        <MoveSheet householdId={householdId} item={moving} onClose={() => setMoving(null)} />
       )}
     </div>
   );
@@ -179,7 +191,16 @@ function FilterChip({
   );
 }
 
-function FoodCard({ group, householdId }: { group: FoodGroup; householdId: string }) {
+/** A long press on a lot, or a right click, calls `onMove` for it. */
+function FoodCard({
+  group,
+  householdId,
+  onMove,
+}: {
+  group: FoodGroup;
+  householdId: string;
+  onMove: ((lot: StockItem) => void) | null;
+}) {
   const { t } = useTranslation();
   const language = useLanguage();
   const name = useName();
@@ -187,9 +208,11 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
   const first = group.lots[0];
+  const single = group.lots.length === 1 && first;
+  const hold = useLongPress(onMove && single ? () => onMove(single) : null);
   if (!first) return null;
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
-  const unsure = isUnsure(first, today) && group.lots.length === 1;
+  const unsure = single && isUnsure(first, today);
   const label = name(first.names);
   const link = {
     to: "/h/$householdId/food/$foodId",
@@ -202,7 +225,8 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
         to="/h/$householdId/check"
         params={{ householdId }}
         search={{ unsure: true }}
-        className="pressable flex min-h-[54px] items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-bar-off px-3 py-2 text-ink no-underline"
+        {...hold}
+        className={`pressable ${HOLDABLE} flex min-h-[54px] items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-bar-off px-3 py-2 text-ink no-underline`}
       >
         <Tile name={label} tile="grey" size="md" />
         <span className="min-w-0 flex-1">
@@ -230,7 +254,8 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
     return (
       <Link
         {...link}
-        className="pressable flex min-h-[54px] items-center gap-3 rounded-[14px] bg-card px-3 py-2 text-ink no-underline"
+        {...hold}
+        className={`pressable ${HOLDABLE} flex min-h-[54px] items-center gap-3 rounded-[14px] bg-card px-3 py-2 text-ink no-underline`}
       >
         <Tile name={label} tile={first.tile} size="md" />
         <span className="min-w-0 flex-1">
@@ -279,7 +304,7 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
       {expanded && (
         <div className="flex flex-col gap-0.5 pr-3 pb-2.5 pl-[62px] motion-safe:animate-[fade-in_150ms_ease-out]">
           {group.lots.map((lot) => (
-            <BatchRow key={lot.id} lot={lot} />
+            <BatchRow key={lot.id} lot={lot} onMove={onMove} />
           ))}
         </div>
       )}
@@ -287,13 +312,17 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
   );
 }
 
-function BatchRow({ lot }: { lot: StockItem }) {
+function BatchRow({ lot, onMove }: { lot: StockItem; onMove: ((lot: StockItem) => void) | null }) {
   const { t } = useTranslation();
+  const hold = useLongPress(onMove && (() => onMove(lot)));
   const badge = useBadge();
   const language = useLanguage();
   const today = useToday();
   return (
-    <div className="flex min-h-[34px] items-center gap-2 border-divider border-t text-[13px] font-semibold text-ink-3">
+    <div
+      {...hold}
+      className={`${HOLDABLE} flex min-h-[34px] items-center gap-2 border-divider border-t text-[13px] font-semibold text-ink-3`}
+    >
       <LevelBars level={lot.level} />
       <span className="min-w-0 flex-1 py-1 leading-snug">
         {lot.openedOn

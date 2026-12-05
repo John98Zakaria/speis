@@ -61,3 +61,16 @@ export async function fridge(page: Page, householdId: string): Promise<string> {
     return detail.locations.find((l: { kind: string }) => l.kind === "fridge").id;
   }, householdId);
 }
+
+/** Drags a card on Eat soon to the left until its actions show. */
+export async function swipeLeft(page: Page, name: string) {
+  const card = page.getByRole("link", { name: new RegExp(`^${name} `) }).first();
+  const box = await card.boundingBox();
+  if (!box) throw new Error("card not visible");
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width - 20, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step++)
+    await page.mouse.move(box.x + box.width - 20 - step * 28, y);
+  await page.mouse.up();
+}

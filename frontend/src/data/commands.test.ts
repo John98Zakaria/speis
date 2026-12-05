@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import type { Location, StockItem } from "../ui/model";
+import { moveCommand } from "./commands";
+
+const fridge: Location = { id: "fridge", name: "Kühlschrank", kind: "fridge" };
+const freezer: Location = { id: "freezer", name: "Gefrierschrank", kind: "freezer" };
+const pantry: Location = { id: "pantry", name: "Vorratsschrank", kind: "pantry" };
+const today = "2026-12-05";
+
+function lot(location: Location, units: number): StockItem {
+  return {
+    id: "lot",
+    key: { food_id: "butter", location_id: location.id, expires_on: "2026-12-20" },
+    foodId: "butter",
+    names: { de: "Butter", en: "Butter" },
+    category: "dairy",
+    tile: "cream",
+    location,
+    level: "full",
+    units,
+    expiresOn: "2026-12-20",
+    dateKind: "best_before",
+    openedOn: null,
+    needsReview: false,
+    estimated: false,
+    homemade: false,
+    predictedDays: { freezer: 180 },
+    openedDays: null,
+    addedOn: today,
+    addedBy: null,
+    confirmedOn: today,
+  };
+}
+
+describe("moveCommand", () => {
+  it("moves the whole lot when every unit goes", () => {
+    const command = moveCommand(lot(fridge, 3), pantry, today, 3);
+    expect(command).toMatchObject({ type: "move", to_location_id: "pantry" });
+    expect(command).not.toHaveProperty("units");
+  });
+
+  it("moves only the chosen units", () => {
+    expect(moveCommand(lot(fridge, 3), pantry, today, 2)).toMatchObject({
+      type: "move",
+      units: 2,
+    });
+  });
+
+  it("freezes with a freezer date when the target is a freezer", () => {
+    expect(moveCommand(lot(fridge, 3), freezer, today, 1)).toMatchObject({
+      type: "freeze",
+      to_location_id: "freezer",
+      expires_on: "2027-06-03",
+      units: 1,
+    });
+  });
+
+  it("only moves between freezers, keeping the freezer date", () => {
+    const second: Location = { id: "chest", name: "Truhe", kind: "freezer" };
+    expect(moveCommand(lot(freezer, 1), second, today)).toMatchObject({ type: "move" });
+  });
+});

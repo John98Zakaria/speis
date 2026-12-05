@@ -49,6 +49,7 @@
     "eaten": "Eaten",
     "discarded": "Thrown away",
     "freeze": "Freeze",
+    "move": "Move",
     "open": "Opened",
     "isOpen": "Is open",
     "more": "Actions for {{name}}",
@@ -60,6 +61,13 @@
       "move": "{{name}}: now in {{place}}"
     },
     "onList": "{{done}}, now on the shopping list"
+  },
+  "move": {
+    "title": "Where does {{name}} go?",
+    "now": "Now in {{place}}",
+    "howMany": "How many?",
+    "fewer": "Move fewer",
+    "more": "Move more"
   },
   "home": {
     "headline_one": "{{count}} thing to use up today",
@@ -127,8 +135,7 @@
     "stapleOff": "Does not go on the shopping list by itself.",
     "rename": "Rename",
     "nameLabel": "Name of the food",
-    "moveLabel": "{{place}}: put it somewhere else",
-    "moveTo": "Put it somewhere else",
+    "moveLabel": "{{place}}: move it",
     "batches": "What you have",
     "onList": "On the shopping list",
     "addToList": "Put on the shopping list",

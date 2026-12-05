@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signIn } from "./support";
+import { signIn, swipeLeft } from "./support";
 
 const FREQUENT = "Häufig";
 
@@ -15,18 +15,6 @@ async function addMilkFromGrid(page: Page) {
     page.getByRole("button", { name: /^1 (hinzugefügt|von 1 aus deiner Liste)$/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
-}
-
-async function swipeLeft(page: Page, name: string) {
-  const card = page.getByRole("link", { name: new RegExp(`^${name} `) });
-  const box = await card.boundingBox();
-  if (!box) throw new Error("card not visible");
-  const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width - 20, y);
-  await page.mouse.down();
-  for (let step = 1; step <= 10; step++)
-    await page.mouse.move(box.x + box.width - 20 - step * 26, y);
-  await page.mouse.up();
 }
 
 test("unpack, eat, restock from the list, undo, and add offline", async ({ page, context }) => {
