@@ -369,6 +369,26 @@ shopping_entries (
 )
 -- unique (household_id, food_id) where food_id is not null
 -- unique (household_id, lower(text)) where text is not null
+
+recipes (
+  id uuid pk,                            -- generated on the phone, like a command id
+  household_id uuid not null references households on delete cascade,
+  name text not null,
+  servings int not null check (servings > 0),
+  steps text not null default '',
+  created_at timestamptz not null,
+  updated_at timestamptz not null
+)
+
+recipe_ingredients (
+  recipe_id uuid references recipes on delete cascade,
+  position int,                          -- order on the recipe page
+  food_id uuid not null references foods on delete cascade,
+  amount text not null default '',       -- free text: "500 g", "1 Dose", "4"
+  staple boolean not null default false, -- always at home, not counted as missing
+  primary key (recipe_id, position),
+  unique (recipe_id, food_id)
+)
 ```
 
 Two constraints in this schema carry domain rules:
@@ -406,6 +426,8 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock. |
 | `shopping_set_quantity` | `food_id` or `text`, `quantity` | Sets how many to buy. An entry that is not on the list stays off it. |
 | `shopping_remove` | `food_id` or `text` | Removes the entry. |
+| `save_recipe` | `recipe_id`, `name`, `servings`, `steps = ""`, `ingredients` (`food_id`, `amount = ""`, `staple = false`) | Creates the recipe or replaces it entirely, ingredients included. The last save wins. A food listed twice is `invalid_entry`, a recipe of another household `recipe_not_found`. |
+| `delete_recipe` | `recipe_id` | Deletes the recipe. A recipe that is already gone is a no-op. |
 | `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
 `link_barcode` (`barcode`, `food_id`) is described in [Barcode resolution](#barcode-resolution).
@@ -424,7 +446,7 @@ All commands in one request run in one database transaction, in list order. Each
 6. Run the effects:
    - `add` updates `food_habits` and fulfils the shopping list: an entry for the food loses `units` from its quantity and goes away at zero, checked or not.
    - `use_up` or `discard` that removes a food's last lot in the household puts the food on the shopping list with `auto = true`, if it is a staple and not on the list yet.
-7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_staple`, `link_barcode`, and `undo` itself cannot be undone (`cannot_undo`). Undo does not lower `add_count`.
+7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_staple`, `link_barcode`, `save_recipe`, `delete_recipe`, and `undo` itself cannot be undone (`cannot_undo`). The phone undoes a recipe delete by saving the recipe again. Undo does not lower `add_count`.
 
 The response has one result per command:
 
@@ -432,7 +454,7 @@ The response has one result per command:
 class CommandResult(Struct):
 	id: UUID
 	status: Literal["applied", "duplicate", "rejected"]
-	reason: Literal["food_not_found", "location_not_found", "invalid_entry", "event_not_found", "cannot_undo", "invalid_barcode"] | None
+	reason: Literal["food_not_found", "location_not_found", "invalid_entry", "event_not_found", "cannot_undo", "invalid_barcode", "recipe_not_found"] | None
 ```
 
 `rejected` is only for commands that can never succeed, for example a `food_id` that does not exist in this household, or a shopping command with both or neither of `food_id` and `text` (`invalid_entry`). The phone drops rejected commands from its outbox and shows a short message. A malformed body, for example `units: 0`, answers `400` for the whole request.
@@ -472,6 +494,7 @@ GET  /api/households/{id}/barcodes                   all aliases, for the offlin
 GET  /api/households/{id}/barcodes/{code}/resolve    alias, suggestion, or nothing, with the Open Food Facts product as a hint
 GET  /api/households/{id}/events?food_id=&before=&limit=   history, newest first, paged by event id
 GET  /api/households/{id}/stats                      rescued this week, this and last month's tallies
+GET  /api/households/{id}/recipes                    all recipes with their ingredients, by name
 POST /api/households                                 create a household
 POST /api/households/{id}/invites                    owner only, returns the code and the link
 GET  /api/invites/{code}                             household name and inviter, before joining
@@ -602,11 +625,18 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 ```
 /login
 /invite/$code                    preview a household, sign in if needed, and join
-/h/$householdId/                 use soon list and stock, grouped by food
+/h/$householdId/                 use soon list, Cook tonight card, gear to the household
+/h/$householdId/inventory        stock by place; its search field opens Do I have
+/h/$householdId/inventory/have?q=          Do I have: answer, recent questions, kinds of food
+/h/$householdId/inventory/have/$category   every lot of one kind, soonest first
+/h/$householdId/recipes          recipes that use what expires soon, then all recipes
+/h/$householdId/recipe/new       write a recipe
+/h/$householdId/recipe/$recipeId         ingredients matched against the stock, cook sheet
+/h/$householdId/recipe/$recipeId/edit    edit or delete a recipe
 /h/$householdId/add              camera and food grid
 /h/$householdId/food/$foodId     lots of one food, history
 /h/$householdId/shopping         shopping list
-/h/$householdId/settings         members and invites, places, your households, language, leave
+/h/$householdId/settings         household: members and invites, places, your households, leave
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
 ```
@@ -624,6 +654,14 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 - Barcode aliases are cached, and pending `link_barcode` commands count, so a known package resolves offline. An unknown code offline shows the search.
 
 A command id is generated once, when the user acts. A retry sends the same id, and the server answers `duplicate`. A crash at any point in a flush is safe for this reason.
+
+### Recipes
+
+Recipes travel through the outbox like stock commands. The cache keeps the server's `/recipes`, and `toRecipes` applies the pending `save_recipe` and `delete_recipe` commands on top, so a recipe written offline shows at once. The query refetches after each batch and on every mount.
+
+`recipes/model.ts` matches recipes against the optimistic stock and builds the cook commands; none of this runs on the server. Cooking sends ordinary commands in one batch: `use_up` for Used up, `set_level` one step down for Some left, and for leftovers a `create_food` (when the household has no custom leftovers food with the recipe's name yet) and an `add` with `use_by`. The toast's undo sends `undo` for each of them except `create_food`, newest first.
+
+`have/answer.ts` answers Do I have from the optimistic stock: no lot is No, a latest `last_confirmed_at` older than 21 days is Probably, anything else is Yes. The search ranks a food with exactly the typed name first, then foods in stock. The last three foods asked about live in `localStorage` per household.
 
 ### Scanner
 
@@ -717,7 +755,8 @@ GitHub Actions runs on every pull request:
 - Every command is tested twice in a row, and the second call must return `duplicate` and change nothing.
 - A migration test downgrades to the first migration, inserts a user, and upgrades, to prove the chain runs on an existing database.
 - Frontend unit tests cover `apply.ts` through the shared cases, the optimistic shopping effects and undo, the mapping from API shapes to view models, the unpack session, and the expiry chips.
-- One Playwright test (`mise run e2e`) runs the core loop against a real backend on its own `speis_e2e` database, on ports 8100 and 5174: dev sign-in, add Milch from the grid, see it on the use soon list, swipe and mark it eaten, find it on the shopping list, add it from the list chip on the add screen, undo, and add it offline and see it sync after reconnecting.
+- One Playwright test (`mise run e2e`) runs the core loop against a real backend on its own `speis_e2e` database, on ports 8100 and 5174 (`E2E_DATABASE_URL`, `E2E_API_PORT` and `E2E_WEB_PORT` move them for a second checkout): dev sign-in, add Milch from the grid, see it on the use soon list, swipe and mark it eaten, find it on the shopping list, add it from the list chip on the add screen, undo, and add it offline and see it sync after reconnecting.
+- Two Playwright tests cover recipes and Do I have: write a recipe from the search, see 2 of 3 at home, list the missing one, cook it from the Cook tonight card and find the leftovers on Eat soon; then ask for a food in stock, one that ran out, and one nobody confirmed for 25 days, and open a kind of food.
 - Two Playwright tests drive the scanner through Chromium's fake camera. `e2e/camera.ts` draws an EAN-13 code into a Y4M video that shows the package, then a blank frame, and loops. A code the household linked before opens the sheet with its food at once. An unknown code asks for the food, and the next scan of the same code adds it without asking. The e2e backend points `OFF_URL` at a closed local port, so Open Food Facts is never called.
 
 ## Delivery order
