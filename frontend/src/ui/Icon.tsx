@@ -1,0 +1,73 @@
+const PATHS = {
+  leaf: "M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l7-7",
+  box: "M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM4 12h16M10 8h4M10 16h4",
+  scan: "M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 12h8",
+  basket: "M5 9h14l-1.5 10h-11zM9 9l3-5 3 5",
+  home: "M4 11l8-7 8 7v9H4zM10 20v-5h4v5",
+  check: "M5 12l5 5 9-10",
+  bin: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  snow: "M12 2v20M4 6l16 12M20 6L4 18",
+  opened: "M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM12 3v18",
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6a3 3 0 0 1 0-6z",
+  warn: "M12 3l9 16H3zM12 10v4M12 17h.01",
+  close: "M6 6l12 12M18 6L6 18",
+  keyboard:
+    "M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  calendar:
+    "M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M9 3v4M15 3v4",
+  search: "M11 4a7 7 0 1 1 0 14a7 7 0 0 1 0-14zM20 20l-4-4",
+  back: "M15 6l-6 6 6 6",
+  chevronRight: "M9 6l6 6-6 6",
+  chevronDown: "M6 9l6 6 6-6",
+  chevronUp: "M6 15l6-6 6 6",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  copy: "M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3",
+  share: "M12 3v12M7 8l5-5 5 5M5 14v5h14v-5",
+  fridgeCheck:
+    "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 12l2 2 4-4",
+  question:
+    "M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01",
+  camera:
+    "M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 0 1 0-7z",
+  cameraOff: "M3 3l18 18M9 5h6l2 3h3a1 1 0 0 1 1 1v9M18 20H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h3",
+  undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+  down: "M12 5v14M6 13l6 6 6-6",
+  sealed: "M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+  pause: "M9 5v14M15 5v14",
+  globe: "M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+  logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4",
+  pencil: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({
+  name,
+  size = 20,
+  className,
+  strokeWidth = 2,
+}: {
+  name: IconName;
+  size?: number;
+  className?: string;
+  strokeWidth?: number;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className ?? ""}`}
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

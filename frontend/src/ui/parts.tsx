@@ -1,0 +1,225 @@
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Icon } from "./Icon";
+import {
+  type ExpiryBadge,
+  expiryBadge,
+  type IsoDate,
+  type Language,
+  type Level,
+  type MemberRef,
+  type Names,
+  type StockItem,
+  shortLabel,
+  type TileHue,
+  todayIso,
+} from "./model";
+
+export function useLanguage(): Language {
+  const { i18n } = useTranslation();
+  return i18n.language === "en" ? "en" : "de";
+}
+
+export function useName(): (names: Names) => string {
+  const language = useLanguage();
+  return (names) => names[language] || names.de;
+}
+
+const TILE_SIZE = {
+  sm: "size-[34px] rounded-[10px] text-[13px]",
+  md: "size-[38px] rounded-[11px] text-sm",
+  lg: "size-11 rounded-xl text-[15px]",
+  xl: "size-14 rounded-[14px] text-lg",
+  hero: "size-[68px] rounded-[18px] text-[22px]",
+  card: "size-[120px] rounded-[32px] text-[40px]",
+};
+
+export function Tile({
+  name,
+  tile,
+  size = "lg",
+}: {
+  name: string;
+  tile: TileHue;
+  size?: keyof typeof TILE_SIZE;
+}) {
+  return (
+    <span
+      data-tile={tile}
+      aria-hidden="true"
+      className={`flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
+    >
+      {shortLabel(name)}
+    </span>
+  );
+}
+
+const FILLED_BARS: Record<Level, number> = { full: 3, half: 2, low: 1 };
+
+export function LevelBars({ level, large = false }: { level: Level; large?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <span role="img" aria-label={t(`level.${level}`)} className="inline-flex items-end gap-0.5">
+      {[0, 1, 2].map((bar) => (
+        <i
+          key={bar}
+          className={`block rounded-sm ${large ? "h-5 w-[7px]" : "h-3 w-1"} ${bar < FILLED_BARS[level] ? "bg-bar-on" : "bg-bar-off"}`}
+        />
+      ))}
+    </span>
+  );
+}
+
+function badgeClass(badge: ExpiryBadge): string {
+  if (badge.tone === "none") return "border-transparent bg-chip text-chip-ink";
+  if (badge.filled) {
+    return {
+      red: "border-transparent bg-danger text-white",
+      amber: "border-transparent bg-amber-fill text-amber-fill-ink",
+      green: "border-transparent bg-brand text-white",
+    }[badge.tone];
+  }
+  return {
+    red: "border-danger-ink text-danger-ink",
+    amber: "border-amber-line text-amber-ink",
+    green: "border-green-line text-green-line",
+  }[badge.tone];
+}
+
+export function Pill({ badge, children }: { badge: ExpiryBadge; children?: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${badgeClass(badge)}`}
+    >
+      {badge.check && <Icon name="eye" size={12} />}
+      {children ?? badge.label}
+    </span>
+  );
+}
+
+export function useBadge(): (item: Pick<StockItem, "expiresOn" | "dateKind">) => ExpiryBadge {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  return (item) => expiryBadge(item, today, t, language);
+}
+
+export function useToday(): IsoDate {
+  return todayIso();
+}
+
+export function ExpiryStack({ item }: { item: Pick<StockItem, "expiresOn" | "dateKind"> }) {
+  const badge = useBadge()(item);
+  return (
+    <span className="flex shrink-0 flex-col items-end gap-[3px]">
+      <Pill badge={badge} />
+      {badge.caption && (
+        <span className="text-[11px] font-semibold text-ink-2">{badge.caption}</span>
+      )}
+    </span>
+  );
+}
+
+export function Avatar({ member, size = 20 }: { member: MemberRef; size?: number }) {
+  return (
+    <span
+      data-hue={member.hue}
+      title={member.name}
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--ab)] font-extrabold text-[var(--af)]"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.46) }}
+    >
+      {member.initial}
+    </span>
+  );
+}
+
+export function AvatarStack({ members }: { members: readonly MemberRef[] }) {
+  return (
+    <span className="inline-flex">
+      {members.map((member, index) => (
+        <span
+          key={member.name}
+          className={`rounded-full border-2 border-canvas ${index > 0 ? "-ml-2" : ""}`}
+        >
+          <Avatar member={member} size={28} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="mx-1 flex items-baseline justify-between text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+      <h2 className="m-0 flex items-center gap-1.5 text-[13px] font-extrabold">{children}</h2>
+      {aside && <span className="normal-case tracking-normal">{aside}</span>}
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  size = "md",
+}: {
+  label: string;
+  options: readonly { value: T; label: ReactNode; className?: string }[];
+  value: T | null;
+  onChange: (value: T) => void;
+  size?: "md" | "lg";
+}) {
+  return (
+    <fieldset
+      aria-label={label}
+      className="m-0 min-w-0 border-0 flex gap-1 rounded-[15px] bg-track p-1"
+    >
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(option.value)}
+            className={`pressable flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 font-bold ${size === "lg" ? "min-h-[46px] text-[15px]" : "min-h-11 text-sm"} ${on ? `bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)] ${option.className ?? ""}` : "text-ink-3"}`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+export const SKELETON_KEYS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
+
+export function SkeletonCard() {
+  return (
+    <div className="flex min-h-[64px] animate-skeleton items-center gap-3 rounded-2xl bg-card px-3 py-2.5">
+      <span className="size-11 rounded-xl bg-chip" />
+      <span className="flex flex-1 flex-col gap-2">
+        <span className="h-3.5 w-2/5 rounded bg-chip" />
+        <span className="h-3 w-3/5 rounded bg-chip" />
+      </span>
+      <span className="h-5 w-14 rounded-full bg-chip" />
+    </div>
+  );
+}
+
+export function SkeletonList({ count = 4 }: { count?: number }) {
+  return (
+    <div className="flex flex-col gap-2" aria-busy="true">
+      {SKELETON_KEYS.slice(0, count).map((key) => (
+        <SkeletonCard key={key} />
+      ))}
+    </div>
+  );
+}
+
+export function PageTitle({ children }: { children: ReactNode }) {
+  return (
+    <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.01em]">{children}</h1>
+  );
+}

@@ -1,0 +1,29 @@
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { rememberHousehold } from "../../../data/device";
+import { householdQuery, meQuery, useMe } from "../../../data/queries";
+
+export const Route = createFileRoute("/h/$householdId")({
+  beforeLoad: async ({ context, params }) => {
+    const me = await context.queryClient.ensureQueryData(meQuery(context.data));
+    if (!me) throw redirect({ to: "/login" });
+    if (!me.households.some((h) => h.id === params.householdId)) {
+      throw redirect({ to: "/h/$householdId", params: { householdId: me.mainHouseholdId } });
+    }
+  },
+  loader: ({ context, params }) =>
+    context.queryClient.ensureQueryData(householdQuery(context.data, params.householdId)),
+  component: HouseholdLayout,
+});
+
+function HouseholdLayout() {
+  const { householdId } = Route.useParams();
+  const { i18n } = useTranslation();
+  const language = useMe().data?.language;
+  useEffect(() => rememberHousehold(householdId), [householdId]);
+  useEffect(() => {
+    if (language) void i18n.changeLanguage(language);
+  }, [language, i18n]);
+  return <Outlet />;
+}

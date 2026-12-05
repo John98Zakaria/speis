@@ -11,7 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as ScannerTestRouteImport } from './routes/scanner-test'
+import { Route as HHouseholdIdRouteRouteImport } from './routes/h/$householdId/route'
+import { Route as HHouseholdIdTabsRouteRouteImport } from './routes/h/$householdId/_tabs/route'
+import { Route as HHouseholdIdAddRouteImport } from './routes/h/$householdId/add'
+import { Route as HHouseholdIdCheckRouteImport } from './routes/h/$householdId/check'
+import { Route as HHouseholdIdTabsIndexRouteImport } from './routes/h/$householdId/_tabs/index'
+import { Route as HHouseholdIdTabsInventoryRouteImport } from './routes/h/$householdId/_tabs/inventory'
+import { Route as HHouseholdIdTabsSettingsRouteImport } from './routes/h/$householdId/_tabs/settings'
+import { Route as HHouseholdIdTabsShoppingRouteImport } from './routes/h/$householdId/_tabs/shopping'
+import { Route as HHouseholdIdFoodFoodIdRouteImport } from './routes/h/$householdId/food.$foodId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -23,40 +31,134 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ScannerTestRoute = ScannerTestRouteImport.update({
-  id: '/scanner-test',
-  path: '/scanner-test',
+const HHouseholdIdRouteRoute = HHouseholdIdRouteRouteImport.update({
+  id: '/h/$householdId',
+  path: '/h/$householdId',
   getParentRoute: () => rootRouteImport,
+} as any)
+const HHouseholdIdTabsRouteRoute = HHouseholdIdTabsRouteRouteImport.update({
+  id: '/_tabs',
+  getParentRoute: () => HHouseholdIdRouteRoute,
+} as any)
+const HHouseholdIdAddRoute = HHouseholdIdAddRouteImport.update({
+  id: '/add',
+  path: '/add',
+  getParentRoute: () => HHouseholdIdRouteRoute,
+} as any)
+const HHouseholdIdCheckRoute = HHouseholdIdCheckRouteImport.update({
+  id: '/check',
+  path: '/check',
+  getParentRoute: () => HHouseholdIdRouteRoute,
+} as any)
+const HHouseholdIdTabsIndexRoute = HHouseholdIdTabsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => HHouseholdIdTabsRouteRoute,
+} as any)
+const HHouseholdIdTabsInventoryRoute =
+  HHouseholdIdTabsInventoryRouteImport.update({
+    id: '/inventory',
+    path: '/inventory',
+    getParentRoute: () => HHouseholdIdTabsRouteRoute,
+  } as any)
+const HHouseholdIdTabsSettingsRoute =
+  HHouseholdIdTabsSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => HHouseholdIdTabsRouteRoute,
+  } as any)
+const HHouseholdIdTabsShoppingRoute =
+  HHouseholdIdTabsShoppingRouteImport.update({
+    id: '/shopping',
+    path: '/shopping',
+    getParentRoute: () => HHouseholdIdTabsRouteRoute,
+  } as any)
+const HHouseholdIdFoodFoodIdRoute = HHouseholdIdFoodFoodIdRouteImport.update({
+  id: '/food/$foodId',
+  path: '/food/$foodId',
+  getParentRoute: () => HHouseholdIdRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/scanner-test': typeof ScannerTestRoute
+  '/h/$householdId': typeof HHouseholdIdRouteRouteWithChildren
+  '/h/$householdId/add': typeof HHouseholdIdAddRoute
+  '/h/$householdId/check': typeof HHouseholdIdCheckRoute
+  '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
+  '/h/$householdId/settings': typeof HHouseholdIdTabsSettingsRoute
+  '/h/$householdId/shopping': typeof HHouseholdIdTabsShoppingRoute
+  '/h/$householdId/food/$foodId': typeof HHouseholdIdFoodFoodIdRoute
+  '/h/$householdId/': typeof HHouseholdIdTabsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/scanner-test': typeof ScannerTestRoute
+  '/h/$householdId': typeof HHouseholdIdTabsIndexRoute
+  '/h/$householdId/add': typeof HHouseholdIdAddRoute
+  '/h/$householdId/check': typeof HHouseholdIdCheckRoute
+  '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
+  '/h/$householdId/settings': typeof HHouseholdIdTabsSettingsRoute
+  '/h/$householdId/shopping': typeof HHouseholdIdTabsShoppingRoute
+  '/h/$householdId/food/$foodId': typeof HHouseholdIdFoodFoodIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/scanner-test': typeof ScannerTestRoute
+  '/h/$householdId': typeof HHouseholdIdRouteRouteWithChildren
+  '/h/$householdId/_tabs': typeof HHouseholdIdTabsRouteRouteWithChildren
+  '/h/$householdId/add': typeof HHouseholdIdAddRoute
+  '/h/$householdId/check': typeof HHouseholdIdCheckRoute
+  '/h/$householdId/_tabs/inventory': typeof HHouseholdIdTabsInventoryRoute
+  '/h/$householdId/_tabs/settings': typeof HHouseholdIdTabsSettingsRoute
+  '/h/$householdId/_tabs/shopping': typeof HHouseholdIdTabsShoppingRoute
+  '/h/$householdId/food/$foodId': typeof HHouseholdIdFoodFoodIdRoute
+  '/h/$householdId/_tabs/': typeof HHouseholdIdTabsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/scanner-test'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/h/$householdId'
+    | '/h/$householdId/add'
+    | '/h/$householdId/check'
+    | '/h/$householdId/inventory'
+    | '/h/$householdId/settings'
+    | '/h/$householdId/shopping'
+    | '/h/$householdId/food/$foodId'
+    | '/h/$householdId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/scanner-test'
-  id: '__root__' | '/' | '/login' | '/scanner-test'
+  to:
+    | '/'
+    | '/login'
+    | '/h/$householdId'
+    | '/h/$householdId/add'
+    | '/h/$householdId/check'
+    | '/h/$householdId/inventory'
+    | '/h/$householdId/settings'
+    | '/h/$householdId/shopping'
+    | '/h/$householdId/food/$foodId'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/h/$householdId'
+    | '/h/$householdId/_tabs'
+    | '/h/$householdId/add'
+    | '/h/$householdId/check'
+    | '/h/$householdId/_tabs/inventory'
+    | '/h/$householdId/_tabs/settings'
+    | '/h/$householdId/_tabs/shopping'
+    | '/h/$householdId/food/$foodId'
+    | '/h/$householdId/_tabs/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
-  ScannerTestRoute: typeof ScannerTestRoute
+  HHouseholdIdRouteRoute: typeof HHouseholdIdRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -75,20 +177,112 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/scanner-test': {
-      id: '/scanner-test'
-      path: '/scanner-test'
-      fullPath: '/scanner-test'
-      preLoaderRoute: typeof ScannerTestRouteImport
+    '/h/$householdId': {
+      id: '/h/$householdId'
+      path: '/h/$householdId'
+      fullPath: '/h/$householdId'
+      preLoaderRoute: typeof HHouseholdIdRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/h/$householdId/_tabs': {
+      id: '/h/$householdId/_tabs'
+      path: ''
+      fullPath: '/h/$householdId'
+      preLoaderRoute: typeof HHouseholdIdTabsRouteRouteImport
+      parentRoute: typeof HHouseholdIdRouteRoute
+    }
+    '/h/$householdId/add': {
+      id: '/h/$householdId/add'
+      path: '/add'
+      fullPath: '/h/$householdId/add'
+      preLoaderRoute: typeof HHouseholdIdAddRouteImport
+      parentRoute: typeof HHouseholdIdRouteRoute
+    }
+    '/h/$householdId/check': {
+      id: '/h/$householdId/check'
+      path: '/check'
+      fullPath: '/h/$householdId/check'
+      preLoaderRoute: typeof HHouseholdIdCheckRouteImport
+      parentRoute: typeof HHouseholdIdRouteRoute
+    }
+    '/h/$householdId/_tabs/': {
+      id: '/h/$householdId/_tabs/'
+      path: '/'
+      fullPath: '/h/$householdId/'
+      preLoaderRoute: typeof HHouseholdIdTabsIndexRouteImport
+      parentRoute: typeof HHouseholdIdTabsRouteRoute
+    }
+    '/h/$householdId/_tabs/inventory': {
+      id: '/h/$householdId/_tabs/inventory'
+      path: '/inventory'
+      fullPath: '/h/$householdId/inventory'
+      preLoaderRoute: typeof HHouseholdIdTabsInventoryRouteImport
+      parentRoute: typeof HHouseholdIdTabsRouteRoute
+    }
+    '/h/$householdId/_tabs/settings': {
+      id: '/h/$householdId/_tabs/settings'
+      path: '/settings'
+      fullPath: '/h/$householdId/settings'
+      preLoaderRoute: typeof HHouseholdIdTabsSettingsRouteImport
+      parentRoute: typeof HHouseholdIdTabsRouteRoute
+    }
+    '/h/$householdId/_tabs/shopping': {
+      id: '/h/$householdId/_tabs/shopping'
+      path: '/shopping'
+      fullPath: '/h/$householdId/shopping'
+      preLoaderRoute: typeof HHouseholdIdTabsShoppingRouteImport
+      parentRoute: typeof HHouseholdIdTabsRouteRoute
+    }
+    '/h/$householdId/food/$foodId': {
+      id: '/h/$householdId/food/$foodId'
+      path: '/food/$foodId'
+      fullPath: '/h/$householdId/food/$foodId'
+      preLoaderRoute: typeof HHouseholdIdFoodFoodIdRouteImport
+      parentRoute: typeof HHouseholdIdRouteRoute
     }
   }
 }
 
+interface HHouseholdIdTabsRouteRouteChildren {
+  HHouseholdIdTabsInventoryRoute: typeof HHouseholdIdTabsInventoryRoute
+  HHouseholdIdTabsSettingsRoute: typeof HHouseholdIdTabsSettingsRoute
+  HHouseholdIdTabsShoppingRoute: typeof HHouseholdIdTabsShoppingRoute
+  HHouseholdIdTabsIndexRoute: typeof HHouseholdIdTabsIndexRoute
+}
+
+const HHouseholdIdTabsRouteRouteChildren: HHouseholdIdTabsRouteRouteChildren = {
+  HHouseholdIdTabsInventoryRoute: HHouseholdIdTabsInventoryRoute,
+  HHouseholdIdTabsSettingsRoute: HHouseholdIdTabsSettingsRoute,
+  HHouseholdIdTabsShoppingRoute: HHouseholdIdTabsShoppingRoute,
+  HHouseholdIdTabsIndexRoute: HHouseholdIdTabsIndexRoute,
+}
+
+const HHouseholdIdTabsRouteRouteWithChildren =
+  HHouseholdIdTabsRouteRoute._addFileChildren(
+    HHouseholdIdTabsRouteRouteChildren,
+  )
+
+interface HHouseholdIdRouteRouteChildren {
+  HHouseholdIdTabsRouteRoute: typeof HHouseholdIdTabsRouteRouteWithChildren
+  HHouseholdIdAddRoute: typeof HHouseholdIdAddRoute
+  HHouseholdIdCheckRoute: typeof HHouseholdIdCheckRoute
+  HHouseholdIdFoodFoodIdRoute: typeof HHouseholdIdFoodFoodIdRoute
+}
+
+const HHouseholdIdRouteRouteChildren: HHouseholdIdRouteRouteChildren = {
+  HHouseholdIdTabsRouteRoute: HHouseholdIdTabsRouteRouteWithChildren,
+  HHouseholdIdAddRoute: HHouseholdIdAddRoute,
+  HHouseholdIdCheckRoute: HHouseholdIdCheckRoute,
+  HHouseholdIdFoodFoodIdRoute: HHouseholdIdFoodFoodIdRoute,
+}
+
+const HHouseholdIdRouteRouteWithChildren =
+  HHouseholdIdRouteRoute._addFileChildren(HHouseholdIdRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
-  ScannerTestRoute: ScannerTestRoute,
+  HHouseholdIdRouteRoute: HHouseholdIdRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

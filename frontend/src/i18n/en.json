@@ -1,8 +1,238 @@
 {
+  "common": {
+    "undo": "Undo",
+    "back": "Back",
+    "clear": "Clear",
+    "cancel": "Cancel",
+    "done": "Done"
+  },
+  "tabs": {
+    "label": "Main",
+    "eatSoon": "Eat soon",
+    "inventory": "Inventory",
+    "shopping": "Shopping",
+    "household": "Household",
+    "add": "Add or scan"
+  },
+  "level": {
+    "full": "Full",
+    "half": "Half left",
+    "low": "Nearly empty"
+  },
+  "levelShort": {
+    "full": "Full",
+    "half": "Half",
+    "low": "Low"
+  },
+  "category": {
+    "dairy": "Dairy",
+    "vegetables": "Vegetables",
+    "fruit": "Fruit",
+    "meat": "Meat",
+    "bakery": "Bread & bakery",
+    "frozen": "Frozen",
+    "jars": "Jars & sauces",
+    "drinks": "Drinks",
+    "staples": "Staples",
+    "other": "Other"
+  },
+  "stock": {
+    "openedWhen": "opened {{when}}",
+    "openedWhenCap": "Opened {{when}}",
+    "sealed": "Sealed"
+  },
+  "actions": {
+    "eaten": "Eaten",
+    "discarded": "Thrown away",
+    "freeze": "Freeze",
+    "open": "Opened",
+    "isOpen": "Is open",
+    "more": "Actions for {{name}}",
+    "done": {
+      "eaten": "{{name}} eaten",
+      "discarded": "{{name}} thrown away",
+      "freeze": "{{name}} frozen",
+      "open": "{{name}} opened"
+    }
+  },
   "home": {
-    "greeting": "Hello, {{name}}",
-    "signOut": "Sign out",
-    "scannerTest": "Test the scanner"
+    "headline_one": "{{count}} thing to use up today",
+    "headline_other": "{{count}} things to use up today",
+    "headlineSoon_one": "Nothing today. {{count}} thing in the next 3 days",
+    "headlineSoon_other": "Nothing today. {{count}} things in the next 3 days",
+    "restCanWait": "The rest can wait.",
+    "rescued_one": "{{count}} item rescued this week.",
+    "rescued_other": "{{count}} items rescued this week.",
+    "more": "+ {{count}} more",
+    "groups": {
+      "today": "Today & overdue",
+      "next3": "Next 3 days",
+      "week": "This week",
+      "later": "Later"
+    },
+    "empty": {
+      "title": "Nothing urgent, nice.",
+      "goodFor_one": "Everything you have is good for at least {{count}} more day.",
+      "goodFor_other": "Everything you have is good for at least {{count}} more days.",
+      "nothingStocked": "Nothing stocked yet. Tap scan below and unpack.",
+      "comingUp": "Coming up later",
+      "fridgeCheck": "Quick fridge check",
+      "fridgeCheckHint": "Takes about a minute"
+    }
+  },
+  "inventory": {
+    "title": "Inventory",
+    "searchLabel": "Search inventory",
+    "searchPlaceholder": "Search Milch, Spinat…",
+    "filterLabel": "Location",
+    "all": "All",
+    "unsure": "Unsure",
+    "notConfirmed_one": "unchecked for {{count}} week",
+    "notConfirmed_other": "unchecked for {{count}} weeks",
+    "stillThere": "Still there?",
+    "batches_one": "{{count}} batch",
+    "batches_other": "{{count}} batches",
+    "expand": "Show batches of {{name}}",
+    "collapse": "Hide batches of {{name}}",
+    "noMatch": "Nothing found for “{{query}}”.",
+    "emptyLocation": "Nothing here.",
+    "addToList": "Put “{{name}}” on the list"
+  },
+  "check": {
+    "title": "Fridge check",
+    "close": "Close fridge check",
+    "progress": "Progress",
+    "still": "Still here",
+    "less": "Less",
+    "gone": "Gone",
+    "doneTitle": "Fridge is up to date",
+    "doneBody_one": "{{count}} item confirmed. See you next week.",
+    "doneBody_other": "{{count}} items confirmed. See you next week.",
+    "again": "Start again",
+    "addMissing": "Add something not listed",
+    "addedBy": "added by"
+  },
+  "detail": {
+    "inStock_one": "{{count}} in stock",
+    "inStock_other": "{{count}} in stock",
+    "noneLeft": "none left",
+    "batches_one": "Batch",
+    "batches_other": "Batches",
+    "changeDate": "Change date",
+    "levelLabel": "Level",
+    "confirmed": "Confirmed {{when}}",
+    "added": "Added {{when}}",
+    "history": "History"
+  },
+  "history": {
+    "added": "Added",
+    "opened": "Opened",
+    "level_set": "Level set",
+    "used_up": "Eaten",
+    "discarded": "Thrown away",
+    "frozen": "Frozen",
+    "expiry_set": "Date changed",
+    "confirmed": "Confirmed"
+  },
+  "expiry": {
+    "label": "Expires",
+    "none": "No date",
+    "pick": "Pick",
+    "kindLabel": "Date type",
+    "bestBefore": "Best before",
+    "useBy": "Use by"
+  },
+  "shopping": {
+    "title": "Shopping",
+    "openCount_one": "{{count}} to buy",
+    "openCount_other": "{{count}} to buy",
+    "addLabel": "Add an item",
+    "addPlaceholder": "Add item, e.g. Zwiebeln",
+    "addButton": "Add to list",
+    "empty": "The list is empty. Things that run out land here by themselves.",
+    "ranOut": "Ran out",
+    "addedByHand": "Added by you",
+    "basket": "In the basket · {{count}}",
+    "unpackHint": "Goes into stock when you unpack",
+    "unpackNow": "Unpack now",
+    "auto": "auto",
+    "added": "“{{name}}” is on the list"
+  },
+  "household": {
+    "title": "Household",
+    "thisMonth": "This month",
+    "stats": "{{eaten}} eaten, {{frozen}} frozen, {{discarded}} thrown away",
+    "fewerThrown_one": "{{count}} fewer thrown away than last month.",
+    "fewerThrown_other": "{{count}} fewer thrown away than last month.",
+    "members": "Members",
+    "you": "you",
+    "role": {
+      "owner": "Owner",
+      "member": "Member"
+    },
+    "inviteCode": "Invite code",
+    "copy": "Copy",
+    "share": "Share link",
+    "copied": "Link copied",
+    "copyFailed": "Could not copy",
+    "shareText": "Join our Speis household",
+    "switch": "Switch household",
+    "main": "Main household",
+    "language": "Language",
+    "signOut": "Sign out"
+  },
+  "add": {
+    "close": "Close unpack mode",
+    "added_one": "{{count}} item added",
+    "added_other": "{{count}} items added",
+    "typeIt": "Type it",
+    "struggling": "Not scanning? Type it",
+    "fromList": "From list",
+    "listEmpty": "List is empty",
+    "sheetLabel": "Just scanned",
+    "emptyHint": "Hold a barcode up to the camera or tap a food.",
+    "searchPlaceholder": "Search foods",
+    "frequent": "Frequent",
+    "unknownTitle": "Unknown barcode",
+    "unknownWithName": "“{{name}}”: which food is it?",
+    "unknownHint": "Code {{code}}. Pick the food and Speis will know the code next time.",
+    "resolving": "Looking up the barcode…",
+    "notThis": "Not this?",
+    "units": "Units",
+    "fewer": "One fewer",
+    "more": "One more",
+    "where": "Where",
+    "usual": "usual for {{name}}: {{when}}",
+    "discard": "Discard",
+    "addNext": "Add & scan next",
+    "sessionTitle": "Unpacked this time",
+    "undone": "Undone",
+    "addedFromList": "{{name}} added",
+    "createFood": "Add “{{name}}” as new food",
+    "searchTitle": {
+      "type": "Search foods",
+      "notThis": "Pick another food",
+      "unknown": "Which food is it?"
+    },
+    "camera": {
+      "live": "Point at a barcode. Scans automatically.",
+      "starting": "Starting the camera…",
+      "asleep": "Camera paused to save battery.",
+      "wake": "Keep scanning",
+      "retry": "Try again",
+      "denied": {
+        "title": "Camera not allowed",
+        "body": "Tap the lock next to the address and allow the camera. iPhone: Settings › Apps › Safari › Camera. Typing and the list work without it."
+      },
+      "unavailable": {
+        "title": "No camera found",
+        "body": "Type foods in or take them from the list."
+      },
+      "failed": {
+        "title": "The camera did not start",
+        "body": "Another app may be using it."
+      }
+    }
   },
   "login": {
     "tagline": "Your household's pantry, fridge, and freezer.",
@@ -11,12 +241,38 @@
     "devName": "Your name",
     "devSignIn": "Dev sign-in"
   },
-  "scanner": {
-    "title": "Scanner test",
-    "hint": "Hold a barcode in front of the camera.",
-    "result": "Read barcode",
-    "again": "Scan again",
-    "cameraError": "The camera could not be started.",
-    "back": "Back"
+  "relative": {
+    "today": "today",
+    "yesterday": "yesterday",
+    "tomorrow": "tomorrow",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago",
+    "inDays_one": "in {{count}} day",
+    "inDays_other": "in {{count}} days"
+  },
+  "badge": {
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "weeks_one": "{{count}} week",
+    "weeks_other": "{{count}} weeks",
+    "months_one": "{{count}} month",
+    "months_other": "{{count}} months",
+    "noDate": "No date",
+    "check": "Check it",
+    "overdue": "Overdue",
+    "today": "Today",
+    "tomorrow": "Tomorrow"
+  },
+  "dateKind": {
+    "use_by": "use by",
+    "best_before": "best before"
+  },
+  "chips": {
+    "days_one": "+{{count}} day",
+    "days_other": "+{{count}} days",
+    "week": "+1 week",
+    "month": "+1 month",
+    "months6": "+6 months",
+    "none": "None"
   }
 }

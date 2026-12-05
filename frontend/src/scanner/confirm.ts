@@ -10,3 +10,31 @@ export function confirmRead(previous: string | null, current: string | null): Re
     accepted: current !== null && current === previous ? current : null,
   };
 }
+
+export type ReadGate = { previous: string | null; held: string | null; heldSeenAt: number };
+
+export const openGate: ReadGate = { previous: null, held: null, heldSeenAt: 0 };
+
+/**
+ * Accepts a code once while it stays in view. The same code counts again only after it left the
+ * frame for `gapMs`, so three yogurts with one barcode are three reads and one held yogurt is one.
+ */
+export function gateRead(
+  gate: ReadGate,
+  current: string | null,
+  now: number,
+  gapMs = 700,
+): { gate: ReadGate; accepted: string | null } {
+  const held = gate.held !== null && now - gate.heldSeenAt > gapMs ? null : gate.held;
+  if (current !== null && current === held) {
+    return { gate: { previous: current, held, heldSeenAt: now }, accepted: null };
+  }
+  const step = confirmRead(gate.previous, current);
+  if (step.accepted !== null) {
+    return {
+      gate: { previous: step.previous, held: step.accepted, heldSeenAt: now },
+      accepted: step.accepted,
+    };
+  }
+  return { gate: { previous: step.previous, held, heldSeenAt: gate.heldSeenAt }, accepted: null };
+}
