@@ -11,6 +11,7 @@ export type LotCommand =
   | Schemas["Add"]
   | Schemas["UseUp"]
   | Schemas["Discard"]
+  | Schemas["Gone"]
   | Schemas["SetLevel"]
   | Schemas["Open"]
   | Schemas["Freeze"]
@@ -81,6 +82,7 @@ export function merge(existing: Lot, incoming: Lot): Lot {
       : "best_before",
     opened_on: opened.length ? (opened.sort()[0] ?? null) : null,
     needs_review: existing.needs_review || incoming.needs_review,
+    estimated: existing.estimated && incoming.estimated,
     added_by: first.added_by,
     added_at: first.added_at,
     last_confirmed_at: last.last_confirmed_at,
@@ -151,6 +153,7 @@ export function apply(
       date_kind: command.date_kind,
       opened_on: null,
       needs_review: needsReview,
+      estimated: command.estimated ?? false,
       added_by: actor,
       added_at: command.occurred_at,
       last_confirmed_at: command.occurred_at,
@@ -164,7 +167,8 @@ export function apply(
 
   switch (command.type) {
     case "use_up":
-    case "discard": {
+    case "discard":
+    case "gone": {
       const removed = Math.min(command.units ?? 1, lot.units);
       if (removed === lot.units) stock.delete(lot);
       else stock.set({ ...lot, units: lot.units - removed, level: "full", opened_on: null });
@@ -186,7 +190,7 @@ export function apply(
       if (lot.units > 1) {
         stock.set({ ...lot, units: lot.units - 1, level: "full", opened_on: null });
       }
-      stock.put({ ...lot, units: 1, expires_on: newDate, opened_on: opened });
+      stock.put({ ...lot, units: 1, expires_on: newDate, opened_on: opened, estimated: true });
       return stock.done(1);
     }
     case "move":
@@ -196,7 +200,12 @@ export function apply(
       const units = command.units == null ? lot.units : Math.min(command.units, lot.units);
       let taken = stock.take(lot, units);
       if (command.type === "freeze") {
-        taken = { ...taken, expires_on: command.expires_on, date_kind: "best_before" };
+        taken = {
+          ...taken,
+          expires_on: command.expires_on,
+          date_kind: "best_before",
+          estimated: true,
+        };
       }
       stock.put({ ...taken, location_id: command.to_location_id });
       return stock.done(units);
@@ -208,6 +217,7 @@ export function apply(
         expires_on: command.expires_on,
         date_kind: command.date_kind,
         needs_review: false,
+        estimated: command.estimated ?? false,
       });
       return stock.done(lot.units);
     case "confirm":

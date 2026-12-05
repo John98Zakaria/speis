@@ -20,6 +20,7 @@ const LOT_COMMANDS = new Set<Command["type"]>([
   "add",
   "use_up",
   "discard",
+  "gone",
   "set_level",
   "open",
   "freeze",
@@ -40,6 +41,7 @@ function shoppingKeys(command: Command): ShoppingKey[] {
       return [{ food_id: command.food_id }];
     case "use_up":
     case "discard":
+    case "gone":
       return [{ food_id: command.lot.food_id }];
     case "shopping_add":
     case "shopping_check":
@@ -169,7 +171,7 @@ export function applyCommand(
   const lots = apply(stock.lots, command, context.actor, needsReview).stock;
   let entries = shopping(stock, command, context.actor);
 
-  if (command.type === "use_up" || command.type === "discard") {
+  if (command.type === "use_up" || command.type === "discard" || command.type === "gone") {
     const foodId = command.lot.food_id;
     const wasThere = stock.lots.some((lot) => lotId(lot) === lotId(command.lot));
     const left = lots.some((lot) => lot.food_id === foodId);

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 import {
+  type DatedItem,
   type ExpiryBadge,
   expiryBadge,
   type IsoDate,
@@ -9,7 +10,6 @@ import {
   type Level,
   type MemberRef,
   type Names,
-  type StockItem,
   shortLabel,
   type TileHue,
   todayIso,
@@ -97,7 +97,7 @@ export function Pill({ badge, children }: { badge: ExpiryBadge; children?: React
   );
 }
 
-export function useBadge(): (item: Pick<StockItem, "expiresOn" | "dateKind">) => ExpiryBadge {
+export function useBadge(): (item: DatedItem) => ExpiryBadge {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
@@ -108,7 +108,7 @@ export function useToday(): IsoDate {
   return todayIso();
 }
 
-export function ExpiryStack({ item }: { item: Pick<StockItem, "expiresOn" | "dateKind"> }) {
+export function ExpiryStack({ item }: { item: DatedItem }) {
   const badge = useBadge()(item);
   return (
     <span className="flex shrink-0 flex-col items-end gap-[3px]">

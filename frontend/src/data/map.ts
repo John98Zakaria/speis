@@ -114,6 +114,7 @@ export function toFood(food: ApiFood): FoodChoice {
     locationKind: food.location_kind,
     defaultLocationId: food.default_location_id,
     predictedDays: food.predicted_days,
+    kindDays: {},
     openedDays: food.opened_days,
     dateKind: food.date_kind,
     addCount: food.add_count,
@@ -122,8 +123,14 @@ export function toFood(food: ApiFood): FoodChoice {
   };
 }
 
-/** A custom food that only exists in the outbox so far. */
-export function toPendingFood(command: Extract<Command, { type: "create_food" }>): FoodChoice {
+export type CategoryInfo = ApiCatalog["categories"][number];
+
+/** A custom food that only exists in the outbox so far. Its estimates come from its category. */
+export function toPendingFood(
+  command: Extract<Command, { type: "create_food" }>,
+  categories: readonly CategoryInfo[] = [],
+): FoodChoice {
+  const category = categories.find((c) => c.key === command.category);
   return {
     id: command.id,
     names: { de: command.name, en: command.name },
@@ -132,6 +139,7 @@ export function toPendingFood(command: Extract<Command, { type: "create_food" }>
     locationKind: command.location_kind,
     defaultLocationId: null,
     predictedDays: {},
+    kindDays: category?.shelf_life_days ?? {},
     openedDays: null,
     dateKind: command.date_kind ?? "best_before",
     addCount: 0,
@@ -156,7 +164,9 @@ function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice 
 /** The household's frequent foods first, then the rest by how often they were added. */
 export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): FoodChoice[] {
   const rank = new Map(catalog.frequent.map((id, index) => [id, index]));
-  const created = pending.flatMap((c) => (c.type === "create_food" ? [toPendingFood(c)] : []));
+  const created = pending.flatMap((c) =>
+    c.type === "create_food" ? [toPendingFood(c, catalog.categories)] : [],
+  );
   const known = new Set(catalog.foods.map((f) => f.id));
   return [
     ...created.filter((f) => !known.has(f.id)),
@@ -196,6 +206,7 @@ export function toStockItems(
         dateKind: lot.date_kind,
         openedOn: lot.opened_on,
         needsReview: lot.needs_review,
+        estimated: lot.estimated,
         predictedDays: food.predictedDays,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
@@ -237,6 +248,7 @@ const HISTORY_KIND: Partial<Record<ApiEvent["kind"], HistoryKind>> = {
   set_level: "level_set",
   use_up: "used_up",
   discard: "discarded",
+  gone: "gone",
   freeze: "frozen",
   set_expiry: "expiry_set",
   confirm: "confirmed",

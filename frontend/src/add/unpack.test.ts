@@ -29,6 +29,7 @@ function food(
     locationKind: "fridge",
     defaultLocationId: null,
     predictedDays,
+    kindDays: {},
     openedDays: null,
     dateKind,
     addCount: 0,

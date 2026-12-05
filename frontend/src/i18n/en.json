@@ -148,6 +148,7 @@
     "level_set": "Level set",
     "used_up": "Eaten",
     "discarded": "Thrown away",
+    "gone": "Gone",
     "frozen": "Frozen",
     "expiry_set": "Date changed",
     "confirmed": "Checked",
@@ -387,5 +388,8 @@
     "tapTitle": "Or tap it",
     "tapBody": "Tomatoes, bread or leftovers without a barcode are one tap.",
     "button": "Unpack shopping"
+  },
+  "flows": {
+    "estimated": "estimated"
   }
 }

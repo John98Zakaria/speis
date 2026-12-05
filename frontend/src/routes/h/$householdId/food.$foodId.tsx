@@ -453,6 +453,7 @@ const HISTORY_ICON: Record<HistoryKind, IconName> = {
   level_set: "down",
   used_up: "check",
   discarded: "bin",
+  gone: "close",
   frozen: "snow",
   expiry_set: "calendar",
   confirmed: "fridgeCheck",

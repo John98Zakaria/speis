@@ -401,6 +401,8 @@ export interface components {
             date_kind: "use_by" | "best_before";
             /** @default 1 */
             units?: number;
+            /** @default false */
+            estimated?: boolean;
             /** @constant */
             type: "add";
         };
@@ -417,6 +419,9 @@ export interface components {
             name: components["schemas"]["Names"];
             tile_bg: string;
             tile_fg: string;
+            shelf_life_days: components["schemas"]["ShelfLife"];
+            /** @enum {string} */
+            date_kind: "use_by" | "best_before";
         };
         /** CommandResult */
         CommandResult: {
@@ -473,7 +478,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "add" | "use_up" | "discard" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "rename_food" | "set_staple" | "link_barcode" | "shopping_add" | "shopping_check" | "shopping_set_quantity" | "shopping_remove" | "undo";
+            kind: "add" | "use_up" | "discard" | "gone" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "rename_food" | "set_staple" | "link_barcode" | "shopping_add" | "shopping_check" | "shopping_set_quantity" | "shopping_remove" | "undo";
             user_id: string | null;
             /** Format: date-time */
             occurred_at: string;
@@ -482,7 +487,7 @@ export interface components {
             food_id: string | null;
             units: number;
             undone: boolean;
-            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"];
+            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"];
         };
         /** EventPage */
         EventPage: {
@@ -532,6 +537,18 @@ export interface components {
             units?: number | null;
             /** @constant */
             type: "freeze";
+        };
+        /** Gone */
+        Gone: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            /** @default 1 */
+            units?: number;
+            /** @constant */
+            type: "gone";
         };
         /** Health */
         Health: {
@@ -631,6 +648,7 @@ export interface components {
             date_kind: "use_by" | "best_before";
             opened_on: string | null;
             needs_review: boolean;
+            estimated: boolean;
             added_by: string | null;
             /** Format: date-time */
             added_at: string;
@@ -747,6 +765,8 @@ export interface components {
             expires_on: string | null;
             /** @enum {string} */
             date_kind: "use_by" | "best_before";
+            /** @default false */
+            estimated?: boolean;
             /** @constant */
             type: "set_expiry";
         };
@@ -1636,7 +1656,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"])[];
+                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"])[];
             };
         };
         responses: {

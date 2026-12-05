@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, FoodHabit, Location
 from speis.domain import Category, DateKind, LocationKind
-from speis.foods.catalog import Names, ShelfLife, load_catalog
+from speis.foods.catalog import Names, ShelfLife, catalog_shelf_life, load_catalog
 from speis.foods.predict import predicted_shelf_life
 
 FREQUENT_COUNT = 24
@@ -23,6 +23,8 @@ class CategoryOut(Struct):
     name: Names
     tile_bg: str
     tile_fg: str
+    shelf_life_days: ShelfLife
+    date_kind: DateKind
 
 
 class FoodOut(Struct):
@@ -66,7 +68,8 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         for loc in locations
         if (
             days := predicted_shelf_life(
-                recent.get(str(loc.id), []), food.shelf_life_days.get(loc.kind)
+                recent.get(str(loc.id), []),
+                catalog_shelf_life(food.shelf_life_days, food.category, loc.kind),
             )
         )
         is not None
@@ -164,7 +167,14 @@ class FoodsController(Controller):
         rows = await household_foods(db_session, household_id)
         return FoodCatalog(
             categories=[
-                CategoryOut(key=c.key, name=c.name, tile_bg=c.tile[0], tile_fg=c.tile[1])
+                CategoryOut(
+                    key=c.key,
+                    name=c.name,
+                    tile_bg=c.tile[0],
+                    tile_fg=c.tile[1],
+                    shelf_life_days=c.shelf_life_days,
+                    date_kind=c.date_kind,
+                )
                 for c in load_catalog().categories
             ],
             foods=[food_out(food, habit, locations) for food, habit in rows],

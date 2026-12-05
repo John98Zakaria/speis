@@ -215,6 +215,7 @@ class LotRow(Base):
     date_kind: Mapped[DateKind] = mapped_column(Text())
     opened_on: Mapped[date | None]
     needs_review: Mapped[bool]
+    estimated: Mapped[bool] = mapped_column(server_default="false")
     added_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     added_at: Mapped[datetime]
     last_confirmed_at: Mapped[datetime]

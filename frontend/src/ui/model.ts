@@ -67,6 +67,8 @@ export type FoodChoice = {
   defaultLocationId: string | null;
   /** Expected shelf life in days, by location id. */
   predictedDays: Record<string, number>;
+  /** The category's rough estimate by kind of location, for a food the server has not seen yet. */
+  kindDays: Partial<Record<LocationKind, number | null>>;
   openedDays: number | null;
   dateKind: DateKind;
   addCount: number;
@@ -90,6 +92,8 @@ export type StockItem = {
   dateKind: DateKind;
   openedOn: IsoDate | null;
   needsReview: boolean;
+  /** Nobody typed the date: it is a prediction, shown with "~". */
+  estimated: boolean;
   /** From the food: expected shelf life by location id, and after opening. */
   predictedDays: Record<string, number>;
   openedDays: number | null;
@@ -120,6 +124,7 @@ export type HistoryKind =
   | "level_set"
   | "used_up"
   | "discarded"
+  | "gone"
   | "frozen"
   | "expiry_set"
   | "confirmed"
@@ -227,8 +232,10 @@ export function durationLabel(days: number, t: TFunction): string {
   return t("badge.months", { count: Math.round(days / 30) });
 }
 
+export type DatedItem = Pick<StockItem, "expiresOn" | "dateKind"> & { estimated?: boolean };
+
 export function expiryBadge(
-  item: Pick<StockItem, "expiresOn" | "dateKind">,
+  item: DatedItem,
   today: IsoDate,
   t: TFunction,
   language: Language,
@@ -239,7 +246,10 @@ export function expiryBadge(
     return { tone: "none", filled: false, check: false, label: t("badge.noDate"), caption: "" };
   }
   const days = daysBetween(today, item.expiresOn);
-  const when = `${kind} ${relativeDay(item.expiresOn, today, t, language)}`;
+  const guess = item.estimated ? "~" : "";
+  const relative = relativeDay(item.expiresOn, today, t, language);
+  const when = item.estimated ? `~ ${relative}` : `${kind} ${relative}`;
+  const caption = item.estimated && !filled ? t("flows.estimated") : kind;
   if (days < 0 && !filled) {
     return { tone: "amber", filled: false, check: true, label: t("badge.check"), caption: when };
   }
@@ -247,16 +257,16 @@ export function expiryBadge(
     return { tone: "red", filled, check: false, label: t("badge.overdue"), caption: when };
   }
   if (days === 0)
-    return { tone: "red", filled, check: false, label: t("badge.today"), caption: kind };
+    return { tone: "red", filled, check: false, label: guess + t("badge.today"), caption };
   if (days === 1) {
-    return { tone: "amber", filled, check: false, label: t("badge.tomorrow"), caption: kind };
+    return { tone: "amber", filled, check: false, label: guess + t("badge.tomorrow"), caption };
   }
   return {
     tone: expiryTone(days),
     filled,
     check: false,
-    label: durationLabel(days, t),
-    caption: kind,
+    label: guess + durationLabel(days, t),
+    caption,
   };
 }
 
@@ -316,7 +326,7 @@ export function expiryChips(predictedDays: number | null, t: TFunction): ExpiryC
 }
 
 export function predictedShelfLife(food: FoodChoice, location: Location): number | null {
-  return food.predictedDays[location.id] ?? null;
+  return food.predictedDays[location.id] ?? food.kindDays[location.kind] ?? null;
 }
 
 export function defaultLocation(food: FoodChoice, locations: readonly Location[]): Location {

@@ -84,13 +84,14 @@ The app tracks generic foods, not branded products. "Weihenstephan H-Milch 1,5 %
 
 Search matches both languages and common spellings: "Joghurt", "Jogurt", and "yogurt" find the same food. A search with no match offers **Add "Hafermilch" as a new food**.
 
-Expiry entry uses chips (`+3 days`, `+1 week`, `+1 month`, `+6 months`, `none`) and a date picker as a fallback. The predicted chip is preselected.
+Adding has no date step. The app estimates the date from the household's history, the food, or its category, and shows it with "~": "~ 7 days". The estimate leans short. Only a date someone typed counts as exact. **Set real date** is always there and always optional; it opens a sheet with `Today`, `+2 days`, `+1 week`, a calendar, and the date kind. A corrected date is remembered for that food in that place, so the next estimate is right.
 
 ### Where expiry predictions come from
 
-1. The household's own history for this food and location, after at least one earlier add.
+1. The household's own typed dates for this food and location, after at least one.
 2. Otherwise, the default shelf life from the built-in food catalog.
-3. Otherwise, no expiry date. The app marks the lot for review.
+3. Otherwise, for a food the household made itself, the rough estimate of its category.
+4. Otherwise, no expiry date. The app marks the lot for review.
 
 ## Data model
 

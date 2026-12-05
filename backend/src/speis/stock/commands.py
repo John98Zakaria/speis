@@ -10,6 +10,7 @@ from speis.stock.apply import (
     Confirm,
     Discard,
     Freeze,
+    Gone,
     Move,
     Open,
     SetExpiry,
@@ -110,6 +111,7 @@ Command = (
     Add
     | UseUp
     | Discard
+    | Gone
     | SetLevel
     | Open
     | Freeze
@@ -132,6 +134,7 @@ CommandKind = Literal[
     "add",
     "use_up",
     "discard",
+    "gone",
     "set_level",
     "open",
     "freeze",
@@ -163,6 +166,7 @@ UNDOABLE: frozenset[str] = frozenset(
         "add",
         "use_up",
         "discard",
+        "gone",
         "set_level",
         "open",
         "freeze",

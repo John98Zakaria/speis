@@ -148,6 +148,7 @@
     "level_set": "Füllstand",
     "used_up": "Gegessen",
     "discarded": "Weggeworfen",
+    "gone": "Weg",
     "frozen": "Eingefroren",
     "expiry_set": "Datum geändert",
     "confirmed": "Nachgesehen",
@@ -387,5 +388,8 @@
     "tapTitle": "Oder antippen",
     "tapBody": "Tomaten, Brot oder Reste ohne Barcode tippst du einfach an.",
     "button": "Einkauf auspacken"
+  },
+  "flows": {
+    "estimated": "geschätzt"
   }
 }

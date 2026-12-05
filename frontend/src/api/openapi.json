@@ -1416,6 +1416,9 @@
                                             "$ref": "#/components/schemas/Discard"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/Gone"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/SetLevel"
                                         },
                                         {
@@ -1994,6 +1997,10 @@
                         "minimum": 1.0,
                         "default": 1
                     },
+                    "estimated": {
+                        "type": "boolean",
+                        "default": false
+                    },
                     "type": {
                         "type": "string",
                         "const": "add"
@@ -2057,12 +2064,24 @@
                     },
                     "tile_fg": {
                         "type": "string"
+                    },
+                    "shelf_life_days": {
+                        "$ref": "#/components/schemas/ShelfLife"
+                    },
+                    "date_kind": {
+                        "type": "string",
+                        "enum": [
+                            "use_by",
+                            "best_before"
+                        ]
                     }
                 },
                 "type": "object",
                 "required": [
+                    "date_kind",
                     "key",
                     "name",
+                    "shelf_life_days",
                     "tile_bg",
                     "tile_fg"
                 ],
@@ -2244,6 +2263,7 @@
                             "add",
                             "use_up",
                             "discard",
+                            "gone",
                             "set_level",
                             "open",
                             "freeze",
@@ -2307,6 +2327,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/Discard"
+                            },
+                            {
+                                "$ref": "#/components/schemas/Gone"
                             },
                             {
                                 "$ref": "#/components/schemas/SetLevel"
@@ -2605,6 +2628,39 @@
                     "type"
                 ],
                 "title": "Freeze"
+            },
+            "Gone": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "lot": {
+                        "$ref": "#/components/schemas/LotKey"
+                    },
+                    "units": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0,
+                        "default": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "gone"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "lot",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "Gone"
             },
             "Health": {
                 "properties": {
@@ -2941,6 +2997,9 @@
                     "needs_review": {
                         "type": "boolean"
                     },
+                    "estimated": {
+                        "type": "boolean"
+                    },
                     "added_by": {
                         "oneOf": [
                             {
@@ -2977,6 +3036,7 @@
                     "added_at",
                     "added_by",
                     "date_kind",
+                    "estimated",
                     "expires_on",
                     "food_id",
                     "last_confirmed_at",
@@ -3387,6 +3447,10 @@
                             "use_by",
                             "best_before"
                         ]
+                    },
+                    "estimated": {
+                        "type": "boolean",
+                        "default": false
                     },
                     "type": {
                         "type": "string",
