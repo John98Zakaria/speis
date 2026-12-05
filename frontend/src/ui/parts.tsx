@@ -112,12 +112,12 @@ export function ExpiryStack({ item }: { item: Pick<StockItem, "expiresOn" | "dat
   const badge = useBadge()(item);
   return (
     <span className="flex shrink-0 flex-col items-end gap-[3px]">
-      <Pill badge={badge} />
       {badge.caption && (
         <span className="max-w-[104px] text-right text-[11px] font-semibold leading-tight text-ink-2">
           {badge.caption}
         </span>
       )}
+      <Pill badge={badge} />
     </span>
   );
 }

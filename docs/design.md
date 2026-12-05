@@ -56,7 +56,7 @@ The add screen is an unpack session, not a single scan:
 
 - **The screen is usable at once.** The bottom sheet, the "From list" chips, and **Type it** render before the camera starts. The camera area shows a calm placeholder until the first frame arrives. Nothing waits on the camera.
 - **The camera starts once per session.** It stays on between items. Adding an item does not restart it. The session ends when the user closes the screen or after two minutes without a scan, to save battery.
-- **A scan never interrupts.** A scan fills the bottom sheet with the item, the usual location, the predicted expiry date, and the date kind. One tap on **Add & scan next** saves it and clears the sheet for the next item. A second scan of the same code while the sheet is open adds one more unit to the open item, so three yogurts are three beeps.
+- **A scan never interrupts.** A scan fills the bottom sheet with the item, the usual location, the predicted expiry date, and the date kind. One tap on **Add & scan next** saves it and clears the sheet for the next item. A second scan of the same code while the sheet is open adds one more unit to the open item, so three yogurts are three beeps. A scan of a different code saves the open item first, and so does closing the screen; only the **×** next to **Add & scan next** drops it.
 - **A scan gives clear feedback.** A short vibration where the phone supports it, a sound, and the scan frame turns green. The user then looks at the packages, not at the screen.
 - **The user can always get out of the camera.** **Type it** opens search over foods. The "From list" chips show the shopping list; one tap adds that food and checks it off the list. Most fresh food has no barcode, so these two paths are as important as the camera.
 - **The app is honest when the scanner struggles.** After five seconds with a code in view but no read, a hint suggests **Type it**. If the camera permission is denied, the camera area explains how to allow it, and the rest of the screen still works.
@@ -78,7 +78,7 @@ A new household is empty. Eat soon and Inventory then explain the two ways in, s
 3. **Use up.** Swipe an item to reveal **Eaten**, **Thrown away**, **Freeze**, and **Opened**. The level bars on an item change it to full, half, or nearly empty.
 4. **Restock.** A food that runs out goes onto the household's shopping list automatically.
 
-The item page shows every lot of one food. Tapping a lot's place moves it somewhere else; moving it into a freezer freezes it with a freezer date. A switch, **Always keep in stock**, decides whether the food goes on the shopping list when the last one is gone; it is on for every food until someone turns it off. A food the household made itself can be renamed there.
+The item page shows every lot of one food. Tapping a lot's place moves it somewhere else; moving it into a freezer freezes it with a freezer date. A switch, **Always keep in stock**, decides whether the food goes on the shopping list when the last one is gone; it is on for every food until someone turns it off. A food the household made itself can be renamed there. One tap on **Put on the shopping list** lists the food; when it is already listed, the row says so and opens the list.
 
 The app tracks generic foods, not branded products. "Weihenstephan H-Milch 1,5 %" and "Milsani Frischmilch" are both "Milch". A generic food answers the questions people ask at home: "Do we have milk?" and "What do I need to buy?". Brand and package size answer neither question, and asking for them slows every add.
 

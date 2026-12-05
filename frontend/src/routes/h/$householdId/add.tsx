@@ -113,10 +113,23 @@ function Unpack() {
     };
   }, []);
 
-  const close = () =>
-    canGoBack
-      ? router.history.back()
-      : void router.navigate({ to: "/h/$householdId", params: { householdId } });
+  const close = () => {
+    const open = stateRef.current.sheet;
+    if (open.kind === "draft") {
+      step({ type: "commit" });
+      const added = stateRef.current.session.at(-1);
+      if (added) {
+        toast({
+          message: t("add.addedOnClose", { name: name(open.draft.food.names) }),
+          undo: () => {
+            for (const id of [added.command.id, ...added.alsoUndo]) undoCommand(id);
+          },
+        });
+      }
+    }
+    if (canGoBack) router.history.back();
+    else void router.navigate({ to: "/h/$householdId", params: { householdId } });
+  };
 
   const pick = (food: FoodChoice) => {
     step({ type: "pick", food, shoppingItem: search?.shoppingItem });

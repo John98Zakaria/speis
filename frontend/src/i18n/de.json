@@ -96,10 +96,10 @@
     "notConfirmed_one": "{{count}} Woche ungeprüft",
     "notConfirmed_other": "{{count}} Wochen ungeprüft",
     "stillThere": "Noch da?",
-    "batches_one": "{{count}} Charge",
-    "batches_other": "{{count}} Chargen",
-    "expand": "Chargen von {{name}} zeigen",
-    "collapse": "Chargen von {{name}} ausblenden",
+    "batches_one": "an {{count}} Stelle",
+    "batches_other": "in {{count}} Teilen",
+    "expand": "Alle {{name}} zeigen",
+    "collapse": "{{name}} zuklappen",
     "noMatch": "Nichts gefunden für „{{query}}“.",
     "emptyLocation": "Hier ist nichts.",
     "addToList": "„{{name}}“ auf die Einkaufsliste"
@@ -124,8 +124,6 @@
     "inStock_one": "{{count}} auf Lager",
     "inStock_other": "{{count}} auf Lager",
     "noneLeft": "nichts mehr da",
-    "batches_one": "Charge",
-    "batches_other": "Chargen",
     "changeDate": "Datum ändern",
     "levelLabel": "Füllstand",
     "confirmed": "Bestätigt {{when}}",
@@ -137,7 +135,11 @@
     "rename": "Namen ändern",
     "nameLabel": "Name des Lebensmittels",
     "moveLabel": "{{place}}: woanders hinlegen",
-    "moveTo": "Woanders hinlegen"
+    "moveTo": "Woanders hinlegen",
+    "batches": "Was da ist",
+    "onList": "Steht auf der Einkaufsliste",
+    "addToList": "Auf die Einkaufsliste",
+    "putOnList": "{{name}} steht auf der Einkaufsliste"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -312,7 +314,8 @@
         "title": "Die Kamera startet nicht",
         "body": "Vielleicht nutzt eine andere App sie gerade."
       }
-    }
+    },
+    "addedOnClose": "{{name}} hinzugefügt"
   },
   "login": {
     "tagline": "Vorratskammer, Kühlschrank und Gefrierfach deines Haushalts.",

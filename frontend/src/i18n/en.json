@@ -96,10 +96,10 @@
     "notConfirmed_one": "unchecked for {{count}} week",
     "notConfirmed_other": "unchecked for {{count}} weeks",
     "stillThere": "Still there?",
-    "batches_one": "{{count}} batch",
-    "batches_other": "{{count}} batches",
-    "expand": "Show batches of {{name}}",
-    "collapse": "Hide batches of {{name}}",
+    "batches_one": "in {{count}} place",
+    "batches_other": "in {{count}} parts",
+    "expand": "Show all {{name}}",
+    "collapse": "Collapse {{name}}",
     "noMatch": "Nothing found for “{{query}}”.",
     "emptyLocation": "Nothing here.",
     "addToList": "Put “{{name}}” on the list"
@@ -124,8 +124,6 @@
     "inStock_one": "{{count}} in stock",
     "inStock_other": "{{count}} in stock",
     "noneLeft": "none left",
-    "batches_one": "Batch",
-    "batches_other": "Batches",
     "changeDate": "Change date",
     "levelLabel": "Level",
     "confirmed": "Confirmed {{when}}",
@@ -137,7 +135,11 @@
     "rename": "Rename",
     "nameLabel": "Name of the food",
     "moveLabel": "{{place}}: put it somewhere else",
-    "moveTo": "Put it somewhere else"
+    "moveTo": "Put it somewhere else",
+    "batches": "What you have",
+    "onList": "On the shopping list",
+    "addToList": "Put on the shopping list",
+    "putOnList": "{{name}} is on the shopping list"
   },
   "history": {
     "added": "Added",
@@ -312,7 +314,8 @@
         "title": "The camera did not start",
         "body": "Another app may be using it."
       }
-    }
+    },
+    "addedOnClose": "{{name}} added"
   },
   "login": {
     "tagline": "Your household's pantry, fridge, and freezer.",

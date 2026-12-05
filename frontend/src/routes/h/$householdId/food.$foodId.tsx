@@ -1,4 +1,4 @@
-import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,8 +8,16 @@ import {
   setExpiryCommand,
   setLevelCommand,
   setStapleCommand,
+  shoppingAddCommand,
 } from "../../../data/commands";
-import { useCommands, useFoods, useHistory, useHousehold, useStock } from "../../../data/queries";
+import {
+  useCommands,
+  useFoods,
+  useHistory,
+  useHousehold,
+  useShopping,
+  useStock,
+} from "../../../data/queries";
 import { ExpiryEditor } from "../../../ui/ExpiryEditor";
 import { Icon, type IconName } from "../../../ui/Icon";
 import {
@@ -48,6 +56,7 @@ function FoodDetail() {
   const { householdId, foodId } = Route.useParams();
   const router = useRouter();
   const canGoBack = useCanGoBack();
+  const name = useName();
   const foods = useFoods(householdId);
   const stock = useStock(householdId);
   const food = foods.data?.find((f) => f.id === foodId);
@@ -87,10 +96,9 @@ function FoodDetail() {
             }`}
           />
           {food && <StapleSwitch householdId={householdId} food={food} />}
+          <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
 
-          {lots.length > 0 && (
-            <SectionTitle>{t("detail.batches", { count: lots.length })}</SectionTitle>
-          )}
+          {lots.length > 0 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
           {lots.map((lot) => (
             <Batch
               key={lot.id}
@@ -188,6 +196,54 @@ function StapleSwitch({ householdId, food }: { householdId: string; food: FoodCh
         />
       </span>
     </label>
+  );
+}
+
+/** One tap to put this food on the list, or where to find it when it already is. */
+function OnTheList({
+  householdId,
+  foodId,
+  name,
+}: {
+  householdId: string;
+  foodId: string;
+  name: string;
+}) {
+  const { t } = useTranslation();
+  const shopping = useShopping(householdId).data;
+  const undoable = useUndoable(householdId);
+  if (!shopping) return null;
+  const listed = shopping.find((item) => item.foodId === foodId && !item.checked);
+  const row =
+    "pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold";
+  if (listed) {
+    return (
+      <Link
+        to="/h/$householdId/shopping"
+        params={{ householdId }}
+        className={`${row} text-ink no-underline`}
+      >
+        <Icon name="basket" className="text-brand-ink" />
+        <span className="min-w-0 flex-1">
+          {t("detail.onList")}
+          {listed.units > 1 && ` ×${listed.units}`}
+        </span>
+        <Icon name="chevronRight" className="text-ink-2" />
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        undoable(shoppingAddCommand({ food_id: foodId }), t("detail.putOnList", { name }))
+      }
+      className={`${row} text-brand-ink`}
+    >
+      <Icon name="basket" />
+      <span className="min-w-0 flex-1">{t("detail.addToList")}</span>
+      <Icon name="plus" size={20} />
+    </button>
   );
 }
 
