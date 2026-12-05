@@ -13,16 +13,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.config import Settings
-from speis.db.models import (
-    Household,
-    Invite,
-    Locale,
-    Location,
-    LocationKind,
-    Membership,
-    Role,
-    User,
-)
+from speis.db.models import Household, Invite, Location, Membership, User
+from speis.domain import Locale, LocationKind, Role
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, new_code, normalize_code
 from speis.households.service import create_household, find_membership

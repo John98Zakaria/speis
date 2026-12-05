@@ -3,7 +3,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Household, Locale, Location, LocationKind, Membership, User
+from speis.db.models import Household, Location, Membership, User
+from speis.domain import Locale, LocationKind
 
 DEFAULT_LOCATIONS: dict[Locale, list[tuple[LocationKind, str]]] = {
     "de": [("fridge", "Kühlschrank"), ("freezer", "Gefrierfach"), ("pantry", "Vorratskammer")],

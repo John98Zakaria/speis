@@ -1,22 +1,24 @@
 from datetime import datetime
-from typing import ClassVar, Literal
+from typing import ClassVar
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    ARRAY,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
+    Integer,
     LargeBinary,
     MetaData,
     Text,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-Locale = Literal["de", "en"]
-Role = Literal["owner", "member"]
-LocationKind = Literal["fridge", "freezer", "pantry", "other"]
+from speis.domain import Category, DateKind, Locale, LocationKind, Role
 
 
 class Base(DeclarativeBase):
@@ -115,3 +117,67 @@ class Location(Base):
     name: Mapped[str]
     kind: Mapped[LocationKind] = mapped_column(Text())
     sort_order: Mapped[int]
+
+
+class Food(Base):
+    __tablename__ = "foods"
+    __table_args__ = (
+        CheckConstraint("(key is null) = (household_id is not null)", name="built_in_xor_custom"),
+        CheckConstraint("date_kind in ('use_by', 'best_before')", name="date_kind"),
+        CheckConstraint(
+            "location_kind in ('fridge', 'freezer', 'pantry', 'other')", name="location_kind"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    key: Mapped[str | None] = mapped_column(unique=True)
+    household_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    name_de: Mapped[str]
+    name_en: Mapped[str]
+    short_de: Mapped[str]
+    short_en: Mapped[str]
+    aliases: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+    category: Mapped[Category] = mapped_column(Text())
+    location_kind: Mapped[LocationKind] = mapped_column(Text())
+    shelf_life_days: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
+    opened_days: Mapped[int | None]
+    date_kind: Mapped[DateKind] = mapped_column(Text())
+    off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+
+
+class FoodTerm(Base):
+    __tablename__ = "food_terms"
+    __table_args__ = (
+        Index(
+            "ix_food_terms_term_trgm",
+            "term",
+            postgresql_using="gin",
+            postgresql_ops={"term": "gin_trgm_ops"},
+        ),
+    )
+
+    food_id: Mapped[UUID] = mapped_column(
+        ForeignKey("foods.id", ondelete="CASCADE"), primary_key=True
+    )
+    household_id: Mapped[UUID | None] = mapped_column(index=True)
+    term: Mapped[str] = mapped_column(primary_key=True)
+
+
+class FoodHabit(Base):
+    __tablename__ = "food_habits"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    food_id: Mapped[UUID] = mapped_column(
+        ForeignKey("foods.id", ondelete="CASCADE"), primary_key=True
+    )
+    default_location_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="SET NULL")
+    )
+    recent_shelf_lives: Mapped[dict[str, list[int]]] = mapped_column(JSONB(), server_default="{}")
+    add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
+    last_added_at: Mapped[datetime | None]
+    staple: Mapped[bool] = mapped_column(server_default="true")

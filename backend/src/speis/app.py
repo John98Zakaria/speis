@@ -13,6 +13,7 @@ from speis.auth.routes import AuthController, dev_login
 from speis.auth.sessions import refresh_session_cookie, session_guard
 from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
+from speis.foods.routes import FoodsController
 from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
     HouseholdController,
@@ -46,7 +47,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
     public_api = Router(path="/api", route_handlers=public_handlers)
     household_api = Router(
         path="/households/{household_id:uuid}",
-        route_handlers=[HouseholdController],
+        route_handlers=[HouseholdController, FoodsController],
         guards=[membership_guard(alchemy)],
         dependencies={"membership": Provide(provide_membership, sync_to_thread=False)},
     )

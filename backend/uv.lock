@@ -992,6 +992,7 @@ dependencies = [
     { name = "joserfc" },
     { name = "litestar" },
     { name = "msgspec" },
+    { name = "pyyaml" },
     { name = "uvicorn" },
 ]
 
@@ -1013,6 +1014,7 @@ requires-dist = [
     { name = "joserfc", specifier = ">=1.8.0" },
     { name = "litestar", specifier = ">=2.25.0" },
     { name = "msgspec", specifier = ">=0.23.0" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "uvicorn", specifier = ">=0.55.0" },
 ]
 

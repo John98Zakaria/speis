@@ -1,0 +1,193 @@
+from collections.abc import Sequence
+from typing import Annotated
+from uuid import UUID
+
+from litestar import Controller, get
+from litestar.di import NamedDependency
+from litestar.params import FromPath, QueryParameter
+from msgspec import Struct
+from sqlalchemy import and_, or_, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from speis.db.models import Food, FoodHabit, Location
+from speis.domain import Category, DateKind, LocationKind
+from speis.foods.catalog import Names, ShelfLife, load_catalog
+from speis.foods.predict import predicted_shelf_life
+
+FREQUENT_COUNT = 24
+SEARCH_LIMIT = 20
+
+
+class CategoryOut(Struct):
+    key: Category
+    name: Names
+    tile_bg: str
+    tile_fg: str
+
+
+class FoodOut(Struct):
+    id: UUID
+    key: str | None
+    custom: bool
+    name: Names
+    short: Names
+    aliases: list[str]
+    category: Category
+    location_kind: LocationKind
+    shelf_life_days: ShelfLife
+    opened_days: int | None
+    date_kind: DateKind
+    add_count: int
+    staple: bool
+    default_location_id: UUID | None
+    predicted_days: dict[UUID, int]
+
+
+class FoodCatalog(Struct):
+    categories: list[CategoryOut]
+    foods: list[FoodOut]
+    frequent: list[UUID]
+
+
+def default_location(
+    food: Food, habit: FoodHabit | None, locations: Sequence[Location]
+) -> UUID | None:
+    if habit is not None and habit.default_location_id is not None:
+        return habit.default_location_id
+    same_kind = [loc for loc in locations if loc.kind == food.location_kind]
+    chosen = same_kind or list(locations)
+    return chosen[0].id if chosen else None
+
+
+def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
+    recent = habit.recent_shelf_lives if habit else {}
+    predicted = {
+        loc.id: days
+        for loc in locations
+        if (
+            days := predicted_shelf_life(
+                recent.get(str(loc.id), []), food.shelf_life_days.get(loc.kind)
+            )
+        )
+        is not None
+    }
+    return FoodOut(
+        id=food.id,
+        key=food.key,
+        custom=food.key is None,
+        name=Names(de=food.name_de, en=food.name_en),
+        short=Names(de=food.short_de, en=food.short_en),
+        aliases=food.aliases,
+        category=food.category,
+        location_kind=food.location_kind,
+        shelf_life_days=ShelfLife(**food.shelf_life_days),
+        opened_days=food.opened_days,
+        date_kind=food.date_kind,
+        add_count=habit.add_count if habit else 0,
+        staple=habit.staple if habit else True,
+        default_location_id=default_location(food, habit, locations),
+        predicted_days=predicted,
+    )
+
+
+async def household_foods(
+    db: AsyncSession, household_id: UUID, only: Sequence[UUID] | None = None
+) -> list[tuple[Food, FoodHabit | None]]:
+    statement = (
+        select(Food, FoodHabit)
+        .outerjoin(
+            FoodHabit, and_(FoodHabit.food_id == Food.id, FoodHabit.household_id == household_id)
+        )
+        .where(or_(Food.household_id.is_(None), Food.household_id == household_id))
+        .order_by(Food.name_de)
+    )
+    if only is not None:
+        statement = statement.where(Food.id.in_(only))
+    return [(food, habit) for food, habit in (await db.execute(statement)).all()]
+
+
+async def household_locations(db: AsyncSession, household_id: UUID) -> list[Location]:
+    return list(
+        await db.scalars(
+            select(Location)
+            .where(Location.household_id == household_id)
+            .order_by(Location.sort_order)
+        )
+    )
+
+
+def frequent_foods(rows: Sequence[tuple[Food, FoodHabit | None]]) -> list[UUID]:
+    """The most added foods, topped up with the catalog's starter set."""
+    added = sorted(
+        ((food, habit) for food, habit in rows if habit is not None and habit.add_count > 0),
+        key=lambda row: (row[1].add_count, row[1].last_added_at),  # type: ignore[union-attr]
+        reverse=True,
+    )
+    frequent = [food.id for food, _ in added[:FREQUENT_COUNT]]
+    known = {food.key: food.id for food, _ in rows if food.key is not None}
+    for key in load_catalog().starter:
+        if len(frequent) >= FREQUENT_COUNT:
+            break
+        if (food_id := known.get(key)) is not None and food_id not in frequent:
+            frequent.append(food_id)
+    return frequent
+
+
+_SEARCH = text(
+    """
+    with query as (select lower(unaccent(:q)) as q)
+    select t.food_id
+    from food_terms t
+    cross join query
+    left join food_habits h on h.food_id = t.food_id and h.household_id = :household_id
+    where (t.household_id is null or t.household_id = :household_id)
+      and (t.term % query.q or query.q <% t.term or starts_with(t.term, query.q))
+    group by t.food_id, h.add_count
+    order by max(
+        greatest(similarity(t.term, query.q), word_similarity(query.q, t.term))
+        + case when starts_with(t.term, query.q) then 0.5 else 0 end
+      ) desc,
+      coalesce(h.add_count, 0) desc
+    limit :limit
+    """
+)
+
+
+class FoodsController(Controller):
+    path = "/foods"
+
+    @get("")
+    async def catalog(
+        self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
+    ) -> FoodCatalog:
+        locations = await household_locations(db_session, household_id)
+        rows = await household_foods(db_session, household_id)
+        return FoodCatalog(
+            categories=[
+                CategoryOut(key=c.key, name=c.name, tile_bg=c.tile[0], tile_fg=c.tile[1])
+                for c in load_catalog().categories
+            ],
+            foods=[food_out(food, habit, locations) for food, habit in rows],
+            frequent=frequent_foods(rows),
+        )
+
+    @get("/search")
+    async def search(
+        self,
+        household_id: FromPath[UUID],
+        db_session: NamedDependency[AsyncSession],
+        q: Annotated[str, QueryParameter(min_length=1, max_length=60)],
+    ) -> list[FoodOut]:
+        ranked = list(
+            await db_session.scalars(
+                _SEARCH, {"q": q.strip(), "household_id": household_id, "limit": SEARCH_LIMIT}
+            )
+        )
+        if not ranked:
+            return []
+        locations = await household_locations(db_session, household_id)
+        by_id = {
+            food.id: food_out(food, habit, locations)
+            for food, habit in await household_foods(db_session, household_id, ranked)
+        }
+        return [by_id[food_id] for food_id in ranked]

@@ -811,10 +811,359 @@
                 },
                 "deprecated": false
             }
+        },
+        "/api/households/{household_id}/foods": {
+            "get": {
+                "summary": "Catalog",
+                "operationId": "ApiHouseholdsHouseholdIdFoodsCatalog",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FoodCatalog"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/foods/search": {
+            "get": {
+                "summary": "Search",
+                "operationId": "ApiHouseholdsHouseholdIdFoodsSearchSearch",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 60,
+                            "minLength": 1
+                        },
+                        "required": true,
+                        "deprecated": false,
+                        "allowEmptyValue": false,
+                        "allowReserved": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/FoodOut"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
         }
     },
     "components": {
         "schemas": {
+            "CategoryOut": {
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "enum": [
+                            "dairy",
+                            "cheese",
+                            "meat",
+                            "fish",
+                            "vegetables",
+                            "fruit",
+                            "bread",
+                            "frozen",
+                            "leftovers",
+                            "pantry",
+                            "spreads",
+                            "sauces",
+                            "snacks",
+                            "drinks"
+                        ]
+                    },
+                    "name": {
+                        "$ref": "#/components/schemas/Names"
+                    },
+                    "tile_bg": {
+                        "type": "string"
+                    },
+                    "tile_fg": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "key",
+                    "name",
+                    "tile_bg",
+                    "tile_fg"
+                ],
+                "title": "CategoryOut"
+            },
+            "FoodCatalog": {
+                "properties": {
+                    "categories": {
+                        "items": {
+                            "$ref": "#/components/schemas/CategoryOut"
+                        },
+                        "type": "array"
+                    },
+                    "foods": {
+                        "items": {
+                            "$ref": "#/components/schemas/FoodOut"
+                        },
+                        "type": "array"
+                    },
+                    "frequent": {
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "categories",
+                    "foods",
+                    "frequent"
+                ],
+                "title": "FoodCatalog"
+            },
+            "FoodOut": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "key": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "custom": {
+                        "type": "boolean"
+                    },
+                    "name": {
+                        "$ref": "#/components/schemas/Names"
+                    },
+                    "short": {
+                        "$ref": "#/components/schemas/Names"
+                    },
+                    "aliases": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
+                    "category": {
+                        "type": "string",
+                        "enum": [
+                            "dairy",
+                            "cheese",
+                            "meat",
+                            "fish",
+                            "vegetables",
+                            "fruit",
+                            "bread",
+                            "frozen",
+                            "leftovers",
+                            "pantry",
+                            "spreads",
+                            "sauces",
+                            "snacks",
+                            "drinks"
+                        ]
+                    },
+                    "location_kind": {
+                        "type": "string",
+                        "enum": [
+                            "fridge",
+                            "freezer",
+                            "pantry",
+                            "other"
+                        ]
+                    },
+                    "shelf_life_days": {
+                        "$ref": "#/components/schemas/ShelfLife"
+                    },
+                    "opened_days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "date_kind": {
+                        "type": "string",
+                        "enum": [
+                            "use_by",
+                            "best_before"
+                        ]
+                    },
+                    "add_count": {
+                        "type": "integer"
+                    },
+                    "staple": {
+                        "type": "boolean"
+                    },
+                    "default_location_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "predicted_days": {
+                        "additionalProperties": {
+                            "type": "integer"
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "add_count",
+                    "aliases",
+                    "category",
+                    "custom",
+                    "date_kind",
+                    "default_location_id",
+                    "id",
+                    "key",
+                    "location_kind",
+                    "name",
+                    "opened_days",
+                    "predicted_days",
+                    "shelf_life_days",
+                    "short",
+                    "staple"
+                ],
+                "title": "FoodOut"
+            },
             "Health": {
                 "properties": {
                     "status": {
@@ -1121,6 +1470,22 @@
                 ],
                 "title": "Member"
             },
+            "Names": {
+                "properties": {
+                    "de": {
+                        "type": "string"
+                    },
+                    "en": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "de",
+                    "en"
+                ],
+                "title": "Names"
+            },
             "NewHousehold": {
                 "properties": {
                     "name": {
@@ -1134,6 +1499,43 @@
                     "name"
                 ],
                 "title": "NewHousehold"
+            },
+            "ShelfLife": {
+                "properties": {
+                    "fridge": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "freezer": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "pantry": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [],
+                "title": "ShelfLife"
             }
         }
     }

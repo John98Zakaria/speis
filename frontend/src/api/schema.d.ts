@@ -193,10 +193,82 @@ export interface paths {
         patch: operations["ApiHouseholdsHouseholdIdRename"];
         trace?: never;
     };
+    "/api/households/{household_id}/foods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["ApiHouseholdsHouseholdIdFoodsCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/foods/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["ApiHouseholdsHouseholdIdFoodsSearchSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CategoryOut */
+        CategoryOut: {
+            /** @enum {string} */
+            key: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "spreads" | "sauces" | "snacks" | "drinks";
+            name: components["schemas"]["Names"];
+            tile_bg: string;
+            tile_fg: string;
+        };
+        /** FoodCatalog */
+        FoodCatalog: {
+            categories: components["schemas"]["CategoryOut"][];
+            foods: components["schemas"]["FoodOut"][];
+            frequent: string[];
+        };
+        /** FoodOut */
+        FoodOut: {
+            /** Format: uuid */
+            id: string;
+            key: string | null;
+            custom: boolean;
+            name: components["schemas"]["Names"];
+            short: components["schemas"]["Names"];
+            aliases: string[];
+            /** @enum {string} */
+            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "spreads" | "sauces" | "snacks" | "drinks";
+            /** @enum {string} */
+            location_kind: "fridge" | "freezer" | "pantry" | "other";
+            shelf_life_days: components["schemas"]["ShelfLife"];
+            opened_days: number | null;
+            /** @enum {string} */
+            date_kind: "use_by" | "best_before";
+            add_count: number;
+            staple: boolean;
+            default_location_id: string | null;
+            predicted_days: {
+                [key: string]: number;
+            };
+        };
         /** Health */
         Health: {
             status: string;
@@ -282,9 +354,20 @@ export interface components {
             /** Format: date-time */
             joined_at: string;
         };
+        /** Names */
+        Names: {
+            de: string;
+            en: string;
+        };
         /** NewHousehold */
         NewHousehold: {
             name: string;
+        };
+        /** ShelfLife */
+        ShelfLife: {
+            fridge?: number | null;
+            freezer?: number | null;
+            pantry?: number | null;
         };
     };
     responses: never;
@@ -716,6 +799,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HouseholdDetail"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdFoodsCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodCatalog"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdFoodsSearchSearch: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodOut"][];
                 };
             };
             /** @description Bad request syntax or unsupported method */

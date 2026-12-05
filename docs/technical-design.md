@@ -271,14 +271,17 @@ foods (
   id uuid pk,                            -- built-in foods: uuid5(namespace, key), stable across deploys
   key text unique,                       -- 'milk' for built-in foods, null for custom foods
   household_id uuid references households on delete cascade,   -- null for built-in foods
-  name_de text,
-  name_en text,
-  category text not null,
-  icon text not null,
-  default_location_kind text not null,
-  default_shelf_life_days jsonb not null,   -- {"fridge": 7, "freezer": 90}
+  name_de text not null,                 -- a custom food stores the typed name in both
+  name_en text not null,
+  short_de text not null,                -- two-letter tile label, "Mi"
+  short_en text not null,
+  aliases text[] not null default '{}',
+  category text not null,                -- one of the catalog categories
+  location_kind text not null,           -- fridge, freezer, pantry, other
+  shelf_life_days jsonb not null,        -- {"fridge": 8, "freezer": 90}
+  opened_days int,                       -- shelf life once opened, null if opening changes nothing
+  date_kind text not null,               -- use_by or best_before, the default for new lots
   off_categories text[] not null default '{}',
-  check (name_de is not null or name_en is not null),
   check ((key is null) = (household_id is not null))   -- built-in xor custom
 )
 
@@ -297,6 +300,7 @@ food_habits (
   recent_shelf_lives jsonb not null default '{}',   -- {location_id: [days, ...]}, last 5 per location
   add_count int not null default 0,
   last_added_at timestamptz,
+  staple boolean not null default true,  -- goes on the shopping list when the last one runs out
   primary key (household_id, food_id)
 )
 
@@ -467,7 +471,7 @@ PUT  /api/me                                         locale, main household
 GET  /api/households/{id}                            household, your role, locations, members
 PATCH /api/households/{id}                           rename, owner only
 GET  /api/households/{id}/stock                      all lots of the household
-GET  /api/households/{id}/foods                      built-in and custom foods with habits
+GET  /api/households/{id}/foods                      categories, foods with habits and predictions, the add grid
 GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
 GET  /api/households/{id}/barcodes                   all aliases, for the offline cache
 GET  /api/households/{id}/barcodes/{code}/resolve    alias, suggestion, or nothing
@@ -527,31 +531,25 @@ Phase 0 tests this flow in an installed iOS app. If the session cookie lands in 
 
 ## Food catalog and search
 
-`backend/src/speis/foods/foods.yaml` is the source for built-in foods. The command `litestar speis sync-foods` upserts every entry into `foods` and rebuilds the `food_terms` rows for built-in foods. A built-in food's id is `uuid5(SPEIS_NAMESPACE, key)`, so the command gives the same ids on every run. The container runs the command on every start, after the migrations. A food removed from the YAML file stays in the database. Lots and habits can still point at it.
+`backend/src/speis/foods/foods.yaml` is the source for built-in foods: about 150 foods a German household buys, in 14 categories. Each category has a name in both languages and a tile colour pair; the list order is the order of the inventory groups. Each food has a key, a name in both languages, aliases (spelling variants and both languages), a category, a default location kind, shelf lives per location kind, an optional shelf life once opened, a default date kind (`use_by` for fresh meat, fish, and cream, `best_before` otherwise), and Open Food Facts categories. The two-letter tile label defaults to the first two letters of each name, and an entry can override it. The file also lists the starter set for the add grid. A test checks that the file parses and that its categories match the `Category` type, which reaches TypeScript as a string union.
 
-Search normalizes the query with `lower(unaccent(q))`. It then ranks `food_terms` rows by trigram similarity, limited to built-in foods and the household's custom foods. Foods the household adds often rank higher on equal similarity:
+The command `litestar speis sync-foods` upserts every entry into `foods` and rebuilds the `food_terms` rows for built-in foods. A built-in food's id is `uuid5(SPEIS_NAMESPACE, key)`, so the command gives the same ids on every run. The container runs the command on every start, after the migrations. A food removed from the YAML file stays in the database. Lots and habits can still point at it.
 
-```sql
-select f.*, max(similarity(t.term, :q)) as score
-from food_terms t
-join foods f on f.id = t.food_id
-left join food_habits h on h.food_id = f.id and h.household_id = :household_id
-where (t.household_id is null or t.household_id = :household_id)
-  and t.term % :q
-group by f.id, h.add_count
-order by score desc, coalesce(h.add_count, 0) desc
-limit 20
-```
+`GET /foods` returns everything the add screen needs offline, in one response:
 
-The add grid needs no search. It shows the 24 foods with the highest `add_count`. A new household sees a fixed starter set from `foods.yaml` instead.
+- `categories`: key, names, tile colours.
+- `foods`: every built-in food and the household's custom foods, each with the household's `add_count`, `staple` flag, `default_location_id` (the habit, else the first location of the food's kind), and `predicted_days`, a map from location id to the predicted shelf life in days. The frontend reads the prediction from this map and needs no prediction rule of its own.
+- `frequent`: the ids for the add grid, the 24 foods with the highest `add_count`, topped up with the starter set.
+
+Search normalizes the query with `lower(unaccent(q))`. It matches `food_terms` rows by trigram similarity, by word similarity (so "mil" finds "milch" while the user types), or by prefix, limited to built-in foods and the household's custom foods. It ranks by the best of similarity and word similarity, plus a bonus for a prefix match. Foods the household adds often rank higher on equal score. It returns at most 20 foods in the `GET /foods` shape.
 
 ### Expiry prediction
 
-`predict_expiry(food, habit, location, today) -> date | None` is a pure function:
+`predicted_shelf_life(recent, catalog_days) -> int | None` is a pure function:
 
-1. If `habit.recent_shelf_lives[location]` has values, take the median.
-2. Otherwise take `food.default_shelf_life_days[location.kind]`.
-3. Otherwise return `None`, and the lot gets `needs_review = true`.
+1. If `habit.recent_shelf_lives[location]` has values, take the lower median.
+2. Otherwise take `food.shelf_life_days[location.kind]`.
+3. Otherwise return `None`.
 
 Every `add` with an expiry date appends `expires_on - today` to `recent_shelf_lives` and keeps the last five values.
 

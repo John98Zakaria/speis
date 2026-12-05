@@ -1,3 +1,4 @@
+import asyncio
 import os
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.app import create_app
 from speis.auth.google import JWKS_URI, TOKEN_ENDPOINT
+from speis.cli import run_sync_foods
 from speis.config import Settings
 
 PUBLIC_URL = "https://speis.test"
@@ -42,6 +44,18 @@ def migrated_database(settings: Settings) -> None:
     config.attributes["configure_logging"] = False
     command.downgrade(config, "base")
     command.upgrade(config, "head")
+    asyncio.run(snapshot_built_in_foods(settings.database_url))
+
+
+async def snapshot_built_in_foods(database_url: str) -> None:
+    await run_sync_foods(database_url)
+    engine = create_async_engine(database_url)
+    async with engine.begin() as connection:
+        await connection.execute(text("drop schema if exists snapshot cascade"))
+        await connection.execute(text("create schema snapshot"))
+        await connection.execute(text("create table snapshot.foods as table foods"))
+        await connection.execute(text("create table snapshot.food_terms as table food_terms"))
+    await engine.dispose()
 
 
 @pytest.fixture(autouse=True)
@@ -55,6 +69,8 @@ async def empty_tables(settings: Settings) -> None:
             )
         )
         await connection.execute(text(f"truncate {', '.join(tables)} cascade"))
+        await connection.execute(text("insert into foods select * from snapshot.foods"))
+        await connection.execute(text("insert into food_terms select * from snapshot.food_terms"))
     await engine.dispose()
 
 

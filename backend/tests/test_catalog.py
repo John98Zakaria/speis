@@ -1,0 +1,51 @@
+from datetime import date
+
+import msgspec
+import pytest
+
+from speis.foods.catalog import Catalog, load_catalog, tile_label
+from speis.foods.predict import predict_expiry, predicted_shelf_life, remember_shelf_life
+
+
+def test_the_catalog_file_is_valid() -> None:
+    catalog = load_catalog()
+
+    assert len(catalog.foods) >= 150
+    assert {food.category for food in catalog.foods} == {c.key for c in catalog.categories}
+    assert all(food.shelf_life_days.__getattribute__(food.location) for food in catalog.foods)
+
+
+def test_fresh_meat_fish_and_cream_default_to_use_by() -> None:
+    kinds = {food.key: food.date_kind for food in load_catalog().foods}
+
+    assert kinds["minced_meat"] == kinds["salmon"] == kinds["cream"] == "use_by"
+    assert kinds["milk"] == kinds["pasta"] == "best_before"
+
+
+def test_a_catalog_with_duplicate_keys_is_rejected() -> None:
+    raw = msgspec.yaml.encode(load_catalog())
+    data = msgspec.yaml.decode(raw)
+    data["foods"].append(data["foods"][0])
+
+    with pytest.raises(msgspec.ValidationError, match="unique"):
+        msgspec.convert(data, Catalog)
+
+
+@pytest.mark.parametrize(
+    ("name", "label"), [("Milch", "Mi"), ("Hähnchenbrust", "Hä"), ("TK-Gemüse", "Tk"), ("", "?")]
+)
+def test_tile_label(name: str, label: str) -> None:
+    assert tile_label(name) == label
+
+
+def test_prediction_prefers_the_household_median() -> None:
+    assert predicted_shelf_life([5, 9, 7], 14) == 7
+    assert predicted_shelf_life([4, 6], 14) == 4
+    assert predicted_shelf_life([], 14) == 14
+    assert predicted_shelf_life([], None) is None
+    assert predict_expiry(date(2026, 12, 4), [], 7) == date(2026, 12, 11)
+    assert predict_expiry(date(2026, 12, 4), [], None) is None
+
+
+def test_only_the_last_five_shelf_lives_are_remembered() -> None:
+    assert remember_shelf_life([1, 2, 3, 4, 5], 6) == [2, 3, 4, 5, 6]

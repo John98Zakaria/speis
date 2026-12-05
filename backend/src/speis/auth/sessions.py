@@ -14,7 +14,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.google import GoogleIdentity
-from speis.db.models import Locale, User, UserSession
+from speis.db.models import User, UserSession
+from speis.domain import Locale
 from speis.households.service import create_user
 
 SESSION_COOKIE = "__Host-speis_session"
