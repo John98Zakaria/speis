@@ -94,8 +94,8 @@
     "filterLabel": "Ort",
     "all": "Alle",
     "unsure": "Unsicher",
-    "notConfirmed_one": "{{count}} Woche ungeprüft",
-    "notConfirmed_other": "{{count}} Wochen ungeprüft",
+    "notConfirmed_one": "seit {{count}} Woche nicht nachgesehen",
+    "notConfirmed_other": "seit {{count}} Wochen nicht nachgesehen",
     "stillThere": "Noch da?",
     "batches_one": "an {{count}} Stelle",
     "batches_other": "in {{count}} Teilen",
@@ -113,8 +113,8 @@
     "less": "Weniger",
     "gone": "Weg",
     "doneTitle": "Kühlschrank ist aktuell",
-    "doneBody_one": "{{count}} Sache bestätigt. Bis nächste Woche.",
-    "doneBody_other": "{{count}} Sachen bestätigt. Bis nächste Woche.",
+    "doneBody_one": "{{count}} Sache nachgesehen. Bis nächste Woche.",
+    "doneBody_other": "{{count}} Sachen nachgesehen. Bis nächste Woche.",
     "again": "Noch einmal",
     "addMissing": "Etwas Fehlendes hinzufügen",
     "addedBy": "hinzugefügt von",
@@ -122,12 +122,12 @@
     "nothingBody": "Sobald etwas im Vorrat ist, gehst du es hier in einer Minute durch."
   },
   "detail": {
-    "inStock_one": "{{count}} auf Lager",
-    "inStock_other": "{{count}} auf Lager",
+    "inStock_one": "{{count}} im Haus",
+    "inStock_other": "{{count}} im Haus",
     "noneLeft": "nichts mehr da",
     "changeDate": "Datum ändern",
     "levelLabel": "Füllstand",
-    "confirmed": "Bestätigt {{when}}",
+    "confirmed": "Zuletzt nachgesehen {{when}}",
     "added": "Hinzugefügt am {{when}}",
     "history": "Verlauf",
     "staple": "Immer im Haus",
@@ -150,7 +150,7 @@
     "discarded": "Weggeworfen",
     "frozen": "Eingefroren",
     "expiry_set": "Datum geändert",
-    "confirmed": "Bestätigt",
+    "confirmed": "Nachgesehen",
     "moved": "Umgeräumt"
   },
   "expiry": {
@@ -174,7 +174,7 @@
     "basket": "Im Korb · {{count}}",
     "unpackHint": "Kommt beim Auspacken in den Vorrat",
     "unpackNow": "Jetzt auspacken",
-    "auto": "auto",
+    "auto": "von selbst",
     "added": "„{{name}}“ steht auf der Liste",
     "more": "Mehr zu {{name}}",
     "quantity": "Wie viele {{name}}",
@@ -286,7 +286,7 @@
     "more": "Eins mehr",
     "where": "Wo",
     "usual": "üblich für {{name}}: {{when}}",
-    "discard": "Verwerfen",
+    "discard": "Weglassen",
     "addNext": "Hinzufügen & weiter",
     "sessionTitle": "Diesmal ausgepackt",
     "undone": "Rückgängig gemacht",
@@ -302,7 +302,7 @@
       "starting": "Kamera startet …",
       "asleep": "Kamera pausiert, um Akku zu sparen.",
       "wake": "Weiter scannen",
-      "retry": "Erneut versuchen",
+      "retry": "Noch mal versuchen",
       "denied": {
         "title": "Kamera nicht erlaubt",
         "body": "Tippe auf das Schloss neben der Adresse und erlaube die Kamera. iPhone: Einstellungen › Apps › Safari › Kamera. Eintippen und die Liste gehen auch ohne."
@@ -361,8 +361,8 @@
     "none": "Kein Datum"
   },
   "sync": {
-    "waiting_one": "{{count}} Änderung wartet",
-    "waiting_other": "{{count}} Änderungen warten"
+    "waiting_one": "{{count}} noch nicht gesendet",
+    "waiting_other": "{{count}} noch nicht gesendet"
   },
   "invite": {
     "title": "Einladung in den Haushalt",

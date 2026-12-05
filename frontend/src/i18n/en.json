@@ -94,8 +94,8 @@
     "filterLabel": "Location",
     "all": "All",
     "unsure": "Unsure",
-    "notConfirmed_one": "unchecked for {{count}} week",
-    "notConfirmed_other": "unchecked for {{count}} weeks",
+    "notConfirmed_one": "not checked for {{count}} week",
+    "notConfirmed_other": "not checked for {{count}} weeks",
     "stillThere": "Still there?",
     "batches_one": "in {{count}} place",
     "batches_other": "in {{count}} parts",
@@ -113,8 +113,8 @@
     "less": "Less",
     "gone": "Gone",
     "doneTitle": "Fridge is up to date",
-    "doneBody_one": "{{count}} item confirmed. See you next week.",
-    "doneBody_other": "{{count}} items confirmed. See you next week.",
+    "doneBody_one": "{{count}} item checked. See you next week.",
+    "doneBody_other": "{{count}} items checked. See you next week.",
     "again": "Start again",
     "addMissing": "Add something not listed",
     "addedBy": "added by",
@@ -122,12 +122,12 @@
     "nothingBody": "Once something is stocked, you go through it here in a minute."
   },
   "detail": {
-    "inStock_one": "{{count}} in stock",
-    "inStock_other": "{{count}} in stock",
+    "inStock_one": "{{count}} at home",
+    "inStock_other": "{{count}} at home",
     "noneLeft": "none left",
     "changeDate": "Change date",
     "levelLabel": "Level",
-    "confirmed": "Confirmed {{when}}",
+    "confirmed": "Last checked {{when}}",
     "added": "Added {{when}}",
     "history": "History",
     "staple": "Always keep in stock",
@@ -150,7 +150,7 @@
     "discarded": "Thrown away",
     "frozen": "Frozen",
     "expiry_set": "Date changed",
-    "confirmed": "Confirmed",
+    "confirmed": "Checked",
     "moved": "Moved"
   },
   "expiry": {
@@ -174,7 +174,7 @@
     "basket": "In the basket · {{count}}",
     "unpackHint": "Goes into stock when you unpack",
     "unpackNow": "Unpack now",
-    "auto": "auto",
+    "auto": "by itself",
     "added": "“{{name}}” is on the list",
     "more": "More for {{name}}",
     "quantity": "How many {{name}}",
@@ -286,7 +286,7 @@
     "more": "One more",
     "where": "Where",
     "usual": "usual for {{name}}: {{when}}",
-    "discard": "Discard",
+    "discard": "Leave out",
     "addNext": "Add & scan next",
     "sessionTitle": "Unpacked this time",
     "undone": "Undone",
@@ -361,8 +361,8 @@
     "none": "None"
   },
   "sync": {
-    "waiting_one": "{{count}} change waiting",
-    "waiting_other": "{{count}} changes waiting"
+    "waiting_one": "{{count}} not sent yet",
+    "waiting_other": "{{count}} not sent yet"
   },
   "invite": {
     "title": "Invitation to a household",

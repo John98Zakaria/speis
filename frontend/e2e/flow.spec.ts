@@ -53,10 +53,10 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await context.setOffline(true);
   await addMilkFromGrid(page);
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 Änderung wartet")).toBeVisible();
+  await expect(page.getByText("1 noch nicht gesendet")).toBeVisible();
 
   await context.setOffline(false);
-  await expect(page.getByText("1 Änderung wartet")).toBeHidden({ timeout: 35_000 });
+  await expect(page.getByText("1 noch nicht gesendet")).toBeHidden({ timeout: 35_000 });
   await page.reload();
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 });
