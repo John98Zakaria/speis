@@ -32,6 +32,8 @@
   --color-act-freeze: #2f5f8a;
   --color-act-opened: #6b6250;
   --color-freeze-ink: var(--freeze-ink);
+  --color-offline: var(--offline);
+  --color-offline-ink: var(--offline-ink);
   --color-cam: #1a201c;
   --color-cam-2: #2a302b;
   --animate-skeleton: skeleton 1.4s ease-in-out infinite;
@@ -66,6 +68,8 @@
   --amber-ink: #7a4a00;
   --green-line: #2e6a4c;
   --freeze-ink: #2f5f8a;
+  --offline: #e6dfcf;
+  --offline-ink: #4a3f22;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -91,6 +95,8 @@
     --amber-ink: #f0c27a;
     --green-line: #7fbf98;
     --freeze-ink: #a9c9e6;
+    --offline: #39342a;
+    --offline-ink: #e8dcb8;
   }
 }
 
@@ -197,6 +203,15 @@
 @keyframes fade-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
   }
 }
 

@@ -85,6 +85,7 @@ export function setExpiryCommand(
   item: StockItem,
   expiresOn: IsoDate | null,
   dateKind: DateKind,
+  estimated = false,
 ): Command {
   return {
     type: "set_expiry",
@@ -92,7 +93,13 @@ export function setExpiryCommand(
     lot: item.key,
     expires_on: expiresOn,
     date_kind: dateKind,
+    estimated,
   };
+}
+
+/** The lot left the kitchen and nobody said how: logged as unknown, never as waste. */
+export function goneCommand(item: StockItem): Command {
+  return { type: "gone", ...stamp(), lot: item.key, units: item.units };
 }
 
 export function confirmCommand(item: StockItem): Command {
@@ -103,14 +110,20 @@ export function undoCommand(commandId: string): Command {
   return { type: "undo", ...stamp(), event_id: commandId };
 }
 
-export function createFoodCommand(name: string): Extract<Command, { type: "create_food" }> {
+export type CreateFoodCommand = Extract<Command, { type: "create_food" }>;
+
+export function createFoodCommand(
+  name: string,
+  kind: Partial<Pick<CreateFoodCommand, "category" | "location_kind" | "date_kind">> = {},
+): CreateFoodCommand {
   return {
     type: "create_food",
     ...stamp(),
-    name,
+    name: name.trim(),
     category: "pantry",
     location_kind: "fridge",
     date_kind: "best_before",
+    ...kind,
   };
 }
 

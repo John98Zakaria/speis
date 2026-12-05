@@ -229,6 +229,8 @@ users (
   locale text not null check (locale in ('de', 'en')),
   main_household_id uuid not null,
   created_at timestamptz not null,
+  onboarded_at timestamptz,             -- null until the welcome steps are done
+  digest_time time not null default '08:00',  -- when the daily reminder arrives, household time
   foreign key (id, main_household_id) references memberships (user_id, household_id)
     deferrable initially deferred        -- user and first membership are created in one transaction
 )
@@ -339,6 +341,7 @@ lots (
   date_kind text not null check (date_kind in ('use_by', 'best_before')),
   opened_on date,                        -- one unit is open since this day
   needs_review boolean not null default false,
+  estimated boolean not null default false,   -- the date is a prediction, shown with "~"
   added_by uuid references users,
   added_at timestamptz not null,         -- client clock of the first add
   last_confirmed_at timestamptz not null,   -- the last add or fridge check
@@ -419,14 +422,15 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 
 | `type` | Fields | Effect |
 | --- | --- | --- |
-| `add` | `food_id`, `location_id`, `expires_on`, `date_kind`, `units = 1` | Adds units, merging into a lot with the same key. Counts toward the add grid, remembers the shelf life, and takes the food off the shopping list (see below). |
+| `add` | `food_id`, `location_id`, `expires_on`, `date_kind`, `units = 1`, `estimated = false` | Adds units, merging into a lot with the same key. Counts toward the add grid, takes the food off the shopping list (see below), and remembers the shelf life unless the date is an estimate. |
 | `use_up` | `lot`, `units = 1` | Eaten. Removes at most the units that exist. The opened unit goes first, so the rest is sealed and full. |
 | `discard` | `lot`, `units = 1` | Thrown away. Same rules as `use_up`. |
+| `gone` | `lot`, `units = 1` | Gone, and nobody said how. Same rules as `use_up`, but it counts neither as eaten nor as thrown away. The phone sends it for a use by lot a week past its date that nobody answered the "What happened?" prompt for, and the fridge check sends it for **Gone**. |
 | `set_level` | `lot`, `level` | `full`, `half`, or `low`. A level below full on a sealed lot opens it today. |
 | `open` | `lot`, `opened_expires_on = null` | Marks one unit opened today. If `opened_expires_on` is earlier than the lot's date, that unit splits off into its own lot with the earlier date. The phone computes it as today plus the food's `opened_days`. |
-| `freeze` | `lot`, `to_location_id`, `expires_on`, `units = null` | Moves units (all by default) to a freezer with a new date and `best_before`. The phone takes the date from the food's `predicted_days` for that freezer. |
+| `freeze` | `lot`, `to_location_id`, `expires_on`, `units = null` | Moves units (all by default) to a freezer with a new estimated date and `best_before`. The phone takes the date from the food's `predicted_days` for that freezer. |
 | `move` | `lot`, `to_location_id`, `units = null` | Moves units (all by default). Moving part of a lot moves sealed units. |
-| `set_expiry` | `lot`, `expires_on`, `date_kind` | Moves the whole lot to the new key and clears `needs_review`. |
+| `set_expiry` | `lot`, `expires_on`, `date_kind`, `estimated = false` | Moves the whole lot to the new key and clears `needs_review`. A typed date for a sealed lot is remembered as this food's shelf life in this place, so the next estimate learns from the correction. |
 | `confirm` | `lot` | Still here: sets `last_confirmed_at` and `last_confirmed_by`, for the fridge check. |
 | `create_food` | `name`, `category`, `location_kind`, `date_kind = best_before` | A custom food. The command id becomes the food id, so the phone can add it right away. |
 | `rename_food` | `food_id`, `name` | Renames a custom food of this household, for search too. A built-in food id is `food_not_found`. |
@@ -454,7 +458,7 @@ All commands in one request run in one database transaction, in list order. Each
 5. Write the difference: delete, update, and insert lots. A lot whose `units` reaches zero is deleted.
 6. Run the effects:
    - `add` updates `food_habits` and fulfils the shopping list: an entry for the food loses `units` from its quantity and goes away at zero, checked or not.
-   - `use_up` or `discard` that removes a food's last lot in the household puts the food on the shopping list with `auto = true`, if it is a staple and not on the list yet.
+   - `use_up`, `discard`, or `gone` that removes a food's last lot in the household puts the food on the shopping list with `auto = true`, if it is a staple and not on the list yet.
 7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_staple`, `link_barcode`, `link_receipt_text`, `save_recipe`, `delete_recipe`, and `undo` itself cannot be undone (`cannot_undo`). The phone undoes a recipe delete by saving the recipe again. Undo does not lower `add_count`.
 
 The response has one result per command:
@@ -474,7 +478,7 @@ Two phones can send commands that were written against an older stock. The apply
 
 - `use_up` and `discard` remove at most the units that exist. Two phones that both use up the last milk end with no milk and two events. The second event records `units: 0`.
 - A command for a lot that no longer exists is applied as a no-op and recorded as an event.
-- `add`, `move`, `freeze`, `open`, and `set_expiry` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, `use_by` if either lot has it, the first add, and the latest confirmation.
+- `add`, `move`, `freeze`, `open`, and `set_expiry` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
 
 With these rules, the result never depends on which phone syncs first, except for the order of events in the history. Two commands for the same lot that each assume the lot is still there, such as a move on one phone and a use-up on the other, can still end differently depending on order. Undo restores the state before its event and is therefore order dependent too. It is meant for the item the user just changed.
 
@@ -493,7 +497,7 @@ The format:
 
 ```
 GET  /api/me                                         user, households with role and member count, main household
-PUT  /api/me                                         locale, main household
+PUT  /api/me                                         locale, main household, reminder time ("HH:MM"), onboarded
 GET  /api/households/{id}                            household, your role, locations, members
 PATCH /api/households/{id}                           rename, owner only
 GET  /api/households/{id}/stock                      all lots and shopping entries, with an ETag
@@ -503,6 +507,7 @@ GET  /api/households/{id}/barcodes                   all aliases, for the offlin
 GET  /api/households/{id}/barcodes/{code}/resolve    alias, suggestion, or nothing, with the Open Food Facts product as a hint
 GET  /api/households/{id}/events?food_id=&before=&limit=   history, newest first, paged by event id
 GET  /api/households/{id}/stats                      rescued this week, this and last month's tallies
+GET  /api/households/{id}/waste?month=               the waste log for one month, the current one by default
 GET  /api/households/{id}/recipes                    all recipes with their ingredients, by name
 POST /api/households                                 create a household
 POST /api/households/{id}/invites                    owner only, returns the code and the link
@@ -527,6 +532,8 @@ GET  /api/health
 - `this_month` and `last_month`: units `eaten` (`use_up`), `frozen` (`freeze`), and `thrown_away` (`discard`).
 
 Undone events do not count.
+
+`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count.
 
 Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
 
@@ -577,7 +584,7 @@ Phase 0 tests this flow in an installed iOS app. If the session cookie lands in 
 
 ## Food catalog and search
 
-`backend/src/speis/foods/foods.yaml` is the source for built-in foods: about 150 foods a German household buys, in 14 categories. Each category has a name in both languages and a tile colour pair; the list order is the order of the inventory groups. Each food has a key, a name in both languages, aliases (spelling variants and both languages), a category, a default location kind, shelf lives per location kind, an optional shelf life once opened, a default date kind (`use_by` for fresh meat, fish, and cream, `best_before` otherwise), and Open Food Facts categories. The two-letter tile label defaults to the first two letters of each name, and an entry can override it. The file also lists the starter set for the add grid. A test checks that the file parses and that its categories match the `Category` type, which reaches TypeScript as a string union.
+`backend/src/speis/foods/foods.yaml` is the source for built-in foods: about 150 foods a German household buys, in 14 categories. Each category has a name in both languages, a tile colour pair, and a rough shelf life per location kind with a date kind for custom foods; the list order is the order of the inventory groups. Each food has a key, a name in both languages, aliases (spelling variants and both languages), a category, a default location kind, shelf lives per location kind, an optional shelf life once opened, a default date kind (`use_by` for fresh meat, fish, and cream, `best_before` otherwise), and Open Food Facts categories. The two-letter tile label defaults to the first two letters of each name, and an entry can override it. The file also lists the starter set for the add grid. A test checks that the file parses and that its categories match the `Category` type, which reaches TypeScript as a string union.
 
 The command `litestar speis sync-foods` upserts every entry into `foods` and rebuilds the `food_terms` rows for built-in foods. A built-in food's id is `uuid5(SPEIS_NAMESPACE, key)`, so the command gives the same ids on every run. The container runs the command on every start, after the migrations. A food removed from the YAML file stays in the database. Lots and habits can still point at it.
 
@@ -591,13 +598,17 @@ Search normalizes the query with `lower(unaccent(q))`. It matches `food_terms` r
 
 ### Expiry prediction
 
+Adding has no date step. The phone puts the predicted date on every add and sends `estimated: true`; the screens show such a date with "~". Only a date someone typed is exact.
+
 `predicted_shelf_life(recent, catalog_days) -> int | None` is a pure function:
 
 1. If `habit.recent_shelf_lives[location]` has values, take the lower median.
-2. Otherwise take `food.shelf_life_days[location.kind]`.
+2. Otherwise take `food.shelf_life_days[location.kind]`. A custom food has no shelf lives of its own, so it takes its category's `shelf_life_days[location.kind]` from `foods.yaml`. Category estimates lean short.
 3. Otherwise return `None`.
 
-Every `add` with an expiry date appends `expires_on - today` to `recent_shelf_lives` and keeps the last five values.
+Every `add` with a typed expiry date appends `expires_on - today` to `recent_shelf_lives` and keeps the last five values. A typed `set_expiry` for a sealed lot appends `expires_on - added_on`: a correction is remembered for that food in that place. Estimates teach nothing, so they cannot reinforce themselves.
+
+`GET /foods` also returns each category's `shelf_life_days` and `date_kind`. A custom food created offline estimates from them until the server has seen it.
 
 ## Barcode resolution
 
@@ -666,10 +677,16 @@ The phone keeps the items in a queue in the unpack reducer. An empty sheet takes
 /h/$householdId/add              camera and food grid
 /h/$householdId/food/$foodId     lots of one food, history
 /h/$householdId/shopping         shopping list
-/h/$householdId/settings         household: members and invites, places, your households, leave
+/h/$householdId/settings         household: members and invites, places, your households, reminder time, leave
+/h/$householdId/waste            waste log: this or last month, what gets thrown away most
+/welcome?step=                   first sign-in: household, Home Screen, reminder time
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
 ```
+
+`/` and every household route send someone whose `onboarded` is false to `/welcome`. Step 1 sets it through `PUT /api/me`. The device steps are remembered in `localStorage` (`speis.welcomed`); only an iPhone that has not seen them is sent back to them, because Safari and the Home Screen app do not share storage.
+
+Chrome fires `beforeinstallprompt` once per page load, often before any screen mounts, so `main.tsx` starts listening before the first render (`pwa/install.ts`). The listener calls `preventDefault` and keeps the event until someone taps **Install**; `prompt()` works once, so the event is dropped afterwards, and `appinstalled` marks the app installed. The manifest lives in `pwa/manifest.ts` and has what Chrome needs to offer an install: `id`, `start_url`, `display: standalone`, and 192 and 512 pixel icons, one of them maskable.
 
 ### Offline
 
@@ -766,7 +783,7 @@ The app runs at `https://speis.jsorial.com`. Before the first deploy, you add a 
    4. Restore one backup into a scratch database once, to prove that the backups work.
 
    The R2 free tier includes 10 GB of storage. A compressed dump of this database stays in the megabyte range, so 30 daily backups fit easily.
-6. Phase 2: add a scheduled task `litestar speis expiry-check` that runs every hour. The task sends a notification to households whose local time is 08:00. One task then serves every time zone.
+6. Phase 2: add a scheduled task `litestar speis expiry-check` that runs every hour. The task sends each member their reminder when the household's local time reaches their `digest_time`, 08:00 unless they picked another. One task then serves every time zone.
 
 ### Continuous integration
 

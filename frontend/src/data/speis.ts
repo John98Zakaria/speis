@@ -26,6 +26,7 @@ export interface SpeisData {
   me(): Promise<ApiMe | null>;
   household(householdId: string): Promise<ApiHousehold>;
   stats(householdId: string): Promise<ApiStats>;
+  waste(householdId: string, month: string): Promise<Schemas["WasteLog"]>;
   stock(householdId: string): Promise<ApiStock>;
   foods(householdId: string): Promise<ApiCatalog>;
   barcodes(householdId: string): Promise<Alias[]>;
@@ -39,6 +40,7 @@ export interface SpeisData {
   acceptInvite(code: string): Promise<Schemas["HouseholdSummary"]>;
   setLanguage(language: Language): Promise<void>;
   setMainHousehold(householdId: string): Promise<ApiMe>;
+  updateMe(changes: Schemas["MeUpdate"]): Promise<ApiMe>;
   createHousehold(name: string): Promise<ApiHousehold>;
   renameHousehold(householdId: string, name: string): Promise<ApiHousehold>;
   setMemberRole(householdId: string, userId: string, role: Role): Promise<ApiHousehold>;

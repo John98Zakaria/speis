@@ -26,11 +26,13 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     locationKind: "fridge",
     defaultLocationId: null,
     predictedDays: {},
+    kindDays: {},
     openedDays: null,
     dateKind: "best_before",
     addCount: 0,
     staple: true,
     custom: false,
+    homemade: false,
     ...more,
   };
 }
@@ -50,6 +52,8 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     dateKind: "use_by",
     openedOn: null,
     needsReview: false,
+    estimated: false,
+    homemade: false,
     predictedDays: {},
     openedDays: null,
     addedOn: today,

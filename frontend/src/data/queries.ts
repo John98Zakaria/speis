@@ -122,6 +122,19 @@ export function useFoods(householdId: string) {
   return { data };
 }
 
+export function useWaste(householdId: string, month: string) {
+  const { data } = useSpeis();
+  return useQuery({
+    queryKey: keys.waste(householdId, month),
+    queryFn: () => data.waste(householdId, month),
+  });
+}
+
+/** The catalog's categories with their rough estimates, for naming a new food. */
+export function useCategories(householdId: string) {
+  return useQuery(foodsQuery(useSpeis(), householdId)).data?.categories;
+}
+
 export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
   const foods = useFoods(householdId).data;
   return useMemo(() => (foods ? new Map(foods.map((f) => [f.id, f])) : undefined), [foods]);
@@ -383,6 +396,20 @@ export function useMyHouseholds() {
         await queryClient.invalidateQueries({ queryKey: keys.me });
       },
     }),
+    [data, queryClient],
+  );
+}
+
+/** Saves changes to your account, such as the reminder time, and keeps the cached account in step. */
+export function useUpdateMe() {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (changes: Parameters<SpeisData["updateMe"]>[0]) => {
+      const me = toMe(await data.updateMe(changes));
+      queryClient.setQueryData(keys.me, me);
+      return me;
+    },
     [data, queryClient],
   );
 }

@@ -6,19 +6,19 @@ const LINKED = "4006381333931";
 
 test.use({ launchOptions: fakeCamera(LINKED) });
 
-test("a package the household scanned before goes straight to the sheet with its food", async ({
-  page,
-}) => {
+test("a package the household scanned before is added right away", async ({ page }) => {
   const householdId = await signIn(page);
   const milk = await foodId(page, householdId, "Milch");
   await sendCommands(page, householdId, [{ type: "link_barcode", barcode: LINKED, food_id: milk }]);
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
 
-  const sheet = page.getByRole("region", { name: "Gescannt" });
-  await expect(sheet.getByText("Milch", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(sheet.getByRole("button", { name: "Nicht das?" })).toBeVisible();
+  const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
+  await expect(list.getByRole("button", { name: /^Milch .*gerade eben/ })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByText("Unbekannter Barcode")).toBeHidden();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
-  await expect(page.getByRole("button", { name: /hinzugefügt$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "1 hinzugefügt" })).toBeVisible();
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 });

@@ -26,11 +26,12 @@ export function commandFor(
   item: StockItem,
   freezer: Location | undefined,
   today: string,
+  units = 1,
 ): Command | null {
   switch (action) {
     case "eaten":
     case "discarded":
-      return takeOutCommand(item, action);
+      return takeOutCommand(item, action, units);
     case "freeze":
       if (!freezer || item.location.kind === "freezer") return null;
       return freezeCommand(item, freezer, today);
@@ -54,8 +55,8 @@ export function useStockAction(householdId: string) {
   const undoable = useUndoable(householdId);
   const freezer = household?.locations.find((l) => l.kind === "freezer");
 
-  return (item: StockItem, action: StockAction) => {
-    const command = commandFor(action, item, freezer, today);
+  return (item: StockItem, action: StockAction, units = 1) => {
+    const command = commandFor(action, item, freezer, today, units);
     if (!command) return;
     const done = t(`actions.done.${action}`, { name: name(item.names) });
     const left = (stock ?? [])
@@ -63,7 +64,7 @@ export function useStockAction(householdId: string) {
       .reduce((sum, other) => sum + other.units, 0);
     const listed = (shopping ?? []).some((entry) => entry.foodId === item.foodId);
     const staple = foods?.find((f) => f.id === item.foodId)?.staple ?? true;
-    const restocks = (action === "eaten" || action === "discarded") && left === 1 && staple;
+    const restocks = (action === "eaten" || action === "discarded") && left === units && staple;
     undoable(command, restocks && !listed ? t("actions.onList", { done }) : done);
   };
 }
@@ -77,7 +78,13 @@ export function StockMeta({ item }: { item: StockItem }) {
       <span className="whitespace-nowrap rounded-full bg-chip px-2 py-0.5 font-bold text-chip-ink">
         {item.location.name}
       </span>
-      <LevelBars level={item.level} />
+      {item.homemade ? (
+        <span className="font-extrabold text-ink">
+          {t("flows.homemade.portionCount", { count: item.units })}
+        </span>
+      ) : (
+        <LevelBars level={item.level} />
+      )}
       {item.openedOn ? (
         <span className="inline-flex min-w-0 items-center gap-[3px]">
           <Icon name="opened" size={12} />
@@ -186,11 +193,13 @@ export function SwipeCard({
           }}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-2.5 pl-3 text-ink no-underline"
         >
-          <Tile name={name} tile={item.tile} />
+          <Tile name={name} tile={item.tile} homemade={item.homemade} />
           <span className="min-w-0 flex-1">
             <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
               {name}
-              {item.units > 1 && <span className="font-semibold text-ink-2"> ×{item.units}</span>}
+              {item.units > 1 && !item.homemade && (
+                <span className="font-semibold text-ink-2"> ×{item.units}</span>
+              )}
             </span>
             <StockMeta item={item} />
           </span>

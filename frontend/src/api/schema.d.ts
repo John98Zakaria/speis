@@ -348,6 +348,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/waste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Waste */
+        get: operations["ApiHouseholdsHouseholdIdWasteWaste"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/barcodes": {
         parameters: {
             query?: never;
@@ -435,6 +452,8 @@ export interface components {
             date_kind: "use_by" | "best_before";
             /** @default 1 */
             units?: number;
+            /** @default false */
+            estimated?: boolean;
             /** @constant */
             type: "add";
         };
@@ -451,6 +470,9 @@ export interface components {
             name: components["schemas"]["Names"];
             tile_bg: string;
             tile_fg: string;
+            shelf_life_days: components["schemas"]["ShelfLife"];
+            /** @enum {string} */
+            date_kind: "use_by" | "best_before";
         };
         /** CommandResult */
         CommandResult: {
@@ -518,7 +540,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "add" | "use_up" | "discard" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "rename_food" | "set_staple" | "link_barcode" | "link_receipt_text" | "shopping_add" | "shopping_check" | "shopping_set_quantity" | "shopping_remove" | "save_recipe" | "delete_recipe" | "undo";
+            kind: "add" | "use_up" | "discard" | "gone" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "rename_food" | "set_staple" | "link_barcode" | "link_receipt_text" | "shopping_add" | "shopping_check" | "shopping_set_quantity" | "shopping_remove" | "save_recipe" | "delete_recipe" | "undo";
             user_id: string | null;
             /** Format: date-time */
             occurred_at: string;
@@ -527,7 +549,7 @@ export interface components {
             food_id: string | null;
             units: number;
             undone: boolean;
-            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"];
+            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"];
         };
         /** EventPage */
         EventPage: {
@@ -577,6 +599,18 @@ export interface components {
             units?: number | null;
             /** @constant */
             type: "freeze";
+        };
+        /** Gone */
+        Gone: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            /** @default 1 */
+            units?: number;
+            /** @constant */
+            type: "gone";
         };
         /** Health */
         Health: {
@@ -697,6 +731,7 @@ export interface components {
             date_kind: "use_by" | "best_before";
             opened_on: string | null;
             needs_review: boolean;
+            estimated: boolean;
             added_by: string | null;
             /** Format: date-time */
             added_at: string;
@@ -724,12 +759,18 @@ export interface components {
             /** Format: uuid */
             main_household_id: string;
             households: components["schemas"]["HouseholdSummary"][];
+            onboarded: boolean;
+            /** @example 08:00 */
+            digest_time: string;
         };
         /** MeUpdate */
         MeUpdate: {
             /** @enum {null|string} */
             locale?: "de" | "en" | null;
             main_household_id?: string | null;
+            /** @example 08:00 */
+            digest_time?: string | null;
+            onboarded?: boolean | null;
         };
         /** Member */
         Member: {
@@ -851,6 +892,8 @@ export interface components {
             expires_on: string | null;
             /** @enum {string} */
             date_kind: "use_by" | "best_before";
+            /** @default false */
+            estimated?: boolean;
             /** @constant */
             type: "set_expiry";
         };
@@ -999,6 +1042,39 @@ export interface components {
             units?: number;
             /** @constant */
             type: "use_up";
+        };
+        /** WasteEntry */
+        WasteEntry: {
+            /** Format: uuid */
+            id: string;
+            food_id: string | null;
+            user_id: string | null;
+            /** Format: date-time */
+            occurred_at: string;
+            units: number;
+        };
+        /** WasteFood */
+        WasteFood: {
+            /** Format: uuid */
+            food_id: string;
+            times: number;
+            /** @enum {string} */
+            tip: "opened" | "days";
+            days: number;
+        };
+        /** WasteLog */
+        WasteLog: {
+            /** Format: date */
+            month: string;
+            months: components["schemas"]["WasteMonthTally"][];
+            top: components["schemas"]["WasteFood"][];
+            entries: components["schemas"]["WasteEntry"][];
+        };
+        /** WasteMonthTally */
+        WasteMonthTally: {
+            /** Format: date */
+            month: string;
+            tally: components["schemas"]["Tally"];
         };
     };
     responses: never;
@@ -1740,7 +1816,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"])[];
+                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"])[];
             };
         };
         responses: {
@@ -1866,6 +1942,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Stock"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdWasteWaste: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WasteLog"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

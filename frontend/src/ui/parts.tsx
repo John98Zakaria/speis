@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import {
+  type DatedItem,
   type ExpiryBadge,
   expiryBadge,
   type IsoDate,
@@ -9,7 +10,6 @@ import {
   type Level,
   type MemberRef,
   type Names,
-  type StockItem,
   shortLabel,
   type TileHue,
   todayIso,
@@ -38,18 +38,30 @@ export function Tile({
   name,
   tile,
   size = "lg",
+  homemade = false,
 }: {
   name: string;
   tile: TileHue;
   size?: keyof typeof TILE_SIZE;
+  /** Something the household cooked carries the pot mark. */
+  homemade?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <span
       data-tile={tile}
-      aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
+      className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
     >
-      {shortLabel(name)}
+      <span aria-hidden="true">{shortLabel(name)}</span>
+      {homemade && (
+        <span
+          role="img"
+          aria-label={t("flows.homemade.mark")}
+          className="absolute -right-[5px] -bottom-[5px] flex size-5 items-center justify-center rounded-full bg-brand-ink text-canvas shadow-[0_0_0_2px_var(--color-card)]"
+        >
+          <Icon name="pot" size={12} />
+        </span>
+      )}
     </span>
   );
 }
@@ -97,7 +109,7 @@ export function Pill({ badge, children }: { badge: ExpiryBadge; children?: React
   );
 }
 
-export function useBadge(): (item: Pick<StockItem, "expiresOn" | "dateKind">) => ExpiryBadge {
+export function useBadge(): (item: DatedItem) => ExpiryBadge {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
@@ -108,7 +120,7 @@ export function useToday(): IsoDate {
   return todayIso();
 }
 
-export function ExpiryStack({ item }: { item: Pick<StockItem, "expiresOn" | "dateKind"> }) {
+export function ExpiryStack({ item }: { item: DatedItem }) {
   const badge = useBadge()(item);
   return (
     <span className="flex shrink-0 flex-col items-end gap-[3px]">
@@ -223,5 +235,67 @@ export function SkeletonList({ count = 4 }: { count?: number }) {
 export function PageTitle({ children }: { children: ReactNode }) {
   return (
     <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.01em]">{children}</h1>
+  );
+}
+
+export function SectionLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+  const className = "mx-1 block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3";
+  return htmlFor ? (
+    <label htmlFor={htmlFor} className={className}>
+      {children}
+    </label>
+  ) : (
+    <div className={className}>{children}</div>
+  );
+}
+
+/** "~ 4 days, check it" with a line on what the date means and a badge. */
+
+export function Choice({
+  on,
+  onClick,
+  large = false,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  large?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold ${large ? "min-h-11 px-[11px]" : "min-h-10 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function PrimaryButton({
+  onClick,
+  disabled = false,
+  type = "button",
+  icon,
+  children,
+}: {
+  onClick?: () => void;
+  disabled?: boolean;
+  type?: "button" | "submit";
+  icon?: IconName;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className="pressable flex min-h-14 w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 text-[17px] font-extrabold text-white disabled:opacity-50"
+    >
+      {icon && <Icon name={icon} size={20} />}
+      {children}
+    </button>
   );
 }
