@@ -19,7 +19,8 @@ export type TileHue =
   | "red"
   | "butter"
   | "amber"
-  | "grey";
+  | "grey"
+  | "tin";
 export type MemberHue = "blue" | "peach" | "green" | "lilac";
 export type Category = components["schemas"]["FoodOut"]["category"];
 export type LotKey = components["schemas"]["LotKey"];
@@ -355,6 +356,7 @@ export const CATEGORY_KIND: Record<Category, LocationKind> = {
   frozen: "freezer",
   leftovers: "fridge",
   pantry: "pantry",
+  canned: "pantry",
   spreads: "fridge",
   sauces: "pantry",
   snacks: "pantry",

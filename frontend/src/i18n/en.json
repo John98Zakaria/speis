@@ -35,6 +35,7 @@
     "frozen": "Frozen",
     "leftovers": "Leftovers & ready meals",
     "pantry": "Pantry staples",
+    "canned": "Canned food",
     "spreads": "Spreads",
     "sauces": "Jars & sauces",
     "snacks": "Snacks & sweets",
@@ -285,6 +286,7 @@
     "undone": "Undone",
     "addedFromList": "{{name}} added",
     "createFood": "Add “{{name}}” as new food",
+    "newFood": "New food",
     "searchTitle": {
       "type": "Search foods",
       "notThis": "Pick another food",

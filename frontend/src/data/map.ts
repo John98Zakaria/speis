@@ -41,6 +41,7 @@ const CATEGORY_TILE: Record<Category, TileHue> = {
   frozen: "blue",
   leftovers: "grey",
   pantry: "cream",
+  canned: "tin",
   spreads: "red",
   sauces: "butter",
   snacks: "lilac",
