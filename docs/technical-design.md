@@ -665,15 +665,20 @@ The phone shows the answer as a review list, kept in its own reducer in `add/rec
 ```ts
 type ReceiptRow = {
   text: string;                    // the alias key
-  linked: FoodId | "not_food" | null;  // what the server already remembers for the text
+  units: number;                   // a food line's draft has the same units
   line:
     | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
-    | { kind: "needs_food"; units: number }
-    | { kind: "not_food"; units: number };
+    | { kind: "needs_food" }
+    | { kind: "not_food" };
+};
+
+type ReceiptReview = {
+  rows: ReceiptRow[];
+  linked: ReadonlyMap<string, FoodId | "not_food">;  // what the server already remembers per text
 };
 ```
 
-`Known` and `Suggested` become a checked `food` row with a draft built by `draftFor()` and the receipt's units, `Unknown` a `needs_food` row, and `NotFood` a `not_food` row. Picking a food, marking a line as not food, and **This is food** change every row with the same text. Picking a food for a `needs_food` row makes it a checked `food` row, and **This is food** makes a `not_food` row a `needs_food` row. A `needs_food` row whose search finds nothing opens New product, which sends its `create_food` at once and picks the new food for the text; **Back** sends nothing. **Add** turns every checked row into an `add` command, through the same `commit()` the unpack reducer uses, and sends one `link_receipt_text` for each text whose final choice differs from `linked`. The final choice is the food of a checked row or not food; an unchecked suggestion is no choice and links nothing. Each add carries the row's estimate unless someone set a real date in its form. The new adds go into the unpack session as one step, so "Scanned this unpack", the counter, and undo work as they do for scans. The unpack reducer keeps no receipt state. The phone maps the answer with the foods it has when the answer arrives and waits for the catalog if it has none yet. The phone sends the outbox before the upload, so the server reads the receipt with every link made so far; a `link_receipt_text` that is still in the outbox after that, because its send failed, overrides the server's match. **Kassenbon einlesen** is disabled while an upload runs. The upload needs the network; offline, the add screen shows a message and keeps its state.
+`Known` and `Suggested` become a checked `food` row with a draft built by `draftFor()` and the receipt's units, `Unknown` a `needs_food` row, and `NotFood` a `not_food` row. Picking a food, marking a line as not food, and **This is food** change every row with the same text. Picking a food for a `needs_food` row makes it a checked `food` row, and **This is food** makes a `not_food` row a `needs_food` row. A `needs_food` row whose search finds nothing opens New product, which sends its `create_food` at once and picks the new food for the text; **Back** sends nothing. **Add** turns every checked row into an `add` command, through the same `commit()` the unpack reducer uses, and sends one `link_receipt_text` for each text whose final choice differs from its entry in `linked`. The final choice is the food of a checked row or not food; an unchecked suggestion is no choice and links nothing. Each add carries the row's estimate unless someone set a real date in its form. The new adds go into the unpack session as one step, so "Scanned this unpack", the counter, and undo work as they do for scans. The unpack reducer keeps no receipt state. The phone maps the answer with the foods it has when the answer arrives and waits for the catalog if it has none yet. The phone sends the outbox before the upload, so the server reads the receipt with every link made so far; a `link_receipt_text` that is still in the outbox after that, because its send failed, overrides the server's match. **Kassenbon einlesen** is disabled while an upload runs. The upload needs the network; offline, the add screen shows a message and keeps its state.
 
 ## Frontend
 

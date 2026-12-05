@@ -10,18 +10,24 @@ import {
   type UnpackContext,
 } from "./unpack";
 
-export type FoodId = FoodChoice["id"];
+type Choice = FoodChoice["id"] | "not_food";
 
 /** One line of the receipt in the review list. Only a row with a food can be checked. */
 export type ReceiptRow = {
   /** The alias key. */
   text: string;
-  /** What the server already remembers for the text. */
-  linked: FoodId | "not_food" | null;
+  /** A food line's draft has the same units. */
+  units: number;
   line:
     | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
-    | { kind: "needs_food"; units: number }
-    | { kind: "not_food"; units: number };
+    | { kind: "needs_food" }
+    | { kind: "not_food" };
+};
+
+export type ReceiptReview = {
+  rows: ReceiptRow[];
+  /** What the server already remembers for a text. */
+  linked: ReadonlyMap<string, Choice>;
 };
 
 export type ReceiptEvent =
@@ -31,103 +37,108 @@ export type ReceiptEvent =
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
 
-export function receiptRows(items: readonly ReceiptItem[], context: UnpackContext): ReceiptRow[] {
-  return items.map(({ text, units, match }): ReceiptRow => {
-    if (match.kind === "unknown")
-      return { text, linked: null, line: { kind: "needs_food", units } };
+export function receiptReview(
+  items: readonly ReceiptItem[],
+  context: UnpackContext,
+): ReceiptReview {
+  const linked = new Map<string, Choice>();
+  const rows = items.map(({ text, units, match }): ReceiptRow => {
+    if (match.kind === "unknown") return { text, units, line: { kind: "needs_food" } };
     if (match.kind === "not_food") {
-      return { text, linked: "not_food", line: { kind: "not_food", units } };
+      linked.set(text, "not_food");
+      return { text, units, line: { kind: "not_food" } };
     }
+    if (match.kind === "known") linked.set(text, match.food.id);
+    const draft = draftFor(match.food, context, { units });
     return {
       text,
-      linked: match.kind === "known" ? match.food.id : null,
-      line: {
-        kind: "food",
-        draft: draftFor(match.food, context, { units }),
-        checked: true,
-        suggested: match.kind === "suggested",
-      },
+      units,
+      line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-}
-
-export function rowUnits(row: ReceiptRow): number {
-  return row.line.kind === "food" ? row.line.draft.units : row.line.units;
+  return { rows, linked };
 }
 
 export function receipt(
-  rows: readonly ReceiptRow[],
+  review: ReceiptReview,
   event: ReceiptEvent,
   context: UnpackContext,
-): ReceiptRow[] {
+): ReceiptReview {
+  const { rows } = review;
   const target = rows[event.index];
-  if (!target) return [...rows];
+  if (!target) return review;
   const sameText = (change: (row: ReceiptRow) => ReceiptRow["line"]) =>
     rows.map((row) => (row.text === target.text ? { ...row, line: change(row) } : row));
-  const onTarget = (change: (line: ReceiptRow["line"]) => ReceiptRow["line"]) =>
-    rows.map((row, i) => (i === event.index ? { ...row, line: change(row.line) } : row));
+  const onTarget = (change: (row: ReceiptRow) => ReceiptRow) =>
+    rows.map((row, i) => (i === event.index ? change(row) : row));
+  const withRows = (next: ReceiptRow[]) => ({ ...review, rows: next });
 
   switch (event.type) {
     case "toggle":
-      return onTarget((line) =>
-        line.kind === "food" ? { ...line, checked: !line.checked } : line,
+      return withRows(
+        onTarget((row) =>
+          row.line.kind === "food"
+            ? { ...row, line: { ...row.line, checked: !row.line.checked } }
+            : row,
+        ),
       );
     case "pick":
-      return sameText((row) => ({
-        kind: "food",
-        draft: draftFor(event.food, context, { units: rowUnits(row) }),
-        checked: true,
-        suggested: false,
-      }));
+      return withRows(
+        sameText((row) => ({
+          kind: "food",
+          draft: draftFor(event.food, context, { units: row.units }),
+          checked: true,
+          suggested: false,
+        })),
+      );
     case "not_food":
-      return sameText((row) => ({ kind: "not_food", units: rowUnits(row) }));
+      return withRows(sameText(() => ({ kind: "not_food" })));
     case "is_food":
-      return sameText((row) => ({ kind: "needs_food", units: rowUnits(row) }));
+      return withRows(sameText(() => ({ kind: "needs_food" })));
     case "set_location":
     case "set_expiry":
     case "set_units":
-      return onTarget((line) =>
-        line.kind === "food" ? { ...line, draft: editDraft(line.draft, event, context) } : line,
+      return withRows(
+        onTarget((row) => {
+          if (row.line.kind !== "food") return row;
+          const draft = editDraft(row.line.draft, event, context);
+          return { ...row, units: draft.units, line: { ...row.line, draft } };
+        }),
       );
   }
-}
-
-/** What the household chose for a text: a food it adds, not food, or nothing to remember. */
-function choice(rows: readonly ReceiptRow[]): FoodId | "not_food" | null {
-  for (const { line } of rows) {
-    if (line.kind === "not_food") return "not_food";
-    if (line.kind === "food" && line.checked) return line.draft.food.id;
-  }
-  return null;
 }
 
 /**
  * One add for every checked row, and one link for every text whose choice differs from what
- * the server remembers. An unchecked suggestion is no choice, so it links nothing.
+ * the server remembers. A text's choice is the food of a checked row or not food; an unchecked
+ * suggestion is no choice, so it links nothing.
  */
 export function commitReceipt(
-  rows: readonly ReceiptRow[],
+  { rows, linked }: ReceiptReview,
   context: UnpackContext,
 ): { entries: SessionEntry[]; send: Command[] } {
   const entries: SessionEntry[] = [];
-  const send: Command[] = [];
-  for (const { line } of rows) {
-    if (line.kind !== "food" || !line.checked) continue;
-    const added = commit(line.draft, context);
-    entries.push(added.entry);
-    send.push(...added.send);
+  const adds: Command[] = [];
+  const chosen = new Map<string, Choice>();
+  for (const { text, line } of rows) {
+    if (line.kind === "needs_food" || (line.kind === "food" && !line.checked)) continue;
+    if (line.kind === "food") {
+      const added = commit(line.draft, context);
+      entries.push(added.entry);
+      adds.push(...added.send);
+    }
+    if (!chosen.has(text)) chosen.set(text, line.kind === "food" ? line.draft.food.id : "not_food");
   }
-  for (const text of new Set(rows.map((row) => row.text))) {
-    const withText = rows.filter((row) => row.text === text);
-    const chosen = choice(withText);
-    if (chosen === null || chosen === withText[0]?.linked) continue;
-    send.push({
-      type: "link_receipt_text",
-      id: context.newId(),
-      occurred_at: context.now(),
-      text,
-      food_id: chosen === "not_food" ? null : chosen,
-    });
-  }
-  return { entries, send };
+  const links = [...chosen]
+    .filter(([text, choice]) => choice !== linked.get(text))
+    .map(
+      ([text, choice]): Command => ({
+        type: "link_receipt_text",
+        id: context.newId(),
+        occurred_at: context.now(),
+        text,
+        food_id: choice === "not_food" ? null : choice,
+      }),
+    );
+  return { entries, send: [...adds, ...links] };
 }

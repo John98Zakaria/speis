@@ -11,9 +11,9 @@ import { ReceiptList } from "../../../add/ReceiptList";
 import {
   commitReceipt,
   type ReceiptEvent,
-  type ReceiptRow,
+  type ReceiptReview,
   receipt,
-  receiptRows,
+  receiptReview,
 } from "../../../add/receipt";
 import {
   addedCount,
@@ -37,7 +37,7 @@ import {
 } from "../../../data/queries";
 import { Icon } from "../../../ui/Icon";
 import type { DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
-import { Tile, useName, useToday } from "../../../ui/parts";
+import { PrimaryButton, Tile, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useToast } from "../../../ui/toast";
 
@@ -82,7 +82,7 @@ function Unpack() {
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
-  const [rows, setRows] = useState<ReceiptRow[] | null>(null);
+  const [review, setReview] = useState<ReceiptReview | null>(null);
   const [search, setSearch] = useState<Search | null>(null);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [dating, setDating] = useState<DateTarget | null>(null);
@@ -96,12 +96,14 @@ function Unpack() {
     [shopping],
   );
   const video = useRef<HTMLVideoElement>(null);
+  /** A receipt list in place of the camera: the camera pauses and nothing reads. */
+  const covered = review !== null;
   const modalOpen =
+    covered ||
     search !== null ||
     sessionOpen ||
     dating !== null ||
     page !== null ||
-    rows !== null ||
     state.sheet.kind === "unknown";
   const newProduct =
     state.sheet.kind === "unknown"
@@ -148,7 +150,7 @@ function Unpack() {
   const camera = useCamera(video, {
     onRead,
     armed: !modalOpen && state.sheet.kind === "empty",
-    active: rows === null,
+    paused: covered,
   });
 
   useEffect(() => {
@@ -223,7 +225,7 @@ function Unpack() {
       const items = await readReceipt(pdf);
       if (ticket !== latestImport.current) return;
       if (items.length === 0) toast({ message: t("add.receipt.empty") });
-      else if (context) setRows(receiptRows(items, context));
+      else if (context) setReview(receiptReview(items, context));
     } catch (error) {
       if (ticket !== latestImport.current) return;
       toast({ message: t(`add.receipt.errors.${receiptError(error)}`) });
@@ -233,16 +235,16 @@ function Unpack() {
   };
 
   const changeReceipt = (event: ReceiptEvent) => {
-    if (context) setRows((current) => current && receipt(current, event, context));
+    if (context) setReview((current) => current && receipt(current, event, context));
   };
 
   const addReceipt = () => {
-    if (!rows || !context) return;
+    if (!review || !context) return;
     const since = stateRef.current.session.length;
-    const { entries, send: commands } = commitReceipt(rows, context);
+    const { entries, send: commands } = commitReceipt(review, context);
     send(...commands);
     step({ type: "added", entries });
-    setRows(null);
+    setReview(null);
     toastAdded(t("flows.quick.added", { count: addedCount(entries) }), since);
   };
 
@@ -324,10 +326,23 @@ function Unpack() {
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id);
 
+  if (review && household) {
+    return (
+      <ReceiptList
+        rows={review.rows}
+        householdId={householdId}
+        locations={household.locations}
+        onChange={changeReceipt}
+        onAdd={addReceipt}
+        onClose={() => setReview(null)}
+      />
+    );
+  }
+
   return (
     <div className="fixed inset-0 mx-auto flex max-w-md flex-col overflow-hidden bg-cam text-white">
       <div
-        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"} ${rows ? "hidden" : ""}`}
+        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
       >
         <CameraView
           videoRef={video}
@@ -412,7 +427,7 @@ function Unpack() {
 
       <section
         aria-label={draft ? t("add.sheetLabel") : t("flows.add.scanned")}
-        className={`relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink ${rows ? "hidden" : ""}`}
+        className="relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink"
       >
         <span
           aria-hidden="true"
@@ -456,14 +471,9 @@ function Unpack() {
                     >
                       <Icon name="close" size={22} />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => step({ type: "commit" })}
-                      className="pressable flex min-h-[58px] flex-1 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-lg font-extrabold text-white shadow-[0_6px_16px_rgba(31,77,54,.25)]"
-                    >
-                      <Icon name="plus" size={22} />
+                    <PrimaryButton size="lg" icon="plus" onClick={() => step({ type: "commit" })}>
                       {t("add.addNext")}
-                    </button>
+                    </PrimaryButton>
                   </div>
                   <button
                     type="button"
@@ -519,16 +529,6 @@ function Unpack() {
         </div>
       </section>
 
-      {rows && household && (
-        <ReceiptList
-          rows={rows}
-          householdId={householdId}
-          locations={household.locations}
-          onChange={changeReceipt}
-          onAdd={addReceipt}
-          onClose={() => setRows(null)}
-        />
-      )}
       {search && (
         <FoodSearch
           householdId={householdId}
@@ -837,14 +837,11 @@ function UnpackList({
         </button>
         . {t("flows.add.staysOnList")}
       </p>
-      <button
-        type="button"
-        onClick={onDone}
-        className="pressable sticky bottom-0 mt-auto flex min-h-14 shrink-0 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
-      >
-        <Icon name="check" size={20} />
-        {t("flows.add.doneUnpacking")}
-      </button>
+      <div className="sticky bottom-0 mt-auto shrink-0">
+        <PrimaryButton icon="check" onClick={onDone}>
+          {t("flows.add.doneUnpacking")}
+        </PrimaryButton>
+      </div>
     </>
   );
 }

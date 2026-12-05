@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
-import { commitReceipt, type ReceiptEvent, type ReceiptRow, receipt, receiptRows } from "./receipt";
+import {
+  commitReceipt,
+  type ReceiptEvent,
+  type ReceiptReview,
+  receipt,
+  receiptReview,
+} from "./receipt";
 
 const locations: Location[] = [
   { id: "fridge", name: "Kühlschrank", kind: "fridge" },
@@ -40,13 +46,13 @@ function context() {
   };
 }
 
-function rows(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptRow[] {
+function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
   const ctx = context();
-  return events.reduce((state, event) => receipt(state, event, ctx), receiptRows(items, ctx));
+  return events.reduce((state, event) => receipt(state, event, ctx), receiptReview(items, ctx));
 }
 
 /** The commands Add sends, as short strings. */
-function added(state: ReceiptRow[]): string[] {
+function added(state: ReceiptReview): string[] {
   return commitReceipt(state, context()).send.map((c) =>
     c.type === "add"
       ? `add ${c.food_id}×${c.units} ${c.location_id}`
@@ -71,35 +77,43 @@ const bagLine: ReceiptItem = { text: "TRAGETASCHE", units: 1, match: { kind: "no
 
 describe("receipt review list", () => {
   it("checks every line with a food and leaves the others out", () => {
-    const state = rows([milkLine, creamLine, waterLine, bagLine]);
+    const state = review([milkLine, creamLine, waterLine, bagLine]);
 
-    expect(state.map((row) => [row.text, row.linked, row.line.kind])).toEqual([
-      ["H-MILCH", "milk", "food"],
-      ["SAHNE", null, "food"],
-      ["NATURELLE", null, "needs_food"],
-      ["TRAGETASCHE", "not_food", "not_food"],
+    expect(state.rows.map((row) => [row.text, row.units, row.line.kind])).toEqual([
+      ["H-MILCH", 2, "food"],
+      ["SAHNE", 1, "food"],
+      ["NATURELLE", 2, "needs_food"],
+      ["TRAGETASCHE", 1, "not_food"],
     ]);
-    expect(state[0]?.line).toMatchObject({ checked: true, suggested: false, draft: { units: 2 } });
-    expect(state[1]?.line).toMatchObject({ checked: true, suggested: true });
+    expect([...state.linked]).toEqual([
+      ["H-MILCH", "milk"],
+      ["TRAGETASCHE", "not_food"],
+    ]);
+    expect(state.rows[0]?.line).toMatchObject({
+      checked: true,
+      suggested: false,
+      draft: { units: 2 },
+    });
+    expect(state.rows[1]?.line).toMatchObject({ checked: true, suggested: true });
     expect(added(state)).toEqual(["add milk×2 fridge", "add cream×1 fridge", "link SAHNE=cream"]);
   });
 
   it("adds nothing for an unchecked line and does not remember its suggestion", () => {
-    const state = rows([milkLine, creamLine], [{ type: "toggle", index: 1 }]);
+    const state = review([milkLine, creamLine], [{ type: "toggle", index: 1 }]);
 
     expect(added(state)).toEqual(["add milk×2 fridge"]);
   });
 
   it("checks a line once it gets a food and remembers the food", () => {
-    const state = rows([waterLine], [{ type: "pick", index: 0, food: water }]);
+    const state = review([waterLine], [{ type: "pick", index: 0, food: water }]);
 
-    expect(state[0]?.line).toMatchObject({ kind: "food", checked: true, suggested: false });
+    expect(state.rows[0]?.line).toMatchObject({ kind: "food", checked: true, suggested: false });
     expect(added(state)).toEqual(["add water×2 pantry", "link NATURELLE=water"]);
   });
 
   it("gives every line with the same text the picked food and links the text once", () => {
     const twice: ReceiptItem = { ...creamLine, units: 3 };
-    const state = rows([creamLine, milkLine, twice], [{ type: "pick", index: 0, food: milk }]);
+    const state = review([creamLine, milkLine, twice], [{ type: "pick", index: 0, food: milk }]);
 
     expect(added(state)).toEqual([
       "add milk×1 fridge",
@@ -110,13 +124,13 @@ describe("receipt review list", () => {
   });
 
   it("does not link a line again to the food it is linked to", () => {
-    const state = rows([milkLine], [{ type: "pick", index: 0, food: milk }]);
+    const state = review([milkLine], [{ type: "pick", index: 0, food: milk }]);
 
     expect(added(state)).toEqual(["add milk×2 fridge"]);
   });
 
   it("keeps the edits of a line to itself", () => {
-    const state = rows(
+    const state = review(
       [milkLine, milkLine],
       [
         { type: "set_units", index: 1, units: 5 },
@@ -124,28 +138,29 @@ describe("receipt review list", () => {
       ],
     );
 
+    expect(state.rows.map((row) => row.units)).toEqual([2, 5]);
     expect(added(state)).toEqual(["add milk×2 fridge", "add milk×5 pantry"]);
   });
 
   it("leaves out and remembers every line with the text marked as not food", () => {
-    const state = rows([creamLine, milkLine, creamLine], [{ type: "not_food", index: 2 }]);
+    const state = review([creamLine, milkLine, creamLine], [{ type: "not_food", index: 2 }]);
 
-    expect(state.map((row) => row.line.kind)).toEqual(["not_food", "food", "not_food"]);
+    expect(state.rows.map((row) => row.line.kind)).toEqual(["not_food", "food", "not_food"]);
     expect(added(state)).toEqual(["add milk×2 fridge", "link SAHNE=not food"]);
   });
 
   it("does not link a line again as not food", () => {
-    expect(added(rows([bagLine]))).toEqual([]);
+    expect(added(review([bagLine]))).toEqual([]);
   });
 
   it("takes a not food line back as a line that needs a food", () => {
-    const state = rows([bagLine], [{ type: "is_food", index: 0 }]);
+    const state = review([bagLine], [{ type: "is_food", index: 0 }]);
 
-    expect(state[0]?.line).toEqual({ kind: "needs_food", units: 1 });
+    expect(state.rows[0]).toEqual({ text: "TRAGETASCHE", units: 1, line: { kind: "needs_food" } });
     expect(added(state)).toEqual([]);
     expect(
       added(
-        rows(
+        review(
           [bagLine],
           [
             { type: "is_food", index: 0 },
@@ -157,7 +172,7 @@ describe("receipt review list", () => {
   });
 
   it("does not check a line without a food", () => {
-    const state = rows(
+    const state = review(
       [waterLine, bagLine],
       [
         { type: "toggle", index: 0 },
@@ -165,7 +180,7 @@ describe("receipt review list", () => {
       ],
     );
 
-    expect(state.map((row) => row.line.kind)).toEqual(["needs_food", "not_food"]);
+    expect(state.rows.map((row) => row.line.kind)).toEqual(["needs_food", "not_food"]);
     expect(added(state)).toEqual([]);
   });
 });

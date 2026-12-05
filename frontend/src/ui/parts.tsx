@@ -274,28 +274,69 @@ export function Choice({
   );
 }
 
+/** The one main action of a screen. `lg` is the bottom bar of the add screen. */
 export function PrimaryButton({
   onClick,
   disabled = false,
   type = "button",
+  size = "md",
   icon,
   children,
 }: {
   onClick?: () => void;
   disabled?: boolean;
   type?: "button" | "submit";
+  size?: "md" | "lg";
   icon?: IconName;
   children: ReactNode;
 }) {
+  const large = size === "lg";
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="pressable flex min-h-14 w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 text-[17px] font-extrabold text-white disabled:opacity-50"
+      className={`pressable flex w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 font-extrabold text-white disabled:opacity-50 ${large ? "min-h-[58px] text-lg shadow-[0_6px_16px_rgba(31,77,54,.25)] disabled:shadow-none" : "min-h-14 text-[17px]"}`}
     >
-      {icon && <Icon name={icon} size={20} />}
+      {icon && <Icon name={icon} size={large ? 22 : 20} />}
       {children}
     </button>
+  );
+}
+
+/** A checkbox drawn as a box with a tick, in a label that holds `children` and the focus ring. */
+export function Checkbox({
+  checked,
+  onChange,
+  label,
+  className,
+  children,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  /** For a checkbox without visible text. */
+  label?: string;
+  className: string;
+  children?: ReactNode;
+}) {
+  return (
+    <label className={className}>
+      <span className="relative flex shrink-0">
+        <span
+          aria-hidden="true"
+          className={`flex size-6 items-center justify-center rounded-lg border-2 transition-colors duration-150 ${checked ? "border-brand bg-brand text-white" : "border-[#8f978f]"}`}
+        >
+          {checked && <Icon name="check" size={16} strokeWidth={3} />}
+        </span>
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={onChange}
+          aria-label={label}
+          className="absolute inset-0 m-0 cursor-pointer opacity-0"
+        />
+      </span>
+      {children}
+    </label>
   );
 }
