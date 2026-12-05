@@ -6,6 +6,7 @@ from sqlalchemy import (
     ARRAY,
     BigInteger,
     CheckConstraint,
+    ColumnElement,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -17,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    or_,
 )
 from sqlalchemy import (
     text as sql_text,
@@ -151,6 +153,11 @@ class Food(Base):
     opened_days: Mapped[int | None]
     date_kind: Mapped[DateKind] = mapped_column(Text())
     off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+
+    @classmethod
+    def visible_to(cls, household_id: UUID) -> ColumnElement[bool]:
+        """Built-in foods and the household's own custom foods."""
+        return or_(cls.household_id.is_(None), cls.household_id == household_id)
 
 
 class FoodTerm(Base):

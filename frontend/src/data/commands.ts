@@ -5,6 +5,7 @@ import {
   type IsoDate,
   type Level,
   type Location,
+  namedExactly,
   type ShoppingItem,
   type StockItem,
   toIsoDate,
@@ -134,8 +135,7 @@ type ShoppingTarget = { food_id: string } | { text: string };
 /** A typed name that matches a food exactly goes on the list as that food. */
 export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {
   const text = name.trim();
-  const lower = text.toLowerCase();
-  const food = foods.find((f) => Object.values(f.names).some((n) => n.toLowerCase() === lower));
+  const food = foods.find((f) => namedExactly(f.names, text));
   return food ? { food_id: food.id } : { text };
 }
 

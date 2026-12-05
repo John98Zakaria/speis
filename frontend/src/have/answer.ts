@@ -3,7 +3,7 @@ import {
   daysBetween,
   type FoodChoice,
   type IsoDate,
-  type Names,
+  namedExactly,
   type StockItem,
   searchFoods,
   UNSURE_AFTER_DAYS,
@@ -33,11 +33,6 @@ export function answerFor(food: FoodChoice, stock: readonly StockItem[], today: 
   return { kind: "yes", food, lots, units };
 }
 
-const fold = (text: string) => text.trim().toLocaleLowerCase();
-
-const exactly = (names: Names, query: string) =>
-  Object.values(names).some((name) => fold(name) === fold(query));
-
 /**
  * The food a "Do I have" search is about, and the other matching foods in stock. A food named
  * exactly like the query wins, then a food that is in stock, then the search order.
@@ -50,7 +45,7 @@ export function searchHave(
   if (query.trim() === "") return { food: null, also: [] };
   const inStock = new Set(stock.map((item) => item.foodId));
   const rank = (food: FoodChoice) =>
-    (exactly(food.names, query) ? 0 : 2) + (inStock.has(food.id) ? 0 : 1);
+    (namedExactly(food.names, query) ? 0 : 2) + (inStock.has(food.id) ? 0 : 1);
   const matches = searchFoods(foods, query)
     .map((food, index) => ({ food, index }))
     .sort((a, b) => rank(a.food) - rank(b.food) || a.index - b.index)

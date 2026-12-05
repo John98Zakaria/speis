@@ -73,10 +73,12 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
         keys.household(householdId),
         keys.foods(householdId),
         keys.barcodes(householdId),
-        keys.recipes(householdId),
         ["history", householdId],
       ]) {
         void queryClient.invalidateQueries({ queryKey: key });
+      }
+      if (batch.some((entry) => entry.command.type.endsWith("_recipe"))) {
+        void queryClient.invalidateQueries({ queryKey: keys.recipes(householdId) });
       }
       if (!fresh) void queryClient.invalidateQueries({ queryKey: keys.stock(householdId) });
       return true;

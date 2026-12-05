@@ -12,7 +12,6 @@
     "eatSoon": "Eat soon",
     "inventory": "Inventory",
     "shopping": "Shopping",
-    "household": "Household",
     "add": "Add or scan"
   },
   "level": {
@@ -89,8 +88,6 @@
   },
   "inventory": {
     "title": "Inventory",
-    "searchLabel": "Search inventory",
-    "searchPlaceholder": "Search milk, spinach…",
     "filterLabel": "Location",
     "all": "All",
     "unsure": "Unsure",
@@ -101,9 +98,7 @@
     "batches_other": "in {{count}} parts",
     "expand": "Show all {{name}}",
     "collapse": "Collapse {{name}}",
-    "noMatch": "Nothing found for “{{query}}”.",
-    "emptyLocation": "Nothing here.",
-    "addToList": "Put “{{name}}” on the list"
+    "emptyLocation": "Nothing here."
   },
   "check": {
     "title": "Fridge check",

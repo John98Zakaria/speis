@@ -12,7 +12,6 @@
     "eatSoon": "Bald essen",
     "inventory": "Vorrat",
     "shopping": "Einkaufen",
-    "household": "Haushalt",
     "add": "Auspacken oder scannen"
   },
   "level": {
@@ -89,8 +88,6 @@
   },
   "inventory": {
     "title": "Vorrat",
-    "searchLabel": "Vorrat durchsuchen",
-    "searchPlaceholder": "Milch, Spinat … suchen",
     "filterLabel": "Ort",
     "all": "Alle",
     "unsure": "Unsicher",
@@ -101,9 +98,7 @@
     "batches_other": "in {{count}} Teilen",
     "expand": "Alle {{name}} zeigen",
     "collapse": "{{name}} zuklappen",
-    "noMatch": "Nichts gefunden für „{{query}}“.",
-    "emptyLocation": "Hier ist nichts.",
-    "addToList": "„{{name}}“ auf die Einkaufsliste"
+    "emptyLocation": "Hier ist nichts."
   },
   "check": {
     "title": "Kühlschrank-Check",

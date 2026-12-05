@@ -6,7 +6,7 @@ from litestar import Controller, get
 from litestar.di import NamedDependency
 from litestar.params import FromPath, QueryParameter
 from msgspec import Struct
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, FoodHabit, Location
@@ -99,7 +99,7 @@ async def household_foods(
         .outerjoin(
             FoodHabit, and_(FoodHabit.food_id == Food.id, FoodHabit.household_id == household_id)
         )
-        .where(or_(Food.household_id.is_(None), Food.household_id == household_id))
+        .where(Food.visible_to(household_id))
         .order_by(Food.name_de)
     )
     if only is not None:

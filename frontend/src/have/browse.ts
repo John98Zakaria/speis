@@ -1,6 +1,6 @@
 import type { Category } from "../ui/model";
 
-/** The catalog's category order, which is also the order of the inventory groups. */
+/** The catalog's category order. */
 export const CATEGORY_ORDER: readonly Category[] = [
   "dairy",
   "cheese",

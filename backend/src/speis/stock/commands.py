@@ -177,6 +177,12 @@ RejectReason = Literal[
     "recipe_not_found",
 ]
 
+
+class Rejected(Exception):
+    def __init__(self, reason: RejectReason) -> None:
+        self.reason: RejectReason = reason
+
+
 UNDOABLE: frozenset[str] = frozenset(
     {
         "add",

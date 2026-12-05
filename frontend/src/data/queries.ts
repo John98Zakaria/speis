@@ -122,7 +122,7 @@ export function useFoods(householdId: string) {
   return { data };
 }
 
-function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
+export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
   const foods = useFoods(householdId).data;
   return useMemo(() => (foods ? new Map(foods.map((f) => [f.id, f])) : undefined), [foods]);
 }

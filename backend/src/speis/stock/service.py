@@ -46,7 +46,7 @@ from speis.stock.commands import (
     CreateFood,
     LinkBarcode,
     LinkReceiptText,
-    RejectReason,
+    Rejected,
     RenameFood,
     SetStaple,
     ShoppingAdd,
@@ -82,11 +82,6 @@ class ShoppingEntry(Struct, kw_only=True):
 
 
 SHOPPING_FIELDS = ShoppingEntry.__struct_fields__
-
-
-class Rejected(Exception):
-    def __init__(self, reason: RejectReason) -> None:
-        self.reason: RejectReason = reason
 
 
 class Record(Struct, kw_only=True):
@@ -194,26 +189,22 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
         case ShoppingAdd() | ShoppingCheck() | ShoppingSetQuantity() | ShoppingRemove():
             return await _shopping(db, ctx, command)
         case SaveRecipe():
-            return _checked(await save_recipe(db, ctx.household_id, command))
+            await save_recipe(db, ctx.household_id, command)
+            return Record()
         case DeleteRecipe():
-            return _checked(await delete_recipe(db, ctx.household_id, command))
+            await delete_recipe(db, ctx.household_id, command)
+            return Record()
         case Undo():
             return await _undo(db, ctx, command)
         case _:
             return await _lot_command(db, ctx, command)
 
 
-def _checked(reason: RejectReason | None) -> Record:
-    if reason is not None:
-        raise Rejected(reason)
-    return Record()
-
-
 async def _require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
     food = await db.scalar(
         select(Food).where(
             Food.id == food_id,
-            or_(Food.household_id.is_(None), Food.household_id == ctx.household_id),
+            Food.visible_to(ctx.household_id),
         )
     )
     if food is None:

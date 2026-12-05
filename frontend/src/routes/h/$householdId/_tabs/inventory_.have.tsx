@@ -104,11 +104,7 @@ function Browse({
     const first = items[0];
     if (!first) return [];
     const groups = items.map((item) => urgencyGroup(item.expiresOn, today));
-    const urgency = items.some((item, i) => item.expiresOn !== null && groups[i] === "today")
-      ? "today"
-      : groups.includes("next3")
-        ? "soon"
-        : null;
+    const urgency = groups.includes("today") ? "today" : groups.includes("next3") ? "soon" : null;
     return [{ category, count: items.length, tile: first.tile, urgency }];
   });
 

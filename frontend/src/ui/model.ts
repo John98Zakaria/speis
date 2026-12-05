@@ -337,6 +337,12 @@ export function defaultLocation(food: FoodChoice, locations: readonly Location[]
   return location;
 }
 
+/** A name equal to the text, ignoring case and surrounding spaces. */
+export function namedExactly(names: Names, text: string): boolean {
+  const wanted = text.trim().toLocaleLowerCase();
+  return Object.values(names).some((name) => name.trim().toLocaleLowerCase() === wanted);
+}
+
 function fold(text: string): string {
   return text
     .toLowerCase()

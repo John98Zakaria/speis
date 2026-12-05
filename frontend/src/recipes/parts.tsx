@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useFoods, useRecipes, useStock } from "../data/queries";
+import { useFoodMap, useRecipes, useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { daysBetween, durationLabel, type StockItem } from "../ui/model";
 import { Pill, useBadge, useName, useToday } from "../ui/parts";
@@ -10,11 +11,15 @@ import { type IngredientMatch, matchRecipe, type RecipeMatch } from "./model";
 export function useRecipeMatches(householdId: string): RecipeMatch[] | undefined {
   const recipes = useRecipes(householdId).data;
   const stock = useStock(householdId).data;
-  const foods = useFoods(householdId).data;
+  const foods = useFoodMap(householdId);
   const today = useToday();
-  if (!recipes || !stock || !foods) return undefined;
-  const byId = new Map(foods.map((f) => [f.id, f]));
-  return recipes.map((recipe) => matchRecipe(recipe, stock, byId, today));
+  return useMemo(
+    () =>
+      recipes && stock && foods
+        ? recipes.map((r) => matchRecipe(r, stock, foods, today))
+        : undefined,
+    [recipes, stock, foods, today],
+  );
 }
 
 /** "today", "tomorrow", "2 days", "check it": how soon a batch needs eating, in running text. */
@@ -103,7 +108,7 @@ export function RoundButton({
   onClick,
 }: {
   label: string;
-  icon: "pencil" | "close" | "back";
+  icon: "pencil" | "close";
   onClick: () => void;
 }) {
   return (
@@ -113,7 +118,7 @@ export function RoundButton({
       onClick={onClick}
       className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
     >
-      <Icon name={icon} size={icon === "back" ? 22 : 20} />
+      <Icon name={icon} size={20} />
     </button>
   );
 }

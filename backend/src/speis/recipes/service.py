@@ -1,38 +1,33 @@
 from uuid import UUID
 
-from sqlalchemy import delete, func, insert, or_, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, Recipe, RecipeIngredient
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
-from speis.stock.commands import RejectReason
+from speis.stock.commands import Rejected
 
 
 async def _owner(db: AsyncSession, recipe_id: UUID) -> UUID | None:
     return await db.scalar(select(Recipe.household_id).where(Recipe.id == recipe_id))
 
 
-async def save_recipe(
-    db: AsyncSession, household_id: UUID, command: SaveRecipe
-) -> RejectReason | None:
+async def save_recipe(db: AsyncSession, household_id: UUID, command: SaveRecipe) -> None:
     name = command.name.strip()
     food_ids = [ingredient.food_id for ingredient in command.ingredients]
     if not name or len(set(food_ids)) != len(food_ids):
-        return "invalid_entry"
+        raise Rejected("invalid_entry")
     if await _owner(db, command.recipe_id) not in (None, household_id):
-        return "recipe_not_found"
+        raise Rejected("recipe_not_found")
     if food_ids:
         visible = await db.scalar(
             select(func.count())
             .select_from(Food)
-            .where(
-                Food.id.in_(food_ids),
-                or_(Food.household_id.is_(None), Food.household_id == household_id),
-            )
+            .where(Food.id.in_(food_ids), Food.visible_to(household_id))
         )
         if visible != len(food_ids):
-            return "food_not_found"
+            raise Rejected("food_not_found")
     values = {
         "name": name,
         "servings": command.servings,
@@ -66,15 +61,11 @@ async def save_recipe(
                 for position, ingredient in enumerate(command.ingredients)
             ],
         )
-    return None
 
 
-async def delete_recipe(
-    db: AsyncSession, household_id: UUID, command: DeleteRecipe
-) -> RejectReason | None:
+async def delete_recipe(db: AsyncSession, household_id: UUID, command: DeleteRecipe) -> None:
     if await _owner(db, command.recipe_id) not in (None, household_id):
-        return "recipe_not_found"
+        raise Rejected("recipe_not_found")
     await db.execute(
         delete(Recipe).where(Recipe.id == command.recipe_id, Recipe.household_id == household_id)
     )
-    return None
