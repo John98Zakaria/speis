@@ -1,0 +1,673 @@
+# Speis technical design
+
+This document explains how Speis is built. The product behavior lives in [the design draft](design.md). This document does not repeat it.
+
+## Goals that shape the technology
+
+- Adding or using up an item takes less than five seconds, also with a weak signal in the cellar.
+- Two phones that change the same stock offline end up with the same stock after they sync.
+- One person runs the whole system on one Coolify server, with one app container and one Postgres database.
+
+## Repository layout
+
+The repository is a monorepo. One Dockerfile builds both halves into one image.
+
+```
+speis/
+├── backend/
+│   ├── pyproject.toml               # uv, Python 3.13
+│   ├── src/speis/
+│   │   ├── app.py                   # Litestar app factory, plugins, static files
+│   │   ├── config.py                # settings, parsed once from environment variables
+│   │   ├── db/                      # SQLAlchemy models, session setup
+│   │   ├── auth/                    # Google sign-in, sessions, origin check
+│   │   ├── households/              # households, memberships, invites, guards
+│   │   ├── foods/                   # catalog, foods.yaml, search, habits
+│   │   ├── stock/                   # commands, pure apply logic, stock queries
+│   │   ├── barcodes/                # aliases, Open Food Facts client
+│   │   ├── alexa/                   # phase 2
+│   │   ├── push/                    # phase 2
+│   │   └── cli.py                   # `litestar speis ...` commands
+│   ├── migrations/                  # Alembic
+│   └── tests/
+├── frontend/
+│   ├── package.json                 # pnpm, Vite, React 19, TypeScript
+│   └── src/
+│       ├── routes/                  # TanStack Router, file-based
+│       ├── api/openapi.json         # generated, committed
+│       ├── api/schema.d.ts          # generated, committed
+│       ├── stock/apply.ts           # pure apply logic, mirrors backend
+│       ├── offline/                 # outbox, persisted query cache
+│       ├── scanner/                 # camera and barcode detection
+│       ├── i18n/{de,en}.json
+│       └── components/
+├── shared/stock-cases.json          # test cases that both apply implementations run
+├── compose.yaml                     # local Postgres for development
+├── mise.toml                        # tool versions and tasks for both languages
+├── lefthook.yml                     # git hooks
+├── Dockerfile
+└── docs/
+```
+
+## Working in a two-language monorepo
+
+Each half uses the native tool of its language. uv manages the backend. pnpm manages the frontend. Neither tool knows about the other. Polyglot build systems such as Nx or Bazel cost more setup than two packages need.
+
+[mise](https://mise.jdx.dev) ties the halves together. It does two jobs:
+
+- It pins the tool versions for everybody, including CI: Python, Node, uv, and pnpm. `mise install` sets up a new machine.
+- It defines the tasks. Every task you run is in one file, and a task can depend on tasks of the other half.
+
+```toml
+# mise.toml
+[tools]
+python = "3.13"
+node = "22"
+uv = "latest"
+pnpm = "10"
+
+[tasks.db]
+run = "docker compose up -d db"
+
+[tasks.migrate]
+dir = "backend"
+depends = ["db"]
+run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
+
+[tasks.dev]
+description = "Backend on :8000 and Vite on :5173, Vite proxies /api"
+depends = ["dev:backend", "dev:frontend"]   # mise runs dependencies in parallel
+
+[tasks."dev:backend"]
+dir = "backend"
+depends = ["migrate"]
+run = "uv run litestar run --reload --port 8000"
+
+[tasks."dev:frontend"]
+dir = "frontend"
+run = "pnpm dev"
+
+[tasks.gen-api]
+description = "Regenerate the TypeScript API types from the backend"
+run = [
+  "cd backend && uv run litestar --app speis.app:app schema openapi --output ../frontend/src/api/openapi.json",
+  "cd frontend && pnpm openapi-typescript src/api/openapi.json -o src/api/schema.d.ts --default-non-nullable false",
+]
+
+[tasks.lint]
+run = [
+  "cd backend && uv run ruff check && uv run ruff format --check && uv run pyright",
+  "cd frontend && pnpm biome check && pnpm tsc --noEmit",
+]
+
+[tasks.test]
+depends = ["db"]
+run = ["cd backend && uv run pytest", "cd frontend && pnpm vitest run"]
+
+[tasks.check]
+description = "Everything CI runs"
+depends = ["gen-api", "lint", "test"]
+run = "git diff --exit-code -- frontend/src/api"
+```
+
+The Vite dev server proxies `/api` to `localhost:8000`. The browser then sees one origin in development as in production, so cookies and the origin check behave the same.
+
+CI installs mise with `jdx/mise-action` and runs `mise run check`. CI and your machine run the same commands.
+
+## Keeping types in sync
+
+The backend is the single source of truth for every type that crosses the API. The msgspec structs in Python define the API. Everything on the TypeScript side is generated from them.
+
+```
+msgspec structs (backend/src/speis/**)
+      │  litestar schema openapi
+      ▼
+frontend/src/api/openapi.json       committed
+      │  openapi-typescript
+      ▼
+frontend/src/api/schema.d.ts        committed
+      │  imported by openapi-fetch and by app code
+      ▼
+TypeScript compiler checks every call
+```
+
+`mise run gen-api` runs the whole chain. It needs no running server and no database. Litestar builds the schema from the route definitions.
+
+Three checks keep the generated files current:
+
+1. A lefthook pre-commit hook runs `gen-api` when a staged file is under `backend/src/`, and stages the result.
+2. CI runs `gen-api` and fails if the generated files differ from the committed files.
+3. `tsc --noEmit` then fails on every frontend line that no longer matches the API.
+
+Both generated files are committed. A pull request that changes the API therefore shows the change as a readable diff of `openapi.json`, next to the Python change that caused it.
+
+The frontend never writes an API type by hand. It derives local names from the generated file:
+
+```ts
+import type { components } from "./schema";
+
+export type Command = components["schemas"]["Add"] | components["schemas"]["UseUp"]; // ...
+export type CommandResult = components["schemas"]["CommandResult"];
+```
+
+### What the pipeline carries
+
+A prototype with Litestar 2.25, msgspec 0.23, and openapi-typescript 7.13 confirmed this output:
+
+- A msgspec tagged union becomes a TypeScript union with a literal `type` field, for example `type: "add"`. A `switch (command.type)` is checked for exhaustiveness.
+- `Literal[...]` fields become string unions. The error codes in `CommandResult.reason` arrive as `"food_not_found" | "location_not_found" | null`.
+- `UUID`, `date`, and `datetime` arrive as `string`, with the format only in a comment.
+- A field with a default value arrives as required unless `openapi-typescript` runs with `--default-non-nullable false`. The `gen-api` task sets that flag, so `units` is optional when the frontend sends a command.
+
+### Translations checked by the compiler
+
+Error codes reach the frontend as a string union, so the compiler can check translations too. `i18next` reads its key types from `en.json`. A typed helper translates an error code:
+
+```ts
+type ErrorCode = NonNullable<CommandResult["reason"]>;
+const errorText = (code: ErrorCode) => t(`errors.${code}`);
+```
+
+A new error code in Python without an `errors.<code>` key in `en.json` fails `tsc`. The CI check from [Languages](#languages) then makes sure `de.json` has the same keys.
+
+### What is not shared through the schema
+
+- **Behavior.** The stock `apply` rules exist in Python and in TypeScript. The schema cannot describe behavior, so `shared/stock-cases.json` keeps the two implementations equal. See [The shared test cases](#the-shared-test-cases).
+- **Id kinds.** In TypeScript, a household id and a food id are both `string`, so the compiler cannot catch a swapped argument. The backend uses `NewType` for each id kind. On the frontend, the risk is small because most ids flow from one API response into the next request without app code touching them. Branded id types can come later if swapped ids cause a bug.
+- **Dates.** `expires_on` stays an ISO date string in the frontend. The UI formats it with `Intl.DateTimeFormat` and does date math with Temporal or `date-fns`. The frontend never converts it to a JavaScript `Date`, which would shift the date across time zones.
+
+## Stack
+
+| Concern | Choice | Reason |
+| --- | --- | --- |
+| HTTP framework | Litestar | Set by you. |
+| Request and response types | msgspec structs | Native to Litestar, fast, and they produce exact OpenAPI schemas, tagged unions included. |
+| Database access | SQLAlchemy 2 async with asyncpg, through the Advanced Alchemy plugin | Litestar's supported database path. |
+| Migrations | Alembic | Standard with SQLAlchemy. |
+| Server | Uvicorn, one worker | One household server needs no more. |
+| Frontend | React 19, Vite, TypeScript strict | Set by you. |
+| Routing | TanStack Router | Typed route parameters, so `householdId` cannot be missing. |
+| Server state | TanStack Query with an IndexedDB persister | The cached stock survives an app restart offline. |
+| API client | `openapi-typescript` and `openapi-fetch` | Types come from the backend schema. No hand-written API types. |
+| UI components | Tailwind CSS and shadcn/ui | Accessible components that the repo owns as source. |
+| Service worker | `vite-plugin-pwa` (Workbox) | Precaches the app shell and writes the manifest. |
+| Barcode decoding | `barcode-detector` | Native API on Android, ZXing WebAssembly on iOS. |
+| Translations | `react-i18next` | German and English JSON files. |
+| Tool versions and tasks | mise | One file pins Python, Node, uv, and pnpm, and defines the tasks for both halves. |
+| Git hooks | lefthook | Fast, language-neutral, configured in one YAML file. |
+| Python tooling | uv, Ruff, Pyright, pytest | |
+| Frontend tooling | pnpm, Biome, Vitest, Playwright | |
+
+## Database schema
+
+Postgres 17 with the `pg_trgm` and `unaccent` extensions. All primary keys are UUIDs. All timestamps are `timestamptz`.
+
+```sql
+-- People and households
+users (
+  id uuid pk,
+  google_sub text unique not null,
+  email text not null,
+  display_name text not null,
+  avatar_url text,
+  locale text not null check (locale in ('de', 'en')),
+  main_household_id uuid not null,
+  created_at timestamptz not null,
+  foreign key (id, main_household_id) references memberships (user_id, household_id)
+    deferrable initially deferred        -- user and first membership are created in one transaction
+)
+
+households (
+  id uuid pk,
+  name text not null,
+  timezone text not null default 'Europe/Berlin',   -- decides what "today" means for expiry
+  created_at timestamptz not null
+)
+
+memberships (
+  user_id uuid references users,
+  household_id uuid references households on delete cascade,
+  role text not null check (role in ('owner', 'member')),
+  notify_expiry boolean not null,
+  primary key (user_id, household_id)
+)
+
+invites (
+  token_hash bytea pk,                   -- sha256 of the token; the token is only in the link
+  household_id uuid references households on delete cascade,
+  created_by uuid references users,
+  expires_at timestamptz not null,
+  used_at timestamptz
+)
+
+sessions (
+  token_hash bytea pk,                   -- sha256 of the cookie value
+  user_id uuid references users on delete cascade,
+  created_at timestamptz not null,
+  last_seen_at timestamptz not null,
+  expires_at timestamptz not null
+)
+
+-- Foods
+foods (
+  id uuid pk,                            -- built-in foods: uuid5(namespace, key), stable across deploys
+  key text unique,                       -- 'milk' for built-in foods, null for custom foods
+  household_id uuid references households on delete cascade,   -- null for built-in foods
+  name_de text,
+  name_en text,
+  category text not null,
+  icon text not null,
+  default_location_kind text not null,
+  default_shelf_life_days jsonb not null,   -- {"fridge": 7, "freezer": 90}
+  off_categories text[] not null default '{}',
+  check (name_de is not null or name_en is not null),
+  check ((key is null) = (household_id is not null))   -- built-in xor custom
+)
+
+food_terms (                             -- every name and alias, for search and Alexa
+  food_id uuid references foods on delete cascade,
+  household_id uuid,                     -- copied from foods for the index
+  term text not null,                    -- lower(unaccent(name or alias))
+  primary key (food_id, term)
+)
+-- index: gin (term gin_trgm_ops)
+
+food_habits (
+  household_id uuid references households on delete cascade,
+  food_id uuid references foods on delete cascade,
+  default_location_id uuid references locations on delete set null,
+  recent_shelf_lives jsonb not null default '{}',   -- {location_id: [days, ...]}, last 5 per location
+  add_count int not null default 0,
+  last_added_at timestamptz,
+  primary key (household_id, food_id)
+)
+
+barcode_aliases (
+  household_id uuid references households on delete cascade,
+  barcode text not null,
+  food_id uuid references foods on delete cascade,
+  primary key (household_id, barcode)
+)
+
+-- Stock
+locations (
+  id uuid pk,
+  household_id uuid references households on delete cascade,
+  name text not null,
+  kind text not null check (kind in ('fridge', 'freezer', 'pantry', 'other')),
+  sort_order int not null
+)
+
+lots (
+  id uuid pk,
+  household_id uuid not null,
+  food_id uuid not null references foods,
+  location_id uuid not null references locations,
+  expires_on date,
+  units int not null check (units > 0),
+  level text not null check (level in ('full', 'half')),
+  opened_on date,
+  needs_review boolean not null default false,
+  unique nulls not distinct (household_id, food_id, location_id, expires_on)
+)
+
+events (
+  id uuid pk,                            -- the command id, generated on the client
+  household_id uuid not null references households on delete cascade,
+  user_id uuid not null references users,
+  source text not null check (source in ('app', 'alexa')),
+  kind text not null,
+  payload jsonb not null,                -- the command, plus the lot state before it ran
+  occurred_at timestamptz not null,      -- client clock
+  recorded_at timestamptz not null default now()
+)
+-- index: (household_id, recorded_at desc)
+```
+
+Two constraints in this schema carry domain rules:
+
+- The composite foreign key on `users` makes it impossible to store a main household that the user is not a member of.
+- The unique key on `lots` makes a lot equal to its natural key: one food, in one location, with one expiry date. Two milks with the same date are one lot with `units = 2`. `nulls not distinct` makes "no expiry date" count as one value. This needs Postgres 15 or later.
+
+## Stock changes are commands
+
+Every write to the stock, the shopping list, aliases, and custom foods goes through one endpoint:
+
+```
+POST /api/households/{household_id}/commands
+```
+
+The body is a list of commands. The phone sends its whole outbox in one request. Each command is a msgspec tagged union member:
+
+```python
+class LotKey(Struct):
+	food_id: UUID
+	location_id: UUID
+	expires_on: date | None
+
+class Add(Struct, tag="add"):
+	id: UUID
+	occurred_at: datetime
+	food_id: UUID
+	location_id: UUID
+	expires_on: date | None
+	units: int = 1
+
+class UseUp(Struct, tag="use_up"):
+	id: UUID
+	occurred_at: datetime
+	lot: LotKey
+	units: int = 1
+
+class Discard(Struct, tag="discard"):     # same shape as UseUp
+	...
+
+class SetLevel(Struct, tag="set_level"):
+	id: UUID
+	occurred_at: datetime
+	lot: LotKey
+	level: Literal["full", "half"]
+
+class Move(Struct, tag="move"):
+	id: UUID
+	occurred_at: datetime
+	lot: LotKey
+	to_location_id: UUID
+	units: int | None = None              # None moves the whole lot
+
+class SetExpiry(Struct, tag="set_expiry"):
+	id: UUID
+	occurred_at: datetime
+	lot: LotKey
+	expires_on: date | None
+
+class CreateFood(Struct, tag="create_food"):
+	id: UUID                              # also the new food's id
+	occurred_at: datetime
+	name: str
+	category: str
+	location_kind: LocationKind
+
+class LinkBarcode(Struct, tag="link_barcode"):
+	id: UUID
+	occurred_at: datetime
+	barcode: str
+	food_id: UUID
+
+class Undo(Struct, tag="undo"):
+	id: UUID
+	occurred_at: datetime
+	event_id: UUID
+
+Command = Add | UseUp | Discard | SetLevel | Move | SetExpiry | CreateFood | LinkBarcode | Undo
+```
+
+Commands address lots by `LotKey`, never by the database id of a lot. A phone that adds milk offline does not know the server id of the lot it creates. With the natural key, the next command for that milk still names the right lot.
+
+### How the server applies a command
+
+All commands in one request run in one database transaction, in list order.
+
+1. Insert the event with `on conflict (id) do nothing`. If no row was inserted, the server has seen the command before. The result is `duplicate`, and nothing else happens.
+2. Lock the target lot with `select ... for update`.
+3. Call the pure function `apply(lot_state, command) -> (new_lot_state, effects)`. This function has no database or framework code.
+4. Write the new lot state. A lot whose `units` reaches zero is deleted.
+5. Store the lot state from before the command in the event payload. `Undo` uses this state to restore the lot exactly.
+6. Run the effects: update `food_habits`, and in phase 2 add a shopping list entry.
+
+The response has one result per command:
+
+```python
+class CommandResult(Struct):
+	id: UUID
+	status: Literal["applied", "duplicate", "rejected"]
+	reason: str | None                    # an error code, translated by the frontend
+```
+
+`rejected` is only for commands that can never succeed, for example a `food_id` that does not exist in this household. The phone drops rejected commands from its outbox and shows a short message.
+
+### Rules that make offline phones converge
+
+Two phones can send commands that were written against an older stock. The apply rules accept these commands and clamp them instead of failing:
+
+- `use_up` and `discard` remove at most the units that exist. Two phones that both use up the last milk end with no milk and two events. The second event records that it removed nothing.
+- A command for a lot that no longer exists is applied as a no-op and recorded as an event.
+- `move` and `set_expiry` merge into the target lot if one already exists with that key.
+- `add` merges into an existing lot with the same key.
+
+With these rules, the result never depends on which phone syncs first, except for the order of events in the history.
+
+### The shared test cases
+
+The frontend runs the same `apply` logic for optimistic updates, so an add shows on screen before the server answers. Two implementations of one rule set can drift apart. To prevent this, `shared/stock-cases.json` holds a list of cases: a start state, a command, and the expected state. pytest and Vitest both load the file and run every case. A rule change that updates only one implementation fails CI.
+
+## Read API
+
+```
+GET  /api/me                                         user, memberships, main household
+PUT  /api/me                                         locale, main household
+GET  /api/households/{id}                            household, locations, members
+GET  /api/households/{id}/stock                      all lots of the household
+GET  /api/households/{id}/foods                      built-in and custom foods with habits
+GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
+GET  /api/households/{id}/barcodes                   all aliases, for the offline cache
+GET  /api/households/{id}/barcodes/{code}/resolve    alias, suggestion, or nothing
+GET  /api/households/{id}/events?before=             history, paged
+POST /api/households                                 create a household
+POST /api/households/{id}/invites                    owner only
+POST /api/invites/{token}/accept
+DELETE /api/households/{id}/members/{user_id}        owner only, or the member themselves
+GET  /api/health
+```
+
+`GET /stock` returns the whole stock. A household has a few hundred lots at most, which is a few tens of kilobytes. The phone always fetches the full list, so the app needs no change tracking. The response carries an `ETag`, and an unchanged stock costs a `304`.
+
+Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
+
+## Authorization
+
+Litestar guards run before every handler:
+
+- `require_session` reads the `__Host-speis_session` cookie, hashes it, and loads the session and user. It runs on every route except `/api/auth/*`, `/api/health`, and `/api/alexa`.
+- `require_membership` runs on every route under `/api/households/{household_id}/`. It loads the membership and rejects the request with `404` if there is none. A `404` instead of `403` hides which households exist. The handler receives the `Membership` as a dependency.
+- `require_owner` is added to owner-only routes.
+
+Handlers and the `stock` module never check access again. They receive a household id that the guard already checked.
+
+### Cross-site request protection
+
+The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, and has the `__Host-` prefix. Every request that changes data must also carry an `Origin` header equal to `PUBLIC_URL`. A small middleware rejects all other requests that change data. `/api/alexa` is exempt because Amazon signs those requests.
+
+## Google sign-in
+
+The backend implements the OpenID Connect authorization code flow with PKCE. It uses `httpx` for the token request and `joserfc` to verify the ID token against Google's published keys.
+
+1. `GET /api/auth/google/start?next=/h/...` creates `state`, `nonce`, and a PKCE verifier. It stores them in a short-lived signed cookie and redirects to Google.
+2. `GET /api/auth/google/callback` checks `state`, exchanges the code, and verifies the ID token signature, `iss`, `aud`, `exp`, and `nonce`. It also checks that `email_verified` is true.
+3. The backend finds the user by `sub`. If the user is new, it creates the user, a household, the default locations, and an owner membership in one transaction.
+4. The backend creates a session with a 32-byte random token. The session lasts 180 days and extends on use. The backend redirects to `next`.
+
+The backend checks that `next` is a local path before redirecting to it. An absolute URL in `next` would make the app an open redirect.
+
+Phase 0 tests this flow in an installed iOS app. If the session cookie lands in Safari instead of the app, the fallback is Google Identity Services. The page then receives the ID token in JavaScript and posts it to `POST /api/auth/google/id-token`. Steps 3 and 4 stay the same.
+
+## Food catalog and search
+
+`backend/src/speis/foods/foods.yaml` is the source for built-in foods. The command `litestar speis sync-foods` upserts every entry into `foods` and rebuilds the `food_terms` rows for built-in foods. A built-in food's id is `uuid5(SPEIS_NAMESPACE, key)`, so the command gives the same ids on every run. The container runs the command on every start, after the migrations. A food removed from the YAML file stays in the database. Lots and habits can still point at it.
+
+Search normalizes the query with `lower(unaccent(q))`. It then ranks `food_terms` rows by trigram similarity, limited to built-in foods and the household's custom foods. Foods the household adds often rank higher on equal similarity:
+
+```sql
+select f.*, max(similarity(t.term, :q)) as score
+from food_terms t
+join foods f on f.id = t.food_id
+left join food_habits h on h.food_id = f.id and h.household_id = :household_id
+where (t.household_id is null or t.household_id = :household_id)
+  and t.term % :q
+group by f.id, h.add_count
+order by score desc, coalesce(h.add_count, 0) desc
+limit 20
+```
+
+The add grid needs no search. It shows the 24 foods with the highest `add_count`. A new household sees a fixed starter set from `foods.yaml` instead.
+
+### Expiry prediction
+
+`predict_expiry(food, habit, location, today) -> date | None` is a pure function:
+
+1. If `habit.recent_shelf_lives[location]` has values, take the median.
+2. Otherwise take `food.default_shelf_life_days[location.kind]`.
+3. Otherwise return `None`, and the lot gets `needs_review = true`.
+
+Every `add` with an expiry date appends `expires_on - today` to `recent_shelf_lives` and keeps the last five values.
+
+## Barcode resolution
+
+`GET /barcodes/{code}/resolve` returns one of three shapes:
+
+```python
+class Known(Struct, tag="known"):
+	food_id: UUID
+
+class Suggested(Struct, tag="suggested"):
+	food_ids: list[UUID]                  # best match first, at most 3
+
+class Unknown(Struct, tag="unknown"):
+	pass
+```
+
+1. The backend looks up `barcode_aliases` for the household. A hit returns `Known`.
+2. Otherwise it fetches `https://world.openfoodfacts.org/api/v2/product/{code}?fields=categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first.
+3. A timeout, an error, or no match returns `Unknown`.
+
+The resolve endpoint stores nothing. The alias is created by the `link_barcode` command after the user confirms. Offline, the phone resolves known barcodes from its cached alias list and treats every other barcode as `Unknown`.
+
+The backend validates the barcode at the boundary. It must be 8, 12, or 13 digits with a correct check digit. Anything else returns `422` before the backend calls Open Food Facts.
+
+## Frontend
+
+### Routes
+
+```
+/login
+/invite/$token
+/h/$householdId/                 use soon list and stock, grouped by food
+/h/$householdId/add              camera and food grid
+/h/$householdId/food/$foodId     lots of one food, history
+/h/$householdId/shopping         phase 2
+/h/$householdId/settings         locations, members, invites, Alexa
+/settings                        language, main household, sign out
+/                                redirects to the last household used on this device, or the main household
+```
+
+### Offline
+
+- The service worker precaches the built app shell. It does not cache API responses.
+- TanStack Query persists its cache to IndexedDB. A cold start offline renders the last known stock, foods, and aliases.
+- The outbox is a list of commands in IndexedDB. A user action does three things: it appends the command to the outbox, applies it to the cached stock with `apply.ts`, and starts a flush.
+- A flush sends the whole outbox to `/commands`. It runs after each action, on the `online` event, when the app becomes visible, and every 30 seconds while the outbox has commands. iOS has no Background Sync API, so the app cannot flush while closed.
+- After a flush, the app removes the commands with results from the outbox and refetches `/stock`. The server state then replaces the optimistic state.
+- The header shows a small marker while the outbox has commands, for example "2 changes waiting".
+
+A command id is generated once, when the user acts. A retry sends the same id, and the server answers `duplicate`. A crash at any point in a flush is safe for this reason.
+
+### Scanner
+
+The add screen calls `getUserMedia` with `facingMode: "environment"` when it opens and stops the stream when it closes. A `requestAnimationFrame` loop passes video frames to `BarcodeDetector.detect()` with the formats `ean_13`, `ean_8`, `upc_a`, and `upc_e`. The same code must be read in two frames in a row before the app accepts it. One frame can produce a wrong read. After a read, the phone vibrates where the browser supports it, and the scanner pauses until the confirmation closes.
+
+### Languages
+
+The language comes from `User.locale` after sign-in, and from `navigator.language` before sign-in. All strings live in `de.json` and `en.json`. A CI check fails if a key exists in one file but not in the other. The backend sends error codes such as `food_not_found`, and the frontend translates them. Food names come from the API with both languages, and the frontend picks one.
+
+## Configuration
+
+`config.py` reads every setting once at startup into a frozen msgspec struct. A missing or malformed variable stops the app before it accepts requests.
+
+| Variable | Example | Used for |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgresql+asyncpg://speis:...@speis-db:5432/speis` | Database |
+| `PUBLIC_URL` | `https://speis.jsorial.com` | Origin check, OAuth redirect URI, Open Food Facts user agent |
+| `GOOGLE_CLIENT_ID` | | Sign-in |
+| `GOOGLE_CLIENT_SECRET` | | Sign-in |
+| `COOKIE_SECRET` | 32 random bytes, base64 | Signs the short-lived OAuth state cookie |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Phase 2, push |
+| `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |
+
+## Build and deployment
+
+### Dockerfile
+
+```dockerfile
+FROM node:22-slim AS web
+WORKDIR /web
+RUN corepack enable
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/ ./
+RUN pnpm build
+
+FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+WORKDIR /app
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY backend/ ./
+RUN uv sync --frozen --no-dev
+COPY --from=web /web/dist ./static
+ENV PATH="/app/.venv/bin:$PATH"
+EXPOSE 8000
+HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"
+CMD ["sh", "-c", "alembic upgrade head && litestar speis sync-foods && litestar run --host 0.0.0.0 --port 8000"]
+```
+
+Litestar serves `./static` with `create_static_files_router(html_mode=True)`. Unknown paths outside `/api` return `index.html`, so client routes work after a reload. Files with a content hash in the name get `Cache-Control: immutable`. `index.html` and `sw.js` get `no-cache`, so a new deploy reaches the phones.
+
+Both start commands are safe to repeat. Alembic skips migrations that already ran. `sync-foods` upserts. A crash during start therefore needs no cleanup.
+
+### Coolify
+
+The Coolify instance has one server (`localhost`) and two existing projects. Traefik serves the apps and gets certificates from Let's Encrypt. The domain `jsorial.com` uses Cloudflare DNS with the proxy turned on, like `eldeer-car.jsorial.com`. The GitHub repository `John98Zakaria/speis` is public.
+
+The app runs at `https://speis.jsorial.com`. Before the first deploy, you add a proxied `speis` DNS record in Cloudflare, the same way as for `eldeer-car`.
+
+1. Create the project `speis` with the environment `production`.
+2. Create a standalone PostgreSQL 17 database in that project. It is reachable only on the internal Docker network.
+3. Create an application from the repository with build pack `dockerfile`, port `8000`, the domain from `PUBLIC_URL`, and automatic deploys on push to `main`.
+4. Set the variables from [Configuration](#configuration) in Coolify. Secrets never go into the repository.
+5. Back up the database to Cloudflare R2:
+   1. In Cloudflare, create an R2 bucket `speis-backups` and an R2 API token with **Object Read & Write** on that bucket only.
+   2. In Coolify, add an S3 storage with the endpoint `https://<account-id>.r2.cloudflarestorage.com`, the region `auto`, the bucket `speis-backups`, and the token's access key and secret key. Enter the keys in the Coolify UI, not in a chat or the repository.
+   3. Create a daily backup schedule for the `speis` database that uploads to this storage and keeps 30 backups.
+   4. Restore one backup into a scratch database once, to prove that the backups work.
+
+   The R2 free tier includes 10 GB of storage. A compressed dump of this database stays in the megabyte range, so 30 daily backups fit easily.
+6. Phase 2: add a scheduled task `litestar speis expiry-check` that runs every hour. The task sends a notification to households whose local time is 08:00. One task then serves every time zone.
+
+### Continuous integration
+
+GitHub Actions runs on every pull request:
+
+- Backend: Ruff, Pyright, and pytest against a Postgres service container.
+- Frontend: Biome, `tsc --noEmit`, Vitest, and `pnpm build`.
+- Schema drift: CI runs `mise run gen-api` and fails if `openapi.json` or `schema.d.ts` changed. See [Keeping types in sync](#keeping-types-in-sync). A backend change that breaks the frontend types therefore fails in CI, not on a phone.
+- Translation keys: CI fails if `de.json` and `en.json` have different keys.
+- Shared stock cases: both test suites run `shared/stock-cases.json`.
+
+## Testing
+
+- Backend tests call the HTTP API with Litestar's `AsyncTestClient` against a real Postgres database. Each test runs in a transaction that is rolled back. The tests check what a caller sees: the response and the stock after it. They do not check which SQL ran.
+- The command tests cover every convergence rule. Each test sends commands in two different orders and checks that the stock ends the same.
+- Every command is tested twice in a row, and the second call must return `duplicate` and change nothing.
+- Frontend unit tests cover `apply.ts` through the shared cases, the outbox, and the expiry chips.
+- One Playwright test runs the core loop in a browser: sign in with a test session, add Milch from the grid, use it up, and check the stock. The test enters barcodes by text, because Playwright has no real camera.
+
+## Delivery order
+
+Each step ends with something that runs and can be checked.
+
+1. **Phase 0.** Repository skeleton, Dockerfile, Coolify app and database, Google sign-in, a scanner test page, and the PWA manifest. Check: sign in and scan inside the installed app on an iPhone and on an Android phone.
+2. **Schema and households.** Migrations, `/api/me`, automatic main household, invites, the household switcher. Check: two Google accounts share one household.
+3. **Foods.** `foods.yaml` with the starter set, `sync-foods`, search, the add grid. Check: "jogurt" finds Joghurt.
+4. **Stock commands.** The command endpoint, `apply`, shared cases, the stock view, and the use soon list. Check: the convergence tests pass, and the core loop works online.
+5. **Offline.** Outbox, persisted cache, and optimistic updates. Check: in flight mode, add three items and use up one, then reconnect, and the stock is correct on a second phone.
+6. **Barcodes.** Resolve endpoint, Open Food Facts client, aliases, and the confirmation flow. Check: a second scan of the same package adds it without a question.
+7. **Phase 2.** Push notifications, shopping list, live updates, and Alexa, each as its own step.

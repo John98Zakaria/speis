@@ -1,0 +1,382 @@
+# Speis design draft
+
+Speis is a progressive web app (PWA) that tracks the food in a household's pantry, fridge, and freezer. It installs to the home screen on iOS and Android. It runs as one container on a Coolify server. The backend is Litestar. The frontend is React. The UI is in German and English.
+
+This document is a draft for discussion. Sections marked "Open" are decisions that are not made yet.
+
+The [technical design](technical-design.md) explains how the app is built. Where the two documents differ on schema or API details, the technical design wins.
+
+## The problem to solve
+
+Most pantry trackers fail for one reason. Data entry costs more effort than the user saves, so the user stops entering data. After two weeks the app no longer matches the shelf, and the user stops trusting it.
+
+Every design choice below serves one goal: adding an item and using up an item each take less than five seconds. If the app meets that goal, the inventory stays accurate, and the useful features work. Those features are "what expires soon", "do we have X", and the shopping list.
+
+## Decisions so far
+
+| Question | Decision |
+| --- | --- |
+| Who uses the app | Households. A user belongs to one main household and any number of secondary households. |
+| Quantity | Presence by default. An item is either full or half full. |
+| Login | Google sign-in. |
+| UI language | German and English. |
+| Database | Postgres as a Coolify-managed database. |
+| Voice input | An Alexa custom skill for German and English. It links to a household, not to a user. |
+| Food granularity | Generic foods, such as "Milch" or "Joghurt". No brands, no package sizes. |
+| Add methods | Scan a barcode, or pick a food from the household's frequent foods. A barcode always resolves to a generic food. |
+| Current household | The user picks it. Stock, search, and the shopping list always show the current household. |
+
+## Households
+
+A household is the unit that owns everything: locations, custom foods, stock, and the shopping list. Users do not own stock. Users are members of households.
+
+- Each user has exactly one main household.
+- A user can join other households as secondary households, for example the parents' home.
+- The user picks the current household with a switcher in the header. Every screen shows the current household only: stock, search, the "use soon" list, and the shopping list. Every add goes into the current household.
+- The current household is part of the URL: `/h/{household_id}/...`. Links and browser history therefore always point at one household.
+- At start, the app opens the household that was current last time on this device. On a new device, or if the user left that household, the app opens the main household. A weekend at the parents' home stays on their household until the user switches back.
+- Expiry notifications default to on for the main household and off for secondary households. Each member can change this per household.
+- On first sign-in, the server creates a household named after the user and makes it the main household. A user therefore always has a main household, and the app never shows an empty "join a household" screen.
+- A member joins a household through an invite link. The link holds a single-use token that expires after seven days.
+- A member can make any of their households the main household.
+
+Roles stay minimal. An `owner` can invite members, remove members, and rename or delete the household. A `member` can change the stock and the shopping list.
+
+## Core loop
+
+1. **Add.** Tap **+**. The add screen opens with the camera on top and a grid of the foods this household adds most often below it, with a search field.
+   - Scan a package. The app turns the barcode into its food, for example "Milch". See [Barcode scanning](#barcode-scanning).
+   - Or tap "Milch" in the grid, for loose vegetables, bread, and leftovers.
+
+   Either way, the app preselects the usual location and predicts the expiry date. Tap once to confirm. Adding Milch again with the same expiry date adds one more unit to the same lot.
+2. **Look.** The home screen shows a "use soon" list sorted by expiry date, and a search field. The stock view groups lots by food: "Milch: 2, expires Fri and Tue".
+3. **Use up.** Swipe an item to mark it as used up or thrown away. Tap an item to mark it as half full.
+4. **Restock.** A food that runs out goes onto the household's shopping list automatically.
+
+The app tracks generic foods, not branded products. "Weihenstephan H-Milch 1,5 %" and "Milsani Frischmilch" are both "Milch". A generic food answers the questions people ask at home: "Do we have milk?" and "What do I need to buy?". Brand and package size answer neither question, and asking for them slows every add.
+
+Search matches both languages and common spellings: "Joghurt", "Jogurt", and "yogurt" find the same food. A search with no match offers **Add "Hafermilch" as a new food**.
+
+Expiry entry uses chips (`+3 days`, `+1 week`, `+1 month`, `+6 months`, `none`) and a date picker as a fallback. The predicted chip is preselected.
+
+### Where expiry predictions come from
+
+1. The household's own history for this food and location, after at least one earlier add.
+2. Otherwise, the default shelf life from the built-in food catalog.
+3. Otherwise, no expiry date. The app marks the lot for review.
+
+## Data model
+
+Inventory is a log of events. The current stock is a view computed from the log. This choice has three reasons:
+
+- Offline sync becomes simple. The phone queues events with client-generated UUIDs. The server applies each UUID once, so a retry after a dropped connection does no harm.
+- "Thrown away" and "used up" are different events, so waste statistics come for free later.
+- Undo is "append the reverse event".
+
+```python
+# --- People and households ---
+
+class User:
+	id: UUID
+	google_sub: str              # stable Google account id, unique
+	email: str
+	display_name: str
+	avatar_url: str | None
+	locale: Literal["de", "en"]
+	main_household_id: UUID      # composite FK (id, main_household_id) -> Membership
+	                             # so the main household is always one the user belongs to
+
+class Household:
+	id: UUID
+	name: str
+
+class Membership:
+	user_id: UUID
+	household_id: UUID
+	role: Literal["owner", "member"]
+	notify_expiry: bool          # default True for the main household, False otherwise
+
+class Invite:
+	token: str                   # random, single use
+	household_id: UUID
+	created_by: UUID
+	expires_at: datetime
+
+# --- Foods ---
+
+# A generic food: "Milch", "Joghurt", "Paprika". Never a brand.
+# Built-in foods ship with the app. Custom foods belong to one household.
+class Food:
+	id: UUID
+	household_id: UUID | None    # None for built-in foods
+	name: dict[Literal["de", "en"], str]   # custom foods may have only one language
+	aliases: list[str]           # "Jogurt", "yogurt", "Yoghurt"; used by search and Alexa
+	category: str                # "dairy", "vegetables", "bakery", ...
+	icon: str                    # emoji or icon key for the add grid
+	default_location_kind: Literal["fridge", "freezer", "pantry", "other"]
+	default_shelf_life_days: dict[LocationKind, int]   # built-in guesses: fridge 7, freezer 90
+
+# How one household uses one food. Created on first add.
+class FoodHabit:
+	household_id: UUID
+	food_id: UUID
+	default_location_id: UUID | None
+	learned_shelf_life_days: dict[LocationId, int]   # median of the household's recent adds
+	add_count: int               # sorts the add grid
+	last_added_at: datetime
+
+# --- Stock ---
+
+class Location:
+	id: UUID
+	household_id: UUID
+	name: str                    # "Kühlschrank", "Gefrierfach", "Vorratskammer"
+	kind: Literal["fridge", "freezer", "pantry", "other"]
+
+# A lot is all units of one food in one location with one expiry date:
+# "the two milks that expire on Friday". A milk with another date is another lot.
+class Lot:
+	id: UUID
+	food_id: UUID
+	location_id: UUID
+	expires_on: date | None
+	opened_on: date | None
+	units: int                   # >= 1, derived from events. Usually 1.
+	level: Literal["full", "half"]   # level of the opened unit, derived from events
+
+class Event:
+	id: UUID                     # generated on the client, used for idempotent sync
+	household_id: UUID
+	lot_id: UUID
+	user_id: UUID
+	at: datetime
+	kind: Literal["added", "opened", "halved", "used_up", "discarded", "moved"]
+	source: Literal["app", "alexa"]
+	payload: ...                 # one shape per kind
+```
+
+A lot with `units: 3` and `level: "half"` reads as "three jars, one of them half full". When the last unit of a food is used up, the lot leaves the stock view and the food goes onto the shopping list.
+
+The shopping list is a separate table of entries per household. An entry points to a `Food` or holds free text.
+
+The split between `Food` and `FoodHabit` matters for households. What milk is stays the same in every household, so built-in foods are shared. Where a household keeps milk and how fast it goes off are habits of that household, so they live on `FoodHabit`.
+
+### The built-in food catalog
+
+The repo ships a file `backend/speis/foods.yaml` with about 250 common foods. Each entry has a German name, an English name, aliases, a category, an icon, a default location, and default shelf lives. A migration loads the file, and a later migration updates it. The catalog gives a new household useful predictions from the first add.
+
+```yaml
+- key: milk
+  name: {de: Milch, en: Milk}
+  aliases: [Frischmilch, H-Milch, Vollmilch]
+  category: dairy
+  icon: "🥛"
+  location: fridge
+  shelf_life_days: {fridge: 7, freezer: 90}
+  off_categories: [en:milks]   # Open Food Facts categories that map to this food
+```
+
+A household that wants a finer split adds custom foods, for example "Hafermilch" next to "Milch". The app never splits foods on its own.
+
+## Authorization
+
+Every stock and catalog route sits under `/api/households/{household_id}/...`. One Litestar guard loads the caller's `Membership` for that household and rejects the request if none exists. Handlers below the guard receive the membership and never check access again. Owner-only routes add a second guard that checks `role == "owner"`.
+
+## Login with Google
+
+The backend runs the OpenID Connect authorization code flow with Google. It asks for the `openid`, `email`, and `profile` scopes only. These scopes do not need Google's app verification. The backend keeps no Google tokens after sign-in. It sets its own long-lived, `HttpOnly` session cookie.
+
+1. The user taps **Sign in with Google**. The browser navigates to `/api/auth/google/start`.
+2. The backend redirects to Google with `state` and a PKCE challenge.
+3. Google redirects back to `/api/auth/google/callback`.
+4. The backend validates the ID token, finds or creates the `User` by `google_sub`, and sets the session cookie.
+5. The backend redirects to `/`, or to a pending invite link.
+
+The login flow is the largest platform risk in the project. An installed iOS PWA has its own cookie storage, separate from Safari. If the Google redirect leaves the installed app and finishes in Safari, the session cookie lands in Safari and the PWA stays signed out. The first prototype must test this flow on a real iPhone, in the installed app. If the redirect flow fails, the fallback is Google Identity Services: Google returns an ID token to JavaScript in the page, and the page posts it to the backend.
+
+## Alexa
+
+Voice input helps when your hands are full, for example when you unpack groceries. Voice is bad at dates and exact names, so the skill does only the tasks that need neither.
+
+### What the skill does
+
+| You say | Intent | Effect |
+| --- | --- | --- |
+| "Alexa, sag Speis, ich habe Milch in den Kühlschrank gestellt." | `AddItem` | Adds a lot. The expiry date comes from the learned shelf life. |
+| "Alexa, sag Speis, die Butter ist alle." | `UsedUp` | Appends `used_up`. The food goes onto the shopping list. |
+| "Alexa, sag Speis, der Joghurt ist schlecht." | `Discarded` | Appends `discarded`. |
+| "Alexa, sag Speis, setz Kaffee auf die Einkaufsliste." | `AddToShoppingList` | Adds a shopping list entry. |
+| "Alexa, frag Speis, haben wir noch Eier?" | `HaveItem` | Answers from the stock view, with location and expiry. |
+| "Alexa, frag Speis, was läuft bald ab?" | `ExpiringSoon` | Reads the first three lots of the "use soon" list. |
+| "Alexa, sag Speis, rückgängig." | `Undo` | Appends the reverse of the last event that came from Alexa. |
+
+The English model has the same intents with English sample phrases.
+
+The skill never asks for an expiry date. If the app has no expiry prediction for the food, the lot gets no expiry date, and the app marks it for review. The user can set the date later in the app with one tap.
+
+### Linking Alexa to a household
+
+An Echo device stands in one home and every person in the home speaks to it. The skill therefore links to a household, not to a user.
+
+1. In the app, the user opens **Settings**, then **Connect Alexa**, for the current household. The app shows a six-digit code that is valid for ten minutes.
+2. The user says "Alexa, sag Speis, mein Code ist 482913."
+3. The backend stores the Alexa `userId` from the request with that household.
+
+```python
+class AlexaLink:
+	alexa_user_id: str           # context.System.user.userId, unique per Amazon account and skill
+	household_id: UUID
+	linked_by: UUID              # the Speis user who created the code
+	created_at: datetime
+```
+
+Events from Alexa carry `source: "alexa"` and the `user_id` of `linked_by`. If the request has a recognized Alexa voice profile (`context.System.person.personId`), a later version can map the voice profile to a Speis user.
+
+The code flow replaces Alexa account linking. Account linking requires the backend to run its own OAuth 2.0 authorization server, and that is a large piece of work for one household. The code flow is enough because the skill stays private and does not go through Amazon certification.
+
+### Matching spoken names to foods
+
+Generic foods make voice input much more reliable. People say "Milch", not a brand name, and the built-in catalog already knows "Milch".
+
+Alexa returns the spoken item as text, for example "Paprika" or "die rote Paprika". The backend matches the text against the names and aliases of the built-in foods and the household's custom foods with Postgres trigram similarity (`pg_trgm`). Search in the app uses the same matching.
+
+- One good match: use the food.
+- Several close matches: Alexa asks back, "Meinst du Milch oder Hafermilch?"
+- No match on `AddItem`: create a custom food with that name. The app marks it for review.
+
+The item slot uses a custom slot type. The built-in food catalog generates its values and synonyms. Alexa custom slots also return words that are not in the list, so the list improves recognition and limits nothing.
+
+### Technical shape
+
+- The skill endpoint is a Litestar route, `POST /api/alexa`, in the same container. It needs no AWS Lambda.
+- The route verifies the Alexa request signature and timestamp before it does anything else. The `ask-sdk-webservice-support` package does this check.
+- The interaction models for `de-DE` and `en-US` live in the repo as JSON and are deployed with the ASK CLI.
+- The skill stays in the development stage. Skills in the development stage work on the Echo devices of the developer's Amazon account. Other people, for example the parents, need a beta test invite.
+
+### Alexa risks
+
+- The invocation name may have to be two words, for example "meine Speis". Amazon's rules for one-word invocation names are strict. Not verified for development-stage skills.
+- Beta test invites expire after 90 days. Not verified. Other households may need a new invite each quarter.
+- Amazon removed the API that let skills read and write the built-in Alexa shopping list in 2024. The skill therefore cannot sync with "Alexa, setz Milch auf die Einkaufsliste" without the "sag Speis" part. Not verified.
+
+## Languages
+
+- The frontend uses `react-i18next` with one JSON file per language. The default comes from the browser. The user can change it in settings, and the server stores it in `User.locale`.
+- Dates and numbers use the `Intl` API with the user's locale.
+- The API returns error codes, not sentences. The frontend translates the codes.
+- Built-in foods have a German and an English name. A custom food has the name its creator typed. The app shows that name in both languages until someone adds a translation.
+- Default location names are created in the language of the user who creates the household. Users can rename them.
+
+## Architecture
+
+```
+phone (installed PWA)
+  React + Vite + vite-plugin-pwa (service worker)
+  TanStack Query, cache persisted to IndexedDB
+  offline queue of events
+        │  HTTPS, same origin, session cookie
+        ▼
+one container on Coolify
+  Litestar
+    /api/*      JSON API, OpenAPI schema
+    /*          the built React files
+  scheduled job: daily expiry check, sends web push
+        │
+        ├──▶ Postgres (Coolify database with scheduled backups)
+        ├──▶ Google OpenID Connect (sign-in)
+        ├──▶ Open Food Facts API (first scan of a barcode)
+        └──◀ Alexa (POST /api/alexa, signed requests)
+```
+
+One container serves both the API and the frontend. The frontend and API share one origin, so the app needs no CORS setup. Cookie auth works without extra configuration. Coolify deploys one Dockerfile.
+
+The TypeScript API client is generated from the Litestar OpenAPI schema. The frontend and backend then share one definition of every type.
+
+### Backend
+
+- Litestar with Advanced Alchemy (SQLAlchemy) and Alembic migrations.
+- msgspec structs for request and response bodies. Validation happens at the API boundary. Internal code trusts the types.
+- `authlib` for the Google OpenID Connect flow.
+- `pywebpush` with VAPID keys for push notifications.
+- A Coolify scheduled task runs `litestar run-expiry-check` once per day. The app needs no in-process scheduler.
+
+### Frontend
+
+- React, Vite, TanStack Router, and TanStack Query.
+- `vite-plugin-pwa` (Workbox) for the service worker and manifest.
+- `react-i18next` for German and English.
+
+## Barcode scanning
+
+A barcode identifies a package. The app turns it into a generic food and forgets the rest. A scan of "Weihenstephan H-Milch 1,5 %" adds "Milch".
+
+The backend resolves a barcode in this order:
+
+1. **Household alias.** The household scanned this barcode before. The app adds the food at once. The user sees only the expiry confirmation.
+2. **Open Food Facts.** The backend asks Open Food Facts for the product's categories, for example `en:milks`. It matches the categories against `off_categories` in the built-in food catalog and suggests "Milch". The user confirms with one tap, or picks another food from the grid.
+3. **No match.** Open Food Facts does not know the barcode, or no category matches. The app shows the food grid and search. The user picks a food or creates a custom food.
+
+After step 2 or step 3, the backend stores the barcode as an alias of the chosen food. Every later scan of that package takes the fast path in step 1.
+
+```python
+class BarcodeAlias:
+	household_id: UUID
+	barcode: str
+	food_id: UUID
+```
+
+The app stores no brand, product name, or image from Open Food Facts. The lookup happens once per barcode per household. A wrong alias is fixed by long-pressing the lot and picking **This is not Milch**, which replaces the alias.
+
+The frontend keeps the household's aliases in IndexedDB. A known barcode therefore works offline. An unknown barcode scanned offline opens the food grid.
+
+The frontend uses the `barcode-detector` package. The package uses the native `BarcodeDetector` API on Android Chrome. iOS Safari has no `BarcodeDetector`, so the package falls back to a ZXing WebAssembly build.
+
+## Platform constraints
+
+These constraints come from the browsers, not from the stack.
+
+- On iOS, the user installs the app from Safari with **Share** then **Add to Home Screen**. The app cannot show an install prompt on iOS. Android Chrome can show one.
+- An installed iOS PWA does not share cookies with Safari. See [Login with Google](#login-with-google).
+- iOS supports web push only for installed PWAs, from iOS 16.4. The user must allow notifications from inside the installed app.
+- iOS can delete website storage after seven days without use. Installed PWAs are exempt. The server is the source of truth, so lost local storage costs a re-download and nothing more.
+- Camera access works in installed PWAs on current iOS and Android. The camera, service workers, and push all need HTTPS. Coolify provides HTTPS through Traefik and Let's Encrypt.
+- Open Food Facts asks clients to send a descriptive `User-Agent` and to stay under about 100 product reads per minute. The app looks up each barcode once per household, so it stays far below that limit.
+
+## Scope by phase
+
+### Phase 0: risk prototype
+
+- Deploy a minimal Litestar app with Google sign-in to Coolify.
+- Install it on an iPhone and on an Android phone.
+- Confirm that sign-in works inside the installed app and that the camera scans a barcode.
+
+### Phase 1: the core loop
+
+- Google sign-in, automatic main household, invite links, and the household switcher.
+- Locations, the built-in food catalog, custom foods, and lots.
+- Barcode scanning with aliases, the add grid with search, and expiry chips with predictions.
+- Use up, throw away, mark as half full, and move to another location.
+- "Use soon" home screen and search.
+- German and English UI.
+- Installable PWA that reads offline and queues writes offline.
+
+### Phase 2: habits
+
+- Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
+- Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
+- Shopping list that fills itself from used-up items. Check off items in the store, and they go back into stock.
+- Live updates when another household member changes the stock.
+
+### Phase 3: maybe
+
+- "What can I cook with what expires soon?" through an LLM call with the expiring lots as input.
+- Receipt photo import.
+- Waste statistics from `discarded` events.
+
+### Out of scope
+
+Nutrition tracking, price tracking, and meal planning. Each of these features doubles the data-entry cost and breaks the five-second rule.
+
+## Open decisions
+
+None at the moment.
