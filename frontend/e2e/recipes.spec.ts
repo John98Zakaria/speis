@@ -1,0 +1,127 @@
+import { expect, type Page, test } from "@playwright/test";
+import { foodId, sendCommands, signIn } from "./support";
+
+const day = (offset: number) => {
+  const d = new Date(Date.now() + offset * 86_400_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+async function fridge(page: Page, householdId: string): Promise<string> {
+  return page.evaluate(async (householdId) => {
+    const detail = await (await fetch(`/api/households/${householdId}`)).json();
+    return detail.locations.find((l: { kind: string }) => l.kind === "fridge").id;
+  }, householdId);
+}
+
+async function addIngredient(page: Page, food: string, amount = "", staple = false) {
+  await page.getByLabel("Neue Zutat").fill(food);
+  if (amount) await page.getByLabel("Menge", { exact: true }).fill(amount);
+  if (staple) await page.getByRole("switch", { name: "Vorrat", exact: true }).click();
+  await page.getByRole("option", { name: food, exact: true }).click();
+}
+
+test("write a recipe, see what is at home, cook it and keep the leftovers", async ({ page }) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const add = async (name: string, expiresIn: number, units = 1) => ({
+    type: "add",
+    food_id: await foodId(page, householdId, name),
+    location_id: location,
+    expires_on: day(expiresIn),
+    date_kind: "best_before",
+    units,
+  });
+  await sendCommands(page, householdId, [await add("Hackfleisch", 0), await add("Tomaten", 2, 4)]);
+
+  await page.getByRole("link", { name: "Rezepte" }).click();
+  await expect(page.getByText("Dein erstes Rezept")).toBeVisible();
+  await page.getByRole("link", { name: "Rezept anlegen" }).click();
+
+  await page.getByLabel("Name").fill("Bolognese");
+  await addIngredient(page, "Hackfleisch", "500 g");
+  await addIngredient(page, "Tomaten", "4");
+  await addIngredient(page, "Parmesan", "50 g");
+  await addIngredient(page, "Salz", "", true);
+  await expect(page.getByLabel("Menge für Hackfleisch")).toHaveValue("500 g");
+  await page.getByRole("button", { name: "Speichern" }).click();
+
+  await expect(page.getByRole("heading", { name: "Bolognese" })).toBeVisible();
+  await expect(page.getByText("2 von 3 zu Hause")).toBeVisible();
+  await page.getByRole("button", { name: "Parmesan auf die Einkaufsliste" }).click();
+  await expect(page.getByText("Parmesan steht auf der Einkaufsliste")).toBeVisible();
+
+  await page.getByRole("link", { name: "Rezepte" }).click();
+  await expect(page.getByText("Verbraucht, was bald abläuft")).toBeVisible();
+  await page.getByRole("link", { name: "Bald essen" }).click();
+  await expect(page.getByText("Heute kochen")).toBeVisible();
+  await page.getByRole("link", { name: /Zum Rezept/ }).click();
+
+  await page.getByRole("button", { name: "Das koche ich" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(
+    sheet.getByRole("group", { name: "Hackfleisch" }).getByRole("button", { name: "Alles weg" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByRole("switch", { name: /Reste aufheben/ })).toBeChecked();
+  await sheet.getByRole("button", { name: "Fertig gekocht" }).click();
+
+  await expect(page.getByText("Bolognese gekocht")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Hackfleisch / })).toBeHidden();
+  await expect(
+    page.getByRole("link", { name: /^Bolognese .*verbrauchen bis 3 Tage/ }),
+  ).toBeVisible();
+  await expect(page.getByText("Heute kochen")).toBeHidden();
+});
+
+test("do I have: yes, no, probably, and a kind of food", async ({ page }) => {
+  const householdId = await signIn(page);
+  const location = await fridge(page, householdId);
+  const eggs = await foodId(page, householdId, "Eier");
+  const butter = await foodId(page, householdId, "Butter");
+  const cream = await foodId(page, householdId, "Sahne");
+  const lot = (food_id: string, expires_on: string) => ({
+    food_id,
+    location_id: location,
+    expires_on,
+  });
+  await sendCommands(page, householdId, [
+    { type: "add", ...lot(eggs, day(10)), date_kind: "best_before", units: 6 },
+    {
+      type: "add",
+      ...lot(butter, day(20)),
+      date_kind: "best_before",
+      occurred_at: new Date(Date.now() - 25 * 86_400_000).toISOString(),
+    },
+    { type: "add", ...lot(cream, day(5)), date_kind: "use_by" },
+  ]);
+  await sendCommands(page, householdId, [{ type: "use_up", lot: lot(cream, day(5)) }]);
+  await sendCommands(page, householdId, [{ type: "shopping_remove", food_id: cream }]);
+
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Hab ich noch …?" }).click();
+  const search = page.getByRole("searchbox");
+  await expect(search).toBeFocused();
+
+  await search.fill("Eier");
+  await expect(page.getByText("Ja, 6 × Eier")).toBeVisible();
+
+  await search.fill("Sahne");
+  await expect(page.getByText("Nichts mehr da: Sahne")).toBeVisible();
+  await page.getByRole("button", { name: "Auf die Einkaufsliste" }).click();
+  await expect(page.getByRole("link", { name: "Steht auf der Einkaufsliste" })).toBeVisible();
+
+  await search.fill("Butter");
+  await expect(page.getByText("Wahrscheinlich")).toBeVisible();
+  await page.getByRole("button", { name: "Noch da" }).click();
+  await expect(page.getByText("Ja, 1 × Butter")).toBeVisible();
+
+  await page.getByRole("button", { name: "Leeren" }).click();
+  await page.getByRole("link", { name: /Milchprodukte & Eier/ }).click();
+  await expect(page.getByRole("heading", { name: "Milchprodukte & Eier" })).toBeVisible();
+  await expect(page.getByText("Eier", { exact: true })).toBeVisible();
+  await expect(page.getByText("Butter", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Bald essen" }).click();
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  await page.getByRole("link", { name: "Zurück zu Bald essen" }).click();
+  await expect(page).toHaveURL(new RegExp(`/h/${householdId}$`));
+});

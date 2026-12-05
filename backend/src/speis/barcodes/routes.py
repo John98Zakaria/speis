@@ -7,7 +7,7 @@ from litestar.di import NamedDependency
 from litestar.exceptions import ClientException
 from litestar.params import FromPath
 from msgspec import Struct
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.off import fetch_product
@@ -82,7 +82,7 @@ class BarcodesController(Controller):
         product = Product(name=off.name(request.user.locale), quantity=off.quantity or None)
         foods = await db_session.execute(
             select(Food.id, Food.off_categories)
-            .where(or_(Food.household_id.is_(None), Food.household_id == household_id))
+            .where(Food.visible_to(household_id))
             .order_by(Food.key)
         )
         matches = match_categories(off.categories_tags, [(row[0], row[1]) for row in foods])

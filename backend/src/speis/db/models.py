@@ -6,6 +6,7 @@ from sqlalchemy import (
     ARRAY,
     BigInteger,
     CheckConstraint,
+    ColumnElement,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -17,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    or_,
 )
 from sqlalchemy import (
     text as sql_text,
@@ -151,6 +153,11 @@ class Food(Base):
     opened_days: Mapped[int | None]
     date_kind: Mapped[DateKind] = mapped_column(Text())
     off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+
+    @classmethod
+    def visible_to(cls, household_id: UUID) -> ColumnElement[bool]:
+        """Built-in foods and the household's own custom foods."""
+        return or_(cls.household_id.is_(None), cls.household_id == household_id)
 
 
 class FoodTerm(Base):
@@ -297,3 +304,31 @@ class ReceiptAlias(Base):
     )
     text: Mapped[str] = mapped_column(primary_key=True)
     food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+
+
+class Recipe(Base):
+    __tablename__ = "recipes"
+    __table_args__ = (CheckConstraint("servings > 0", name="servings"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str]
+    servings: Mapped[int]
+    steps: Mapped[str] = mapped_column(server_default="")
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+
+
+class RecipeIngredient(Base):
+    __tablename__ = "recipe_ingredients"
+    __table_args__ = (UniqueConstraint("recipe_id", "food_id", name="uq_recipe_ingredients_food"),)
+
+    recipe_id: Mapped[UUID] = mapped_column(
+        ForeignKey("recipes.id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    amount: Mapped[str] = mapped_column(server_default="")
+    staple: Mapped[bool] = mapped_column(server_default="false")

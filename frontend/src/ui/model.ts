@@ -144,6 +144,9 @@ export type Invite = { code: string; url: string; expiresOn: IsoDate };
 
 const DAY_MS = 86_400_000;
 
+/** A lot nobody has added or confirmed for longer than this is unsure. */
+export const UNSURE_AFTER_DAYS = 21;
+
 function dayNumber(date: IsoDate): number {
   const [y, m, d] = date.split("-").map(Number);
   return Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1) / DAY_MS;
@@ -332,6 +335,12 @@ export function defaultLocation(food: FoodChoice, locations: readonly Location[]
     locations[0];
   if (!location) throw new Error("a household always has at least one location");
   return location;
+}
+
+/** A name equal to the text, ignoring case and surrounding spaces. */
+export function namedExactly(names: Names, text: string): boolean {
+  const wanted = text.trim().toLocaleLowerCase();
+  return Object.values(names).some((name) => name.trim().toLocaleLowerCase() === wanted);
 }
 
 function fold(text: string): string {

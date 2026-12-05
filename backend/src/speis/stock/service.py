@@ -25,6 +25,8 @@ from speis.foods.catalog import tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
 from speis.receipts.rewe import receipt_text
+from speis.recipes.commands import DeleteRecipe, SaveRecipe
+from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
     Add,
     Discard,
@@ -44,7 +46,7 @@ from speis.stock.commands import (
     CreateFood,
     LinkBarcode,
     LinkReceiptText,
-    RejectReason,
+    Rejected,
     RenameFood,
     SetStaple,
     ShoppingAdd,
@@ -80,11 +82,6 @@ class ShoppingEntry(Struct, kw_only=True):
 
 
 SHOPPING_FIELDS = ShoppingEntry.__struct_fields__
-
-
-class Rejected(Exception):
-    def __init__(self, reason: RejectReason) -> None:
-        self.reason: RejectReason = reason
 
 
 class Record(Struct, kw_only=True):
@@ -191,6 +188,12 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record(food_id=command.food_id)
         case ShoppingAdd() | ShoppingCheck() | ShoppingSetQuantity() | ShoppingRemove():
             return await _shopping(db, ctx, command)
+        case SaveRecipe():
+            await save_recipe(db, ctx.household_id, command)
+            return Record()
+        case DeleteRecipe():
+            await delete_recipe(db, ctx.household_id, command)
+            return Record()
         case Undo():
             return await _undo(db, ctx, command)
         case _:
@@ -201,7 +204,7 @@ async def _require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
     food = await db.scalar(
         select(Food).where(
             Food.id == food_id,
-            or_(Food.household_id.is_(None), Food.household_id == ctx.household_id),
+            Food.visible_to(ctx.household_id),
         )
     )
     if food is None:

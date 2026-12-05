@@ -11,19 +11,20 @@ type Tab = {
   to:
     | "/h/$householdId"
     | "/h/$householdId/inventory"
-    | "/h/$householdId/shopping"
-    | "/h/$householdId/settings";
+    | "/h/$householdId/recipes"
+    | "/h/$householdId/shopping";
   icon: IconName;
-  label: "tabs.eatSoon" | "tabs.inventory" | "tabs.shopping" | "tabs.household";
+  label: "tabs.eatSoon" | "tabs.inventory" | "tabs.shopping" | "recipes.tab";
+  exact?: boolean;
 };
 
 const LEFT: Tab[] = [
-  { to: "/h/$householdId", icon: "leaf", label: "tabs.eatSoon" },
+  { to: "/h/$householdId", icon: "leaf", label: "tabs.eatSoon", exact: true },
   { to: "/h/$householdId/inventory", icon: "box", label: "tabs.inventory" },
 ];
 const RIGHT: Tab[] = [
+  { to: "/h/$householdId/recipes", icon: "book", label: "recipes.tab" },
   { to: "/h/$householdId/shopping", icon: "basket", label: "tabs.shopping" },
-  { to: "/h/$householdId/settings", icon: "home", label: "tabs.household" },
 ];
 
 function TabLink({ tab, householdId }: { tab: Tab; householdId: string }) {
@@ -32,7 +33,7 @@ function TabLink({ tab, householdId }: { tab: Tab; householdId: string }) {
     <Link
       to={tab.to}
       params={{ householdId }}
-      activeOptions={{ exact: true }}
+      activeOptions={{ exact: tab.exact ?? false }}
       className="group flex min-h-[52px] w-[68px] flex-col items-center gap-[3px] rounded-xl text-[11px] font-bold text-ink-2 no-underline data-[status=active]:text-brand-ink"
     >
       <span className="flex h-[30px] w-[52px] items-center justify-center rounded-xl transition-colors duration-150 group-data-[status=active]:bg-brand-soft">

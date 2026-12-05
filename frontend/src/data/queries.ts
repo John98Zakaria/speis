@@ -13,6 +13,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { toRecipes } from "../recipes/model";
 import type {
   FoodChoice,
   Household,
@@ -121,7 +122,7 @@ export function useFoods(householdId: string) {
   return { data };
 }
 
-function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
+export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
   const foods = useFoods(householdId).data;
   return useMemo(() => (foods ? new Map(foods.map((f) => [f.id, f])) : undefined), [foods]);
 }
@@ -168,6 +169,22 @@ export function useShopping(householdId: string) {
         : undefined,
     [stock, foods, household, language],
   );
+  return { data, isPending: data === undefined };
+}
+
+/** The household's recipes with the outbox's saves and deletes applied. */
+export function useRecipes(householdId: string) {
+  const { data: api, sync } = useSpeis();
+  const server = useQuery({
+    queryKey: keys.recipes(householdId),
+    queryFn: async () => {
+      await sync.settled();
+      return api.recipes(householdId);
+    },
+    refetchOnMount: "always",
+  }).data;
+  const pending = usePending(householdId);
+  const data = useMemo(() => (server ? toRecipes(server, pending) : undefined), [server, pending]);
   return { data, isPending: data === undefined };
 }
 

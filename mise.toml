@@ -61,9 +61,9 @@ run = [
 [tasks.e2e]
 description = "Playwright end-to-end test against a real backend on its own database"
 depends = ["db", "install"]
-env = { DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis_e2e" }
+env = { DATABASE_URL = "{{ env.E2E_DATABASE_URL | default(value='postgresql+asyncpg://speis:speis@localhost:54329/speis_e2e') }}" }
 run = [
-  "[ -n \"$CI\" ] || docker compose exec -T db sh -c 'createdb -U speis speis_e2e 2>/dev/null || true'",
+  "[ -n \"$CI\" ] || docker compose exec -T db createdb -U speis \"${DATABASE_URL##*/}\" 2>/dev/null || true",
   "cd backend && uv run alembic upgrade head && uv run litestar speis sync-foods",
   "cd frontend && pnpm playwright test",
 ]

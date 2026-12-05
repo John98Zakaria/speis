@@ -44,7 +44,7 @@ A household is the unit that owns everything: locations, custom foods, stock, an
 
 Roles stay minimal. An `owner` can invite members, remove members, and rename or delete the household. A `member` can change the stock and the shopping list.
 
-The **Household** tab holds everything about the current household: its name, the members and the invite code, the places (fridge, freezer, cellar, …), your other households, and a button to leave. An owner can let another member manage the household too, which is how the last owner hands it over before leaving. Every member can add, rename, reorder, and delete places; a place with food in it cannot be deleted. The rules for leaving show next to the button before anybody taps it.
+The **Household** screen opens from the gear on **Eat soon**, and its back button returns there. It holds everything about the current household: its name, the members and the invite code, the places (fridge, freezer, cellar, …), your other households, and a button to leave. An owner can let another member manage the household too, which is how the last owner hands it over before leaving. Every member can add, rename, reorder, and delete places; a place with food in it cannot be deleted. The rules for leaving show next to the button before anybody taps it.
 
 Destructive actions never ask "are you sure?". They happen at once and show **Undo** for five seconds. Leaving a household, removing a member, and deleting a place reach the server only when the undo time is over.
 
@@ -75,7 +75,7 @@ A new household is empty. Eat soon and Inventory then explain the two ways in, s
    - Or tap "Milch" in the grid, for loose vegetables, bread, and leftovers.
 
    Either way, the app preselects the usual location and predicts the expiry date. Tap once to confirm. Adding Milch again with the same expiry date adds one more unit to the same lot.
-2. **Look.** The home screen shows a "use soon" list sorted by expiry date, and a search field. The stock view groups lots by food: "Milch: 2, expires Fri and Tue".
+2. **Look.** The home screen shows a "use soon" list sorted by expiry date. The stock view groups lots by food: "Milch: 2, expires Fri and Tue". Its search field asks **Do I have …?** (see [Recipes and "Do I have?"](#recipes-and-do-i-have)).
 3. **Use up.** Swipe an item to reveal **Eaten**, **Thrown away**, **Freeze**, and **Opened**. The level bars on an item change it to full, half, or nearly empty.
 4. **Restock.** A food that runs out goes onto the household's shopping list automatically.
 
@@ -87,11 +87,34 @@ Search matches both languages and common spellings: "Joghurt", "Jogurt", and "yo
 
 Expiry entry uses chips (`+3 days`, `+1 week`, `+1 month`, `+6 months`, `none`) and a date picker as a fallback. The predicted chip is preselected.
 
+The tab bar has **Eat soon**, **Inventory**, the round **+** in the middle, **Recipes**, and **Shopping**.
+
 ### Where expiry predictions come from
 
 1. The household's own history for this food and location, after at least one earlier add.
 2. Otherwise, the default shelf life from the built-in food catalog.
 3. Otherwise, no expiry date. The app marks the lot for review.
+
+## Recipes and "Do I have?"
+
+A recipe is a dish the household cooks again: a name, a number of portions, ingredients, and free-text steps. Each ingredient is a food from the catalog or a custom food, with a free-text amount ("500 g", "1 Dose", "4"). An ingredient can be marked **staple**: salt, oil, and spices count as always at home and are left out of "4 of 6 at home". A new household has no recipes; the Recipes tab says what recipes are for and offers **Write a recipe**. The app never seeds recipes.
+
+The phone matches every recipe against the stock, so matching also works offline:
+
+- An ingredient is **at home** when the food has a lot anywhere in the household. The first lot by expiry date is the one the recipe uses.
+- An ingredient is **soon** when that lot is overdue, expires today, or expires in the next three days.
+- **Uses what's expiring** lists the recipes with at least one soon ingredient: most soon ingredients first, then the earliest date, then fewer missing ingredients. The first one is the **Cook tonight** card on Eat soon, shown when something must be eaten today.
+- Missing ingredients go on the shopping list one at a time or all at once from the recipe page.
+
+**Cook this** opens a sheet with one row per ingredient at home, each with **Used up**, **Some left**, or **Not used**. An ingredient that expires soon and is still sealed starts as Used up; everything else starts as Some left. Used up eats as many units as a plain number in the amount says, otherwise one. Some left lowers the level by one step. **Save leftovers** is on by default with half the portions: it adds a custom food named after the recipe, category leftovers, to the first fridge with a use-by date three days out, or the household's own prediction for that food. Cooking the same recipe again reuses that food. **Done cooking** shows one toast with undo for the whole meal.
+
+**Do I have …?** is the search field of the Inventory tab. It answers each food in one of three ways:
+
+- **Yes:** how many and where, every lot with its date and when someone last saw it.
+- **Probably:** the food is in stock, but nobody has added or confirmed it for 21 days, the age at which Inventory marks a lot unsure. **Still there** confirms every lot, **Gone** uses them up with undo.
+- **No:** when it was last eaten or thrown away, a button that puts it on the shopping list, and the recipes that use it.
+
+Without a query the screen shows the last three foods asked about on this device and the kinds of food in stock, with a red dot when something of that kind expires today and an amber dot for the next three days. A kind opens every lot of it in every place, soonest first.
 
 ## Data model
 
@@ -403,7 +426,7 @@ These constraints come from the browsers, not from the stack.
 
 ### Phase 3: maybe
 
-- "What can I cook with what expires soon?" through an LLM call with the expiring lots as input.
+- Recipe ideas the household has not written down, through an LLM call with the expiring lots as input. The household's own recipes already answer "what can I cook with what expires soon?".
 - Waste statistics from `discarded` events.
 
 ### Out of scope
