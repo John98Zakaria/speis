@@ -45,11 +45,19 @@ export type SessionEntry = {
   undone: boolean;
 };
 
+/** The sheet of a receipt line, which a scan parks until the scanned item is done. */
+type ReceiptSheet = Extract<Sheet, { kind: "draft" | "unknown" }>;
+
 /**
- * `queue` holds the receipt lines not yet added or dropped. While a line is on the sheet, it is
- * still the head of the queue.
+ * `queue` holds the receipt lines not yet added or dropped. While a line is on the sheet or
+ * parked, it is still the head of the queue.
  */
-export type UnpackState = { sheet: Sheet; session: SessionEntry[]; queue: ReceiptItem[] };
+export type UnpackState = {
+  sheet: Sheet;
+  session: SessionEntry[];
+  queue: ReceiptItem[];
+  parked: ReceiptSheet | null;
+};
 
 export type UnpackEvent =
   | { type: "read"; barcode: string }
@@ -74,7 +82,12 @@ export type UnpackContext = {
 /** What the screen does after a step: send these commands, and give feedback for a bump. */
 export type UnpackStep = { state: UnpackState; send: Command[]; bumped: boolean };
 
-export const initialUnpack: UnpackState = { sheet: { kind: "empty" }, session: [], queue: [] };
+export const initialUnpack: UnpackState = {
+  sheet: { kind: "empty" },
+  session: [],
+  queue: [],
+  parked: null,
+};
 
 function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDate | null {
   const days = predictedShelfLife(food, location);
@@ -153,7 +166,7 @@ export function sheetBarcode(sheet: Sheet): string | null {
   return source?.kind === "barcode" ? source.code : null;
 }
 
-function fromReceipt(sheet: Sheet): boolean {
+function fromReceipt(sheet: Sheet): sheet is ReceiptSheet {
   const source =
     sheet.kind === "draft" ? sheet.draft.source : sheet.kind === "unknown" ? sheet.source : null;
   return source?.kind === "receipt";
@@ -164,8 +177,13 @@ export function receiptLeft(state: UnpackState): number {
   return state.queue.length - (fromReceipt(state.sheet) ? 1 : 0);
 }
 
-/** An empty sheet takes the next receipt line. */
-function sheetFor(queue: ReceiptItem[], context: UnpackContext): Sheet {
+/** An empty sheet takes the parked receipt line, or else the next one. */
+function sheetFor(
+  queue: ReceiptItem[],
+  parked: ReceiptSheet | null,
+  context: UnpackContext,
+): Sheet {
+  if (parked) return parked;
   const [item] = queue;
   if (!item) return { kind: "empty" };
   const source: Source = { kind: "receipt", text: item.text };
@@ -220,7 +238,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
           : done(state);
       }
       const resolving: Sheet = { kind: "resolving", barcode: event.barcode };
-      if (fromReceipt(sheet)) return done({ ...state, sheet: resolving });
+      if (fromReceipt(sheet)) return done({ ...state, sheet: resolving, parked: sheet });
       const { session, send } = commitOpen();
       return done({ ...state, session, sheet: resolving }, send);
     }
@@ -300,8 +318,11 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       return done({
         ...state,
         queue: event.items,
+        parked: null,
         sheet:
-          sheet.kind === "empty" || fromReceipt(sheet) ? sheetFor(event.items, context) : sheet,
+          sheet.kind === "empty" || fromReceipt(sheet)
+            ? sheetFor(event.items, null, context)
+            : sheet,
       });
     case "commit": {
       const { session, send } = commitOpen();
@@ -309,10 +330,13 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         sheet.kind === "draft" && sheet.draft.source?.kind === "receipt"
           ? known(queue, sheet.draft.source.text, sheet.draft.food)
           : queue;
-      return done({ session, queue: rest, sheet: sheetFor(rest, context) }, send);
+      return done(
+        { session, queue: rest, parked: null, sheet: sheetFor(rest, state.parked, context) },
+        send,
+      );
     }
     case "discard":
-      return done({ ...state, queue, sheet: sheetFor(queue, context) });
+      return done({ ...state, queue, parked: null, sheet: sheetFor(queue, state.parked, context) });
     case "quick_add": {
       const { entry, send } = commit(
         draftFor(event.food, context, {
