@@ -59,14 +59,18 @@ export type UnpackState = {
   parked: ReceiptSheet | null;
 };
 
+/** A change to the item in a form, the same for a scan and a receipt line. */
+export type DraftEdit =
+  | { type: "set_location"; location: Location }
+  | { type: "set_expiry"; expiresOn: IsoDate | null; dateKind: DateKind }
+  | { type: "set_units"; units: number };
+
 export type UnpackEvent =
+  | DraftEdit
   | { type: "read"; barcode: string }
   | { type: "resolved"; result: ScanResult }
   | { type: "receipt"; items: ReceiptItem[] }
   | { type: "pick"; food: FoodChoice; shoppingItem?: ShoppingItem }
-  | { type: "set_location"; location: Location }
-  | { type: "set_expiry"; expiresOn: IsoDate | null; dateKind: DateKind }
-  | { type: "set_units"; units: number }
   | { type: "commit" }
   | { type: "discard" }
   | { type: "quick_add"; food: FoodChoice; shoppingItem: ShoppingItem }
@@ -122,7 +126,27 @@ export function draftFor(
  * chosen food, and taking a typed shopping list entry off the list. Food entries leave the list
  * with the add.
  */
-function commit(draft: Draft, context: UnpackContext): { entry: SessionEntry; send: Command[] } {
+export function editDraft(draft: Draft, edit: DraftEdit, context: UnpackContext): Draft {
+  switch (edit.type) {
+    case "set_location":
+      return {
+        ...draft,
+        location: edit.location,
+        expiresOn: draft.expiryTouched
+          ? draft.expiresOn
+          : predicted(draft.food, edit.location, context.today),
+      };
+    case "set_expiry":
+      return { ...draft, expiresOn: edit.expiresOn, dateKind: edit.dateKind, expiryTouched: true };
+    case "set_units":
+      return { ...draft, units: Math.max(1, edit.units) };
+  }
+}
+
+export function commit(
+  draft: Draft,
+  context: UnpackContext,
+): { entry: SessionEntry; send: Command[] } {
   const stamp = () => ({ id: context.newId(), occurred_at: context.now() });
   const command: AddCommand = {
     type: "add",
@@ -301,26 +325,9 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       });
     }
     case "set_location":
-      return done(
-        withDraft(state, (d) => ({
-          ...d,
-          location: event.location,
-          expiresOn: d.expiryTouched
-            ? d.expiresOn
-            : predicted(d.food, event.location, context.today),
-        })),
-      );
     case "set_expiry":
-      return done(
-        withDraft(state, (d) => ({
-          ...d,
-          expiresOn: event.expiresOn,
-          dateKind: event.dateKind,
-          expiryTouched: true,
-        })),
-      );
     case "set_units":
-      return done(withDraft(state, (d) => ({ ...d, units: Math.max(1, event.units) })));
+      return done(withDraft(state, (d) => editDraft(d, event, context)));
     case "receipt":
       return done({
         ...state,
