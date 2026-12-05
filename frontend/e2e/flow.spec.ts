@@ -71,7 +71,7 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await guest.goto(`/invite/${code}`);
   await expect(guest).toHaveURL(/\/login\?redirect=/);
   await expect(guest.getByText("Melde dich an, um dem Haushalt beizutreten.")).toBeVisible();
-  await guest.getByLabel("Dein Name").fill(`Gast ${Date.now()}`);
+  await guest.getByLabel("Dein Name").fill(`Gast ${crypto.randomUUID().slice(0, 8)}`);
   await guest.getByRole("button", { name: "Dev-Anmeldung" }).click();
   await expect(guest.getByRole("heading", { name: householdName })).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
@@ -95,7 +95,7 @@ test("a full page load after signing in elsewhere opens the welcome steps", asyn
   await page.waitForTimeout(300);
   const response = await page.request.post("/api/auth/dev-login", {
     headers: { origin: new URL(page.url()).origin },
-    data: { name: `Reload ${Date.now()}` },
+    data: { name: `Reload ${crypto.randomUUID().slice(0, 8)}` },
   });
   expect(response.ok()).toBe(true);
   await page.goto("/");
