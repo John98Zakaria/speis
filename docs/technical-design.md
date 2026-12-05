@@ -586,7 +586,7 @@ class Unknown(Struct, tag="unknown"):
 ```
 
 1. The backend looks up `barcode_aliases` for the household. A hit returns `Known` at once, without a network call.
-2. Otherwise it fetches `https://world.openfoodfacts.org/api/v2/product/{code}?fields=product_name,product_name_de,product_name_en,quantity,categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first.
+2. Otherwise it fetches `{OFF_URL}/api/v2/product/{code}?fields=product_name,product_name_de,product_name_en,quantity,categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first.
 3. A match returns `Suggested`. A product without a match returns `Unknown` with the product, so the sheet can still show "Schlagsahne 30 %, 200 ml" while the user picks a food. A timeout, an error, or an unknown product returns `Unknown` without a product.
 
 The resolve endpoint stores nothing, and the product name is never stored. The alias is created by the `link_barcode` command (`barcode`, `food_id`) after the user confirms. Linking a barcode that already has an alias replaces it, which is how **Not this?** fixes a wrong alias. `link_barcode` cannot be undone; linking again fixes it. Offline, the phone resolves known barcodes from its cached alias list (`GET /barcodes`) and treats every other barcode as `Unknown`.
@@ -642,6 +642,7 @@ The language comes from `User.locale` after sign-in, and from `navigator.languag
 | `GOOGLE_CLIENT_ID` | | Sign-in |
 | `GOOGLE_CLIENT_SECRET` | | Sign-in |
 | `COOKIE_SECRET` | 32 random bytes, base64 | Signs the short-lived OAuth state cookie |
+| `OFF_URL` | `https://world.openfoodfacts.org` (the default) | Open Food Facts server; tests point it at a stub |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Phase 2, push |
 | `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |
 

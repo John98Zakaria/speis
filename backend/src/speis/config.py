@@ -16,6 +16,9 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     google_client_secret: Annotated[str, msgspec.Meta(min_length=1)]
     cookie_secret: Annotated[bytes, msgspec.Meta(min_length=32)]
     dev_login: bool = False
+    off_url: Annotated[str, msgspec.Meta(pattern=r"^https?://[^/]+$")] = (
+        "https://world.openfoodfacts.org"
+    )
 
     def __post_init__(self) -> None:
         if self.dev_login and urlsplit(self.public_url).hostname not in LOCAL_HOSTS:

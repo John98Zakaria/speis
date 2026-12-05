@@ -5,7 +5,7 @@ import msgspec
 
 from speis.domain import Locale
 
-PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product/{code}"
+PRODUCT_PATH = "/api/v2/product/{code}"
 TIMEOUT_SECONDS = 3.0
 FIELDS = "product_name,product_name_de,product_name_en,quantity,categories_tags"
 
@@ -31,14 +31,16 @@ def user_agent(public_url: str) -> str:
     return f"Speis/{version('speis')} ({public_url})"
 
 
-async def fetch_product(code: str, public_url: str) -> OffProduct | None:
+async def fetch_product(code: str, public_url: str, off_url: str) -> OffProduct | None:
     """The product for a barcode, or None when Open Food Facts does not know it, is slow, or
     fails. The caller shows a hint and stores nothing."""
     try:
         async with httpx.AsyncClient(
             timeout=TIMEOUT_SECONDS, headers={"user-agent": user_agent(public_url)}
         ) as http:
-            response = await http.get(PRODUCT_URL.format(code=code), params={"fields": FIELDS})
+            response = await http.get(
+                off_url + PRODUCT_PATH.format(code=code), params={"fields": FIELDS}
+            )
         if response.status_code != 200:
             return None
         body = msgspec.json.decode(response.content, type=_Response)

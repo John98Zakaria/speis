@@ -16,6 +16,13 @@ def test_parses_a_complete_environment() -> None:
 
     assert settings.public_url == "https://speis.example"
     assert settings.cookie_secret == b"dev-only-cookie-secret-32-bytes!"
+    assert settings.off_url == "https://world.openfoodfacts.org"
+
+
+def test_the_open_food_facts_server_can_be_replaced() -> None:
+    settings = load_settings({**VALID_ENV, "OFF_URL": "http://localhost:9"})
+
+    assert settings.off_url == "http://localhost:9"
 
 
 @pytest.mark.parametrize("missing", sorted(VALID_ENV))
@@ -43,6 +50,7 @@ def test_dev_login_is_rejected_on_a_public_url() -> None:
         ("PUBLIC_URL", "https://speis.example/"),
         ("DATABASE_URL", "postgresql://speis@db/speis"),
         ("COOKIE_SECRET", "c2hvcnQ="),
+        ("OFF_URL", "world.openfoodfacts.org"),
     ],
 )
 def test_rejects_a_malformed_variable(name: str, value: str) -> None:

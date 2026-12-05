@@ -76,7 +76,7 @@ class BarcodesController(Controller):
         )
         if known is not None:
             return Known(food_id=known)
-        off = await fetch_product(code, settings.public_url)
+        off = await fetch_product(code, settings.public_url, settings.off_url)
         if off is None:
             return Unknown(product=None)
         product = Product(name=off.name(request.user.locale), quantity=off.quantity or None)

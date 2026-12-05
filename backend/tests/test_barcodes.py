@@ -4,7 +4,7 @@ import httpx
 import pytest
 import respx
 
-from speis.barcodes.off import PRODUCT_URL
+from speis.barcodes.off import PRODUCT_PATH
 from speis.barcodes.rules import is_valid_barcode, match_categories
 from tests.conftest import PUBLIC_URL, MakeUser
 from tests.stock_helpers import CREAM, MILK, Home, command
@@ -18,7 +18,7 @@ async def anna(make_user: MakeUser) -> Home:
 
 
 def open_food_facts(respx_mock: respx.Router, code: str = CODE) -> respx.Route:
-    return respx_mock.get(PRODUCT_URL.format(code=code))
+    return respx_mock.get("https://world.openfoodfacts.org" + PRODUCT_PATH.format(code=code))
 
 
 async def resolve(home: Home, code: str = CODE) -> httpx.Response:
