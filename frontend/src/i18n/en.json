@@ -170,7 +170,11 @@
     "unpackHint": "Goes into stock when you unpack",
     "unpackNow": "Unpack now",
     "auto": "auto",
-    "added": "“{{name}}” is on the list"
+    "added": "“{{name}}” is on the list",
+    "more": "More for {{name}}",
+    "quantity": "How many {{name}}",
+    "remove": "Off the list",
+    "removed": "“{{name}}” taken off the list"
   },
   "household": {
     "title": "Household",

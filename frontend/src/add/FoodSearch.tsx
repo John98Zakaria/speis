@@ -4,7 +4,7 @@ import { createFoodCommand } from "../data/commands";
 import { toPendingFood } from "../data/map";
 import { useCommands, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { type FoodChoice, matchesQuery } from "../ui/model";
+import { type FoodChoice, searchFoods } from "../ui/model";
 import { SKELETON_KEYS, Tile, useName } from "../ui/parts";
 
 /** A sheet over the add screen. Closes on Escape and on the backdrop. */
@@ -105,7 +105,7 @@ export function FoodSearch({
   const [query, setQuery] = useState(initialQuery);
   const input = useRef<HTMLInputElement>(null);
   const text = query.trim();
-  const matches = (foods ?? []).filter((food) => matchesQuery(food.names, query));
+  const matches = searchFoods(foods ?? [], query);
   const exact = matches.some((food) =>
     Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
   );

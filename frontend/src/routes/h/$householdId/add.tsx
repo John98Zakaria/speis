@@ -138,7 +138,8 @@ function Unpack() {
   };
 
   const undo = (commandId: string) => {
-    undoCommand(commandId);
+    const entry = stateRef.current.session.find((e) => e.command.id === commandId);
+    for (const id of [commandId, ...(entry?.alsoUndo ?? [])]) undoCommand(id);
     step({ type: "undo", commandId });
   };
 

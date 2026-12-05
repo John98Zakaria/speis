@@ -184,6 +184,8 @@ A lot with `units: 3` and `level: "half"` reads as "three jars, one of them half
 
 The shopping list is a separate table of entries per household. An entry points to a `Food` or holds free text.
 
+On the list, the **⋯** next to an entry sets how many to buy and takes it off the list, with undo. A typed entry such as "Milch vom Bauern" that is unpacked as Milch leaves the list with the add, and undoing the add puts it back.
+
 The split between `Food` and `FoodHabit` matters for households. What milk is stays the same in every household, so built-in foods are shared. Where a household keeps milk and how fast it goes off are habits of that household, so they live on `FoodHabit`.
 
 ### The built-in food catalog

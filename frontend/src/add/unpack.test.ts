@@ -173,12 +173,13 @@ describe("unpack session", () => {
     expect(state.sheet).toMatchObject({ draft: { food: { id: "cream" } } });
   });
 
-  it("takes a typed list entry off the list when its food is added", () => {
-    const { sent } = run([
+  it("takes a typed list entry off the list when its food is added, and undo puts it back", () => {
+    const { sent, state } = run([
       { type: "pick", food: milk, shoppingItem: listed("Milch vom Bauern", null) },
       { type: "commit" },
     ]);
     expect(sent).toEqual(["milk×1", "shopping_remove:Milch vom Bauern"]);
+    expect(state.session[0]).toMatchObject({ command: { id: "cmd-1" }, alsoUndo: ["cmd-2"] });
   });
 
   it("links a scanned code to the chosen food unless the server already knows it", () => {

@@ -12,6 +12,7 @@ import {
   matchesQuery,
   relativeDay,
   type StockItem,
+  searchFoods,
   shortLabel,
 } from "./model";
 
@@ -173,6 +174,17 @@ describe("search and labels", () => {
     expect(matchesQuery(yogurt, "jogurt")).toBe(true);
     expect(matchesQuery(yogurt, "yog")).toBe(true);
     expect(matchesQuery(yogurt, "milch")).toBe(false);
+  });
+
+  it("offers the food inside a longer typed name when nothing else matches", () => {
+    const foods = [
+      { names: { de: "Milch", en: "Milk" } },
+      { names: { de: "H-Milch", en: "UHT milk" } },
+      { names: { de: "Eier", en: "Eggs" } },
+    ];
+    expect(searchFoods(foods, "Milch vom Bauern").map((f) => f.names.de)).toEqual(["Milch"]);
+    expect(searchFoods(foods, "Bio-Eier 10er").map((f) => f.names.de)).toEqual(["Eier"]);
+    expect(searchFoods(foods, "milch").map((f) => f.names.de)).toEqual(["Milch", "H-Milch"]);
   });
 
   it("derives a two-letter tile label", () => {

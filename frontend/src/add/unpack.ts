@@ -34,6 +34,8 @@ export type Sheet =
 
 export type SessionEntry = {
   command: AddCommand;
+  /** Commands that undo must take back with the add: the list entry it ticked off. */
+  alsoUndo: string[];
   food: FoodChoice;
   location: Location;
   undone: boolean;
@@ -112,15 +114,18 @@ function commit(draft: Draft, context: UnpackContext): { entry: SessionEntry; se
   if (draft.barcode && draft.linkedFoodId !== draft.food.id) {
     send.push({ type: "link_barcode", ...stamp(), barcode: draft.barcode, food_id: draft.food.id });
   }
+  const alsoUndo: string[] = [];
   const listed = draft.shoppingItem;
   if (listed && listed.foodId !== draft.food.id) {
     const target = listed.foodId
       ? { food_id: listed.foodId }
       : { text: listed.text ?? listed.name };
-    send.push({ type: "shopping_remove", ...stamp(), ...target });
+    const remove: Command = { type: "shopping_remove", ...stamp(), ...target };
+    send.push(remove);
+    alsoUndo.push(remove.id);
   }
   return {
-    entry: { command, food: draft.food, location: draft.location, undone: false },
+    entry: { command, alsoUndo, food: draft.food, location: draft.location, undone: false },
     send,
   };
 }

@@ -337,6 +337,28 @@ function fold(text: string): string {
 }
 
 /** Matches both languages and common spellings, so "Jogurt", "Joghurt" and "yogurt" match. */
+/**
+ * Foods whose name contains the query. When none does, foods whose name is inside the query,
+ * longest first, so a typed "Milch vom Bauern" or "Bio-Eier" still offers Milch or Eier.
+ */
+export function searchFoods<T extends { names: Names }>(foods: readonly T[], query: string): T[] {
+  const direct = foods.filter((food) => matchesQuery(food.names, query));
+  if (direct.length > 0) return direct;
+  const q = fold(query.trim());
+  const longest = (food: T) =>
+    Math.max(
+      ...Object.values(food.names).map((name) => {
+        const n = fold(name);
+        return n.length >= 3 && q.includes(n) ? n.length : 0;
+      }),
+    );
+  return foods
+    .map((food) => ({ food, score: longest(food) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ food }) => food);
+}
+
 export function matchesQuery(names: Names, query: string): boolean {
   const q = fold(query.trim());
   if (q === "") return true;

@@ -170,7 +170,11 @@
     "unpackHint": "Kommt beim Auspacken in den Vorrat",
     "unpackNow": "Jetzt auspacken",
     "auto": "auto",
-    "added": "„{{name}}“ steht auf der Liste"
+    "added": "„{{name}}“ steht auf der Liste",
+    "more": "Mehr zu {{name}}",
+    "quantity": "Wie viele {{name}}",
+    "remove": "Von der Liste",
+    "removed": "„{{name}}“ von der Liste genommen"
   },
   "household": {
     "title": "Haushalt",
