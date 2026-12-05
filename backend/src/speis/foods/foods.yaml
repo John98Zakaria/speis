@@ -10,7 +10,8 @@
 #   best_before), off_categories (Open Food Facts category tags), off_name_words (optional:
 #   the food matches a scanned product only when its name holds one of these words, and then
 #   ranks first), short {de, en} (optional two-letter tile label; defaults to the first two
-#   letters of the name).
+#   letters of the name), variants (optional: varieties the add sheet suggests as chips, such
+#   as a flour's type; never set on their own).
 # starter: what the add grid shows a household that has not added anything yet.
 
 categories:
@@ -166,7 +167,7 @@ foods:
   # Pantry staples
   - {key: pasta, name: {de: Nudeln, en: Pasta}, aliases: [Pasta, Spaghetti, Penne, Fusilli, Makkaroni, Bandnudeln, noodles], category: pantry, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:pastas", "en:dry-pastas"]}
   - {key: rice, name: {de: Reis, en: Rice}, aliases: [Basmatireis, Jasminreis, Langkornreis, Risottoreis, Milchreis], category: pantry, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:rices"]}
-  - {key: flour, name: {de: Mehl, en: Flour}, aliases: [Weizenmehl, Dinkelmehl, Vollkornmehl, Type 405], category: pantry, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:flours", "en:wheat-flours"]}
+  - {key: flour, name: {de: Mehl, en: Flour}, aliases: [Weizenmehl, Dinkelmehl, Vollkornmehl], category: pantry, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:flours", "en:wheat-flours"], variants: ["405", "550", "630", "1050", "Tipo 00"]}
   - {key: sugar, name: {de: Zucker, en: Sugar}, aliases: [Puderzucker, brauner Zucker, Rohrzucker, Vanillezucker], category: pantry, location: pantry, shelf_life_days: {pantry: 1825}, off_categories: ["en:sugars"]}
   - {key: salt, name: {de: Salz, en: Salt}, aliases: [Meersalz, Jodsalz, Speisesalz], category: pantry, location: pantry, shelf_life_days: {pantry: 1825}, off_categories: ["en:salts"]}
   - {key: oil, name: {de: Öl, en: Oil}, aliases: [Olivenöl, Rapsöl, Sonnenblumenöl, Speiseöl, olive oil, vegetable oil], category: pantry, location: pantry, shelf_life_days: {pantry: 540}, off_categories: ["en:vegetable-oils", "en:olive-oils"]}

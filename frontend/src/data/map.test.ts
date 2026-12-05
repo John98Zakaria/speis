@@ -34,6 +34,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     staple: true,
     default_location_id: null,
     predicted_days: { [FRIDGE]: 7, [FREEZER]: 90 },
+    variants: [],
     ...extra,
   };
 }
@@ -288,7 +289,7 @@ describe("toHistory", () => {
 
 describe("toScanResult", () => {
   it("turns known and suggested codes into foods, and anything else into unknown", () => {
-    expect(toScanResult({ type: "known", food_id: "milk" }, "1", foods)).toMatchObject({
+    expect(toScanResult({ type: "known", food_id: "milk", variant: null }, "1", foods)).toMatchObject({
       kind: "known",
       food: { id: "milk" },
     });
@@ -316,7 +317,7 @@ describe("toReceiptItems", () => {
     expect(
       toReceiptItems(
         [
-          { text: "H-MILCH", units: 2, match: { type: "known", food_id: "milk" } },
+          { text: "H-MILCH", units: 2, match: { type: "known", food_id: "milk", variant: null } },
           {
             text: "SAHNE",
             units: 1,

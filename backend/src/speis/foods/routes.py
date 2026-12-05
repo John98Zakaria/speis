@@ -44,6 +44,8 @@ class FoodOut(Struct):
     staple: bool
     default_location_id: UUID | None
     predicted_days: dict[UUID, int]
+    variants: list[str]
+    """Varieties the catalog suggests, such as a flour's type."""
 
 
 class FoodCatalog(Struct):
@@ -91,6 +93,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         staple=habit.staple if habit else True,
         default_location_id=default_location(food, habit, locations),
         predicted_days=predicted,
+        variants=food.variants,
     )
 
 

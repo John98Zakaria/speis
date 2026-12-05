@@ -535,6 +535,17 @@ async def test_set_variant_moves_the_lot_merges_it_and_undo_brings_it_back(anna:
     assert by_variant(await anna.lots()) == by_variant(before)
 
 
+async def test_the_variant_of_a_thrown_away_lot_shows_in_the_waste_log(anna: Home) -> None:
+    await anna.send(anna.add(PUDDING, variant="Schoko"))
+    await anna.send(command("discard", lot=anna.key(PUDDING, variant="Schoko")))
+
+    waste = (
+        await anna.client.get(f"/api/households/{anna.id}/waste", params={"month": "2026-12-01"})
+    ).json()
+
+    assert [(e["food_id"], e["variant"]) for e in waste["entries"]] == [(PUDDING, "Schoko")]
+
+
 @pytest.mark.parametrize(
     ("text", "variant"),
     [

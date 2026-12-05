@@ -7,7 +7,7 @@ import respx
 from speis.barcodes.off import PRODUCT_PATH
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from tests.conftest import PUBLIC_URL, MakeUser
-from tests.stock_helpers import CREAM, MILK, Home, command
+from tests.stock_helpers import CREAM, MILK, PUDDING, Home, command
 
 CODE = "4006381333931"
 
@@ -147,9 +147,21 @@ async def test_a_linked_barcode_is_known_without_asking_open_food_facts(
     response = await resolve(anna)
     aliases = await anna.client.get(f"/api/households/{anna.id}/barcodes")
 
-    assert response.json() == {"type": "known", "food_id": MILK}
-    assert aliases.json() == [{"barcode": CODE, "food_id": MILK}]
+    assert response.json() == {"type": "known", "food_id": MILK, "variant": None}
+    assert aliases.json() == [{"barcode": CODE, "food_id": MILK, "variant": None}]
     assert not route.called
+
+
+async def test_a_linked_barcode_remembers_its_variant(anna: Home) -> None:
+    await anna.send(command("link_barcode", barcode=CODE, food_id=PUDDING, variant=" Schoko "))
+    first = (await resolve(anna)).json()
+    await anna.send(command("link_barcode", barcode=CODE, food_id=PUDDING))
+    second = (await resolve(anna)).json()
+    aliases = await anna.client.get(f"/api/households/{anna.id}/barcodes")
+
+    assert first == {"type": "known", "food_id": PUDDING, "variant": "Schoko"}
+    assert second == {"type": "known", "food_id": PUDDING, "variant": None}
+    assert aliases.json() == [{"barcode": CODE, "food_id": PUDDING, "variant": None}]
 
 
 async def test_aliases_belong_to_one_household(

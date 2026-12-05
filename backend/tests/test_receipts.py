@@ -9,7 +9,7 @@ from speis.receipts import routes
 from speis.receipts.rewe import NotAReweReceipt, ReceiptLine, parse_rewe, receipt_text
 from speis.receipts.routes import MAX_BYTES
 from tests.conftest import MakeUser
-from tests.stock_helpers import CREAM, MILK, Home, command, receipt_pdf
+from tests.stock_helpers import CREAM, MILK, PUDDING, Home, command, receipt_pdf
 
 CHICKEN = str(built_in_food_id("chicken_breast"))
 ITEMS = (Path(__file__).parent / "fixtures" / "rewe-items.txt").read_text()
@@ -172,8 +172,8 @@ async def test_a_linked_line_is_known_and_a_new_link_replaces_it(
     await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
     second = (await anna.read_receipt(pdf)).json()
 
-    assert first[0]["match"] == {"type": "known", "food_id": CREAM}
-    assert second[0]["match"] == {"type": "known", "food_id": MILK}
+    assert first[0]["match"] == {"type": "known", "food_id": CREAM, "variant": None}
+    assert second[0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
     assert (await ben.read_receipt(pdf)).json()[0]["match"]["type"] == "suggested"
 
 
@@ -187,7 +187,24 @@ async def test_a_line_marked_as_not_food_is_not_food_until_linked_to_a_food(anna
 
     assert result["status"] == "applied"
     assert first[0]["match"] == {"type": "not_food"}
-    assert second[0]["match"] == {"type": "known", "food_id": MILK}
+    assert second[0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+
+
+async def test_a_linked_line_remembers_its_variant(anna: Home) -> None:
+    pdf = receipt_pdf("PROTEIN PUDD.SCHOKO     1,49 B", "PROTEIN PUDD.VANILLE     1,49 B")
+
+    await anna.send(
+        command("link_receipt_text", text="PROTEIN PUDD.SCHOKO", food_id=PUDDING, variant="Schoko"),
+        command(
+            "link_receipt_text", text="PROTEIN PUDD.VANILLE", food_id=PUDDING, variant="Vanille"
+        ),
+    )
+    items = (await anna.read_receipt(pdf)).json()
+
+    assert [item["match"] for item in items] == [
+        {"type": "known", "food_id": PUDDING, "variant": "Schoko"},
+        {"type": "known", "food_id": PUDDING, "variant": "Vanille"},
+    ]
 
 
 @pytest.mark.parametrize(
@@ -300,7 +317,11 @@ async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> N
     [result] = await anna.send(command("link_receipt_text", text=line["text"], food_id=MILK))
 
     assert result["status"] == "applied"
-    assert (await anna.read_receipt(pdf)).json()[0]["match"] == {"type": "known", "food_id": MILK}
+    assert (await anna.read_receipt(pdf)).json()[0]["match"] == {
+        "type": "known",
+        "food_id": MILK,
+        "variant": None,
+    }
 
 
 async def test_a_text_printed_twice_is_searched_once(

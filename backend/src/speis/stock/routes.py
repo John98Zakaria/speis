@@ -17,7 +17,7 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import EventRow, Household, LotRow, ShoppingEntryRow, User
-from speis.stock.apply import Lot
+from speis.stock.apply import Discard, Lot
 from speis.stock.commands import Command, CommandKind, CommandResult
 from speis.stock.service import (
     LOT_FIELDS,
@@ -71,6 +71,7 @@ class Stats(Struct):
 class WasteEntry(Struct):
     id: UUID
     food_id: UUID | None
+    variant: str | None
     user_id: UUID | None
     occurred_at: datetime
     units: int
@@ -290,6 +291,7 @@ class StockController(Controller):
                 WasteEntry(
                     id=row.id,
                     food_id=row.food_id,
+                    variant=msgspec.convert(row.payload["command"], Discard).lot.variant,
                     user_id=row.user_id,
                     occurred_at=row.occurred_at,
                     units=row.units,

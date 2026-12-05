@@ -68,17 +68,17 @@ class ReceiptsController(Controller):
         except NotAReweReceipt as error:
             raise ClientException("not_a_rewe_receipt", status_code=422) from error
         rows = await db_session.execute(
-            select(ReceiptAlias.text, ReceiptAlias.food_id).where(
+            select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
                 ReceiptAlias.household_id == household_id,
                 ReceiptAlias.text.in_([line.text for line in lines]),
             )
         )
-        aliases = {text: food_id for text, food_id in rows}
+        aliases = {text: (food_id, variant) for text, food_id, variant in rows}
         matches: dict[str, Resolution | NotFood] = {}
         for text in dict.fromkeys(line.text for line in lines):
             if text in aliases:
-                known = aliases[text]
-                matches[text] = NotFood() if known is None else Known(food_id=known)
+                food_id, variant = aliases[text]
+                matches[text] = NotFood() if food_id is None else Known(food_id, variant)
             elif found := await search_foods(db_session, household_id, text, SUGGESTIONS):
                 matches[text] = Suggested(food_ids=found, product=None)
             else:
