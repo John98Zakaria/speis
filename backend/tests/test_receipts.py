@@ -52,6 +52,20 @@ def test_weight_discounts_and_coupons() -> None:
     assert parse_rewe(text) == [ReceiptLine("BANANE", 1), ReceiptLine("BIO VOLLMILCH", 1)]
 
 
+def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
+    text = """
+        EUR
+    SUMMER ROLLS                      2,49 B
+    ----------------------------------------
+    Seite 1 von 2
+    MILCH                             1,19 B
+    ----------------------------------------
+    SUMME                   EUR       3,68
+    """
+
+    assert parse_rewe(text) == [ReceiptLine("SUMMER ROLLS", 1), ReceiptLine("MILCH", 1)]
+
+
 @pytest.mark.parametrize("text", ["", "Hello", "EUR\nMILCH  1,19 B\n", "MILCH 1,19 B\nSUMME 1,19"])
 def test_text_that_is_not_a_rewe_receipt(text: str) -> None:
     with pytest.raises(NotAReweReceipt):

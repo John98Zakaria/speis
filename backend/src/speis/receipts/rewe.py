@@ -6,6 +6,7 @@ from msgspec import Struct
 
 _ITEM = re.compile(r"(?P<text>.*\S)\s+(?P<amount>-?\d+,\d\d)\s+[A-Z](?:\s+\*)?")
 _COUNT = re.compile(r"(?P<units>\d+)\s+Stk\s+x\s+-?\d+,\d\d")
+_TOTAL = re.compile(r"SUMME\s+EUR\s+-?\d+,\d\d")
 _SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
 
 
@@ -24,16 +25,13 @@ def receipt_text(text: str) -> str:
 
 
 def parse_rewe(text: str) -> list[ReceiptLine]:
-    """The bought items between the `EUR` header and the total, without deposits, empties,
-    discounts and coupons. A `2 Stk x 1,89` line under an item sets its units."""
+    """The bought items between the `EUR` header and the `SUMME EUR` total, without deposits,
+    empties, discounts and coupons. A `2 Stk x 1,89` line under an item sets its units."""
     lines = [line.strip() for line in text.splitlines()]
     if "EUR" not in lines:
         raise NotAReweReceipt
     body = lines[lines.index("EUR") + 1 :]
-    end = next(
-        (i for i, line in enumerate(body) if line.startswith("----") or line.startswith("SUMME")),
-        None,
-    )
+    end = next((i for i, line in enumerate(body) if _TOTAL.fullmatch(line)), None)
     if end is None:
         raise NotAReweReceipt
     items: list[ReceiptLine] = []
