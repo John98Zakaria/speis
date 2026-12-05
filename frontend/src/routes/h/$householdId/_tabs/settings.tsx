@@ -11,6 +11,7 @@ import { Households, Leave } from "../../../../household/Households";
 import { Locations } from "../../../../household/Locations";
 import { Members } from "../../../../household/Members";
 import { useServerChange } from "../../../../household/parts";
+import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import type { Household, Language } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
@@ -44,7 +45,14 @@ function HouseholdSettings() {
 
   return (
     <div className="flex flex-col gap-3.5 px-4 pt-[max(24px,env(safe-area-inset-top))]">
-      {household ? <Title household={household} /> : <PageTitle>{t("household.title")}</PageTitle>}
+      <div className="flex items-center gap-2.5">
+        <BackHome householdId={householdId} />
+        {household ? (
+          <Title household={household} />
+        ) : (
+          <PageTitle>{t("household.title")}</PageTitle>
+        )}
+      </div>
 
       {stats && total > 0 && (
         <section className="flex flex-col gap-2.5 rounded-[20px] bg-[#1f4d36] p-4 text-white">
