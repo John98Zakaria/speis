@@ -52,6 +52,18 @@ export function createApiData(baseUrl = ""): SpeisData {
           params: { path: { household_id: id, code } },
         }),
       ),
+    readReceipt: (id, pdf) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts", {
+          ...household(id),
+          body: {},
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("file", pdf);
+            return form;
+          },
+        }),
+      ),
     send: (id, commands: Command[]) =>
       ok(api.POST("/api/households/{household_id}/commands", { ...household(id), body: commands })),
     createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),
