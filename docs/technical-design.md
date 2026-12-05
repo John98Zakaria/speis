@@ -718,6 +718,7 @@ GitHub Actions runs on every pull request:
 - A migration test downgrades to the first migration, inserts a user, and upgrades, to prove the chain runs on an existing database.
 - Frontend unit tests cover `apply.ts` through the shared cases, the optimistic shopping effects and undo, the mapping from API shapes to view models, the unpack session, and the expiry chips.
 - One Playwright test (`mise run e2e`) runs the core loop against a real backend on its own `speis_e2e` database, on ports 8100 and 5174: dev sign-in, add Milch from the grid, see it on the use soon list, swipe and mark it eaten, find it on the shopping list, add it from the list chip on the add screen, undo, and add it offline and see it sync after reconnecting.
+- Two Playwright tests drive the scanner through Chromium's fake camera. `e2e/camera.ts` draws an EAN-13 code into a Y4M video that shows the package, then a blank frame, and loops. A code the household linked before opens the sheet with its food at once. An unknown code asks for the food, and the next scan of the same code adds it without asking. The e2e backend points `OFF_URL` at a closed local port, so Open Food Facts is never called.
 
 ## Delivery order
 

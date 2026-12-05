@@ -1,13 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "./support";
 
 const FREQUENT = "Häufig";
-
-async function signIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Dein Name").fill(`E2E ${Date.now()}`);
-  await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
-  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
-}
 
 async function addMilkFromGrid(page: Page) {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();

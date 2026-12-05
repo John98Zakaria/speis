@@ -23,7 +23,7 @@ export default defineConfig({
       cwd: "../backend",
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: false,
-      env: { PUBLIC_URL: `http://localhost:${WEB_PORT}` },
+      env: { PUBLIC_URL: `http://localhost:${WEB_PORT}`, OFF_URL: "http://127.0.0.1:9" },
     },
     {
       command: `pnpm vite --port ${WEB_PORT} --strictPort --bypass-lock`,
