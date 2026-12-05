@@ -160,12 +160,15 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
                 raise Rejected("invalid_barcode")
             await _require_food(db, ctx, command.food_id)
             statement = pg_insert(BarcodeAlias).values(
-                household_id=ctx.household_id, barcode=command.barcode, food_id=command.food_id
+                household_id=ctx.household_id,
+                barcode=command.barcode,
+                food_id=command.food_id,
+                variant=command.variant,
             )
             await db.execute(
                 statement.on_conflict_do_update(
                     index_elements=[BarcodeAlias.household_id, BarcodeAlias.barcode],
-                    set_={"food_id": statement.excluded.food_id},
+                    set_={"food_id": statement.excluded.food_id, "variant": command.variant},
                 )
             )
             return Record(food_id=command.food_id)
@@ -176,12 +179,15 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             if command.food_id is not None:
                 await _require_food(db, ctx, command.food_id)
             statement = pg_insert(ReceiptAlias).values(
-                household_id=ctx.household_id, text=text, food_id=command.food_id
+                household_id=ctx.household_id,
+                text=text,
+                food_id=command.food_id,
+                variant=command.variant,
             )
             await db.execute(
                 statement.on_conflict_do_update(
                     index_elements=[ReceiptAlias.household_id, ReceiptAlias.text],
-                    set_={"food_id": statement.excluded.food_id},
+                    set_={"food_id": statement.excluded.food_id, "variant": command.variant},
                 )
             )
             return Record(food_id=command.food_id)
@@ -231,6 +237,7 @@ def _key_clause(key: LotKey) -> Any:
         LotRow.food_id == key.food_id,
         LotRow.location_id == key.location_id,
         LotRow.expires_on.is_not_distinct_from(key.expires_on),
+        LotRow.variant.is_not_distinct_from(key.variant),
     )
 
 

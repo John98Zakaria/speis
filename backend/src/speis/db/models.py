@@ -156,6 +156,7 @@ class Food(Base):
     date_kind: Mapped[DateKind] = mapped_column(Text())
     off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     off_name_words: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+    variants: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
 
     @classmethod
     def visible_to(cls, household_id: UUID) -> ColumnElement[bool]:
@@ -207,6 +208,7 @@ class LotRow(Base):
             "food_id",
             "location_id",
             "expires_on",
+            "variant",
             name="uq_lots_natural_key",
             postgresql_nulls_not_distinct=True,
         ),
@@ -220,6 +222,7 @@ class LotRow(Base):
     food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
     location_id: Mapped[UUID] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"))
     expires_on: Mapped[date | None]
+    variant: Mapped[str | None]
     units: Mapped[int]
     level: Mapped[Level] = mapped_column(Text())
     date_kind: Mapped[DateKind] = mapped_column(Text())
@@ -298,6 +301,7 @@ class BarcodeAlias(Base):
     )
     barcode: Mapped[str] = mapped_column(primary_key=True)
     food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    variant: Mapped[str | None]
 
 
 class ReceiptAlias(Base):
@@ -308,6 +312,7 @@ class ReceiptAlias(Base):
     )
     text: Mapped[str] = mapped_column(primary_key=True)
     food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    variant: Mapped[str | None]
 
 
 class Recipe(Base):

@@ -454,6 +454,7 @@ export interface components {
             units?: number;
             /** @default false */
             estimated?: boolean;
+            variant?: string | null;
             /** @constant */
             type: "add";
         };
@@ -462,6 +463,7 @@ export interface components {
             barcode: string;
             /** Format: uuid */
             food_id: string;
+            variant: string | null;
         };
         /** CategoryOut */
         CategoryOut: {
@@ -540,7 +542,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "add" | "use_up" | "discard" | "gone" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "rename_food" | "set_staple" | "link_barcode" | "link_receipt_text" | "shopping_add" | "shopping_check" | "shopping_set_quantity" | "shopping_remove" | "save_recipe" | "delete_recipe" | "undo";
+            kind: "add" | "use_up" | "discard" | "gone" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "set_variant" | "create_food" | "rename_food" | "set_staple" | "link_barcode" | "link_receipt_text" | "shopping_add" | "shopping_check" | "shopping_set_quantity" | "shopping_remove" | "save_recipe" | "delete_recipe" | "undo";
             user_id: string | null;
             /** Format: date-time */
             occurred_at: string;
@@ -549,7 +551,7 @@ export interface components {
             food_id: string | null;
             units: number;
             undone: boolean;
-            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"];
+            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["SetVariant"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"];
         };
         /** EventPage */
         EventPage: {
@@ -585,6 +587,7 @@ export interface components {
             predicted_days: {
                 [key: string]: number;
             };
+            variants: string[];
         };
         /** Freeze */
         Freeze: {
@@ -671,6 +674,7 @@ export interface components {
         Known: {
             /** Format: uuid */
             food_id: string;
+            variant: string | null;
             /** @constant */
             type: "known";
         };
@@ -683,6 +687,7 @@ export interface components {
             barcode: string;
             /** Format: uuid */
             food_id: string;
+            variant?: string | null;
             /** @constant */
             type: "link_barcode";
         };
@@ -694,6 +699,7 @@ export interface components {
             occurred_at: string;
             text: string;
             food_id: string | null;
+            variant?: string | null;
             /** @constant */
             type: "link_receipt_text";
         };
@@ -723,6 +729,7 @@ export interface components {
             /** Format: uuid */
             location_id: string;
             expires_on: string | null;
+            variant?: string | null;
             units: number;
             /** @enum {string} */
             level: "full" | "half" | "low";
@@ -745,6 +752,7 @@ export interface components {
             /** Format: uuid */
             location_id: string;
             expires_on: string | null;
+            variant?: string | null;
         };
         /** Me */
         Me: {
@@ -925,6 +933,17 @@ export interface components {
             /** @constant */
             type: "set_staple";
         };
+        /** SetVariant */
+        SetVariant: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            variant: string | null;
+            /** @constant */
+            type: "set_variant";
+        };
         /** ShelfLife */
         ShelfLife: {
             fridge?: number | null;
@@ -1052,6 +1071,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             food_id: string | null;
+            variant: string | null;
             user_id: string | null;
             /** Format: date-time */
             occurred_at: string;
@@ -1820,7 +1840,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"])[];
+                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["SetVariant"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"])[];
             };
         };
         responses: {
