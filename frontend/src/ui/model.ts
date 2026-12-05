@@ -138,6 +138,9 @@ export type Invite = { code: string; url: string; expiresOn: IsoDate };
 
 const DAY_MS = 86_400_000;
 
+/** A lot nobody has added or confirmed for longer than this is unsure. */
+export const UNSURE_AFTER_DAYS = 21;
+
 function dayNumber(date: IsoDate): number {
   const [y, m, d] = date.split("-").map(Number);
   return Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1) / DAY_MS;

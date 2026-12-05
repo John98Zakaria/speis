@@ -15,6 +15,7 @@ export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unkn
 export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
 export type Role = Schemas["Member"]["role"];
+export type ApiRecipe = Schemas["RecipeOut"];
 
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
@@ -27,6 +28,7 @@ export interface SpeisData {
   stock(householdId: string): Promise<ApiStock>;
   foods(householdId: string): Promise<ApiCatalog>;
   barcodes(householdId: string): Promise<Alias[]>;
+  recipes(householdId: string): Promise<ApiRecipe[]>;
   events(householdId: string, foodId: string): Promise<Schemas["EventPage"]>;
   resolveBarcode(householdId: string, barcode: string): Promise<Resolution>;
   send(householdId: string, commands: Command[]): Promise<CommandResult[]>;
