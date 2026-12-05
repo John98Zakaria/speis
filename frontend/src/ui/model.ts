@@ -149,6 +149,9 @@ export type Invite = { code: string; url: string; expiresOn: IsoDate };
 
 const DAY_MS = 86_400_000;
 
+/** A lot nobody has added or confirmed for longer than this is unsure. */
+export const UNSURE_AFTER_DAYS = 21;
+
 function dayNumber(date: IsoDate): number {
   const [y, m, d] = date.split("-").map(Number);
   return Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1) / DAY_MS;
@@ -425,9 +428,6 @@ export function abandoned(item: StockItem, today: IsoDate): boolean {
     daysBetween(item.expiresOn, today) >= GONE_AFTER_DAYS
   );
 }
-
-/** Nobody confirmed this lot for three weeks: the inventory shows it as unsure. */
-export const UNSURE_AFTER_DAYS = 21;
 
 export function isUnsure(item: StockItem, today: IsoDate): boolean {
   return daysBetween(item.confirmedOn, today) > UNSURE_AFTER_DAYS;

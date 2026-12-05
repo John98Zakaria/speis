@@ -22,7 +22,7 @@ test("someone new names their household and picks when the reminder comes", asyn
   await page.getByRole("button", { name: "Mitteilungen erlauben" }).click();
 
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
-  await page.getByRole("link", { name: "Haushalt" }).click();
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("WG Küche");
   await expect(page.getByLabel("Kommt um")).toHaveValue("17:00");
   await page.goto("/");

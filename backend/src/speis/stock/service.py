@@ -23,6 +23,8 @@ from speis.db.models import (
 from speis.foods.catalog import catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
+from speis.recipes.commands import DeleteRecipe, SaveRecipe
+from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
     Add,
     Discard,
@@ -175,10 +177,20 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record(food_id=command.food_id)
         case ShoppingAdd() | ShoppingCheck() | ShoppingSetQuantity() | ShoppingRemove():
             return await _shopping(db, ctx, command)
+        case SaveRecipe():
+            return _checked(await save_recipe(db, ctx.household_id, command))
+        case DeleteRecipe():
+            return _checked(await delete_recipe(db, ctx.household_id, command))
         case Undo():
             return await _undo(db, ctx, command)
         case _:
             return await _lot_command(db, ctx, command)
+
+
+def _checked(reason: RejectReason | None) -> Record:
+    if reason is not None:
+        raise Rejected(reason)
+    return Record()
 
 
 async def _require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:

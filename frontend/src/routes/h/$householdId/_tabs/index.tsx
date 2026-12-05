@@ -2,8 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHousehold, useStock } from "../../../../data/queries";
+import { CookTonight } from "../../../../recipes/CookTonight";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun } from "../../../../ui/FirstRun";
+import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import {
   daysBetween,
@@ -49,7 +51,10 @@ function EatSoon() {
           <span className="text-[13px] font-bold text-ink-2">
             {formatDate(today, language, "long")}
           </span>
-          <AvatarStack members={household?.members ?? []} />
+          <span className="inline-flex items-center gap-1.5">
+            <AvatarStack members={household?.members ?? []} />
+            <SettingsLink householdId={householdId} />
+          </span>
         </div>
         {stock.isPending ? (
           <span className="my-1 h-8 w-4/5 animate-skeleton rounded-lg bg-chip" />
@@ -69,6 +74,8 @@ function EatSoon() {
           </>
         ) : null}
       </header>
+
+      {urgent > 0 && <CookTonight householdId={householdId} />}
 
       {stock.isPending ? (
         <SkeletonList count={5} />

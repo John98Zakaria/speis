@@ -1461,6 +1461,12 @@
                                             "$ref": "#/components/schemas/ShoppingRemove"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/SaveRecipe"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/DeleteRecipe"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/Undo"
                                         }
                                     ]
@@ -2040,6 +2046,79 @@
                 },
                 "deprecated": false
             }
+        },
+        "/api/households/{household_id}/recipes": {
+            "get": {
+                "summary": "Recipes",
+                "operationId": "ApiHouseholdsHouseholdIdRecipesRecipes",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/RecipeOut"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
         }
     },
     "components": {
@@ -2202,6 +2281,7 @@
                             "event_not_found",
                             "cannot_undo",
                             "invalid_barcode",
+                            "recipe_not_found",
                             null
                         ]
                     }
@@ -2307,6 +2387,34 @@
                 ],
                 "title": "CreateFood"
             },
+            "DeleteRecipe": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "recipe_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "delete_recipe"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "occurred_at",
+                    "recipe_id",
+                    "type"
+                ],
+                "title": "DeleteRecipe"
+            },
             "Discard": {
                 "properties": {
                     "id": {
@@ -2367,6 +2475,8 @@
                             "shopping_check",
                             "shopping_set_quantity",
                             "shopping_remove",
+                            "save_recipe",
+                            "delete_recipe",
                             "undo"
                         ]
                     },
@@ -2461,6 +2571,12 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingRemove"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SaveRecipe"
+                            },
+                            {
+                                "$ref": "#/components/schemas/DeleteRecipe"
                             },
                             {
                                 "$ref": "#/components/schemas/Undo"
@@ -2852,6 +2968,28 @@
                     "name"
                 ],
                 "title": "HouseholdUpdate"
+            },
+            "Ingredient": {
+                "properties": {
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "amount": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "default": ""
+                    },
+                    "staple": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id"
+                ],
+                "title": "Ingredient"
             },
             "InviteOut": {
                 "properties": {
@@ -3502,6 +3640,43 @@
                 ],
                 "title": "Product"
             },
+            "RecipeOut": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "servings": {
+                        "type": "integer"
+                    },
+                    "steps": {
+                        "type": "string"
+                    },
+                    "ingredients": {
+                        "items": {
+                            "$ref": "#/components/schemas/Ingredient"
+                        },
+                        "type": "array"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "ingredients",
+                    "name",
+                    "servings",
+                    "steps",
+                    "updated_at"
+                ],
+                "title": "RecipeOut"
+            },
             "RenameFood": {
                 "properties": {
                     "id": {
@@ -3535,6 +3710,59 @@
                     "type"
                 ],
                 "title": "RenameFood"
+            },
+            "SaveRecipe": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "recipe_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "servings": {
+                        "type": "integer",
+                        "maximum": 99.0,
+                        "minimum": 1.0
+                    },
+                    "steps": {
+                        "type": "string",
+                        "maxLength": 4000,
+                        "default": ""
+                    },
+                    "ingredients": {
+                        "items": {
+                            "$ref": "#/components/schemas/Ingredient"
+                        },
+                        "type": "array",
+                        "maxItems": 60
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "save_recipe"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "ingredients",
+                    "name",
+                    "occurred_at",
+                    "recipe_id",
+                    "servings",
+                    "type"
+                ],
+                "title": "SaveRecipe"
             },
             "SetExpiry": {
                 "properties": {
