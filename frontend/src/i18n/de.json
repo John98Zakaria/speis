@@ -318,7 +318,21 @@
         "body": "Vielleicht nutzt eine andere App sie gerade."
       }
     },
-    "addedOnClose": "{{name}} hinzugefügt"
+    "addedOnClose": "{{name}} hinzugefügt",
+    "receipt": {
+      "import": "Kassenbon einlesen",
+      "left_one": "Noch {{count}} vom Bon",
+      "left_other": "Noch {{count}} vom Bon",
+      "unknownTitle": "Vom Kassenbon",
+      "empty": "Auf diesem Kassenbon steht nichts zu essen.",
+      "errors": {
+        "not_a_rewe_receipt": "Das ist kein REWE-eBon.",
+        "not_a_pdf": "Das ist kein PDF.",
+        "receipt_too_large": "Die Datei ist zu groß für einen Kassenbon.",
+        "offline": "Einen Kassenbon einlesen geht nur mit Internet.",
+        "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+      }
+    }
   },
   "login": {
     "tagline": "Vorratskammer, Kühlschrank und Gefrierfach deines Haushalts.",
