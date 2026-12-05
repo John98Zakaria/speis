@@ -17,7 +17,9 @@ Every design choice below serves one goal: adding an item and using up an item e
 | Question | Decision |
 | --- | --- |
 | Who uses the app | Households. A user belongs to one main household and any number of secondary households. |
-| Quantity | Presence by default. An item is either full or half full. |
+| Quantity | Presence plus a level: full, half, or nearly empty. Never grams. |
+| Expiry kind | Each date is either use by (hard, bin it after) or best before (soft, check it). |
+| UI | The [Speis UI draft](https://claude.ai/artifact/LcHUL1V1LaLMRMFhUUZKn4) canvas is the visual reference. See [Adding things: the unpack flow](#adding-things-the-unpack-flow). |
 | Login | Google sign-in. |
 | UI language | German and English. |
 | Database | Postgres as a Coolify-managed database. |
@@ -42,6 +44,21 @@ A household is the unit that owns everything: locations, custom foods, stock, an
 
 Roles stay minimal. An `owner` can invite members, remove members, and rename or delete the household. A `member` can change the stock and the shopping list.
 
+## Adding things: the unpack flow
+
+People add food in batches. They come home with a bag and unpack six to fifteen things in a row, often with one hand. A camera takes a second or two to start and to focus, and a barcode is often creased, wet, or on the curved side of a bottle. The add screen must therefore never make anybody wait for the camera, and it must never depend on the camera.
+
+The add screen is an unpack session, not a single scan:
+
+- **The screen is usable at once.** The bottom sheet, the "From list" chips, and **Type it** render before the camera starts. The camera area shows a calm placeholder until the first frame arrives. Nothing waits on the camera.
+- **The camera starts once per session.** It stays on between items. Adding an item does not restart it. The session ends when the user closes the screen or after two minutes without a scan, to save battery.
+- **A scan never interrupts.** A scan fills the bottom sheet with the item, the usual location, the predicted expiry date, and the date kind. One tap on **Add & scan next** saves it and clears the sheet for the next item. A second scan of the same code while the sheet is open adds one more unit to the open item, so three yogurts are three beeps.
+- **A scan gives clear feedback.** A short vibration where the phone supports it, a sound, and the scan frame turns green. The user then looks at the packages, not at the screen.
+- **The user can always get out of the camera.** **Type it** opens search over foods. The "From list" chips show the shopping list; one tap adds that food and checks it off the list. Most fresh food has no barcode, so these two paths are as important as the camera.
+- **The app is honest when the scanner struggles.** After five seconds with a code in view but no read, a hint suggests **Type it**. If the camera permission is denied, the camera area explains how to allow it, and the rest of the screen still works.
+- **The app shows what it read.** After a first scan, the sheet shows the product name from Open Food Facts as a hint, for example "Schlagsahne 30 %, 200 ml", next to the food it maps to, "Sahne". **Not this?** picks another food. The app does not store the product name.
+- **A counter shows progress.** "6 items added" at the top confirms that the scans landed. Tapping it lists the session's items, each with undo.
+
 ## Core loop
 
 1. **Add.** Tap **+**. The add screen opens with the camera on top and a grid of the foods this household adds most often below it, with a search field.
@@ -50,7 +67,7 @@ Roles stay minimal. An `owner` can invite members, remove members, and rename or
 
    Either way, the app preselects the usual location and predicts the expiry date. Tap once to confirm. Adding Milch again with the same expiry date adds one more unit to the same lot.
 2. **Look.** The home screen shows a "use soon" list sorted by expiry date, and a search field. The stock view groups lots by food: "Milch: 2, expires Fri and Tue".
-3. **Use up.** Swipe an item to mark it as used up or thrown away. Tap an item to mark it as half full.
+3. **Use up.** Swipe an item to reveal **Eaten**, **Thrown away**, **Freeze**, and **Opened**. The level bars on an item change it to full, half, or nearly empty.
 4. **Restock.** A food that runs out goes onto the household's shopping list automatically.
 
 The app tracks generic foods, not branded products. "Weihenstephan H-Milch 1,5 %" and "Milsani Frischmilch" are both "Milch". A generic food answers the questions people ask at home: "Do we have milk?" and "What do I need to buy?". Brand and package size answer neither question, and asking for them slows every add.
@@ -142,7 +159,9 @@ class Lot:
 	expires_on: date | None
 	opened_on: date | None
 	units: int                   # >= 1, derived from events. Usually 1.
-	level: Literal["full", "half"]   # level of the opened unit, derived from events
+	level: Literal["full", "half", "low"]   # level of the opened unit, derived from events
+	date_kind: Literal["use_by", "best_before"]
+	last_confirmed_at: datetime  # set by add and by the fridge check
 
 class Event:
 	id: UUID                     # generated on the client, used for idempotent sync
@@ -150,7 +169,7 @@ class Event:
 	lot_id: UUID
 	user_id: UUID
 	at: datetime
-	kind: Literal["added", "opened", "halved", "used_up", "discarded", "moved"]
+	kind: Literal["added", "opened", "level_set", "used_up", "discarded", "moved", "frozen", "confirmed"]
 	source: Literal["app", "alexa"]
 	payload: ...                 # one shape per kind
 ```
@@ -362,6 +381,7 @@ These constraints come from the browsers, not from the stack.
 
 ### Phase 2: habits
 
+- Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
 - Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
 - Shopping list that fills itself from used-up items. Check off items in the store, and they go back into stock.
