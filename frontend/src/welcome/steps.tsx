@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { rememberDeviceWelcomed } from "../data/device";
 import { keys, useData, useUpdateMe } from "../data/queries";
+import { type HomeScreenMode, useInstall } from "../pwa/install";
 import { Icon } from "../ui/Icon";
 import type { Me } from "../ui/model";
 import { useSettleNewcomer } from "./join";
@@ -256,45 +257,165 @@ function HomeStep({
   );
 }
 
-/** Step 2: on a phone, put Speis on the Home Screen. On iPhone reminders need it. */
-export function HomeScreen({ progress, onDone }: { progress: Progress; onDone: () => void }) {
+/**
+ * Step 2: put Speis on the Home Screen. An iPhone gets Safari's Share steps, Chrome its own install
+ * prompt, and an Android browser without one the steps through its menu.
+ */
+export function HomeScreen({
+  mode,
+  progress,
+  onDone,
+}: {
+  mode: HomeScreenMode;
+  progress: Progress;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
+  const { installed, install } = useInstall();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (installed) onDone();
+  }, [installed, onDone]);
+
+  const later = <Quiet onClick={onDone}>{t("flows.welcome.home.later")}</Quiet>;
+
+  if (mode === "ios") {
+    return (
+      <Page
+        progress={progress}
+        footer={
+          <>
+            <Primary onClick={onDone}>{t("flows.welcome.home.done")}</Primary>
+            {later}
+          </>
+        }
+      >
+        <Heading title={t("flows.welcome.home.title")} body={t("flows.welcome.home.body")} />
+        <ol className="m-0 flex list-none flex-col gap-4 p-0">
+          <HomeStep
+            n={1}
+            title={t("flows.welcome.home.share")}
+            hint={t("flows.welcome.home.shareHint")}
+            picture={
+              <span className="flex w-full items-center justify-around px-1.5">
+                <Icon name="back" size={16} />
+                <span className="flex size-[34px] items-center justify-center rounded-[10px] bg-card text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
+                  <Icon name="share" size={20} />
+                </span>
+                <Icon name="copy" size={16} />
+              </span>
+            }
+          />
+          <HomeStep
+            n={2}
+            title={t("flows.welcome.home.add")}
+            hint={t("flows.welcome.home.addHint")}
+            picture={
+              <span className="flex w-full flex-col gap-1 px-1.5">
+                <span className="h-2 rounded bg-line" />
+                <span className="flex h-6 items-center justify-between rounded-[7px] bg-card px-1.5 text-ink shadow-[0_0_0_2px_#1b6fe0]">
+                  <span className="h-1.5 w-11 rounded-sm bg-ink-2" />
+                  <Icon name="plus" size={14} />
+                </span>
+                <span className="h-2 rounded bg-line" />
+              </span>
+            }
+          />
+          <HomeStep
+            n={3}
+            title={t("flows.welcome.home.open")}
+            hint={t("flows.welcome.home.openHint")}
+            picture={<AppIcon />}
+          />
+        </ol>
+        <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
+          <Icon name="question" size={18} className="shrink-0" />
+          <span>{t("flows.welcome.home.tip")}</span>
+        </p>
+      </Page>
+    );
+  }
+
+  if (mode === "prompt") {
+    const prompt = async () => {
+      setBusy(true);
+      const outcome = await install();
+      setBusy(false);
+      if (outcome === "accepted") onDone();
+    };
+    return (
+      <Page
+        progress={progress}
+        footer={
+          <>
+            <Primary onClick={() => void prompt()} disabled={busy}>
+              <Icon name="down" size={20} />
+              {t("flows.welcome.home.install")}
+            </Primary>
+            {later}
+          </>
+        }
+      >
+        <AppMark />
+        <Heading
+          title={t("flows.welcome.home.installTitle")}
+          body={t("flows.welcome.home.installBody")}
+        />
+        <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
+          {(["perkOpen", "perkOffline", "perkReminder"] as const).map((perk) => (
+            <li
+              key={perk}
+              className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
+                <Icon name="check" size={18} />
+              </span>
+              <span className="text-base font-bold">{t(`flows.welcome.home.${perk}`)}</span>
+            </li>
+          ))}
+        </ul>
+      </Page>
+    );
+  }
+
   return (
     <Page
       progress={progress}
       footer={
         <>
           <Primary onClick={onDone}>{t("flows.welcome.home.done")}</Primary>
-          <Quiet onClick={onDone}>{t("flows.welcome.home.later")}</Quiet>
+          {later}
         </>
       }
     >
-      <Heading title={t("flows.welcome.home.title")} body={t("flows.welcome.home.body")} />
+      <Heading
+        title={t("flows.welcome.home.installTitle")}
+        body={t("flows.welcome.home.menuBody")}
+      />
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
         <HomeStep
           n={1}
-          title={t("flows.welcome.home.share")}
-          hint={t("flows.welcome.home.shareHint")}
+          title={t("flows.welcome.home.menu")}
+          hint={t("flows.welcome.home.menuHint")}
           picture={
-            <span className="flex w-full items-center justify-around px-1.5">
-              <Icon name="back" size={16} />
-              <span className="flex size-[34px] items-center justify-center rounded-[10px] bg-card text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
-                <Icon name="share" size={20} />
+            <span className="flex w-full items-center justify-end gap-2 px-2">
+              <span className="h-2 flex-1 rounded bg-line" />
+              <span className="flex h-[34px] w-6 items-center justify-center rounded-[10px] bg-card text-xl font-extrabold leading-none text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
+                ⋮
               </span>
-              <Icon name="copy" size={16} />
             </span>
           }
         />
         <HomeStep
           n={2}
-          title={t("flows.welcome.home.add")}
-          hint={t("flows.welcome.home.addHint")}
+          title={t("flows.welcome.home.choose")}
+          hint={t("flows.welcome.home.chooseHint")}
           picture={
             <span className="flex w-full flex-col gap-1 px-1.5">
               <span className="h-2 rounded bg-line" />
-              <span className="flex h-6 items-center justify-between rounded-[7px] bg-card px-1.5 text-ink shadow-[0_0_0_2px_#1b6fe0]">
-                <span className="h-1.5 w-11 rounded-sm bg-ink-2" />
-                <Icon name="plus" size={14} />
+              <span className="flex h-6 items-center gap-1.5 rounded-[7px] bg-card px-1.5 text-ink shadow-[0_0_0_2px_#1b6fe0]">
+                <Icon name="down" size={14} />
+                <span className="h-1.5 w-10 rounded-sm bg-ink-2" />
               </span>
               <span className="h-2 rounded bg-line" />
             </span>
@@ -302,23 +423,34 @@ export function HomeScreen({ progress, onDone }: { progress: Progress; onDone: (
         />
         <HomeStep
           n={3}
-          title={t("flows.welcome.home.open")}
-          hint={t("flows.welcome.home.openHint")}
-          picture={
-            <span className="flex flex-col items-center gap-[3px]">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-brand text-white shadow-[0_3px_8px_rgba(31,77,54,.3)]">
-                <Icon name="leaf" size={22} />
-              </span>
-              <span className="text-[10px] font-bold text-ink-3">Speis</span>
-            </span>
-          }
+          title={t("flows.welcome.home.openApp")}
+          hint={t("flows.welcome.home.openAppHint")}
+          picture={<AppIcon />}
         />
       </ol>
-      <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
-        <Icon name="question" size={18} className="shrink-0" />
-        <span>{t("flows.welcome.home.tip")}</span>
-      </p>
     </Page>
+  );
+}
+
+function AppIcon() {
+  return (
+    <span className="flex flex-col items-center gap-[3px]">
+      <span className="flex size-10 items-center justify-center rounded-xl bg-brand text-white shadow-[0_3px_8px_rgba(31,77,54,.3)]">
+        <Icon name="leaf" size={22} />
+      </span>
+      <span className="text-[10px] font-bold text-ink-3">Speis</span>
+    </span>
+  );
+}
+
+function AppMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-[88px] items-center justify-center rounded-[26px] bg-brand text-white shadow-[0_6px_16px_rgba(31,77,54,.3)]"
+    >
+      <Icon name="leaf" size={46} />
+    </span>
   );
 }
 

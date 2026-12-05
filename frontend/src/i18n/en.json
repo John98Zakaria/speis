@@ -565,9 +565,22 @@
         "addHint": "Scroll down the list a little",
         "open": "Tap “Add”, then open Speis",
         "openHint": "From the new icon, not from Safari",
-        "tip": "Opened this in Chrome or another app? Open it in Safari first. On Android, tap Install when your browser offers it.",
+        "tip": "Opened this in Chrome or another app? Open it in Safari first.",
         "done": "I have added it",
-        "later": "Later, continue in the browser"
+        "later": "Later, continue in the browser",
+        "installTitle": "Install Speis",
+        "installBody": "Then Speis opens like an app, straight from your home screen.",
+        "install": "Install",
+        "perkOpen": "Opens from your home screen",
+        "perkOffline": "Works without a connection",
+        "perkReminder": "The daily reminder can reach you",
+        "menuBody": "Your browser does this from its menu. It takes three taps.",
+        "menu": "Open the ⋮ menu",
+        "menuHint": "Top right in the browser",
+        "choose": "Choose “Install app” or “Add to Home screen”",
+        "chooseHint": "The name depends on the browser",
+        "openApp": "Open Speis from the new icon",
+        "openAppHint": "Not from the browser tab"
       },
       "notify": {
         "title": "One nudge a day, never more",
@@ -590,6 +603,10 @@
       "hint": "Only on days when something needs using up.",
       "allow": "Allow notifications",
       "blocked": "Notifications are blocked in this browser's settings."
+    },
+    "install": {
+      "title": "Install Speis",
+      "hint": "Opens like an app, from your home screen."
     }
   },
   "recipes": {

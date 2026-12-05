@@ -8,6 +8,7 @@ import {
   useSignOut,
 } from "../../../../data/queries";
 import { Households, Leave } from "../../../../household/Households";
+import { InstallRow } from "../../../../household/InstallRow";
 import { Locations } from "../../../../household/Locations";
 import { Members } from "../../../../household/Members";
 import { useServerChange } from "../../../../household/parts";
@@ -103,6 +104,8 @@ function HouseholdSettings() {
       )}
 
       <JoinWithCode />
+
+      <InstallRow />
 
       <Reminder />
 

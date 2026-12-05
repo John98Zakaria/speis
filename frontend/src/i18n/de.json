@@ -565,9 +565,22 @@
         "addHint": "Dafür etwas nach unten scrollen",
         "open": "Tippe auf „Hinzufügen“ und öffne Speis",
         "openHint": "Über das neue Symbol, nicht über Safari",
-        "tip": "In Chrome oder einer anderen App geöffnet? Öffne Speis zuerst in Safari. Auf Android tippst du auf Installieren, wenn der Browser es anbietet.",
+        "tip": "In Chrome oder einer anderen App geöffnet? Öffne Speis zuerst in Safari.",
         "done": "Hab ich hinzugefügt",
-        "later": "Später, im Browser weiter"
+        "later": "Später, im Browser weiter",
+        "installTitle": "Speis installieren",
+        "installBody": "Dann öffnet sich Speis wie eine App, direkt vom Startbildschirm.",
+        "install": "Installieren",
+        "perkOpen": "Startet vom Startbildschirm",
+        "perkOffline": "Funktioniert auch ohne Netz",
+        "perkReminder": "Die tägliche Erinnerung erreicht dich",
+        "menuBody": "Das geht über das Menü deines Browsers, in drei Tipps.",
+        "menu": "Öffne das ⋮-Menü",
+        "menuHint": "Oben rechts im Browser",
+        "choose": "Wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“",
+        "chooseHint": "Der Name hängt vom Browser ab",
+        "openApp": "Öffne Speis über das neue Symbol",
+        "openAppHint": "Nicht über den Browser-Tab"
       },
       "notify": {
         "title": "Ein Hinweis am Tag, nie mehr",
@@ -590,6 +603,10 @@
       "hint": "Nur an Tagen, an denen etwas weg muss.",
       "allow": "Mitteilungen erlauben",
       "blocked": "Mitteilungen sind in den Einstellungen dieses Browsers blockiert."
+    },
+    "install": {
+      "title": "Speis installieren",
+      "hint": "Öffnet sich wie eine App, vom Startbildschirm."
     }
   },
   "recipes": {

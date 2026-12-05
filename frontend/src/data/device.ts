@@ -1,3 +1,5 @@
+import { currentDevice, isIosDevice } from "../pwa/install";
+
 const KEY = "speis.lastHousehold";
 
 export function lastHousehold(): string | null {
@@ -35,26 +37,6 @@ export function rememberDeviceWelcomed() {
   }
 }
 
-export function isIos(): boolean {
-  return (
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1)
-  );
-}
-
-/** A phone that can put Speis on its Home Screen: an iPhone, or an Android phone. */
-export function canAddToHomeScreen(): boolean {
-  return isIos() || /Android/.test(navigator.userAgent);
-}
-
-/** Opened from the Home Screen rather than in a browser tab. */
-export function isStandalone(): boolean {
-  return (
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
-
 export type WelcomeStep = "household" | "home" | "notify";
 
 /**
@@ -64,6 +46,7 @@ export type WelcomeStep = "household" | "home" | "notify";
  */
 export function welcomeStep(me: { onboarded: boolean }): WelcomeStep | null {
   if (!me.onboarded) return "household";
-  if (isIos() && !deviceWelcomed()) return isStandalone() ? "notify" : "home";
+  const device = currentDevice();
+  if (isIosDevice(device) && !deviceWelcomed()) return device.standalone ? "notify" : "home";
   return null;
 }

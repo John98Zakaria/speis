@@ -656,6 +656,8 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 
 `/` and every household route send someone whose `onboarded` is false to `/welcome`. Step 1 sets it through `PUT /api/me`. The device steps are remembered in `localStorage` (`speis.welcomed`); only an iPhone that has not seen them is sent back to them, because Safari and the Home Screen app do not share storage.
 
+Chrome fires `beforeinstallprompt` once per page load, often before any screen mounts, so `main.tsx` starts listening before the first render (`pwa/install.ts`). The listener calls `preventDefault` and keeps the event until someone taps **Install**; `prompt()` works once, so the event is dropped afterwards, and `appinstalled` marks the app installed. The manifest lives in `pwa/manifest.ts` and has what Chrome needs to offer an install: `id`, `start_url`, `display: standalone`, and 192 and 512 pixel icons, one of them maskable.
+
 ### Offline
 
 - The service worker precaches the built app shell. It does not cache API responses.

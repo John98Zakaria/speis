@@ -1,7 +1,8 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { canAddToHomeScreen, isStandalone, type WelcomeStep } from "../data/device";
+import type { WelcomeStep } from "../data/device";
 import { meQuery, useMe, useUpdateMe } from "../data/queries";
+import { currentDevice, homeScreenMode, useInstall } from "../pwa/install";
 import { CreateOrJoin, HomeScreen, Reminder } from "../welcome/steps";
 
 const STEPS: readonly WelcomeStep[] = ["household", "home", "notify"];
@@ -25,13 +26,17 @@ function Welcome() {
   const navigate = useNavigate();
   const updateMe = useUpdateMe();
   const search = Route.useSearch();
-  const [first] = useState<WelcomeStep>(search.step ?? "household");
+  const mode = homeScreenMode(currentDevice(), useInstall().canPrompt);
+  const [first] = useState<WelcomeStep>(() => {
+    const start = search.step ?? "household";
+    return start === "home" && mode === "skip" ? "notify" : start;
+  });
+  const [step, setStep] = useState<WelcomeStep>(first);
   const steps: WelcomeStep[] = [
     ...(first === "household" ? (["household"] as const) : []),
-    ...(first !== "notify" && canAddToHomeScreen() && !isStandalone() ? (["home"] as const) : []),
+    ...(first !== "notify" && (mode !== "skip" || step === "home") ? (["home"] as const) : []),
     "notify",
   ];
-  const [step, setStep] = useState<WelcomeStep>(steps[0] ?? "notify");
   const index = steps.indexOf(step);
   const next = () => setStep(steps[index + 1] ?? "notify");
   const progress = { step: index + 1, of: steps.length };
@@ -43,6 +48,6 @@ function Welcome() {
 
   if (!me) return null;
   if (step === "household") return <CreateOrJoin me={me} progress={progress} onDone={next} />;
-  if (step === "home") return <HomeScreen progress={progress} onDone={next} />;
+  if (step === "home") return <HomeScreen mode={mode} progress={progress} onDone={next} />;
   return <Reminder me={me} progress={progress} onDone={() => void navigate({ to: "/" })} />;
 }
