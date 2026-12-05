@@ -128,7 +128,7 @@ function Unpack() {
 
   const close = () => {
     const open = stateRef.current.sheet;
-    if (open.kind === "draft") {
+    if (open.kind === "draft" && open.draft.source?.kind !== "receipt") {
       step({ type: "commit" });
       const added = stateRef.current.session.at(-1);
       if (added) {
