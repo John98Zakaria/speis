@@ -8,6 +8,7 @@ import {
   type Draft,
   initialUnpack,
   type SessionEntry,
+  sheetBarcode,
   type UnpackEvent,
   unpack,
 } from "../../../add/unpack";
@@ -89,8 +90,7 @@ function Unpack() {
       if (modalRef.current || !household) return;
       scanFeedback();
       setFlash((n) => n + 1);
-      const sheet = stateRef.current.sheet;
-      const repeat = sheet.kind === "draft" && sheet.draft.barcode === barcode;
+      const repeat = sheetBarcode(stateRef.current.sheet) === barcode;
       step({ type: "read", barcode });
       if (repeat) return;
       void resolve(barcode).then((result) => step({ type: "resolved", result }));
@@ -263,7 +263,7 @@ function Unpack() {
                   <p className="m-0 text-sm font-semibold text-ink-2">
                     {state.sheet.productName
                       ? t("add.unknownWithName", { name: state.sheet.productName })
-                      : t("add.unknownHint", { code: state.sheet.barcode })}
+                      : t("add.unknownHint", { code: sheetBarcode(state.sheet) ?? "" })}
                   </p>
                 </div>
               ) : (
