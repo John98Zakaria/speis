@@ -492,15 +492,13 @@ function Unknown({
             : t("add.unknownHint", { code: source.kind === "barcode" ? source.code : "" })}
         </p>
       </div>
-      {source.kind === "receipt" && (
-        <button
-          type="button"
-          onClick={onDiscard}
-          className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-brand-ink"
-        >
-          {t("add.discard")}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onDiscard}
+        className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-brand-ink"
+      >
+        {t("add.discard")}
+      </button>
     </div>
   );
 }

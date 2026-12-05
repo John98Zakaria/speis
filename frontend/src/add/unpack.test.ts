@@ -337,4 +337,47 @@ describe("receipt import", () => {
     });
     expect(run([{ type: "commit" }], state).sent).toEqual(["milk×1"]);
   });
+
+  it("keeps the edits to a receipt line through a scan and after the scanned item", () => {
+    const edited = run([
+      { type: "receipt", items: receipt },
+      { type: "pick", food: cream },
+      { type: "set_units", units: 3 },
+      { type: "set_location", location: locations[1] as Location },
+      { type: "read", barcode: "1" },
+    ]).state;
+    const afterAdd = run(
+      [
+        {
+          type: "resolved",
+          result: { kind: "known", barcode: "1", food: milk, productName: null },
+        },
+        { type: "commit" },
+      ],
+      edited,
+    );
+    const afterDrop = run(
+      [
+        { type: "resolved", result: { kind: "unknown", barcode: "1", productName: null } },
+        { type: "discard" },
+      ],
+      edited,
+    );
+    for (const { state } of [afterAdd, afterDrop]) {
+      expect(state.sheet).toMatchObject({
+        draft: {
+          food: { id: "cream" },
+          units: 3,
+          location: { id: "freezer" },
+          source: { text: "H-MILCH MINUS L" },
+        },
+      });
+      expect(receiptLeft(state)).toBe(2);
+    }
+    expect(afterAdd.sent).toEqual(["milk×1"]);
+    expect(run([{ type: "commit" }], afterAdd.state).sent).toEqual([
+      "cream×3",
+      "link_receipt_text:cream",
+    ]);
+  });
 });
