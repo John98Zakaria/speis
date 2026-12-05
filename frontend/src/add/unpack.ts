@@ -106,8 +106,8 @@ export function draftFor(
 
 /**
  * The add, plus what the server cannot infer: linking a scanned code or a receipt line to the
- * chosen food, and
- * taking a typed shopping list entry off the list. Food entries leave the list with the add.
+ * chosen food, and taking a typed shopping list entry off the list. Food entries leave the list
+ * with the add.
  */
 function commit(draft: Draft, context: UnpackContext): { entry: SessionEntry; send: Command[] } {
   const stamp = () => ({ id: context.newId(), occurred_at: context.now() });
