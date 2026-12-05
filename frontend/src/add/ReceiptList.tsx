@@ -224,6 +224,7 @@ export function ReceiptList({
             picked?.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
           )}
           onPick={pick}
+          newName={picked?.line.kind === "food" ? picked.text : undefined}
           onCreate={(text) => {
             setCreating({ index: picking, name: text });
             setPicking(null);

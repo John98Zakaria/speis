@@ -468,7 +468,7 @@ export interface components {
         /** CategoryOut */
         CategoryOut: {
             /** @enum {string} */
-            key: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "spreads" | "sauces" | "snacks" | "drinks";
+            key: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "canned" | "spreads" | "sauces" | "snacks" | "drinks";
             name: components["schemas"]["Names"];
             tile_bg: string;
             tile_fg: string;
@@ -503,7 +503,7 @@ export interface components {
             occurred_at: string;
             name: string;
             /** @enum {string} */
-            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "spreads" | "sauces" | "snacks" | "drinks";
+            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "canned" | "spreads" | "sauces" | "snacks" | "drinks";
             /** @enum {string} */
             location_kind: "fridge" | "freezer" | "pantry" | "other";
             /**
@@ -574,7 +574,7 @@ export interface components {
             short: components["schemas"]["Names"];
             aliases: string[];
             /** @enum {string} */
-            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "spreads" | "sauces" | "snacks" | "drinks";
+            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "canned" | "spreads" | "sauces" | "snacks" | "drinks";
             /** @enum {string} */
             location_kind: "fridge" | "freezer" | "pantry" | "other";
             shelf_life_days: components["schemas"]["ShelfLife"];

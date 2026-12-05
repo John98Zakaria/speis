@@ -55,3 +55,23 @@ test("a cooked dish is counted in portions, is use by and remembered for next ti
       .getByRole("button", { name: "Linsensuppe" }),
   ).toBeVisible();
 });
+
+test("the wrong suggestion can become a new food of its own", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Brot" }).click();
+  await page.getByRole("button", { name: "Nicht das?" }).click();
+
+  await page
+    .getByRole("dialog", { name: "Anderes Lebensmittel wählen" })
+    .getByRole("button", { name: "Neues Lebensmittel" })
+    .click();
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  await product.getByLabel("Name").fill("Semmelknödel");
+  await product.getByRole("button", { name: "Vorrat", exact: true }).click();
+  await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+
+  const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
+  await expect(list.getByRole("button", { name: /^Semmelknödel / })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Brot / })).toBeHidden();
+});

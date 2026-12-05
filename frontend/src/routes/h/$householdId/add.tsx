@@ -535,6 +535,7 @@ function Unpack() {
           initialQuery={search.query}
           title={t(`add.searchTitle.${search.title}`)}
           onPick={pick}
+          newName={search.title === "notThis" ? (draft?.productName ?? undefined) : undefined}
           onCreate={(text) => {
             setSearch(null);
             setPage({

@@ -137,6 +137,10 @@
   --tb: #eeeae0;
   --tf: #5f655e;
 }
+[data-tile="tin"] {
+  --tb: #e2e6ec;
+  --tf: #3b4656;
+}
 
 @media (prefers-color-scheme: dark) {
   [data-tile="cream"] {
@@ -174,6 +178,10 @@
   [data-tile="grey"] {
     --tb: #2e3631;
     --tf: #a9b1aa;
+  }
+  [data-tile="tin"] {
+    --tb: #2b3039;
+    --tf: #c2cad8;
   }
 }
 

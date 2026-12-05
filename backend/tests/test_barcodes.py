@@ -6,6 +6,7 @@ import respx
 
 from speis.barcodes.off import PRODUCT_PATH
 from speis.barcodes.rules import is_valid_barcode, match_categories
+from speis.foods.catalog import built_in_food_id, load_catalog
 from tests.conftest import PUBLIC_URL, MakeUser
 from tests.stock_helpers import CREAM, MILK, Home, command
 
@@ -45,6 +46,23 @@ def test_the_most_specific_category_wins() -> None:
 
     assert match_categories(["en:dairies", "en:milks", "en:whole-milks"], foods) == [milk, dairy]
     assert match_categories(["en:sodas"], foods) == []
+
+
+@pytest.mark.parametrize(
+    ("tags", "key"),
+    [
+        (["en:cereals-and-their-products", "en:breads", "en:bread-crumbs"], "breadcrumbs"),
+        (["en:canned-foods", "en:meals", "en:canned-meals"], "canned_meal"),
+        (["en:meals", "en:soups", "en:canned-meals", "en:canned-soups"], "canned_meal"),
+        (["en:canned-foods", "en:canned-fishes"], "canned_food"),
+    ],
+)
+def test_the_catalog_names_a_product_by_its_most_specific_category(
+    tags: list[str], key: str
+) -> None:
+    foods = [(food.id, food.off_categories) for food in load_catalog().foods]
+
+    assert match_categories(tags, foods)[0] == built_in_food_id(key)
 
 
 async def test_a_new_barcode_suggests_foods_and_shows_the_product(
