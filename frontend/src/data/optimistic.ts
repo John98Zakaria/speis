@@ -43,6 +43,7 @@ function shoppingKeys(command: Command): ShoppingKey[] {
       return [{ food_id: command.lot.food_id }];
     case "shopping_add":
     case "shopping_check":
+    case "shopping_set_quantity":
     case "shopping_remove":
       return [{ food_id: command.food_id, text: command.text?.trim() }];
     default:
@@ -130,6 +131,12 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
               ? { ...entry, checked_at: null, checked_by: null }
               : { ...entry, checked_at: command.occurred_at, checked_by: actor }
             : null,
+      );
+    case "shopping_set_quantity":
+      return setEntry(
+        stock.shopping,
+        shoppingId({ food_id: command.food_id, text: command.text?.trim() }),
+        (entry) => (entry ? { ...entry, quantity: command.quantity } : null),
       );
     case "shopping_remove":
       return setEntry(

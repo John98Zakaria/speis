@@ -71,6 +71,8 @@ export type FoodChoice = {
   dateKind: DateKind;
   addCount: number;
   staple: boolean;
+  /** The household made this food, so it may rename it. */
+  custom: boolean;
 };
 
 /** One lot: all units of one food in one location with one expiry date. */

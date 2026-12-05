@@ -400,9 +400,11 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `set_expiry` | `lot`, `expires_on`, `date_kind` | Moves the whole lot to the new key and clears `needs_review`. |
 | `confirm` | `lot` | Still here: sets `last_confirmed_at` and `last_confirmed_by`, for the fridge check. |
 | `create_food` | `name`, `category`, `location_kind`, `date_kind = best_before` | A custom food. The command id becomes the food id, so the phone can add it right away. |
+| `rename_food` | `food_id`, `name` | Renames a custom food of this household, for search too. A built-in food id is `food_not_found`. |
 | `set_staple` | `food_id`, `staple` | Staple foods go on the shopping list when they run out. Every food is a staple until a member turns it off. |
 | `shopping_add` | `food_id` or `text`, `quantity = 1` | Adds an entry, or adds to the quantity of the entry that exists and unchecks it. Text entries match without regard to case. |
 | `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock. |
+| `shopping_set_quantity` | `food_id` or `text`, `quantity` | Sets how many to buy. An entry that is not on the list stays off it. |
 | `shopping_remove` | `food_id` or `text` | Removes the entry. |
 | `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
@@ -422,7 +424,7 @@ All commands in one request run in one database transaction, in list order. Each
 6. Run the effects:
    - `add` updates `food_habits` and fulfils the shopping list: an entry for the food loses `units` from its quantity and goes away at zero, checked or not.
    - `use_up` or `discard` that removes a food's last lot in the household puts the food on the shopping list with `auto = true`, if it is a staple and not on the list yet.
-7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `set_staple`, `link_barcode`, and `undo` itself cannot be undone (`cannot_undo`). Undo does not lower `add_count`.
+7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_staple`, `link_barcode`, and `undo` itself cannot be undone (`cannot_undo`). Undo does not lower `add_count`.
 
 The response has one result per command:
 

@@ -1437,6 +1437,9 @@
                                             "$ref": "#/components/schemas/CreateFood"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/RenameFood"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/SetStaple"
                                         },
                                         {
@@ -1447,6 +1450,9 @@
                                         },
                                         {
                                             "$ref": "#/components/schemas/ShoppingCheck"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ShoppingSetQuantity"
                                         },
                                         {
                                             "$ref": "#/components/schemas/ShoppingRemove"
@@ -2245,10 +2251,12 @@
                             "set_expiry",
                             "confirm",
                             "create_food",
+                            "rename_food",
                             "set_staple",
                             "link_barcode",
                             "shopping_add",
                             "shopping_check",
+                            "shopping_set_quantity",
                             "shopping_remove",
                             "undo"
                         ]
@@ -2322,6 +2330,9 @@
                                 "$ref": "#/components/schemas/CreateFood"
                             },
                             {
+                                "$ref": "#/components/schemas/RenameFood"
+                            },
+                            {
                                 "$ref": "#/components/schemas/SetStaple"
                             },
                             {
@@ -2332,6 +2343,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingCheck"
+                            },
+                            {
+                                "$ref": "#/components/schemas/ShoppingSetQuantity"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingRemove"
@@ -3309,6 +3323,40 @@
                 ],
                 "title": "Product"
             },
+            "RenameFood": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "minLength": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "rename_food"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "name",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "RenameFood"
+            },
             "SetExpiry": {
                 "properties": {
                     "id": {
@@ -3693,6 +3741,58 @@
                     "type"
                 ],
                 "title": "ShoppingRemove"
+            },
+            "ShoppingSetQuantity": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "shopping_set_quantity"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "occurred_at",
+                    "quantity",
+                    "type"
+                ],
+                "title": "ShoppingSetQuantity"
             },
             "Stats": {
                 "properties": {

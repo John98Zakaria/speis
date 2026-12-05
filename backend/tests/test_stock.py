@@ -88,6 +88,16 @@ async def _create_food(home: Home) -> dict[str, Any]:
     )
 
 
+async def _rename_food(home: Home) -> dict[str, Any]:
+    await home.send(custom := await _create_food(home))
+    return command("rename_food", food_id=custom["id"], name="Haferdrink Barista")
+
+
+async def _shopping_set_quantity(home: Home) -> dict[str, Any]:
+    await home.send(command("shopping_add", text="Zwiebeln"))
+    return command("shopping_set_quantity", text="zwiebeln", quantity=3)
+
+
 async def _set_staple(home: Home) -> dict[str, Any]:
     return command("set_staple", food_id=MILK, staple=False)
 
@@ -126,10 +136,12 @@ SCENARIOS: dict[str, Scenario] = {
     "set_expiry": _set_expiry,
     "confirm": _confirm,
     "create_food": _create_food,
+    "rename_food": _rename_food,
     "set_staple": _set_staple,
     "link_barcode": _link_barcode,
     "shopping_add": _shopping_add,
     "shopping_check": _shopping_check,
+    "shopping_set_quantity": _shopping_set_quantity,
     "shopping_remove": _shopping_remove,
     "undo": _undo,
 }
@@ -225,6 +237,41 @@ async def test_create_food_adds_a_searchable_custom_food(anna: Home) -> None:
     )
     assert found[0]["id"] == custom["id"]
     assert (await anna.lots())[0]["food_id"] == custom["id"]
+
+
+async def test_rename_food_renames_a_custom_food_for_search_too(anna: Home) -> None:
+    custom = command("create_food", name="Hafermlich", category="dairy", location_kind="pantry")
+    await anna.send(custom)
+
+    results = await anna.send(
+        command("rename_food", food_id=custom["id"], name=" Hafermilch "),
+        command("rename_food", food_id=MILK, name="Kuhmilch"),
+    )
+
+    foods = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()["foods"]
+    names = {f["id"]: f["name"]["de"] for f in foods}
+    search = f"/api/households/{anna.id}/foods/search"
+    found = (await anna.client.get(search, params={"q": "hafermilch"})).json()
+    old = (await anna.client.get(search, params={"q": "hafermlich"})).json()
+    assert [(r["status"], r["reason"]) for r in results] == [
+        ("applied", None),
+        ("rejected", "food_not_found"),
+    ]
+    assert (names[custom["id"]], names[MILK]) == ("Hafermilch", "Milch")
+    assert custom["id"] in [f["id"] for f in found]
+    assert "Hafermlich" not in [f["name"]["de"] for f in old]
+
+
+async def test_the_quantity_of_a_list_entry_can_be_set_and_undone(anna: Home) -> None:
+    await anna.send(command("shopping_add", food_id=MILK))
+    change = command("shopping_set_quantity", food_id=MILK, quantity=4)
+
+    await anna.send(change, command("shopping_set_quantity", text="Brot", quantity=2))
+    after = await anna.shopping()
+    await anna.send(command("undo", event_id=change["id"]))
+
+    assert [(e["food_id"], e["quantity"]) for e in after] == [(MILK, 4)]
+    assert [(e["food_id"], e["quantity"]) for e in await anna.shopping()] == [(MILK, 1)]
 
 
 async def test_adds_teach_the_add_grid_and_the_prediction(anna: Home) -> None:

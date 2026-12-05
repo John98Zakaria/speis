@@ -117,6 +117,7 @@ export function toFood(food: ApiFood): FoodChoice {
     dateKind: food.date_kind,
     addCount: food.add_count,
     staple: food.staple,
+    custom: food.custom,
   };
 }
 
@@ -134,7 +135,22 @@ export function toPendingFood(command: Extract<Command, { type: "create_food" }>
     dateKind: command.date_kind ?? "best_before",
     addCount: 0,
     staple: true,
+    custom: true,
   };
+}
+
+/** A food as the outbox will leave it: renamed, or with its staple flag changed. */
+function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice {
+  return pending.reduce((current, command) => {
+    if (command.type === "rename_food" && command.food_id === current.id) {
+      const name = command.name.trim();
+      return { ...current, names: { de: name, en: name } };
+    }
+    if (command.type === "set_staple" && command.food_id === current.id) {
+      return { ...current, staple: command.staple };
+    }
+    return current;
+  }, food);
 }
 
 /** The household's frequent foods first, then the rest by how often they were added. */
@@ -153,7 +169,7 @@ export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): 
           a.name.de.localeCompare(b.name.de),
       )
       .map(toFood),
-  ];
+  ].map((food) => withPending(food, pending));
 }
 
 export function toStockItems(

@@ -15,6 +15,7 @@ from speis.db.models import (
     EventRow,
     Food,
     FoodHabit,
+    FoodTerm,
     Location,
     LotRow,
     ShoppingEntryRow,
@@ -41,11 +42,13 @@ from speis.stock.commands import (
     CreateFood,
     LinkBarcode,
     RejectReason,
+    RenameFood,
     SetStaple,
     ShoppingAdd,
     ShoppingCheck,
     ShoppingCommand,
     ShoppingRemove,
+    ShoppingSetQuantity,
     Undo,
 )
 
@@ -148,6 +151,8 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
     match command:
         case CreateFood():
             return await _create_food(db, ctx, command)
+        case RenameFood():
+            return await _rename_food(db, ctx, command)
         case LinkBarcode():
             if not is_valid_barcode(command.barcode):
                 raise Rejected("invalid_barcode")
@@ -166,7 +171,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await _require_food(db, ctx, command.food_id)
             await _upsert_habit(db, ctx, command.food_id, staple=command.staple)
             return Record(food_id=command.food_id)
-        case ShoppingAdd() | ShoppingCheck() | ShoppingRemove():
+        case ShoppingAdd() | ShoppingCheck() | ShoppingSetQuantity() | ShoppingRemove():
             return await _shopping(db, ctx, command)
         case Undo():
             return await _undo(db, ctx, command)
@@ -440,6 +445,8 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
                 checked_at=command.occurred_at if command.checked else None,
                 checked_by=ctx.user_id if command.checked else None,
             )
+        case ShoppingSetQuantity():
+            new = entry and structs.replace(entry, quantity=command.quantity)
         case ShoppingRemove():
             new = None
     return Record(food_id=command.food_id, shopping=[await _replace_entry(db, ctx, key, new)])
@@ -469,6 +476,24 @@ async def _create_food(db: AsyncSession, ctx: Context, command: CreateFood) -> R
     )
     await insert_terms(db, ctx.household_id, [(command.id, name)])
     return Record(food_id=command.id)
+
+
+async def _rename_food(db: AsyncSession, ctx: Context, command: RenameFood) -> Record:
+    name = command.name.strip()
+    if not name:
+        raise Rejected("invalid_entry")
+    food = await db.scalar(
+        select(Food).where(Food.id == command.food_id, Food.household_id == ctx.household_id)
+    )
+    if food is None:
+        raise Rejected("food_not_found")
+    food.name_de = food.name_en = name
+    food.short_de = food.short_en = tile_label(name)
+    await db.execute(delete(FoodTerm).where(FoodTerm.food_id == food.id))
+    await insert_terms(
+        db, ctx.household_id, [(food.id, name), *((food.id, a) for a in food.aliases)]
+    )
+    return Record(food_id=food.id)
 
 
 async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:

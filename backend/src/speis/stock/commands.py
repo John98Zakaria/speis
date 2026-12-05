@@ -33,6 +33,15 @@ class CreateFood(Struct, tag="create_food", kw_only=True):
     date_kind: DateKind = "best_before"
 
 
+class RenameFood(Struct, tag="rename_food", kw_only=True):
+    """Renames one of the household's custom foods. Built-in foods keep their names."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    name: FoodName
+
+
 class SetStaple(Struct, tag="set_staple", kw_only=True):
     """Staple foods go on the shopping list when the last unit is used up or thrown away."""
 
@@ -61,6 +70,16 @@ class ShoppingCheck(Struct, tag="shopping_check", kw_only=True):
     food_id: UUID | None = None
     text: ShoppingText | None = None
     checked: bool = True
+
+
+class ShoppingSetQuantity(Struct, tag="shopping_set_quantity", kw_only=True):
+    """Sets how many of an entry to buy. An entry that is not on the list stays off it."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID | None = None
+    text: ShoppingText | None = None
+    quantity: Units
 
 
 class ShoppingRemove(Struct, tag="shopping_remove", kw_only=True):
@@ -98,14 +117,16 @@ Command = (
     | SetExpiry
     | Confirm
     | CreateFood
+    | RenameFood
     | SetStaple
     | LinkBarcode
     | ShoppingAdd
     | ShoppingCheck
+    | ShoppingSetQuantity
     | ShoppingRemove
     | Undo
 )
-ShoppingCommand = ShoppingAdd | ShoppingCheck | ShoppingRemove
+ShoppingCommand = ShoppingAdd | ShoppingCheck | ShoppingSetQuantity | ShoppingRemove
 
 CommandKind = Literal[
     "add",
@@ -118,10 +139,12 @@ CommandKind = Literal[
     "set_expiry",
     "confirm",
     "create_food",
+    "rename_food",
     "set_staple",
     "link_barcode",
     "shopping_add",
     "shopping_check",
+    "shopping_set_quantity",
     "shopping_remove",
     "undo",
 ]
@@ -148,6 +171,7 @@ UNDOABLE: frozenset[str] = frozenset(
         "confirm",
         "shopping_add",
         "shopping_check",
+        "shopping_set_quantity",
         "shopping_remove",
     }
 )

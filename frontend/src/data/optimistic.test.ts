@@ -50,6 +50,23 @@ describe("applyCommand", () => {
     ).toEqual([]);
   });
 
+  it("sets the quantity of a list entry and leaves a missing entry off the list", () => {
+    const listed = applyCommand(
+      { lots: [], shopping: [] },
+      { type: "shopping_add", id: "a", occurred_at: at, text: "Zwiebeln" },
+      context(),
+    );
+    const set = (text: string): Command => ({
+      type: "shopping_set_quantity",
+      id: `q-${text}`,
+      occurred_at: at,
+      text,
+      quantity: 3,
+    });
+    const after = applyAll(listed, [set("zwiebeln"), set("Brot")], context());
+    expect(after.shopping).toMatchObject([{ text: "Zwiebeln", quantity: 3 }]);
+  });
+
   it("takes an added food off the shopping list, or lowers its quantity", () => {
     const listed: ApiStock = {
       lots: [],

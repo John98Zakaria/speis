@@ -33,6 +33,7 @@ function food(
     dateKind,
     addCount: 0,
     staple: true,
+    custom: false,
   };
 }
 

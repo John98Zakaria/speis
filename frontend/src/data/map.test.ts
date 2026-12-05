@@ -116,6 +116,27 @@ describe("toFoods", () => {
     expect(pending[0]).toMatchObject({ id: "new", names: { de: "Hummus", en: "Hummus" } });
   });
 
+  it("shows a rename and a staple change the outbox still holds", () => {
+    const at = "2026-12-04T18:00:00+01:00";
+    const pending = toFoods(catalog, [
+      {
+        type: "create_food",
+        id: "new",
+        occurred_at: at,
+        name: "Hummus",
+        category: "pantry",
+        location_kind: "fridge",
+      },
+      { type: "rename_food", id: "r", occurred_at: at, food_id: "new", name: " Humus " },
+      { type: "set_staple", id: "s", occurred_at: at, food_id: "milk", staple: false },
+    ]);
+    expect(pending.find((f) => f.id === "new")).toMatchObject({
+      names: { de: "Humus", en: "Humus" },
+      custom: true,
+    });
+    expect(pending.find((f) => f.id === "milk")?.staple).toBe(false);
+  });
+
   it("keys predictions by location id and picks a tile colour per category", () => {
     expect(foods.get("butter")).toMatchObject({
       predictedDays: { [FRIDGE]: 7, [FREEZER]: 90 },

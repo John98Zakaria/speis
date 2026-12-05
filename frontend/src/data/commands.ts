@@ -113,6 +113,18 @@ export function createFoodCommand(name: string): Extract<Command, { type: "creat
   };
 }
 
+export function renameFoodCommand(foodId: string, name: string): Command {
+  return { type: "rename_food", ...stamp(), food_id: foodId, name: name.trim() };
+}
+
+export function setStapleCommand(foodId: string, staple: boolean): Command {
+  return { type: "set_staple", ...stamp(), food_id: foodId, staple };
+}
+
+export function moveCommand(item: StockItem, to: Location): Command {
+  return { type: "move", ...stamp(), lot: item.key, to_location_id: to.id };
+}
+
 export function linkBarcodeCommand(barcode: string, foodId: string): Command {
   return { type: "link_barcode", ...stamp(), barcode, food_id: foodId };
 }
@@ -137,6 +149,10 @@ export function shoppingAddCommand(target: ShoppingTarget): Command {
 
 export function shoppingCheckCommand(item: ShoppingItem, checked: boolean): Command {
   return { type: "shopping_check", ...stamp(), ...targetOf(item), checked };
+}
+
+export function shoppingQuantityCommand(item: ShoppingItem, quantity: number): Command {
+  return { type: "shopping_set_quantity", ...stamp(), ...targetOf(item), quantity };
 }
 
 export function shoppingRemoveCommand(item: ShoppingItem): Command {
