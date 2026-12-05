@@ -394,7 +394,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `add` | `food_id`, `location_id`, `expires_on`, `date_kind`, `units = 1`, `estimated = false` | Adds units, merging into a lot with the same key. Counts toward the add grid, takes the food off the shopping list (see below), and remembers the shelf life unless the date is an estimate. |
 | `use_up` | `lot`, `units = 1` | Eaten. Removes at most the units that exist. The opened unit goes first, so the rest is sealed and full. |
 | `discard` | `lot`, `units = 1` | Thrown away. Same rules as `use_up`. |
-| `gone` | `lot`, `units = 1` | Gone, and nobody said how. Same rules as `use_up`, but it counts neither as eaten nor as thrown away. |
+| `gone` | `lot`, `units = 1` | Gone, and nobody said how. Same rules as `use_up`, but it counts neither as eaten nor as thrown away. The phone sends it for a use by lot a week past its date that nobody answered the "What happened?" prompt for, and the fridge check sends it for **Gone**. |
 | `set_level` | `lot`, `level` | `full`, `half`, or `low`. A level below full on a sealed lot opens it today. |
 | `open` | `lot`, `opened_expires_on = null` | Marks one unit opened today. If `opened_expires_on` is earlier than the lot's date, that unit splits off into its own lot with the earlier date. The phone computes it as today plus the food's `opened_days`. |
 | `freeze` | `lot`, `to_location_id`, `expires_on`, `units = null` | Moves units (all by default) to a freezer with a new estimated date and `best_before`. The phone takes the date from the food's `predicted_days` for that freezer. |

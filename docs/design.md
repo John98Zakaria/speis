@@ -89,6 +89,10 @@ Search matches both languages and common spellings: "Joghurt", "Jogurt", and "yo
 
 Adding has no date step. The app estimates the date from the household's history, the food, or its category, and shows it with "~": "~ 7 days". The estimate leans short. Only a date someone typed counts as exact. **Set real date** is always there and always optional; it opens a sheet with `Today`, `+2 days`, `+1 week`, a calendar, and the date kind. A corrected date is remembered for that food in that place, so the next estimate is right.
 
+**Past its date.** When Eat soon opens and something is past its date, a sheet asks "What happened to the Joghurt?", one item at a time and oldest first, with "1 of 2 to sort out". **Eaten** and **Thrown away** take the whole lot out. Only best before offers **Still fine**, which sets an estimated date two days out so the question comes back then. Use by offers **Frozen in time** instead, which moves the lot to the freezer, because past use by nobody should eat it. **Ask me later** hides the sheet for the rest of the day. A use by lot nobody answered for a week after its date is logged as gone: it leaves the stock and counts as unknown, never as waste.
+
+**Undo and offline.** Every stock change shows a dark message at the bottom with a check mark, **Undo**, and a bar that runs down over the five seconds undo is possible. Without a connection, a strip on top says "Offline, 2 changes will sync"; changes wait in the outbox and go out on their own.
+
 ### Where expiry predictions come from
 
 1. The household's own typed dates for this food and location, after at least one.

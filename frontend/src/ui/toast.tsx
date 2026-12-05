@@ -67,13 +67,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 z-50 mx-auto flex max-w-md justify-center px-4"
-        style={{ bottom: "calc(var(--toast-offset, 96px) + env(safe-area-inset-bottom))" }}
+        style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
       >
         {toast && (
           <div
             key={toast.id}
-            className="pointer-events-auto flex min-h-12 w-full items-center gap-3 rounded-2xl bg-[#1e2621] py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_24px_rgba(0,0,0,.25)] motion-safe:animate-[toast-in_160ms_ease-out] dark:bg-[#edeae2] dark:text-[#1e2621]"
+            role="status"
+            className="pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] motion-safe:animate-[toast-in_160ms_ease-out] dark:bg-[#edeae2] dark:text-[#1e2621]"
           >
+            <Icon name="check" size={20} className="shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]" />
             <span className="min-w-0 flex-1">{toast.message}</span>
             {toast.undo && (
               <button
@@ -89,6 +91,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 {t("common.undo")}
               </button>
             )}
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-[#9fd3b4] animate-[toast-progress_5s_linear_forwards] dark:bg-[#2e6a4c]"
+            />
           </div>
         )}
       </div>

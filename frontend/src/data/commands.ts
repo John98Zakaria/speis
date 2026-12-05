@@ -84,6 +84,7 @@ export function setExpiryCommand(
   item: StockItem,
   expiresOn: IsoDate | null,
   dateKind: DateKind,
+  estimated = false,
 ): Command {
   return {
     type: "set_expiry",
@@ -91,7 +92,13 @@ export function setExpiryCommand(
     lot: item.key,
     expires_on: expiresOn,
     date_kind: dateKind,
+    estimated,
   };
+}
+
+/** The lot left the kitchen and nobody said how: logged as unknown, never as waste. */
+export function goneCommand(item: StockItem): Command {
+  return { type: "gone", ...stamp(), lot: item.key, units: item.units };
 }
 
 export function confirmCommand(item: StockItem): Command {

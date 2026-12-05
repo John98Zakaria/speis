@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Icon, type IconName } from "../../../../ui/Icon";
+import { OfflineBanner } from "../../../../ui/OfflineBanner";
 import { PendingMarker } from "../../../../ui/PendingMarker";
 
 export const Route = createFileRoute("/h/$householdId/_tabs")({
@@ -48,6 +49,7 @@ function TabsLayout() {
   const { householdId } = Route.useParams();
   return (
     <div className="mx-auto min-h-dvh max-w-md bg-canvas pb-[calc(96px+env(safe-area-inset-bottom))]">
+      <OfflineBanner />
       <Outlet />
       <nav
         aria-label={t("tabs.label")}

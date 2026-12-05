@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHousehold, useStock } from "../../../../data/queries";
+import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import {
@@ -78,6 +79,7 @@ function EatSoon() {
       ) : (
         <Groups householdId={householdId} groups={groups} />
       )}
+      {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
     </div>
   );
 }

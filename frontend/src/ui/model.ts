@@ -395,3 +395,22 @@ export function matchesQuery(names: Names, query: string): boolean {
   if (q === "") return true;
   return Object.values(names).some((name) => fold(name).includes(q));
 }
+
+/** A use by item nobody answered for this long is logged as gone: unknown, not waste. */
+export const GONE_AFTER_DAYS = 7;
+
+/** Lots past their date, oldest first. */
+export function expiredItems(items: readonly StockItem[], today: IsoDate): StockItem[] {
+  return items
+    .filter((item) => item.expiresOn !== null && item.expiresOn < today)
+    .sort((a, b) => (a.expiresOn ?? "").localeCompare(b.expiresOn ?? ""));
+}
+
+/** Nobody answered for a use by lot this long after its date: it is logged as gone. */
+export function abandoned(item: StockItem, today: IsoDate): boolean {
+  return (
+    item.dateKind === "use_by" &&
+    item.expiresOn !== null &&
+    daysBetween(item.expiresOn, today) >= GONE_AFTER_DAYS
+  );
+}

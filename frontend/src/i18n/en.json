@@ -468,7 +468,27 @@
       "freezerBody": "Frozen stops the clock. We will remind you before it gets old.",
       "add": "Add",
       "added": "{{name}} added",
-      "change": "Change"
+      "change": "Change",
+      "portionCount_one": "{{count}} portion",
+      "portionCount_other": "{{count}} portions"
+    },
+    "expired": {
+      "label": "Past its date",
+      "title": "What happened to the {{name}}?",
+      "bestBefore": "Best before was {{when}}. Often still good: look, smell, taste.",
+      "useBy": "Use by was {{when}}. Past that, do not eat it.",
+      "stillFine": "Still fine",
+      "stillFineHint": "check again in 2 days",
+      "frozen": "Frozen in time",
+      "frozenHint": "it went into the freezer before the date",
+      "position": "{{position}} of {{count}} to sort out",
+      "later": "Ask me later",
+      "checkAgain": "{{name}}: we ask again in 2 days"
+    },
+    "offline": {
+      "pending_one": "Offline, {{count}} change will sync",
+      "pending_other": "Offline, {{count}} changes will sync",
+      "none": "Offline. Changes sync later."
     }
   }
 }

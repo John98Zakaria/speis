@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import de from "../i18n/de.json";
 import en from "../i18n/en.json";
 import {
+  abandoned,
   addDays,
   daysBetween,
+  expiredItems,
   expiryBadge,
   groupByUrgency,
   type Language,
@@ -193,5 +195,23 @@ describe("search and labels", () => {
   it("derives a two-letter tile label", () => {
     expect(shortLabel("Hähnchenbrust")).toBe("Hä");
     expect(shortLabel("Milch 1,5 %")).toBe("Mi");
+  });
+});
+
+describe("expired items", () => {
+  const today = "2026-12-05";
+
+  it("lists lots past their date, oldest first, and leaves today's alone", () => {
+    const items = [item("2026-12-04"), item("2026-12-05"), item("2026-11-30"), item(null)];
+    expect(expiredItems(items, today).map((i) => i.expiresOn)).toEqual([
+      "2026-11-30",
+      "2026-12-04",
+    ]);
+  });
+
+  it("logs a use by lot as gone a week after its date, a best before lot never", () => {
+    expect(abandoned(item("2026-11-29"), today)).toBe(false);
+    expect(abandoned(item("2026-11-28"), today)).toBe(true);
+    expect(abandoned(item("2026-10-01", "best_before"), today)).toBe(false);
   });
 });

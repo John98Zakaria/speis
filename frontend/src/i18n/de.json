@@ -468,7 +468,27 @@
       "freezerBody": "Einfrieren hält die Uhr an. Wir erinnern dich, bevor es zu alt wird.",
       "add": "Hinzufügen",
       "added": "{{name}} hinzugefügt",
-      "change": "Ändern"
+      "change": "Ändern",
+      "portionCount_one": "{{count}} Portion",
+      "portionCount_other": "{{count}} Portionen"
+    },
+    "expired": {
+      "label": "Datum vorbei",
+      "title": "Was ist aus {{name}} geworden?",
+      "bestBefore": "Mindestens haltbar bis {{when}}. Oft noch gut: schauen, riechen, probieren.",
+      "useBy": "Zu verbrauchen bis {{when}}. Danach nicht mehr essen.",
+      "stillFine": "Noch gut",
+      "stillFineHint": "in 2 Tagen nochmal prüfen",
+      "frozen": "Rechtzeitig eingefroren",
+      "frozenHint": "es kam vor dem Datum ins Gefrierfach",
+      "position": "{{position}} von {{count}} zu klären",
+      "later": "Später fragen",
+      "checkAgain": "{{name}}: wir fragen in 2 Tagen nochmal"
+    },
+    "offline": {
+      "pending_one": "Offline, {{count}} Änderung wird synchronisiert",
+      "pending_other": "Offline, {{count}} Änderungen werden synchronisiert",
+      "none": "Offline. Änderungen gehen später raus."
     }
   }
 }
