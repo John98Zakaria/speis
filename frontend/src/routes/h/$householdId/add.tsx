@@ -7,17 +7,21 @@ import {
   addedCount,
   type Draft,
   initialUnpack,
+  receiptLeft,
   type SessionEntry,
   sheetBarcode,
   type UnpackEvent,
+  type Sheet as UnpackSheet,
   unpack,
 } from "../../../add/unpack";
 import { type CameraStatus, useCamera } from "../../../add/useCamera";
+import { ApiError } from "../../../data/api";
 import { newId, nowIso } from "../../../data/commands";
 import {
   useCommands,
   useFoods,
   useHousehold,
+  useReadReceipt,
   useResolveBarcode,
   useShopping,
 } from "../../../data/queries";
@@ -36,6 +40,8 @@ import { useToast } from "../../../ui/toast";
 export const Route = createFileRoute("/h/$householdId/add")({
   component: Unpack,
 });
+
+const RECEIPT_ERRORS = ["not_a_rewe_receipt", "not_a_pdf", "receipt_too_large"] as const;
 
 type Search = {
   query: string;
@@ -56,6 +62,7 @@ function Unpack() {
   const shopping = useShopping(householdId).data;
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
+  const readReceipt = useReadReceipt(householdId);
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
@@ -148,6 +155,20 @@ function Unpack() {
       message: t("add.addedFromList", { name: name(food.names) }),
       undo: added ? () => undo(added.command.id) : undefined,
     });
+  };
+
+  const importReceipt = async (pdf: File) => {
+    try {
+      const items = await readReceipt(pdf);
+      if (items.length === 0) toast({ message: t("add.receipt.empty") });
+      else step({ type: "receipt", items });
+    } catch (error) {
+      const detail = error instanceof ApiError ? error.detail : null;
+      const code =
+        RECEIPT_ERRORS.find((known) => known === detail) ??
+        (error instanceof ApiError ? "failed" : "offline");
+      toast({ message: t(`add.receipt.errors.${code}`) });
+    }
   };
 
   const undo = (commandId: string) => {
@@ -246,6 +267,25 @@ function Unpack() {
           className="mt-2.5 h-[5px] w-10 shrink-0 self-center rounded-[3px] bg-bar-off"
         />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+          <div className="-my-2 flex items-center justify-between gap-2">
+            <p className="m-0 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+              {receiptLeft(state) > 0 && t("add.receipt.left", { count: receiptLeft(state) })}
+            </p>
+            <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:focus-visible]:outline-2">
+              <Icon name="receipt" size={18} />
+              {t("add.receipt.import")}
+              <input
+                type="file"
+                accept="application/pdf"
+                className="sr-only"
+                onChange={(event) => {
+                  const pdf = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (pdf) void importReceipt(pdf);
+                }}
+              />
+            </label>
+          </div>
           {state.sheet.kind === "draft" ? (
             <DraftForm
               draft={state.sheet.draft}
@@ -258,14 +298,7 @@ function Unpack() {
           ) : (
             <>
               {state.sheet.kind === "unknown" ? (
-                <div className="flex flex-col gap-1">
-                  <h2 className="m-0 text-xl font-extrabold">{t("add.unknownTitle")}</h2>
-                  <p className="m-0 text-sm font-semibold text-ink-2">
-                    {state.sheet.productName
-                      ? t("add.unknownWithName", { name: state.sheet.productName })
-                      : t("add.unknownHint", { code: sheetBarcode(state.sheet) ?? "" })}
-                  </p>
-                </div>
+                <Unknown sheet={state.sheet} onDiscard={() => step({ type: "discard" })} />
               ) : (
                 <p className="m-0 text-[15px] font-semibold text-ink-2">{t("add.emptyHint")}</p>
               )}
@@ -435,6 +468,41 @@ function Resolving() {
   );
 }
 
+function Unknown({
+  sheet,
+  onDiscard,
+}: {
+  sheet: Extract<UnpackSheet, { kind: "unknown" }>;
+  onDiscard: () => void;
+}) {
+  const { t } = useTranslation();
+  const { source, productName } = sheet;
+  const name = productName ?? (source.kind === "receipt" ? source.text : null);
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h2 className="m-0 text-xl font-extrabold">
+          {source.kind === "barcode" ? t("add.unknownTitle") : t("add.receipt.unknownTitle")}
+        </h2>
+        <p className="m-0 break-words text-sm font-semibold text-ink-2">
+          {name
+            ? t("add.unknownWithName", { name })
+            : t("add.unknownHint", { code: source.kind === "barcode" ? source.code : "" })}
+        </p>
+      </div>
+      {source.kind === "receipt" && (
+        <button
+          type="button"
+          onClick={onDiscard}
+          className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-brand-ink"
+        >
+          {t("add.discard")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function DraftForm({
   draft,
   bump,
@@ -473,7 +541,10 @@ function DraftForm({
             {foodName}
           </span>
           <span className="block truncate text-[13px] font-semibold text-ink-2">
-            {draft.productName ?? t(`category.${draft.food.category}`)}
+            {draft.productName ??
+              (draft.source?.kind === "receipt"
+                ? draft.source.text
+                : t(`category.${draft.food.category}`))}
           </span>
           <button
             type="button"

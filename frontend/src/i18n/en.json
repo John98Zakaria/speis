@@ -318,7 +318,21 @@
         "body": "Another app may be using it."
       }
     },
-    "addedOnClose": "{{name}} added"
+    "addedOnClose": "{{name}} added",
+    "receipt": {
+      "import": "Import receipt",
+      "left_one": "{{count}} more on the receipt",
+      "left_other": "{{count}} more on the receipt",
+      "unknownTitle": "From the receipt",
+      "empty": "No food found on this receipt.",
+      "errors": {
+        "not_a_rewe_receipt": "That is not a REWE eBon.",
+        "not_a_pdf": "That is not a PDF.",
+        "receipt_too_large": "That file is too big for a receipt.",
+        "offline": "Reading a receipt needs internet.",
+        "failed": "That did not work. Try again."
+      }
+    }
   },
   "login": {
     "tagline": "Your household's pantry, fridge, and freezer.",
