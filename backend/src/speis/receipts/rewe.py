@@ -4,6 +4,8 @@ import re
 
 from msgspec import Struct
 
+from speis.stock.apply import MAX_UNITS
+
 _ITEM = re.compile(r"(?P<text>.*\S)\s+(?P<amount>-?\d+,\d\d)\s+[A-Z](?:\s+\*)?")
 _COUNT = re.compile(r"(?P<units>\d+)\s+Stk\s+x\s+-?\d+,\d\d")
 _TOTAL = re.compile(r"SUMME\s+EUR\s+-?\d+,\d\d")
@@ -26,7 +28,8 @@ def receipt_text(text: str) -> str:
 
 def parse_rewe(text: str) -> list[ReceiptLine]:
     """The bought items between the `EUR` header and the `SUMME EUR` total, without deposits,
-    empties, discounts and coupons. A `2 Stk x 1,89` line under an item sets its units."""
+    empties, discounts and coupons. A `2 Stk x 1,89` line sets the units of the item line above
+    it, across lines that are neither, such as a page break or a weight."""
     lines = [line.strip() for line in text.splitlines()]
     if "EUR" not in lines:
         raise NotAReweReceipt
@@ -37,15 +40,17 @@ def parse_rewe(text: str) -> list[ReceiptLine]:
     items: list[ReceiptLine] = []
     last: int | None = None
     for line in body[:end]:
-        if (count := _COUNT.fullmatch(line)) and last is not None:
-            items[last] = ReceiptLine(items[last].text, int(count["units"]))
+        if count := _COUNT.fullmatch(line):
+            if last is not None:
+                units = min(max(int(count["units"]), 1), MAX_UNITS)
+                items[last] = ReceiptLine(items[last].text, units)
             continue
-        last = None
         item = _ITEM.fullmatch(line)
         if item is None:
             continue
         name = receipt_text(item["text"])
         if item["amount"].startswith("-") or name.startswith(_SKIPPED):
+            last = None
             continue
         items.append(ReceiptLine(name, 1))
         last = len(items) - 1

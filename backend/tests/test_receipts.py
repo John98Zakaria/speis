@@ -66,6 +66,37 @@ def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
     assert parse_rewe(text) == [ReceiptLine("SUMMER ROLLS", 1), ReceiptLine("MILCH", 1)]
 
 
+def test_units_reach_their_item_across_other_lines() -> None:
+    text = """
+        EUR
+    H-MILCH MINUS L                   3,78 B
+    Seite 1 von 2
+                 2 Stk x    1,89
+    BANANE                            3,69 B
+         0,850 kg x    1,45 EUR/kg
+                 3 Stk x    1,23
+    PFAND 0,25 EURO                   0,50 B *
+    Seite 2 von 2
+                 2 Stk x    0,25
+    SUMME                   EUR       7,97
+    """
+
+    assert parse_rewe(text) == [ReceiptLine("H-MILCH MINUS L", 2), ReceiptLine("BANANE", 3)]
+
+
+def test_units_stay_in_the_range_an_add_accepts() -> None:
+    text = """
+        EUR
+    SAHNE                             0,00 B
+                 0 Stk x    0,99
+    WASSER                          150,00 B
+              1500 Stk x    0,10
+    SUMME                   EUR     150,00
+    """
+
+    assert parse_rewe(text) == [ReceiptLine("SAHNE", 1), ReceiptLine("WASSER", 999)]
+
+
 @pytest.mark.parametrize("text", ["", "Hello", "EUR\nMILCH  1,19 B\n", "MILCH 1,19 B\nSUMME 1,19"])
 def test_text_that_is_not_a_rewe_receipt(text: str) -> None:
     with pytest.raises(NotAReweReceipt):
