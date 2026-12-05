@@ -227,10 +227,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commands */
+        post: operations["ApiHouseholdsHouseholdIdCommandsCommands"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Events */
+        get: operations["ApiHouseholdsHouseholdIdEventsEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stats */
+        get: operations["ApiHouseholdsHouseholdIdStatsStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock */
+        get: operations["ApiHouseholdsHouseholdIdStockStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Add */
+        Add: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: uuid */
+            food_id: string;
+            /** Format: uuid */
+            location_id: string;
+            expires_on: string | null;
+            /** @enum {string} */
+            date_kind: "use_by" | "best_before";
+            /** @default 1 */
+            units?: number;
+            /** @constant */
+            type: "add";
+        };
         /** CategoryOut */
         CategoryOut: {
             /** @enum {string} */
@@ -238,6 +324,77 @@ export interface components {
             name: components["schemas"]["Names"];
             tile_bg: string;
             tile_fg: string;
+        };
+        /** CommandResult */
+        CommandResult: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "applied" | "duplicate" | "rejected";
+            /** @enum {null|string} */
+            reason?: "food_not_found" | "location_not_found" | "invalid_entry" | "event_not_found" | "cannot_undo" | null;
+        };
+        /** Confirm */
+        Confirm: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            /** @constant */
+            type: "confirm";
+        };
+        /** CreateFood */
+        CreateFood: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            name: string;
+            /** @enum {string} */
+            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "spreads" | "sauces" | "snacks" | "drinks";
+            /** @enum {string} */
+            location_kind: "fridge" | "freezer" | "pantry" | "other";
+            /**
+             * @default best_before
+             * @enum {string}
+             */
+            date_kind?: "use_by" | "best_before";
+            /** @constant */
+            type: "create_food";
+        };
+        /** Discard */
+        Discard: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            /** @default 1 */
+            units?: number;
+            /** @constant */
+            type: "discard";
+        };
+        /** EventOut */
+        EventOut: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "add" | "use_up" | "discard" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "set_staple" | "shopping_add" | "shopping_check" | "shopping_remove" | "undo";
+            user_id: string | null;
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: date-time */
+            recorded_at: string;
+            food_id: string | null;
+            units: number;
+            undone: boolean;
+            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["SetStaple"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"];
+        };
+        /** EventPage */
+        EventPage: {
+            events: components["schemas"]["EventOut"][];
+            next_before: string | null;
         };
         /** FoodCatalog */
         FoodCatalog: {
@@ -268,6 +425,20 @@ export interface components {
             predicted_days: {
                 [key: string]: number;
             };
+        };
+        /** Freeze */
+        Freeze: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            /** Format: uuid */
+            to_location_id: string;
+            expires_on: string | null;
+            units?: number | null;
+            /** @constant */
+            type: "freeze";
         };
         /** Health */
         Health: {
@@ -324,6 +495,35 @@ export interface components {
             kind: "fridge" | "freezer" | "pantry" | "other";
             sort_order: number;
         };
+        /** Lot */
+        Lot: {
+            /** Format: uuid */
+            food_id: string;
+            /** Format: uuid */
+            location_id: string;
+            expires_on: string | null;
+            units: number;
+            /** @enum {string} */
+            level: "full" | "half" | "low";
+            /** @enum {string} */
+            date_kind: "use_by" | "best_before";
+            opened_on: string | null;
+            needs_review: boolean;
+            added_by: string | null;
+            /** Format: date-time */
+            added_at: string;
+            /** Format: date-time */
+            last_confirmed_at: string;
+            last_confirmed_by: string | null;
+        };
+        /** LotKey */
+        LotKey: {
+            /** Format: uuid */
+            food_id: string;
+            /** Format: uuid */
+            location_id: string;
+            expires_on: string | null;
+        };
         /** Me */
         Me: {
             /** Format: uuid */
@@ -354,6 +554,19 @@ export interface components {
             /** Format: date-time */
             joined_at: string;
         };
+        /** Move */
+        Move: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            /** Format: uuid */
+            to_location_id: string;
+            units?: number | null;
+            /** @constant */
+            type: "move";
+        };
         /** Names */
         Names: {
             de: string;
@@ -363,11 +576,150 @@ export interface components {
         NewHousehold: {
             name: string;
         };
+        /** Open */
+        Open: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            opened_expires_on?: string | null;
+            /** @constant */
+            type: "open";
+        };
+        /** SetExpiry */
+        SetExpiry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            expires_on: string | null;
+            /** @enum {string} */
+            date_kind: "use_by" | "best_before";
+            /** @constant */
+            type: "set_expiry";
+        };
+        /** SetLevel */
+        SetLevel: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            /** @enum {string} */
+            level: "full" | "half" | "low";
+            /** @constant */
+            type: "set_level";
+        };
+        /** SetStaple */
+        SetStaple: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: uuid */
+            food_id: string;
+            staple: boolean;
+            /** @constant */
+            type: "set_staple";
+        };
         /** ShelfLife */
         ShelfLife: {
             fridge?: number | null;
             freezer?: number | null;
             pantry?: number | null;
+        };
+        /** ShoppingAdd */
+        ShoppingAdd: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            food_id?: string | null;
+            text?: string | null;
+            /** @default 1 */
+            quantity?: number;
+            /** @constant */
+            type: "shopping_add";
+        };
+        /** ShoppingCheck */
+        ShoppingCheck: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            food_id?: string | null;
+            text?: string | null;
+            /** @default true */
+            checked?: boolean;
+            /** @constant */
+            type: "shopping_check";
+        };
+        /** ShoppingEntry */
+        ShoppingEntry: {
+            /** Format: uuid */
+            id: string;
+            food_id: string | null;
+            text: string | null;
+            quantity: number;
+            auto: boolean;
+            added_by: string | null;
+            /** Format: date-time */
+            added_at: string;
+            checked_at: string | null;
+            checked_by: string | null;
+        };
+        /** ShoppingRemove */
+        ShoppingRemove: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            food_id?: string | null;
+            text?: string | null;
+            /** @constant */
+            type: "shopping_remove";
+        };
+        /** Stats */
+        Stats: {
+            rescued_this_week: number;
+            this_month: components["schemas"]["Tally"];
+            last_month: components["schemas"]["Tally"];
+        };
+        /** Stock */
+        Stock: {
+            lots: components["schemas"]["Lot"][];
+            shopping: components["schemas"]["ShoppingEntry"][];
+        };
+        /** Tally */
+        Tally: {
+            eaten: number;
+            frozen: number;
+            thrown_away: number;
+        };
+        /** Undo */
+        Undo: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: uuid */
+            event_id: string;
+            /** @constant */
+            type: "undo";
+        };
+        /** UseUp */
+        UseUp: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            lot: components["schemas"]["LotKey"];
+            /** @default 1 */
+            units?: number;
+            /** @constant */
+            type: "use_up";
         };
     };
     responses: never;
@@ -875,6 +1227,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FoodOut"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdCommandsCommands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["SetStaple"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"])[];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandResult"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdEventsEvents: {
+        parameters: {
+            query?: {
+                food_id?: string | null;
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdStatsStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stats"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdStockStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stock"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

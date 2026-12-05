@@ -1,0 +1,36 @@
+import json
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import msgspec
+import pytest
+
+from speis.stock.apply import Lot, LotCommand, apply
+
+CASES_FILE = Path(__file__).parents[2] / "shared" / "stock-cases.json"
+SUITE = json.loads(CASES_FILE.read_text())
+
+
+def lot(fields: dict[str, Any]) -> Lot:
+    return msgspec.convert({**SUITE["lot_defaults"], **fields}, Lot)
+
+
+def as_set(lots: list[Lot]) -> list[bytes]:
+    return sorted(msgspec.json.encode(each) for each in lots)
+
+
+@pytest.mark.parametrize("case", SUITE["cases"], ids=[case["name"] for case in SUITE["cases"]])
+def test_shared_stock_case(case: dict[str, Any]) -> None:
+    command: Any = msgspec.convert(case["command"], LotCommand)
+    actor = UUID(SUITE["actors"][case.get("actor", "anna")])
+
+    outcome = apply(
+        [lot(fields) for fields in case["stock"]],
+        command,
+        actor,
+        needs_review=case.get("needs_review", False),
+    )
+
+    assert as_set(outcome.stock) == as_set([lot(fields) for fields in case["expected"]])
+    assert outcome.units == case["units"]

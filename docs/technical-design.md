@@ -322,28 +322,54 @@ locations (
 
 lots (
   id uuid pk,
-  household_id uuid not null,
+  household_id uuid not null references households on delete cascade,
   food_id uuid not null references foods,
   location_id uuid not null references locations,
   expires_on date,
   units int not null check (units > 0),
-  level text not null check (level in ('full', 'half')),
-  opened_on date,
+  level text not null check (level in ('full', 'half', 'low')),   -- of the opened unit
+  date_kind text not null check (date_kind in ('use_by', 'best_before')),
+  opened_on date,                        -- one unit is open since this day
   needs_review boolean not null default false,
+  added_by uuid references users,
+  added_at timestamptz not null,         -- client clock of the first add
+  last_confirmed_at timestamptz not null,   -- the last add or fridge check
+  last_confirmed_by uuid references users,
   unique nulls not distinct (household_id, food_id, location_id, expires_on)
 )
 
 events (
   id uuid pk,                            -- the command id, generated on the client
+  seq bigint generated always as identity,   -- insertion order, for history and paging
   household_id uuid not null references households on delete cascade,
-  user_id uuid not null references users,
+  user_id uuid references users,
   source text not null check (source in ('app', 'alexa')),
-  kind text not null,
-  payload jsonb not null,                -- the command, plus the lot state before it ran
+  kind text not null,                    -- the command type
+  payload jsonb not null,                -- the command, plus the lots and list entries before it
   occurred_at timestamptz not null,      -- client clock
-  recorded_at timestamptz not null default now()
+  recorded_at timestamptz not null default now(),
+  food_id uuid references foods,         -- the food the command is about, for item history
+  units int not null default 0,          -- units the command acted on; 0 for a clamped no-op
+  lot_expires_on date,                   -- the date of the lot it acted on, for statistics
+  undone_by uuid                         -- the undo event, if any
 )
--- index: (household_id, recorded_at desc)
+-- index: (household_id, seq), (household_id, food_id, seq)
+
+shopping_entries (
+  id uuid pk,
+  household_id uuid not null references households on delete cascade,
+  food_id uuid references foods on delete cascade,
+  text text,                             -- free text for things that are not foods
+  quantity int not null check (quantity > 0),
+  auto boolean not null,                 -- put there because a staple ran out
+  added_by uuid references users,
+  added_at timestamptz not null,
+  checked_at timestamptz,                -- in the basket
+  checked_by uuid references users,
+  check ((food_id is null) <> (text is null))
+)
+-- unique (household_id, food_id) where food_id is not null
+-- unique (household_id, lower(text)) where text is not null
 ```
 
 Two constraints in this schema carry domain rules:
@@ -353,89 +379,51 @@ Two constraints in this schema carry domain rules:
 
 ## Stock changes are commands
 
-Every write to the stock, the shopping list, aliases, and custom foods goes through one endpoint:
+Every write to the stock, the shopping list, aliases, custom foods, and staple flags goes through one endpoint:
 
 ```
 POST /api/households/{household_id}/commands
 ```
 
-The body is a list of commands. The phone sends its whole outbox in one request. Each command is a msgspec tagged union member:
+The body is a list of at most 500 commands. The phone sends its whole outbox in one request. Each command is a member of a msgspec tagged union with a `type` field, an `id` generated on the phone, and `occurred_at` from the phone's clock with its UTC offset. "Today" for a command is the date part of `occurred_at`, so the phone's local day counts, not the server's.
 
-```python
-class LotKey(Struct):
-	food_id: UUID
-	location_id: UUID
-	expires_on: date | None
+Lot commands address a lot by its natural key, `LotKey(food_id, location_id, expires_on)`, never by a database id. A phone that adds milk offline does not know the server id of the lot it creates. With the natural key, the next command for that milk still names the right lot.
 
-class Add(Struct, tag="add"):
-	id: UUID
-	occurred_at: datetime
-	food_id: UUID
-	location_id: UUID
-	expires_on: date | None
-	units: int = 1
+| `type` | Fields | Effect |
+| --- | --- | --- |
+| `add` | `food_id`, `location_id`, `expires_on`, `date_kind`, `units = 1` | Adds units, merging into a lot with the same key. Counts toward the add grid, remembers the shelf life, and takes the food off the shopping list (see below). |
+| `use_up` | `lot`, `units = 1` | Eaten. Removes at most the units that exist. The opened unit goes first, so the rest is sealed and full. |
+| `discard` | `lot`, `units = 1` | Thrown away. Same rules as `use_up`. |
+| `set_level` | `lot`, `level` | `full`, `half`, or `low`. A level below full on a sealed lot opens it today. |
+| `open` | `lot`, `opened_expires_on = null` | Marks one unit opened today. If `opened_expires_on` is earlier than the lot's date, that unit splits off into its own lot with the earlier date. The phone computes it as today plus the food's `opened_days`. |
+| `freeze` | `lot`, `to_location_id`, `expires_on`, `units = null` | Moves units (all by default) to a freezer with a new date and `best_before`. The phone takes the date from the food's `predicted_days` for that freezer. |
+| `move` | `lot`, `to_location_id`, `units = null` | Moves units (all by default). Moving part of a lot moves sealed units. |
+| `set_expiry` | `lot`, `expires_on`, `date_kind` | Moves the whole lot to the new key and clears `needs_review`. |
+| `confirm` | `lot` | Still here: sets `last_confirmed_at` and `last_confirmed_by`, for the fridge check. |
+| `create_food` | `name`, `category`, `location_kind`, `date_kind = best_before` | A custom food. The command id becomes the food id, so the phone can add it right away. |
+| `set_staple` | `food_id`, `staple` | Staple foods go on the shopping list when they run out. Every food is a staple until a member turns it off. |
+| `shopping_add` | `food_id` or `text`, `quantity = 1` | Adds an entry, or adds to the quantity of the entry that exists and unchecks it. Text entries match without regard to case. |
+| `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock. |
+| `shopping_remove` | `food_id` or `text` | Removes the entry. |
+| `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
-class UseUp(Struct, tag="use_up"):
-	id: UUID
-	occurred_at: datetime
-	lot: LotKey
-	units: int = 1
+`link_barcode` is described in [Barcode resolution](#barcode-resolution).
 
-class Discard(Struct, tag="discard"):     # same shape as UseUp
-	...
-
-class SetLevel(Struct, tag="set_level"):
-	id: UUID
-	occurred_at: datetime
-	lot: LotKey
-	level: Literal["full", "half"]
-
-class Move(Struct, tag="move"):
-	id: UUID
-	occurred_at: datetime
-	lot: LotKey
-	to_location_id: UUID
-	units: int | None = None              # None moves the whole lot
-
-class SetExpiry(Struct, tag="set_expiry"):
-	id: UUID
-	occurred_at: datetime
-	lot: LotKey
-	expires_on: date | None
-
-class CreateFood(Struct, tag="create_food"):
-	id: UUID                              # also the new food's id
-	occurred_at: datetime
-	name: str
-	category: str
-	location_kind: LocationKind
-
-class LinkBarcode(Struct, tag="link_barcode"):
-	id: UUID
-	occurred_at: datetime
-	barcode: str
-	food_id: UUID
-
-class Undo(Struct, tag="undo"):
-	id: UUID
-	occurred_at: datetime
-	event_id: UUID
-
-Command = Add | UseUp | Discard | SetLevel | Move | SetExpiry | CreateFood | LinkBarcode | Undo
-```
-
-Commands address lots by `LotKey`, never by the database id of a lot. A phone that adds milk offline does not know the server id of the lot it creates. With the natural key, the next command for that milk still names the right lot.
+The frontend derives its types from the generated schema, for example `components["schemas"]["Add"]`. The `type` values and the error codes reach TypeScript as string unions.
 
 ### How the server applies a command
 
-All commands in one request run in one database transaction, in list order.
+All commands in one request run in one database transaction, in list order. Each command runs in its own savepoint:
 
 1. Insert the event with `on conflict (id) do nothing`. If no row was inserted, the server has seen the command before. The result is `duplicate`, and nothing else happens.
-2. Lock the target lot with `select ... for update`.
-3. Call the pure function `apply(lot_state, command) -> (new_lot_state, effects)`. This function has no database or framework code.
-4. Write the new lot state. A lot whose `units` reaches zero is deleted.
-5. Store the lot state from before the command in the event payload. `Undo` uses this state to restore the lot exactly.
-6. Run the effects: update `food_habits`, and in phase 2 add a shopping list entry.
+2. Validate what the command names: a food must be built in or belong to the household, and a location must belong to the household. A failure rolls the savepoint back, so a rejected command leaves no event and a retry is rejected again.
+3. Lock every lot the command can touch, `touched_keys(command)`, with `select ... for update`.
+4. Call the pure function `apply(lots, command, actor, needs_review) -> Outcome(stock, units)`. It has no database or framework code. `needs_review` is true for an `add` without a date when the household and the catalog predict none either.
+5. Write the difference: delete, update, and insert lots. A lot whose `units` reaches zero is deleted.
+6. Run the effects:
+   - `add` updates `food_habits` and fulfils the shopping list: an entry for the food loses `units` from its quantity and goes away at zero, checked or not.
+   - `use_up` or `discard` that removes a food's last lot in the household puts the food on the shopping list with `auto = true`, if it is a staple and not on the list yet.
+7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `set_staple`, `link_barcode`, and `undo` itself cannot be undone (`cannot_undo`). Undo does not lower `add_count`.
 
 The response has one result per command:
 
@@ -443,25 +431,31 @@ The response has one result per command:
 class CommandResult(Struct):
 	id: UUID
 	status: Literal["applied", "duplicate", "rejected"]
-	reason: str | None                    # an error code, translated by the frontend
+	reason: Literal["food_not_found", "location_not_found", "invalid_entry", "event_not_found", "cannot_undo", "invalid_barcode"] | None
 ```
 
-`rejected` is only for commands that can never succeed, for example a `food_id` that does not exist in this household. The phone drops rejected commands from its outbox and shows a short message.
+`rejected` is only for commands that can never succeed, for example a `food_id` that does not exist in this household, or a shopping command with both or neither of `food_id` and `text` (`invalid_entry`). The phone drops rejected commands from its outbox and shows a short message. A malformed body, for example `units: 0`, answers `400` for the whole request.
 
 ### Rules that make offline phones converge
 
 Two phones can send commands that were written against an older stock. The apply rules accept these commands and clamp them instead of failing:
 
-- `use_up` and `discard` remove at most the units that exist. Two phones that both use up the last milk end with no milk and two events. The second event records that it removed nothing.
+- `use_up` and `discard` remove at most the units that exist. Two phones that both use up the last milk end with no milk and two events. The second event records `units: 0`.
 - A command for a lot that no longer exists is applied as a no-op and recorded as an event.
-- `move` and `set_expiry` merge into the target lot if one already exists with that key.
-- `add` merges into an existing lot with the same key.
+- `add`, `move`, `freeze`, `open`, and `set_expiry` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, `use_by` if either lot has it, the first add, and the latest confirmation.
 
-With these rules, the result never depends on which phone syncs first, except for the order of events in the history.
+With these rules, the result never depends on which phone syncs first, except for the order of events in the history. Two commands for the same lot that each assume the lot is still there, such as a move on one phone and a use-up on the other, can still end differently depending on order. Undo restores the state before its event and is therefore order dependent too. It is meant for the item the user just changed.
 
 ### The shared test cases
 
-The frontend runs the same `apply` logic for optimistic updates, so an add shows on screen before the server answers. Two implementations of one rule set can drift apart. To prevent this, `shared/stock-cases.json` holds a list of cases: a start state, a command, and the expected state. pytest and Vitest both load the file and run every case. A rule change that updates only one implementation fails CI.
+The frontend runs the same `apply` logic for optimistic updates, so an add shows on screen before the server answers. Two implementations of one rule set can drift apart. To prevent this, `shared/stock-cases.json` holds a list of cases, and pytest and Vitest both load the file and run every case. A rule change that updates only one implementation fails CI.
+
+The format:
+
+- `lot_defaults` holds a full lot. Each lot in a case lists only the fields that differ, and a runner merges the defaults in.
+- Each case has `name`, `stock` (lots), `command` (the wire format of `POST /commands`), `expected` (lots), and `units`, and optionally `actor` (a key of `actors`, default `anna`) and `needs_review` (default false).
+- `stock` and `expected` are sets. Compare them without regard to order.
+- Dates and times are strings. A lot copies `occurred_at` from the command unchanged, so string comparison works in TypeScript.
 
 ## Read API
 
@@ -470,12 +464,13 @@ GET  /api/me                                         user, households with role 
 PUT  /api/me                                         locale, main household
 GET  /api/households/{id}                            household, your role, locations, members
 PATCH /api/households/{id}                           rename, owner only
-GET  /api/households/{id}/stock                      all lots of the household
+GET  /api/households/{id}/stock                      all lots and shopping entries, with an ETag
 GET  /api/households/{id}/foods                      categories, foods with habits and predictions, the add grid
 GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
 GET  /api/households/{id}/barcodes                   all aliases, for the offline cache
 GET  /api/households/{id}/barcodes/{code}/resolve    alias, suggestion, or nothing
-GET  /api/households/{id}/events?before=             history, paged
+GET  /api/households/{id}/events?food_id=&before=&limit=   history, newest first, paged by event id
+GET  /api/households/{id}/stats                      rescued this week, this and last month's tallies
 POST /api/households                                 create a household
 POST /api/households/{id}/invites                    owner only, returns the code and the link
 GET  /api/invites/{code}                             household name and inviter, before joining
@@ -484,7 +479,16 @@ DELETE /api/households/{id}/members/{user_id}        owner only, or the member t
 GET  /api/health
 ```
 
-`GET /stock` returns the whole stock. A household has a few hundred lots at most, which is a few tens of kilobytes. The phone always fetches the full list, so the app needs no change tracking. The response carries an `ETag`, and an unchanged stock costs a `304`.
+`GET /stock` returns `{lots, shopping}`: every lot and every shopping list entry. A household has a few hundred lots at most, which is a few tens of kilobytes. The phone always fetches the full list, so the app needs no change tracking. The response carries an `ETag`, and an unchanged stock costs a `304`.
+
+`GET /events` returns each event with its kind, user, times, food, `units`, whether it was undone, and the original command. Item detail asks for one food's history with `food_id`. A page holds `limit` events, 50 by default, and `next_before` is the id to pass as `before` for the next page, or null at the end.
+
+`GET /stats` serves the home and household screens. Weeks start on Monday and months on the first, in the household's time zone:
+
+- `rescued_this_week`: units used up this week from lots whose date was at most three days after the day they were used up, overdue lots included.
+- `this_month` and `last_month`: units `eaten` (`use_up`), `frozen` (`freeze`), and `thrown_away` (`discard`).
+
+Undone events do not count.
 
 Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
 
@@ -586,7 +590,7 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 /h/$householdId/                 use soon list and stock, grouped by food
 /h/$householdId/add              camera and food grid
 /h/$householdId/food/$foodId     lots of one food, history
-/h/$householdId/shopping         phase 2
+/h/$householdId/shopping         shopping list
 /h/$householdId/settings         locations, members, invites, Alexa
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
@@ -692,6 +696,7 @@ GitHub Actions runs on every pull request:
 - Backend tests call the HTTP API with Litestar's `AsyncTestClient` against a real Postgres database. The test session runs the Alembic migrations down and up once, and each test starts with empty tables. Google's token endpoint and keys are mocked with `respx`, and the tests sign ID tokens with a local key. The tests check what a caller sees: the response and the stock after it. They do not check which SQL ran.
 - The command tests cover every convergence rule. Each test sends commands in two different orders and checks that the stock ends the same.
 - Every command is tested twice in a row, and the second call must return `duplicate` and change nothing.
+- A migration test downgrades to the first migration, inserts a user, and upgrades, to prove the chain runs on an existing database.
 - Frontend unit tests cover `apply.ts` through the shared cases, the outbox, and the expiry chips.
 - One Playwright test runs the core loop in a browser: sign in with a test session, add Milch from the grid, use it up, and check the stock. The test enters barcodes by text, because Playwright has no real camera.
 
@@ -705,4 +710,4 @@ Each step ends with something that runs and can be checked.
 4. **Stock commands.** The command endpoint, `apply`, shared cases, the stock view, and the use soon list. Check: the convergence tests pass, and the core loop works online.
 5. **Offline.** Outbox, persisted cache, and optimistic updates. Check: in flight mode, add three items and use up one, then reconnect, and the stock is correct on a second phone.
 6. **Barcodes.** Resolve endpoint, Open Food Facts client, aliases, and the confirmation flow. Check: a second scan of the same package adds it without a question.
-7. **Phase 2.** Push notifications, shopping list, live updates, and Alexa, each as its own step.
+7. **Phase 2.** Push notifications, live updates, and Alexa, each as its own step. The shopping list moved into step 4 with the UI draft.

@@ -23,6 +23,7 @@ from speis.households.routes import (
     new_household,
     update_me,
 )
+from speis.stock.routes import StockController
 from speis.web import frontend_router
 
 
@@ -47,7 +48,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
     public_api = Router(path="/api", route_handlers=public_handlers)
     household_api = Router(
         path="/households/{household_id:uuid}",
-        route_handlers=[HouseholdController, FoodsController],
+        route_handlers=[HouseholdController, FoodsController, StockController],
         guards=[membership_guard(alchemy)],
         dependencies={"membership": Provide(provide_membership, sync_to_thread=False)},
     )

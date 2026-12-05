@@ -1,0 +1,147 @@
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from msgspec import Meta, Struct
+
+from speis.domain import Category, DateKind, LocationKind
+from speis.stock.apply import (
+    Add,
+    Confirm,
+    Discard,
+    Freeze,
+    Move,
+    Open,
+    SetExpiry,
+    SetLevel,
+    Units,
+    UseUp,
+)
+
+FoodName = Annotated[str, Meta(min_length=1, max_length=60)]
+ShoppingText = Annotated[str, Meta(min_length=1, max_length=80)]
+
+
+class CreateFood(Struct, tag="create_food", kw_only=True):
+    """A custom food for this household. The command id becomes the food id."""
+
+    id: UUID
+    occurred_at: datetime
+    name: FoodName
+    category: Category
+    location_kind: LocationKind
+    date_kind: DateKind = "best_before"
+
+
+class SetStaple(Struct, tag="set_staple", kw_only=True):
+    """Staple foods go on the shopping list when the last unit is used up or thrown away."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    staple: bool
+
+
+class ShoppingAdd(Struct, tag="shopping_add", kw_only=True):
+    """Puts a food or a free text on the list. Adding an entry that exists adds to its quantity
+    and unchecks it. Set exactly one of `food_id` and `text`."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID | None = None
+    text: ShoppingText | None = None
+    quantity: Units = 1
+
+
+class ShoppingCheck(Struct, tag="shopping_check", kw_only=True):
+    """In the basket, or back out of it. Checking does not add stock."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID | None = None
+    text: ShoppingText | None = None
+    checked: bool = True
+
+
+class ShoppingRemove(Struct, tag="shopping_remove", kw_only=True):
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID | None = None
+    text: ShoppingText | None = None
+
+
+class Undo(Struct, tag="undo", kw_only=True):
+    """Restores the lots and shopping entries an earlier event changed to their state before it."""
+
+    id: UUID
+    occurred_at: datetime
+    event_id: UUID
+
+
+Command = (
+    Add
+    | UseUp
+    | Discard
+    | SetLevel
+    | Open
+    | Freeze
+    | Move
+    | SetExpiry
+    | Confirm
+    | CreateFood
+    | SetStaple
+    | ShoppingAdd
+    | ShoppingCheck
+    | ShoppingRemove
+    | Undo
+)
+ShoppingCommand = ShoppingAdd | ShoppingCheck | ShoppingRemove
+
+CommandKind = Literal[
+    "add",
+    "use_up",
+    "discard",
+    "set_level",
+    "open",
+    "freeze",
+    "move",
+    "set_expiry",
+    "confirm",
+    "create_food",
+    "set_staple",
+    "shopping_add",
+    "shopping_check",
+    "shopping_remove",
+    "undo",
+]
+
+RejectReason = Literal[
+    "food_not_found",
+    "location_not_found",
+    "invalid_entry",
+    "event_not_found",
+    "cannot_undo",
+]
+
+UNDOABLE: frozenset[str] = frozenset(
+    {
+        "add",
+        "use_up",
+        "discard",
+        "set_level",
+        "open",
+        "freeze",
+        "move",
+        "set_expiry",
+        "confirm",
+        "shopping_add",
+        "shopping_check",
+        "shopping_remove",
+    }
+)
+
+
+class CommandResult(Struct):
+    id: UUID
+    status: Literal["applied", "duplicate", "rejected"]
+    reason: RejectReason | None = None

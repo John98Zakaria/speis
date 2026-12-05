@@ -1,24 +1,30 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import ClassVar
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
     ARRAY,
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Index,
     Integer,
     LargeBinary,
     MetaData,
     Text,
+    UniqueConstraint,
     func,
+)
+from sqlalchemy import (
+    text as sql_text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from speis.domain import Category, DateKind, Locale, LocationKind, Role
+from speis.domain import Category, DateKind, Level, Locale, LocationKind, Role
 
 
 class Base(DeclarativeBase):
@@ -181,3 +187,93 @@ class FoodHabit(Base):
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
     staple: Mapped[bool] = mapped_column(server_default="true")
+
+
+class LotRow(Base):
+    __tablename__ = "lots"
+    __table_args__ = (
+        UniqueConstraint(
+            "household_id",
+            "food_id",
+            "location_id",
+            "expires_on",
+            name="uq_lots_natural_key",
+            postgresql_nulls_not_distinct=True,
+        ),
+        CheckConstraint("units > 0", name="units"),
+        CheckConstraint("level in ('full', 'half', 'low')", name="level"),
+        CheckConstraint("date_kind in ('use_by', 'best_before')", name="date_kind"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    location_id: Mapped[UUID] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"))
+    expires_on: Mapped[date | None]
+    units: Mapped[int]
+    level: Mapped[Level] = mapped_column(Text())
+    date_kind: Mapped[DateKind] = mapped_column(Text())
+    opened_on: Mapped[date | None]
+    needs_review: Mapped[bool]
+    added_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    added_at: Mapped[datetime]
+    last_confirmed_at: Mapped[datetime]
+    last_confirmed_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
+class EventRow(Base):
+    __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint("source in ('app', 'alexa')", name="source"),
+        Index("ix_events_household_seq", "household_id", "seq"),
+        Index("ix_events_household_food", "household_id", "food_id", "seq"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    seq: Mapped[int] = mapped_column(BigInteger(), Identity(always=True), unique=True)
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    source: Mapped[str] = mapped_column(server_default="app")
+    kind: Mapped[str]
+    payload: Mapped[dict[str, object]] = mapped_column(JSONB())
+    occurred_at: Mapped[datetime]
+    recorded_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="SET NULL"))
+    units: Mapped[int] = mapped_column(Integer(), server_default="0")
+    lot_expires_on: Mapped[date | None]
+    undone_by: Mapped[UUID | None]
+
+
+class ShoppingEntryRow(Base):
+    __tablename__ = "shopping_entries"
+    __table_args__ = (
+        CheckConstraint("(food_id is null) <> (text is null)", name="food_xor_text"),
+        CheckConstraint("quantity > 0", name="quantity"),
+        Index(
+            "uq_shopping_entries_food",
+            "household_id",
+            "food_id",
+            unique=True,
+            postgresql_where=sql_text("food_id is not null"),
+        ),
+        Index(
+            "uq_shopping_entries_text",
+            "household_id",
+            func.lower(sql_text("text")),
+            unique=True,
+            postgresql_where=sql_text("text is not null"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    text: Mapped[str | None]
+    quantity: Mapped[int]
+    auto: Mapped[bool]
+    added_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    added_at: Mapped[datetime]
+    checked_at: Mapped[datetime | None]
+    checked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

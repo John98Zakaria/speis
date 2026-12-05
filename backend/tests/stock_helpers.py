@@ -1,0 +1,90 @@
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from litestar.testing import AsyncTestClient
+
+from speis.foods.catalog import built_in_food_id
+from tests.conftest import main_household
+
+MILK = str(built_in_food_id("milk"))
+CREAM = str(built_in_food_id("cream"))
+SALT = str(built_in_food_id("salt"))
+NOW = "2026-12-04T18:30:00+01:00"
+
+
+def command(kind: str, **fields: Any) -> dict[str, Any]:
+    return {"type": kind, "id": str(uuid.uuid4()), "occurred_at": NOW, **fields}
+
+
+@dataclass
+class Home:
+    """One member's view of a household: their client and the household's location ids."""
+
+    client: AsyncTestClient
+    id: str
+    fridge: str
+    freezer: str
+    pantry: str
+
+    @classmethod
+    async def of(cls, client: AsyncTestClient, household_id: str | None = None) -> "Home":
+        household_id = household_id or await main_household(client)
+        household = (await client.get(f"/api/households/{household_id}")).json()
+        kinds = {loc["kind"]: loc["id"] for loc in household["locations"]}
+        return cls(client, household_id, kinds["fridge"], kinds["freezer"], kinds["pantry"])
+
+    async def send(self, *commands: dict[str, Any]) -> list[dict[str, Any]]:
+        response = await self.client.post(
+            f"/api/households/{self.id}/commands", json=list(commands)
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    async def stock(self) -> dict[str, Any]:
+        response = await self.client.get(f"/api/households/{self.id}/stock")
+        assert response.status_code == 200
+        return response.json()
+
+    async def lots(self) -> list[dict[str, Any]]:
+        return (await self.stock())["lots"]
+
+    async def shopping(self) -> list[dict[str, Any]]:
+        return (await self.stock())["shopping"]
+
+    def add(self, food_id: str = MILK, **fields: Any) -> dict[str, Any]:
+        return command(
+            "add",
+            **{
+                "food_id": food_id,
+                "location_id": self.fridge,
+                "expires_on": "2026-12-10",
+                "date_kind": "best_before",
+                **fields,
+            },
+        )
+
+    def key(
+        self, food_id: str = MILK, location_id: str | None = None, expires_on: Any = "2026-12-10"
+    ):
+        return {
+            "food_id": food_id,
+            "location_id": location_id or self.fridge,
+            "expires_on": expires_on,
+        }
+
+
+def summary(lots: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
+    """The parts of each lot that convergence is about, in a stable order."""
+    return sorted(
+        (
+            lot["food_id"],
+            lot["location_id"],
+            lot["expires_on"] or "",
+            lot["units"],
+            lot["level"],
+            lot["opened_on"] or "",
+            lot["date_kind"],
+        )
+        for lot in lots
+    )

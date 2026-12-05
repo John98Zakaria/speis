@@ -54,7 +54,9 @@ async def test_signing_in_again_keeps_the_same_household(
     assert len(second["households"]) == 1
 
 
-@pytest.mark.parametrize("path", ["", "/stock", "/foods", "/barcodes"])
+@pytest.mark.parametrize(
+    "path", ["", "/stock", "/foods", "/foods/search?q=milch", "/events", "/stats"]
+)
 async def test_another_households_routes_are_not_found(make_user: MakeUser, path: str) -> None:
     anna = await make_user("Anna")
     mallory = await make_user("Mallory")

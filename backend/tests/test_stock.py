@@ -1,0 +1,484 @@
+import uuid
+from collections.abc import Awaitable, Callable
+from datetime import date, datetime, timedelta
+from typing import Any
+
+import pytest
+
+from tests.conftest import MakeUser, main_household
+from tests.stock_helpers import CREAM, MILK, NOW, SALT, Home, command, summary
+
+
+@pytest.fixture
+async def anna(make_user: MakeUser) -> Home:
+    return await Home.of(await make_user("Anna"))
+
+
+async def test_an_add_shows_in_the_stock(anna: Home) -> None:
+    anna_id = (await anna.client.get("/api/me")).json()["id"]
+
+    results = await anna.send(add := anna.add(units=2))
+
+    assert results == [{"id": add["id"], "status": "applied", "reason": None}]
+    assert await anna.lots() == [
+        {
+            "food_id": MILK,
+            "location_id": anna.fridge,
+            "expires_on": "2026-12-10",
+            "units": 2,
+            "level": "full",
+            "date_kind": "best_before",
+            "opened_on": None,
+            "needs_review": False,
+            "added_by": anna_id,
+            "added_at": "2026-12-04T17:30:00Z",
+            "last_confirmed_at": "2026-12-04T17:30:00Z",
+            "last_confirmed_by": anna_id,
+        }
+    ]
+
+
+Scenario = Callable[[Home], Awaitable[dict[str, Any]]]
+
+
+async def _add_cmd(home: Home) -> dict[str, Any]:
+    return home.add()
+
+
+async def _lot_cmd(kind: str, home: Home, **fields: Any) -> dict[str, Any]:
+    await home.send(home.add(units=3))
+    return command(kind, lot=home.key(), **fields)
+
+
+async def _use_up(home: Home) -> dict[str, Any]:
+    return await _lot_cmd("use_up", home)
+
+
+async def _discard(home: Home) -> dict[str, Any]:
+    return await _lot_cmd("discard", home)
+
+
+async def _set_level(home: Home) -> dict[str, Any]:
+    return await _lot_cmd("set_level", home, level="low")
+
+
+async def _open(home: Home) -> dict[str, Any]:
+    return await _lot_cmd("open", home, opened_expires_on="2026-12-07")
+
+
+async def _freeze(home: Home) -> dict[str, Any]:
+    return await _lot_cmd("freeze", home, to_location_id=home.freezer, expires_on="2027-03-01")
+
+
+async def _move(home: Home) -> dict[str, Any]:
+    return await _lot_cmd("move", home, to_location_id=home.pantry, units=1)
+
+
+async def _set_expiry(home: Home) -> dict[str, Any]:
+    return await _lot_cmd("set_expiry", home, expires_on="2026-12-12", date_kind="use_by")
+
+
+async def _confirm(home: Home) -> dict[str, Any]:
+    return await _lot_cmd("confirm", home) | {"occurred_at": "2026-12-05T08:00:00+01:00"}
+
+
+async def _create_food(home: Home) -> dict[str, Any]:
+    return command(
+        "create_food", name="Hafermilch Barista", category="dairy", location_kind="pantry"
+    )
+
+
+async def _set_staple(home: Home) -> dict[str, Any]:
+    return command("set_staple", food_id=MILK, staple=False)
+
+
+async def _shopping_add(home: Home) -> dict[str, Any]:
+    return command("shopping_add", food_id=MILK, quantity=2)
+
+
+async def _shopping_check(home: Home) -> dict[str, Any]:
+    await home.send(command("shopping_add", text="Zwiebeln"))
+    return command("shopping_check", text="zwiebeln")
+
+
+async def _shopping_remove(home: Home) -> dict[str, Any]:
+    await home.send(command("shopping_add", text="Zwiebeln"))
+    return command("shopping_remove", text="Zwiebeln")
+
+
+async def _undo(home: Home) -> dict[str, Any]:
+    await home.send(add := home.add())
+    return command("undo", event_id=add["id"])
+
+
+SCENARIOS: dict[str, Scenario] = {
+    "add": _add_cmd,
+    "use_up": _use_up,
+    "discard": _discard,
+    "set_level": _set_level,
+    "open": _open,
+    "freeze": _freeze,
+    "move": _move,
+    "set_expiry": _set_expiry,
+    "confirm": _confirm,
+    "create_food": _create_food,
+    "set_staple": _set_staple,
+    "shopping_add": _shopping_add,
+    "shopping_check": _shopping_check,
+    "shopping_remove": _shopping_remove,
+    "undo": _undo,
+}
+
+
+@pytest.mark.parametrize("kind", SCENARIOS)
+async def test_every_command_applies_once(anna: Home, kind: str) -> None:
+    cmd = await SCENARIOS[kind](anna)
+    before = await anna.stock()
+    foods_before = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
+
+    first = await anna.send(cmd)
+    after = await anna.stock()
+    foods_after = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
+    replay = await anna.send(cmd)
+
+    assert first == [{"id": cmd["id"], "status": "applied", "reason": None}]
+    assert (after, foods_after) != (before, foods_before)
+    assert replay == [{"id": cmd["id"], "status": "duplicate", "reason": None}]
+    assert await anna.stock() == after
+    assert (await anna.client.get(f"/api/households/{anna.id}/foods")).json() == foods_after
+
+
+async def test_the_command_effects(anna: Home) -> None:
+    await anna.send(anna.add(units=3))
+
+    await anna.send(
+        command("open", lot=anna.key(), opened_expires_on="2026-12-07"),
+        command("freeze", lot=anna.key(), to_location_id=anna.freezer, expires_on="2027-03-01"),
+    )
+
+    assert summary(await anna.lots()) == sorted(
+        [
+            (MILK, anna.fridge, "2026-12-07", 1, "full", "2026-12-04", "best_before"),
+            (MILK, anna.freezer, "2027-03-01", 2, "full", "", "best_before"),
+        ]
+    )
+
+
+async def test_a_rejected_command_is_not_recorded(anna: Home) -> None:
+    unknown_food = anna.add(food_id=str(uuid.uuid4()))
+    unknown_location = anna.add(location_id=str(uuid.uuid4()))
+    bad_entry = command("shopping_add", food_id=MILK, text="Milch")
+    gone_event = command("undo", event_id=str(uuid.uuid4()))
+    good = anna.add()
+
+    results = await anna.send(unknown_food, unknown_location, bad_entry, gone_event, good)
+
+    assert [(r["status"], r["reason"]) for r in results] == [
+        ("rejected", "food_not_found"),
+        ("rejected", "location_not_found"),
+        ("rejected", "invalid_entry"),
+        ("rejected", "event_not_found"),
+        ("applied", None),
+    ]
+    assert (await anna.send(unknown_food))[0]["status"] == "rejected"
+    assert len(await anna.lots()) == 1
+
+
+async def test_another_households_food_and_location_are_rejected(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await Home.of(await make_user("Ben"))
+    custom = command("create_food", name="Bens Brot", category="bread", location_kind="pantry")
+    await ben.send(custom)
+
+    results = await anna.send(anna.add(food_id=custom["id"]), anna.add(location_id=ben.fridge))
+
+    assert [r["reason"] for r in results] == ["food_not_found", "location_not_found"]
+
+
+async def test_create_food_adds_a_searchable_custom_food(anna: Home) -> None:
+    custom = command(
+        "create_food", name="Hafermilch Barista", category="dairy", location_kind="pantry"
+    )
+    await anna.send(custom, anna.add(food_id=custom["id"], location_id=anna.pantry))
+
+    foods = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()["foods"]
+    found = (
+        await anna.client.get(
+            f"/api/households/{anna.id}/foods/search", params={"q": "hafermilch bar"}
+        )
+    ).json()
+
+    food = next(f for f in foods if f["id"] == custom["id"])
+    assert (food["custom"], food["name"], food["short"]) == (
+        True,
+        {"de": "Hafermilch Barista", "en": "Hafermilch Barista"},
+        {"de": "Ha", "en": "Ha"},
+    )
+    assert found[0]["id"] == custom["id"]
+    assert (await anna.lots())[0]["food_id"] == custom["id"]
+
+
+async def test_adds_teach_the_add_grid_and_the_prediction(anna: Home) -> None:
+    await anna.send(
+        anna.add(food_id=CREAM, expires_on="2026-12-08", date_kind="use_by"),
+        anna.add(food_id=CREAM, expires_on="2026-12-10", date_kind="use_by"),
+        anna.add(food_id=CREAM, expires_on="2026-12-09", date_kind="use_by"),
+        anna.add(food_id=MILK, location_id=anna.pantry, expires_on="2026-12-30"),
+    )
+
+    body = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
+
+    cream = next(f for f in body["foods"] if f["id"] == CREAM)
+    milk = next(f for f in body["foods"] if f["id"] == MILK)
+    assert body["frequent"][:2] == [CREAM, MILK]
+    assert cream["add_count"] == 3
+    assert cream["predicted_days"][anna.fridge] == 5
+    assert milk["default_location_id"] == anna.pantry
+    assert milk["predicted_days"][anna.pantry] == 26
+
+
+async def test_an_add_without_date_or_prediction_needs_review(anna: Home) -> None:
+    await anna.send(
+        anna.add(food_id=SALT, location_id=anna.fridge, expires_on=None),
+        anna.add(food_id=MILK, expires_on=None),
+    )
+
+    review = {lot["food_id"]: lot["needs_review"] for lot in await anna.lots()}
+
+    assert review == {SALT: True, MILK: False}
+
+
+async def test_the_stock_answers_304_while_unchanged(anna: Home) -> None:
+    url = f"/api/households/{anna.id}/stock"
+    first = await anna.client.get(url)
+
+    unchanged = await anna.client.get(url, headers={"if-none-match": first.headers["etag"]})
+    await anna.send(anna.add())
+    changed = await anna.client.get(url, headers={"if-none-match": first.headers["etag"]})
+
+    assert unchanged.status_code == 304
+    assert unchanged.content == b""
+    assert changed.status_code == 200
+    assert changed.headers["etag"] != first.headers["etag"]
+
+
+async def test_using_up_the_last_staple_puts_it_on_the_list(anna: Home) -> None:
+    await anna.send(anna.add(units=2), anna.add(expires_on="2026-12-20"))
+
+    await anna.send(command("use_up", lot=anna.key(), units=2))
+    assert await anna.shopping() == []
+    await anna.send(command("discard", lot=anna.key(expires_on="2026-12-20")))
+
+    [entry] = await anna.shopping()
+    assert (entry["food_id"], entry["quantity"], entry["auto"], entry["added_by"]) == (
+        MILK,
+        1,
+        True,
+        None,
+    )
+
+
+async def test_a_food_that_is_not_a_staple_stays_off_the_list(anna: Home) -> None:
+    await anna.send(command("set_staple", food_id=MILK, staple=False), anna.add())
+
+    await anna.send(command("use_up", lot=anna.key()))
+
+    assert await anna.shopping() == []
+
+
+async def test_unpacking_a_listed_food_takes_it_off_the_list(anna: Home) -> None:
+    await anna.send(
+        command("shopping_add", food_id=MILK, quantity=2),
+        command("shopping_add", food_id=CREAM),
+        command("shopping_check", food_id=CREAM),
+    )
+
+    await anna.send(anna.add(), anna.add(food_id=CREAM, date_kind="use_by"))
+
+    [entry] = await anna.shopping()
+    assert (entry["food_id"], entry["quantity"], entry["checked_at"]) == (MILK, 1, None)
+
+
+async def test_the_shopping_list_merges_and_checks_entries(anna: Home) -> None:
+    anna_id = (await anna.client.get("/api/me")).json()["id"]
+    await anna.send(
+        command("shopping_add", text="Zwiebeln"),
+        command("shopping_add", text=" zwiebeln "),
+        command("shopping_check", text="ZWIEBELN"),
+    )
+
+    [entry] = await anna.shopping()
+
+    assert (entry["text"], entry["quantity"], entry["checked_by"], entry["auto"]) == (
+        "Zwiebeln",
+        2,
+        anna_id,
+        False,
+    )
+    assert await anna.lots() == []
+    await anna.send(command("shopping_check", text="Zwiebeln", checked=False))
+    assert (await anna.shopping())[0]["checked_at"] is None
+
+
+async def test_undo_restores_the_lot_and_the_list(anna: Home) -> None:
+    await anna.send(anna.add(units=1, expires_on="2026-12-05"))
+    stock_before = await anna.stock()
+    use_up = command("use_up", lot=anna.key(expires_on="2026-12-05"))
+    await anna.send(use_up)
+    assert len(await anna.shopping()) == 1
+
+    results = await anna.send(undo := command("undo", event_id=use_up["id"]))
+    again = await anna.send(command("undo", event_id=use_up["id"]))
+
+    assert results[0]["status"] == "applied"
+    assert again[0]["status"] == "applied"
+    assert await anna.stock() == stock_before
+    cannot = await anna.send(command("undo", event_id=undo["id"]))
+    assert cannot[0]["reason"] == "cannot_undo"
+
+
+async def test_the_history_of_a_food_pages_backwards(anna: Home) -> None:
+    adds = [anna.add(expires_on=f"2026-12-1{i}") for i in range(5)]
+    await anna.send(*adds, anna.add(food_id=CREAM, date_kind="use_by"))
+    await anna.send(command("undo", event_id=adds[0]["id"]))
+    url = f"/api/households/{anna.id}/events"
+
+    first = (await anna.client.get(url, params={"food_id": MILK, "limit": 3})).json()
+    second = (
+        await anna.client.get(
+            url, params={"food_id": MILK, "limit": 3, "before": first["next_before"]}
+        )
+    ).json()
+
+    ids = [event["id"] for event in first["events"] + second["events"]]
+    assert ids[1:] == [add["id"] for add in reversed(adds)]
+    assert first["events"][0]["kind"] == "undo"
+    third = (
+        await anna.client.get(
+            url, params={"food_id": MILK, "limit": 3, "before": second["next_before"]}
+        )
+    ).json()
+    assert third == {"events": [], "next_before": None}
+    oldest = second["events"][-1]
+    assert (oldest["undone"], oldest["units"], oldest["command"]["expires_on"]) == (
+        True,
+        1,
+        "2026-12-10",
+    )
+
+
+async def test_stats_count_rescued_eaten_frozen_and_thrown_away(anna: Home) -> None:
+    now = datetime.now().astimezone()
+    today = now.date()
+
+    def at(cmd: dict[str, Any]) -> dict[str, Any]:
+        return cmd | {"occurred_at": now.isoformat()}
+
+    soon, later = str(today + timedelta(days=2)), str(today + timedelta(days=20))
+    await anna.send(
+        at(anna.add(units=3, expires_on=soon)),
+        at(anna.add(food_id=CREAM, units=2, expires_on=later, date_kind="use_by")),
+    )
+    await anna.send(
+        at(command("use_up", lot=anna.key(expires_on=soon), units=2)),
+        at(command("use_up", lot=anna.key(food_id=CREAM, expires_on=later))),
+        at(command("discard", lot=anna.key(expires_on=soon))),
+        at(
+            command(
+                "freeze",
+                lot=anna.key(food_id=CREAM, expires_on=later),
+                to_location_id=anna.freezer,
+                expires_on=str(today + timedelta(days=90)),
+            )
+        ),
+    )
+
+    stats = (await anna.client.get(f"/api/households/{anna.id}/stats")).json()
+
+    assert stats["rescued_this_week"] == 2
+    assert stats["this_month"] == {"eaten": 3, "frozen": 1, "thrown_away": 1}
+    assert stats["last_month"] == {"eaten": 0, "frozen": 0, "thrown_away": 0}
+
+
+@pytest.fixture
+async def two_homes(make_user: MakeUser) -> tuple[tuple[Home, Home], tuple[Home, Home]]:
+    """Two households that Anna and Ben share, so one scenario can run in two orders."""
+    anna_client, ben_client = await make_user("Anna"), await make_user("Ben")
+    first = await main_household(anna_client)
+    second = (await anna_client.post("/api/households", json={"name": "Zweitwohnung"})).json()["id"]
+    for household_id in (first, second):
+        code = (await anna_client.post(f"/api/households/{household_id}/invites")).json()["code"]
+        await ben_client.post(f"/api/invites/{code}/accept")
+    return (
+        (await Home.of(anna_client, first), await Home.of(ben_client, first)),
+        (await Home.of(anna_client, second), await Home.of(ben_client, second)),
+    )
+
+
+def by_kind(home: Home, lots: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
+    kinds = {home.fridge: "fridge", home.freezer: "freezer", home.pantry: "pantry"}
+    return summary([lot | {"location_id": kinds[lot["location_id"]]} for lot in lots])
+
+
+Phone = Callable[[Home], dict[str, Any]]
+
+CONVERGENCE: dict[str, tuple[Phone, Phone]] = {
+    "both phones use up the last milk": (
+        lambda h: command("use_up", lot=h.key()),
+        lambda h: command("use_up", lot=h.key()),
+    ),
+    "one phone adds while the other uses up": (
+        lambda h: h.add(units=2),
+        lambda h: command("use_up", lot=h.key()),
+    ),
+    "a move merges into a lot the other phone adds": (
+        lambda h: command("move", lot=h.key(), to_location_id=h.pantry),
+        lambda h: h.add(location_id=h.pantry),
+    ),
+    "a new date merges into a lot the other phone adds": (
+        lambda h: command(
+            "set_expiry", lot=h.key(), expires_on="2026-12-14", date_kind="best_before"
+        ),
+        lambda h: h.add(expires_on="2026-12-14"),
+    ),
+    "both phones add the same food": (
+        lambda h: h.add(),
+        lambda h: h.add(units=3),
+    ),
+}
+
+
+@pytest.mark.parametrize("scenario", CONVERGENCE)
+async def test_two_phones_converge_in_either_order(
+    two_homes: tuple[tuple[Home, Home], tuple[Home, Home]], scenario: str
+) -> None:
+    anna_phone, ben_phone = CONVERGENCE[scenario]
+    (anna1, ben1), (anna2, ben2) = two_homes
+    await anna1.send(anna1.add())
+    await anna2.send(anna2.add())
+
+    await anna1.send(anna_phone(anna1))
+    await ben1.send(ben_phone(ben1))
+    await ben2.send(ben_phone(ben2))
+    await anna2.send(anna_phone(anna2))
+
+    assert by_kind(anna1, await anna1.lots()) == by_kind(anna2, await anna2.lots())
+
+
+async def test_the_second_use_up_of_the_last_milk_records_that_it_removed_nothing(
+    two_homes: tuple[tuple[Home, Home], tuple[Home, Home]],
+) -> None:
+    (anna, ben), _ = two_homes
+    await anna.send(anna.add())
+    await anna.send(first := command("use_up", lot=anna.key()))
+    await ben.send(second := command("use_up", lot=ben.key()))
+
+    events = (await anna.client.get(f"/api/households/{anna.id}/events")).json()["events"]
+
+    units = {event["id"]: event["units"] for event in events}
+    assert (units[first["id"]], units[second["id"]]) == (1, 0)
+
+
+def test_now_is_a_fixed_instant() -> None:
+    assert datetime.fromisoformat(NOW).date() == date(2026, 12, 4)

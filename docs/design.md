@@ -374,7 +374,8 @@ These constraints come from the browsers, not from the stack.
 - Google sign-in, automatic main household, invite links, and the household switcher.
 - Locations, the built-in food catalog, custom foods, and lots.
 - Barcode scanning with aliases, the add grid with search, and expiry chips with predictions.
-- Use up, throw away, mark as half full, and move to another location.
+- Use up, throw away, freeze, open, set the level, and move to another location.
+- Shopping list that fills itself from used-up staples. Checking an item off puts it in the basket; unpacking it takes it off the list. The UI draft shows it in phase 1.
 - "Use soon" home screen and search.
 - German and English UI.
 - Installable PWA that reads offline and queues writes offline.
@@ -384,7 +385,6 @@ These constraints come from the browsers, not from the stack.
 - Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
 - Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
-- Shopping list that fills itself from used-up items. Check off items in the store, and they go back into stock.
 - Live updates when another household member changes the stock.
 
 ### Phase 3: maybe
