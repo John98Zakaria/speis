@@ -27,7 +27,9 @@ _SEARCH = text(
         + case when starts_with(t.term, query.q) or starts_with(query.q, t.term || ' ')
             then 0.5 else 0 end
       ) desc,
-      coalesce(h.add_count, 0) desc
+      max(similarity(t.term, query.q)) desc,
+      coalesce(h.add_count, 0) desc,
+      t.food_id
     limit :limit
     """
 )
