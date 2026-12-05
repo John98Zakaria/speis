@@ -1,0 +1,100 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const FREQUENT = "Häufig";
+
+async function signIn(page: Page) {
+  await page.goto("/login");
+  await page.getByLabel("Dein Name").fill(`E2E ${Date.now()}`);
+  await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
+  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+}
+
+async function addMilkFromGrid(page: Page) {
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("group", { name: FREQUENT }).getByRole("button", { name: "Milch" }).click();
+  await page.getByRole("button", { name: "+3 Tage" }).click();
+  await page.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await expect(page.getByRole("button", { name: "1 hinzugefügt" })).toBeVisible();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+}
+
+async function swipeLeft(page: Page, name: string) {
+  const card = page.getByRole("link", { name: new RegExp(`^${name} `) });
+  const box = await card.boundingBox();
+  if (!box) throw new Error("card not visible");
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width - 20, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step++)
+    await page.mouse.move(box.x + box.width - 20 - step * 26, y);
+  await page.mouse.up();
+}
+
+test("unpack, eat, restock from the list, undo, and add offline", async ({ page, context }) => {
+  await signIn(page);
+
+  await addMilkFromGrid(page);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("in den nächsten 3 Tagen");
+  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
+
+  await swipeLeft(page, "Milch");
+  await page.getByRole("button", { name: "Gegessen" }).click();
+  await expect(page.getByText("Milch gegessen")).toBeVisible();
+
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  const fromList = page.getByRole("group", { name: "Von der Liste" });
+  await fromList.getByRole("button", { name: "Milch" }).click();
+  await expect(page.getByText("Milch hinzugefügt")).toBeVisible();
+  await expect(fromList.getByRole("button", { name: "Milch" })).toBeHidden();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(fromList.getByRole("button", { name: "Milch" })).toBeVisible();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Bald essen" }).click();
+  await context.setOffline(true);
+  await addMilkFromGrid(page);
+  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 Änderung wartet")).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(page.getByText("1 Änderung wartet")).toBeHidden({ timeout: 35_000 });
+  await page.reload();
+  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
+});
+
+test("a signed-out person follows an invite link, signs in and joins", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Haushalt" }).click();
+  await page.getByRole("button", { name: "Jemanden einladen" }).click();
+  const householdName = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
+  const code = (await page.getByText(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/).textContent()) ?? "";
+  await page.goto(`/invite/${code}`);
+  await expect(page.getByText("Du bist schon dabei.")).toBeVisible();
+
+  const guest = await browser.newPage({ locale: "de-DE" });
+  await guest.goto(`/invite/${code}`);
+  await expect(guest).toHaveURL(/\/login\?redirect=/);
+  await expect(guest.getByText("Melde dich an, um dem Haushalt beizutreten.")).toBeVisible();
+  await guest.getByLabel("Dein Name").fill(`Gast ${Date.now()}`);
+  await guest.getByRole("button", { name: "Dev-Anmeldung" }).click();
+  await expect(guest.getByRole("heading", { name: householdName })).toBeVisible();
+  await guest.getByRole("button", { name: "Beitreten" }).click();
+  await expect(guest).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  await guest.getByRole("link", { name: "Haushalt" }).click();
+  await expect(guest.getByRole("heading", { level: 1 })).toHaveText(householdName);
+  await expect(guest.getByText("(du)")).toBeVisible();
+  await expect(guest.getByText("Mitglied", { exact: true })).toBeVisible();
+  await expect(guest.getByText("Verwaltet den Haushalt", { exact: true })).toBeVisible();
+
+  await guest.goto(`/invite/${code}`);
+  await expect(guest.getByText(/abgelaufen oder wurde schon benutzt/)).toBeVisible();
+  await guest.close();
+});

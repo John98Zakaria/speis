@@ -3,6 +3,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { configDefaults } from "vitest/config";
 
 export default defineConfig({
   plugins: [
@@ -40,7 +41,8 @@ export default defineConfig({
       },
     }),
   ],
+  test: { exclude: [...configDefaults.exclude, "e2e/**"] },
   server: {
-    proxy: { "/api": "http://localhost:8000" },
+    proxy: { "/api": process.env.SPEIS_API ?? "http://localhost:8000" },
   },
 });

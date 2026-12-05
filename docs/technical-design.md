@@ -705,7 +705,7 @@ GitHub Actions runs on every pull request:
 - Every command is tested twice in a row, and the second call must return `duplicate` and change nothing.
 - A migration test downgrades to the first migration, inserts a user, and upgrades, to prove the chain runs on an existing database.
 - Frontend unit tests cover `apply.ts` through the shared cases, the optimistic shopping effects and undo, the mapping from API shapes to view models, the unpack session, and the expiry chips.
-- One Playwright test runs the core loop in a browser: sign in with a test session, add Milch from the grid, use it up, and check the stock. The test enters barcodes by text, because Playwright has no real camera.
+- One Playwright test (`mise run e2e`) runs the core loop against a real backend on its own `speis_e2e` database, on ports 8100 and 5174: dev sign-in, add Milch from the grid, see it on the use soon list, swipe and mark it eaten, find it on the shopping list, add it from the list chip on the add screen, undo, and add it offline and see it sync after reconnecting.
 
 ## Delivery order
 

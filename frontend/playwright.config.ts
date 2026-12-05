@@ -1,0 +1,35 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const API_PORT = 8100;
+const WEB_PORT = 5174;
+
+/** Runs against a real backend on the `speis_e2e` database. Start it with `mise run e2e`. */
+export default defineConfig({
+  testDir: "e2e",
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  reporter: [["list"]],
+  use: {
+    ...devices["Desktop Chrome"],
+    baseURL: `http://localhost:${WEB_PORT}`,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    locale: "de-DE",
+    trace: "retain-on-failure",
+  },
+  webServer: [
+    {
+      command: `uv run litestar run --port ${API_PORT}`,
+      cwd: "../backend",
+      url: `http://localhost:${API_PORT}/api/health`,
+      reuseExistingServer: false,
+      env: { PUBLIC_URL: `http://localhost:${WEB_PORT}` },
+    },
+    {
+      command: `pnpm vite --port ${WEB_PORT} --strictPort --bypass-lock`,
+      url: `http://localhost:${WEB_PORT}`,
+      reuseExistingServer: false,
+      env: { SPEIS_API: `http://localhost:${API_PORT}` },
+    },
+  ],
+});

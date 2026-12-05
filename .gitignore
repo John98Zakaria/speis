@@ -10,3 +10,5 @@ dev-dist/
 *.tsbuildinfo
 backend/static/
 frontend/.tanstack/
+test-results/
+playwright-report/
