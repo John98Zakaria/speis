@@ -140,6 +140,11 @@ class Stock {
   }
 }
 
+/** The units a command for `units` of `lot` acts on: all of them when left out. */
+function some(lot: Lot, units: number | null | undefined): number {
+  return units == null ? lot.units : Math.min(units, lot.units);
+}
+
 /**
  * The stock after `command`. Commands written against an older stock are clamped, never
  * refused, so phones that sync in any order end with the same stock.
@@ -209,7 +214,7 @@ export function apply(
     case "freeze": {
       const target = touchedKeys(command)[1] as LotKey;
       if (lotId(target) === lotId(lot)) return stock.done(0);
-      const units = command.units == null ? lot.units : Math.min(command.units, lot.units);
+      const units = some(lot, command.units);
       let taken = stock.take(lot, units);
       if (command.type === "freeze") {
         taken = {
@@ -222,16 +227,18 @@ export function apply(
       stock.put({ ...taken, location_id: command.to_location_id });
       return stock.done(units);
     }
-    case "set_expiry":
-      stock.delete(lot);
+    case "set_expiry": {
+      // The same date only changes the kind or makes it exact, and that is true of every unit.
+      const units = command.expires_on === lot.expires_on ? lot.units : some(lot, command.units);
       stock.put({
-        ...lot,
+        ...stock.take(lot, units),
         expires_on: command.expires_on,
         date_kind: command.date_kind,
         needs_review: false,
         estimated: command.estimated ?? false,
       });
-      return stock.done(lot.units);
+      return stock.done(units);
+    }
     case "confirm":
       stock.set({
         ...lot,

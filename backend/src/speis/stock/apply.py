@@ -132,7 +132,8 @@ class Move(Struct, tag="move", kw_only=True):
 
 class SetExpiry(Struct, tag="set_expiry", kw_only=True):
     """A date someone read off the package, or with `estimated` a new guess such as "still fine,
-    check again in two days"."""
+    check again in two days". `units` dates only some units, like two jars of one sauce with
+    different dates; they split off as sealed units, like `move`. None dates the whole lot."""
 
     id: UUID
     occurred_at: datetime
@@ -140,6 +141,7 @@ class SetExpiry(Struct, tag="set_expiry", kw_only=True):
     expires_on: date | None
     date_kind: DateKind
     estimated: bool = False
+    units: Units | None = None
 
 
 class Confirm(Struct, tag="confirm", kw_only=True):
@@ -244,6 +246,11 @@ def _take(stock: dict[LotKey, Lot], lot: Lot, units: int) -> Lot:
     return structs.replace(lot, units=units, level="full", opened_on=None)
 
 
+def _some(lot: Lot, units: int | None) -> int:
+    """The units a command for `units` of `lot` acts on: all of them for None."""
+    return lot.units if units is None else min(units, lot.units)
+
+
 def apply(
     lots: Sequence[Lot], command: LotCommand, actor: UUID, *, needs_review: bool = False
 ) -> Outcome:
@@ -314,7 +321,7 @@ def apply(
             target = touched_keys(command)[1]
             if target == lot.key:
                 return Outcome(list(stock.values()), 0)
-            units = lot.units if command.units is None else min(command.units, lot.units)
+            units = _some(lot, command.units)
             taken = _take(stock, lot, units)
             if isinstance(command, Freeze):
                 taken = structs.replace(
@@ -323,18 +330,20 @@ def apply(
             _put(stock, structs.replace(taken, location_id=command.to_location_id))
             return Outcome(list(stock.values()), units)
         case SetExpiry():
-            del stock[lot.key]
+            # The same date only changes the kind or makes it exact, and that is true of every unit.
+            units = lot.units if command.expires_on == lot.expires_on else _some(lot, command.units)
+            taken = _take(stock, lot, units)
             _put(
                 stock,
                 structs.replace(
-                    lot,
+                    taken,
                     expires_on=command.expires_on,
                     date_kind=command.date_kind,
                     needs_review=False,
                     estimated=command.estimated,
                 ),
             )
-            return Outcome(list(stock.values()), lot.units)
+            return Outcome(list(stock.values()), units)
         case Confirm():
             stock[lot.key] = structs.replace(
                 lot, last_confirmed_at=command.occurred_at, last_confirmed_by=actor

@@ -38,7 +38,7 @@ import {
   useToday,
 } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
-import { canOpen, countLabel, type StockAction, showsTimes } from "../../../ui/StockCard";
+import { canOpen, countLabel, partName, type StockAction, showsTimes } from "../../../ui/StockCard";
 import { useTakeOut } from "../../../ui/TakeOutSheet";
 import { useUndoable } from "../../../ui/toast";
 import { VariantSheet } from "../../../ui/VariantSheet";
@@ -376,12 +376,15 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
           name={`${name(lot.names, lot.variant)} · ${lot.location.name}`}
           current={lot}
           estimated={lot.estimated}
+          units={lot.units}
           onClose={() => setEditing(false)}
           onSave={(choice) => {
             setEditing(false);
             undoable(
-              setExpiryCommand(lot, choice.expiresOn, choice.dateKind),
-              t("flows.setDate.saved", { name: name(lot.names, lot.variant) }),
+              setExpiryCommand(lot, choice.expiresOn, choice.dateKind, { units: choice.units }),
+              t("flows.setDate.saved", {
+                name: partName(name(lot.names, lot.variant), lot, choice.units),
+              }),
             );
           }}
         />

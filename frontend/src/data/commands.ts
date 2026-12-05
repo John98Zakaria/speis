@@ -74,7 +74,7 @@ export function setExpiryCommand(
   item: StockItem,
   expiresOn: IsoDate | null,
   dateKind: DateKind,
-  estimated = false,
+  { estimated = false, units }: { estimated?: boolean; units?: number } = {},
 ): Command {
   return {
     type: "set_expiry",
@@ -83,6 +83,7 @@ export function setExpiryCommand(
     expires_on: expiresOn,
     date_kind: dateKind,
     estimated,
+    ...partOf(item, units),
   };
 }
 

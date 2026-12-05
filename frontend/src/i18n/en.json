@@ -437,6 +437,7 @@
       "today": "Today",
       "plus2": "+2 days",
       "week": "+1 week",
+      "month": "+1 month",
       "prevMonth": "Previous month",
       "nextMonth": "Next month",
       "save": "Save · {{date}}",
@@ -444,7 +445,10 @@
       "setRealDate": "Set real date",
       "setDate": "Set date",
       "saved": "{{name}}: date saved",
-      "optional": "optional"
+      "optional": "optional",
+      "howMany": "How many?",
+      "fewer": "One fewer",
+      "more": "One more"
     },
     "add": {
       "modeLabel": "How to add",

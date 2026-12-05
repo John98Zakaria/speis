@@ -213,6 +213,41 @@
       "units": 1
     },
     {
+      "name": "set_expiry of some units splits them off with the new date",
+      "stock": [{"units": 2, "needs_review": true}],
+      "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0064", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2027-01-15", "date_kind": "best_before", "units": 1},
+      "expected": [{"needs_review": true}, {"expires_on": "2027-01-15"}],
+      "units": 1
+    },
+    {
+      "name": "set_expiry of some units dates sealed ones and leaves the opened one",
+      "stock": [{"units": 3, "level": "half", "opened_on": "2026-12-03"}],
+      "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0065", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2027-01-15", "date_kind": "best_before", "units": 2},
+      "expected": [{"level": "half", "opened_on": "2026-12-03"}, {"expires_on": "2027-01-15", "units": 2}],
+      "units": 2
+    },
+    {
+      "name": "set_expiry of more units than exist dates the whole lot",
+      "stock": [{"units": 2}],
+      "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0066", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2027-01-15", "date_kind": "best_before", "units": 5},
+      "expected": [{"expires_on": "2027-01-15", "units": 2}],
+      "units": 2
+    },
+    {
+      "name": "set_expiry of some units to the same date changes the kind of every unit",
+      "stock": [{"units": 2, "estimated": true}],
+      "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0067", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2026-12-10", "date_kind": "use_by", "units": 1},
+      "expected": [{"units": 2, "date_kind": "use_by"}],
+      "units": 2
+    },
+    {
+      "name": "set_expiry of some units merges into a lot with the new date",
+      "stock": [{"units": 2}, {"expires_on": "2027-01-15"}],
+      "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0068", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2027-01-15", "date_kind": "best_before", "units": 1},
+      "expected": [{}, {"expires_on": "2027-01-15", "units": 2}],
+      "units": 1
+    },
+    {
       "name": "confirm records who saw it and when",
       "stock": [{"units": 2}],
       "actor": "ben",
