@@ -1,6 +1,6 @@
 {
   "about": [
-    "Cases for apply(stock, command, actor, needs_review) -> {stock, units}. pytest runs them against backend/src/speis/stock/apply.py, Vitest against frontend/src/stock/apply.ts.",
+    "Cases for apply(stock, command, actor, needs_review) -> {stock, units}. pytest runs them against backend/src/speis/stock/apply.py, Vitest against frontend/src/data/apply.ts.",
     "A lot in `stock` or `expected` lists only the fields that differ from `lot_defaults`. Merge the defaults in before use.",
     "`stock` and `expected` are sets: compare them without regard to order.",
     "`command` is the wire format of POST /commands. `actor` defaults to `actors.anna`; `needs_review` defaults to false.",

@@ -1,0 +1,221 @@
+/**
+ * The stock rules of `backend/src/speis/stock/apply.py`, for optimistic updates on the phone.
+ * `shared/stock-cases.json` keeps the two equal.
+ */
+import type { components } from "../api/schema";
+
+type Schemas = components["schemas"];
+export type Lot = Schemas["Lot"];
+export type LotKey = Schemas["LotKey"];
+export type LotCommand =
+  | Schemas["Add"]
+  | Schemas["UseUp"]
+  | Schemas["Discard"]
+  | Schemas["SetLevel"]
+  | Schemas["Open"]
+  | Schemas["Freeze"]
+  | Schemas["Move"]
+  | Schemas["SetExpiry"]
+  | Schemas["Confirm"];
+export type Outcome = { stock: Lot[]; units: number };
+
+const LEVEL_ORDER = { low: 0, half: 1, full: 2 } as const;
+
+export function lotId(key: LotKey): string {
+  return `${key.food_id}|${key.location_id}|${key.expires_on ?? ""}`;
+}
+
+export function keyOf(lot: LotKey): LotKey {
+  return { food_id: lot.food_id, location_id: lot.location_id, expires_on: lot.expires_on };
+}
+
+/** The calendar date of an ISO timestamp in the offset it was written with. */
+export function dayOf(occurredAt: string): string {
+  return occurredAt.slice(0, 10);
+}
+
+/** Every lot key `apply` may read or write for this command. */
+export function touchedKeys(command: LotCommand): LotKey[] {
+  switch (command.type) {
+    case "add":
+      return [
+        {
+          food_id: command.food_id,
+          location_id: command.location_id,
+          expires_on: command.expires_on,
+        },
+      ];
+    case "move":
+    case "freeze": {
+      const expires = command.type === "freeze" ? command.expires_on : command.lot.expires_on;
+      return [
+        command.lot,
+        { food_id: command.lot.food_id, location_id: command.to_location_id, expires_on: expires },
+      ];
+    }
+    case "set_expiry":
+      return [command.lot, { ...keyOf(command.lot), expires_on: command.expires_on }];
+    case "open":
+      if (command.opened_expires_on == null) return [command.lot];
+      return [command.lot, { ...keyOf(command.lot), expires_on: command.opened_expires_on }];
+    default:
+      return [command.lot];
+  }
+}
+
+function before(a: string, b: string): boolean {
+  return Date.parse(a) < Date.parse(b);
+}
+
+export function merge(existing: Lot, incoming: Lot): Lot {
+  const first = before(incoming.added_at, existing.added_at) ? incoming : existing;
+  const last = before(existing.last_confirmed_at, incoming.last_confirmed_at) ? incoming : existing;
+  const opened = [existing.opened_on, incoming.opened_on].filter((d): d is string => d != null);
+  return {
+    ...existing,
+    units: existing.units + incoming.units,
+    level:
+      LEVEL_ORDER[incoming.level] < LEVEL_ORDER[existing.level] ? incoming.level : existing.level,
+    date_kind: [existing.date_kind, incoming.date_kind].includes("use_by")
+      ? "use_by"
+      : "best_before",
+    opened_on: opened.length ? (opened.sort()[0] ?? null) : null,
+    needs_review: existing.needs_review || incoming.needs_review,
+    added_by: first.added_by,
+    added_at: first.added_at,
+    last_confirmed_at: last.last_confirmed_at,
+    last_confirmed_by: last.last_confirmed_by,
+  };
+}
+
+class Stock {
+  private readonly lots = new Map<string, Lot>();
+
+  constructor(lots: readonly Lot[]) {
+    for (const lot of lots) this.lots.set(lotId(lot), lot);
+  }
+
+  get(key: LotKey): Lot | undefined {
+    return this.lots.get(lotId(key));
+  }
+
+  set(lot: Lot) {
+    this.lots.set(lotId(lot), lot);
+  }
+
+  delete(key: LotKey) {
+    this.lots.delete(lotId(key));
+  }
+
+  put(lot: Lot) {
+    const existing = this.get(lot);
+    this.set(existing ? merge(existing, lot) : lot);
+  }
+
+  /** Removes `units` from `lot` and returns them as a lot of their own, sealed units first. */
+  take(lot: Lot, units: number): Lot {
+    if (units >= lot.units) {
+      this.delete(lot);
+      return lot;
+    }
+    this.set({ ...lot, units: lot.units - units });
+    return { ...lot, units, level: "full", opened_on: null };
+  }
+
+  done(units: number): Outcome {
+    return { stock: [...this.lots.values()], units };
+  }
+}
+
+/**
+ * The stock after `command`. Commands written against an older stock are clamped, never
+ * refused, so phones that sync in any order end with the same stock.
+ */
+export function apply(
+  lots: readonly Lot[],
+  command: LotCommand,
+  actor: string,
+  needsReview = false,
+): Outcome {
+  const stock = new Stock(lots);
+  const today = dayOf(command.occurred_at);
+
+  if (command.type === "add") {
+    const units = command.units ?? 1;
+    stock.put({
+      food_id: command.food_id,
+      location_id: command.location_id,
+      expires_on: command.expires_on,
+      units,
+      level: "full",
+      date_kind: command.date_kind,
+      opened_on: null,
+      needs_review: needsReview,
+      added_by: actor,
+      added_at: command.occurred_at,
+      last_confirmed_at: command.occurred_at,
+      last_confirmed_by: actor,
+    });
+    return stock.done(units);
+  }
+
+  const lot = stock.get(command.lot);
+  if (!lot) return stock.done(0);
+
+  switch (command.type) {
+    case "use_up":
+    case "discard": {
+      const removed = Math.min(command.units ?? 1, lot.units);
+      if (removed === lot.units) stock.delete(lot);
+      else stock.set({ ...lot, units: lot.units - removed, level: "full", opened_on: null });
+      return stock.done(removed);
+    }
+    case "set_level": {
+      const openedOn = lot.opened_on ?? (command.level !== "full" ? today : null);
+      stock.set({ ...lot, level: command.level, opened_on: openedOn });
+      return stock.done(1);
+    }
+    case "open": {
+      const newDate = command.opened_expires_on ?? null;
+      if (newDate === null || (lot.expires_on !== null && newDate >= lot.expires_on)) {
+        stock.set({ ...lot, opened_on: lot.opened_on ?? today });
+        return stock.done(1);
+      }
+      const opened = lot.opened_on ?? today;
+      stock.delete(lot);
+      if (lot.units > 1) {
+        stock.set({ ...lot, units: lot.units - 1, level: "full", opened_on: null });
+      }
+      stock.put({ ...lot, units: 1, expires_on: newDate, opened_on: opened });
+      return stock.done(1);
+    }
+    case "move":
+    case "freeze": {
+      const target = touchedKeys(command)[1] as LotKey;
+      if (lotId(target) === lotId(lot)) return stock.done(0);
+      const units = command.units == null ? lot.units : Math.min(command.units, lot.units);
+      let taken = stock.take(lot, units);
+      if (command.type === "freeze") {
+        taken = { ...taken, expires_on: command.expires_on, date_kind: "best_before" };
+      }
+      stock.put({ ...taken, location_id: command.to_location_id });
+      return stock.done(units);
+    }
+    case "set_expiry":
+      stock.delete(lot);
+      stock.put({
+        ...lot,
+        expires_on: command.expires_on,
+        date_kind: command.date_kind,
+        needs_review: false,
+      });
+      return stock.done(lot.units);
+    case "confirm":
+      stock.set({
+        ...lot,
+        last_confirmed_at: command.occurred_at,
+        last_confirmed_by: actor,
+      });
+      return stock.done(lot.units);
+  }
+}

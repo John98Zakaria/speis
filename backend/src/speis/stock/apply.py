@@ -1,4 +1,4 @@
-"""The stock rules. Pure: no database, no framework. `frontend/src/stock/apply.ts` mirrors
+"""The stock rules. Pure: no database, no framework. `frontend/src/data/apply.ts` mirrors
 this file, and `shared/stock-cases.json` keeps the two equal."""
 
 from collections.abc import Sequence
