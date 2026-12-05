@@ -286,6 +286,7 @@ foods (
   date_kind text not null,               -- use_by or best_before, the default for new lots
   off_categories text[] not null default '{}',
   off_name_words text[] not null default '{}',
+  variants text[] not null default '{}', -- varieties the catalog suggests, such as the types of flour
   check ((key is null) = (household_id is not null))   -- built-in xor custom
 )
 
@@ -312,6 +313,7 @@ barcode_aliases (
   household_id uuid references households on delete cascade,
   barcode text not null,
   food_id uuid references foods on delete cascade,
+  variant text,                          -- the variety the code was last added with
   primary key (household_id, barcode)
 )
 
@@ -319,6 +321,7 @@ receipt_aliases (
   household_id uuid references households on delete cascade,
   text text not null,                    -- a receipt line as receipt_text() normalizes it
   food_id uuid references foods on delete cascade,  -- null: the line is not food
+  variant text,                          -- the variety the line was last added with
   primary key (household_id, text)
 )
 
@@ -337,6 +340,7 @@ lots (
   food_id uuid not null references foods,
   location_id uuid not null references locations,
   expires_on date,
+  variant text,                          -- "Schoko": part of the key, null for none
   units int not null check (units > 0),
   level text not null check (level in ('full', 'half', 'low')),   -- of the opened unit
   date_kind text not null check (date_kind in ('use_by', 'best_before')),
@@ -347,7 +351,7 @@ lots (
   added_at timestamptz not null,         -- client clock of the first add
   last_confirmed_at timestamptz not null,   -- the last add or fridge check
   last_confirmed_by uuid references users,
-  unique nulls not distinct (household_id, food_id, location_id, expires_on)
+  unique nulls not distinct (household_id, food_id, location_id, expires_on, variant)
 )
 
 events (
@@ -419,11 +423,13 @@ POST /api/households/{household_id}/commands
 
 The body is a list of at most 500 commands. The phone sends its whole outbox in one request. Each command is a member of a msgspec tagged union with a `type` field, an `id` generated on the phone, and `occurred_at` from the phone's clock with its UTC offset. "Today" for a command is the date part of `occurred_at`, so the phone's local day counts, not the server's.
 
-Lot commands address a lot by its natural key, `LotKey(food_id, location_id, expires_on)`, never by a database id. A phone that adds milk offline does not know the server id of the lot it creates. With the natural key, the next command for that milk still names the right lot.
+Lot commands address a lot by its natural key, `LotKey(food_id, location_id, expires_on, variant)`, never by a database id. A phone that adds milk offline does not know the server id of the lot it creates. With the natural key, the next command for that milk still names the right lot.
+
+`variant` is the lot's variety, such as "Schoko" or "405": stripped text with inner whitespace collapsed, at most 40 characters (`VARIANT_LENGTH`), or null. Text that is empty after stripping is null, and varieties compare exactly, without case folding. The type `Variant` carries the length limit, and the structs that read a variety from outside (`LotKey`, `Add`, `SetVariant`, `LinkBarcode`, `LinkReceiptText`) normalize it in `__post_init__` with `normalize_variant()`. The frontend has the same function, `normalizeVariant()`, and its commands send varieties already normalized. A `LotKey` without `variant` reads as null, so events stored before varieties existed still decode.
 
 | `type` | Fields | Effect |
 | --- | --- | --- |
-| `add` | `food_id`, `location_id`, `expires_on`, `date_kind`, `units = 1`, `estimated = false` | Adds units, merging into a lot with the same key. Counts toward the add grid, takes the food off the shopping list (see below), and remembers the shelf life unless the date is an estimate. |
+| `add` | `food_id`, `location_id`, `expires_on`, `date_kind`, `units = 1`, `estimated = false`, `variant = null` | Adds units, merging into a lot with the same key. Counts toward the add grid, takes the food off the shopping list (see below), and remembers the shelf life unless the date is an estimate. |
 | `use_up` | `lot`, `units = 1` | Eaten. Removes at most the units that exist. The opened unit goes first, so the rest is sealed and full. |
 | `discard` | `lot`, `units = 1` | Thrown away. Same rules as `use_up`. |
 | `gone` | `lot`, `units = 1` | Gone, and nobody said how. Same rules as `use_up`, but it counts neither as eaten nor as thrown away. The phone sends it for a use by lot a week past its date that nobody answered the "What happened?" prompt for, and the fridge check sends it for **Gone**. |
@@ -433,6 +439,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `move` | `lot`, `to_location_id`, `units = null` | Moves units (all by default). Moving part of a lot moves sealed units. |
 | `set_expiry` | `lot`, `expires_on`, `date_kind`, `estimated = false` | Moves the whole lot to the new key and clears `needs_review`. A typed date for a sealed lot is remembered as this food's shelf life in this place, so the next estimate learns from the correction. |
 | `confirm` | `lot` | Still here: sets `last_confirmed_at` and `last_confirmed_by`, for the fridge check. |
+| `set_variant` | `lot`, `variant` | Moves the whole lot to the key with the new variety, like `move`, merging into a lot that already has it. The same variety is a no-op with `units: 0`. `open`, `freeze`, `move`, and `set_expiry` keep the lot's variety. |
 | `create_food` | `name`, `category`, `location_kind`, `date_kind = best_before` | A custom food. The command id becomes the food id, so the phone can add it right away. |
 | `rename_food` | `food_id`, `name` | Renames a custom food of this household, for search too. A built-in food id is `food_not_found`. |
 | `set_staple` | `food_id`, `staple` | Staple foods go on the shopping list when they run out. Every food is a staple until a member turns it off. |
@@ -444,7 +451,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `delete_recipe` | `recipe_id` | Deletes the recipe. A recipe that is already gone is a no-op. |
 | `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
-`link_barcode` (`barcode`, `food_id`) is described in [Barcode resolution](#barcode-resolution), and `link_receipt_text` (`text`, `food_id` or null) in [Receipt import](#receipt-import).
+`link_barcode` (`barcode`, `food_id`, `variant = null`) is described in [Barcode resolution](#barcode-resolution), and `link_receipt_text` (`text`, `food_id` or null, `variant = null`) in [Receipt import](#receipt-import).
 
 The frontend derives its types from the generated schema, for example `components["schemas"]["Add"]`. The `type` values and the error codes reach TypeScript as string unions.
 
@@ -479,7 +486,7 @@ Two phones can send commands that were written against an older stock. The apply
 
 - `use_up` and `discard` remove at most the units that exist. Two phones that both use up the last milk end with no milk and two events. The second event records `units: 0`.
 - A command for a lot that no longer exists is applied as a no-op and recorded as an event.
-- `add`, `move`, `freeze`, `open`, and `set_expiry` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
+- `add`, `move`, `freeze`, `open`, `set_expiry`, and `set_variant` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
 
 With these rules, the result never depends on which phone syncs first, except for the order of events in the history. Two commands for the same lot that each assume the lot is still there, such as a move on one phone and a use-up on the other, can still end differently depending on order. Undo restores the state before its event and is therefore order dependent too. It is meant for the item the user just changed.
 
@@ -534,7 +541,7 @@ GET  /api/health
 
 Undone events do not count.
 
-`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count.
+`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, variety, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count.
 
 Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
 
@@ -595,6 +602,8 @@ The command `litestar speis sync-foods` upserts every entry into `foods` and reb
 - `foods`: every built-in food and the household's custom foods, each with the household's `add_count`, `staple` flag, `default_location_id` (the habit, else the first location of the food's kind), and `predicted_days`, a map from location id to the predicted shelf life in days. The frontend reads the prediction from this map and needs no prediction rule of its own.
 - `frequent`: the ids for the add grid, the 24 foods with the highest `add_count`, topped up with the starter set.
 
+Each food also has `variants`, the varieties the catalog suggests. A food in `foods.yaml` may list them, as flour lists its types `405`, `550`, `630`, `1050`, and `Tipo 00`; every other food has none. The add sheet's Sorte chips show the varieties the household uses for the food first, from its lots and its barcode links, then these suggestions, each once (`variantChips()` in `add/variants.ts`). A suggestion is never set on its own.
+
 Search normalizes the query with `lower(unaccent(q))`. It matches `food_terms` rows by trigram similarity, by word similarity (so "mil" finds "milch" while the user types), or by prefix, limited to built-in foods and the household's custom foods. It ranks by the best of similarity and word similarity, plus a bonus for a prefix match. Foods the household adds often rank higher on equal score. It returns at most 20 foods in the `GET /foods` shape.
 
 ### Expiry prediction
@@ -622,6 +631,7 @@ class Product(Struct):                    # what Open Food Facts calls the packa
 
 class Known(Struct, tag="known"):
 	food_id: UUID
+	variant: str | None                   # the variety the code or line was linked with
 
 class Suggested(Struct, tag="suggested"):
 	food_ids: list[UUID]                  # best match first, at most 3
@@ -635,7 +645,7 @@ class Unknown(Struct, tag="unknown"):
 2. Otherwise it fetches `{OFF_URL}/api/v2/product/{code}?fields=product_name,product_name_de,product_name_en,quantity,categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first. A food with `off_name_words` matches only when the product name holds one of them, and then ranks first: Open Food Facts files "High Protein Pudding" under `en:puddings` like any pudding, so only the name tells Proteinpudding from Pudding.
 3. A match returns `Suggested`. A product without a match returns `Unknown` with the product, so the sheet can still show "Schlagsahne 30 %, 200 ml" while the user picks a food. A timeout, an error, or an unknown product returns `Unknown` without a product.
 
-The resolve endpoint stores nothing, and the product name is never stored. The alias is created by the `link_barcode` command (`barcode`, `food_id`) after the user confirms. Linking a barcode that already has an alias replaces it, which is how **Not this?** fixes a wrong alias. `link_barcode` cannot be undone; linking again fixes it. Offline, the phone resolves known barcodes from its cached alias list (`GET /barcodes`) and treats every other barcode as `Unknown`.
+The resolve endpoint stores nothing, and the product name is never stored. The alias is created by the `link_barcode` command (`barcode`, `food_id`, `variant`) after the user confirms. Linking a barcode that already has an alias replaces it, which is how **Not this?** fixes a wrong alias. A known barcode is added at once with its variety. The phone sends `link_barcode` again when the user adds it with another food or another variety, so the next scan brings the last variety. `link_barcode` cannot be undone; linking again fixes it. Offline, the phone resolves known barcodes from its cached alias list (`GET /barcodes`) and treats every other barcode as `Unknown`.
 
 The backend validates the barcode at the boundary. It must be 8, 12, or 13 digits with a correct GS1 check digit, or an 8-digit UPC-E code whose check digit matches its expanded UPC-A form. Anything else answers `422` with the detail `invalid_barcode` before the backend calls Open Food Facts, and `link_barcode` rejects it with `invalid_barcode`. The backend stores codes as scanned and does not convert UPC-A to EAN-13, so the phone's offline lookup needs no conversion either.
 
@@ -675,11 +685,11 @@ type ReceiptRow = {
 
 type ReceiptReview = {
   rows: ReceiptRow[];
-  linked: ReadonlyMap<string, FoodId | "not_food">;  // what the server already remembers per text
+  linked: ReadonlyMap<string, { foodId: FoodId | null; variant: string | null }>;  // what the server remembers per text; null food: not food
 };
 ```
 
-`Known` and `Suggested` become a checked `food` row with a draft built by `draftFor()` and the receipt's units, `Unknown` a `needs_food` row, and `NotFood` a `not_food` row. Picking a food, marking a line as not food, and **This is food** change every row with the same text. Picking a food for a `needs_food` row makes it a checked `food` row, and **This is food** makes a `not_food` row a `needs_food` row. A `needs_food` row whose search finds nothing opens New product, which sends its `create_food` at once and picks the new food for the text; **Back** sends nothing. **Add** turns every checked row into an `add` command, through the same `commit()` the unpack reducer uses, and sends one `link_receipt_text` for each text whose final choice differs from its entry in `linked`. The final choice is the food of a checked row or not food; an unchecked suggestion is no choice and links nothing. Each add carries the row's estimate unless someone set a real date in its form. The new adds go into the unpack session as one step, so "Scanned this unpack", the counter, and undo work as they do for scans. The unpack reducer keeps no receipt state. The phone maps the answer with the foods it has when the answer arrives and waits for the catalog if it has none yet. The phone sends the outbox before the upload, so the server reads the receipt with every link made so far; a `link_receipt_text` that is still in the outbox after that, because its send failed, overrides the server's match. **Kassenbon einlesen** is disabled while an upload runs. The upload needs the network; offline, the add screen shows a message and keeps its state.
+`Known` and `Suggested` become a checked `food` row with a draft built by `draftFor()` and the receipt's units, `Unknown` a `needs_food` row, and `NotFood` a `not_food` row. Picking a food, marking a line as not food, and **This is food** change every row with the same text. Picking a food for a `needs_food` row makes it a checked `food` row, and **This is food** makes a `not_food` row a `needs_food` row. A `needs_food` row whose search finds nothing opens New product, which sends its `create_food` at once and picks the new food for the text; **Back** sends nothing. **Add** turns every checked row into an `add` command, through the same `commit()` the unpack reducer uses, and sends one `link_receipt_text` for each text whose final choice differs from its entry in `linked`. The final choice is the food and variety of a checked row or not food; an unchecked suggestion is no choice and links nothing. Each add carries the row's estimate unless someone set a real date in its form. The new adds go into the unpack session as one step, so "Scanned this unpack", the counter, and undo work as they do for scans. The unpack reducer keeps no receipt state. The phone maps the answer with the foods it has when the answer arrives and waits for the catalog if it has none yet. The phone sends the outbox before the upload, so the server reads the receipt with every link made so far; a `link_receipt_text` that is still in the outbox after that, because its send failed, overrides the server's match. **Kassenbon einlesen** is disabled while an upload runs. The upload needs the network; offline, the add screen shows a message and keeps its state.
 
 ## Frontend
 
