@@ -277,30 +277,24 @@ export function useResolveBarcode(householdId: string) {
 }
 
 /**
- * Reads a receipt on the server, then maps it with the foods and the outbox as they are when the
- * answer arrives, waiting for the catalog if it is not loaded yet. A line linked in a command
- * still in the outbox is known, and so is one linked in a command that was in the outbox when
- * the read started: the server may have read the receipt before it applied that command.
+ * Reads a receipt on the server once the outbox has been sent, so the server has applied every
+ * link made so far, then maps it with the foods as they are when the answer arrives, waiting for
+ * the catalog if it is not loaded yet. A line linked in a command still in the outbox is known.
  */
 export function useReadReceipt(householdId: string) {
   const speis = useSpeis();
   const queryClient = useQueryClient();
   return useCallback(
     async (pdf: File): Promise<ReceiptItem[]> => {
-      const outbox = () =>
-        speis.sync
-          .entries()
-          .filter((e) => e.householdId === householdId)
-          .map((e) => e.command);
-      const before = outbox();
+      await speis.sync.flush();
       const items = await speis.data.readReceipt(householdId, pdf);
       const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
-      const pending = outbox();
+      const pending = speis.sync
+        .entries()
+        .filter((e) => e.householdId === householdId)
+        .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
-      const sent = new Set(pending.map((c) => c.id));
-      const links = [...before.filter((c) => !sent.has(c.id)), ...pending].flatMap((c) =>
-        c.type === "link_receipt_text" ? [c] : [],
-      );
+      const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
       return toReceiptItems(items, map).map((item) => {
         const linked = links.findLast((link) => link.text === item.text);
         if (!linked) return item;

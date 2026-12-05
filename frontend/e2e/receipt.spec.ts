@@ -153,10 +153,30 @@ test("a line marked as not food is not food on the next receipt", async ({ page 
     .getByRole("button", { name: "Kein Lebensmittel" })
     .click();
   await expect(list.getByRole("button", { name: "Kein Lebensmittel · 1" })).toBeVisible();
+
+  // The link is still on its way when the next receipt is read. A read that went out before the
+  // link arrived would answer without it once the link has left the outbox.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/commands", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const linked = page.waitForResponse("**/commands");
+  await page.route("**/receipts", async (route) => {
+    const response = await route.fetch();
+    release();
+    await linked;
+    await page.waitForTimeout(200);
+    await route.fulfill({ response });
+  });
   await list.getByRole("button", { name: "1 hinzufügen" }).click();
   await expect(page.getByRole("button", { name: "1 hinzugefügt" })).toBeVisible();
 
   await upload(page, "again.pdf", bag);
+  setTimeout(release, 300);
 
   await expect(list.getByRole("button", { name: "1 hinzufügen" })).toBeVisible();
   await expect(list.getByText("XQZJ TRAGETASCHE")).toBeHidden();
