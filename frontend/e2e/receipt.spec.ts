@@ -56,6 +56,8 @@ test("a REWE receipt fills the sheet one line after the other", async ({ page })
   await expect(sheet.getByText("Halte einen Barcode vor die Kamera")).toBeVisible();
 });
 
+const MILK_AND_CREAM = receiptPdf("H-MILCH MINUS L     1,89 B", "SCHLAGSAHNE         0,99 B");
+
 function upload(page: Page, name: string, buffer: Buffer) {
   return page.getByLabel("Kassenbon einlesen").setInputFiles({
     name,
@@ -63,6 +65,20 @@ function upload(page: Page, name: string, buffer: Buffer) {
     buffer,
   });
 }
+
+test("closing the screen leaves out a receipt line nobody added", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  const sheet = page.getByRole("region", { name: "Gescannt" });
+
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await expect(sheet.getByText("SCHLAGSAHNE")).toBeVisible();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+
+  await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Sahne/ })).toBeHidden();
+});
 
 test("a file over 2 MB is too large for a receipt", async ({ page }) => {
   await signIn(page);
