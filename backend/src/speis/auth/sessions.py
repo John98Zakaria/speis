@@ -11,11 +11,11 @@ from litestar.exceptions import NotAuthorizedException
 from litestar.handlers import BaseRouteHandler
 from litestar.types import Guard, Message, Scope
 from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.google import GoogleIdentity
 from speis.db.models import Locale, User, UserSession
+from speis.households.service import create_user
 
 SESSION_COOKIE = "__Host-speis_session"
 SESSION_LIFETIME = timedelta(days=180)
@@ -54,22 +54,21 @@ def pick_locale(accept_language: str | None) -> Locale:
 
 
 async def upsert_user(db: AsyncSession, identity: GoogleIdentity, locale: Locale) -> UUID:
-    statement = insert(User).values(
-        google_sub=identity.sub,
-        email=identity.email,
-        display_name=identity.name or identity.email,
-        avatar_url=identity.picture,
-        locale=locale,
-    )
-    statement = statement.on_conflict_do_update(
-        index_elements=[User.google_sub],
-        set_={
-            "email": statement.excluded.email,
-            "display_name": statement.excluded.display_name,
-            "avatar_url": statement.excluded.avatar_url,
-        },
-    ).returning(User.id)
-    return (await db.execute(statement)).scalar_one()
+    display_name = identity.name or identity.email
+    user = await db.scalar(select(User).where(User.google_sub == identity.sub))
+    if user is None:
+        return await create_user(
+            db,
+            google_sub=identity.sub,
+            email=identity.email,
+            display_name=display_name,
+            avatar_url=identity.picture,
+            locale=locale,
+        )
+    user.email = identity.email
+    user.display_name = display_name
+    user.avatar_url = identity.picture
+    return user.id
 
 
 def create_session(db: AsyncSession, user_id: UUID, now: datetime) -> str:

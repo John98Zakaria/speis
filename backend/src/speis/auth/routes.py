@@ -2,7 +2,6 @@ import hmac
 import time
 from datetime import datetime
 from typing import Annotated, Any
-from uuid import UUID
 
 import httpx
 from litestar import Controller, Request, Response, get, post
@@ -26,7 +25,6 @@ from speis.auth.sessions import (
     upsert_user,
 )
 from speis.config import Settings
-from speis.db.models import Locale, User
 
 SIGN_IN_FAILED = "/login?error=sign_in_failed"
 
@@ -118,23 +116,3 @@ async def dev_login(
     )
     token = create_session(db_session, user_id, datetime.now().astimezone())
     return Response(None, status_code=204, cookies=[session_cookie(token)])
-
-
-class Me(Struct):
-    id: UUID
-    email: str
-    display_name: str
-    avatar_url: str | None
-    locale: Locale
-
-
-@get("/me")
-async def me(request: Request[User, Any, State]) -> Me:
-    user = request.user
-    return Me(
-        id=user.id,
-        email=user.email,
-        display_name=user.display_name,
-        avatar_url=user.avatar_url,
-        locale=user.locale,
-    )

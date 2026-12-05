@@ -240,19 +240,22 @@ households (
 )
 
 memberships (
-  user_id uuid references users,
+  user_id uuid references users on delete cascade,
   household_id uuid references households on delete cascade,
   role text not null check (role in ('owner', 'member')),
   notify_expiry boolean not null,
+  joined_at timestamptz not null default now(),
   primary key (user_id, household_id)
 )
 
 invites (
-  token_hash bytea pk,                   -- sha256 of the token; the token is only in the link
+  code_hash bytea pk,                    -- sha256 of the normalized code; the code is only in the link
   household_id uuid references households on delete cascade,
-  created_by uuid references users,
-  expires_at timestamptz not null,
-  used_at timestamptz
+  created_by uuid references users on delete cascade,
+  created_at timestamptz not null,
+  expires_at timestamptz not null,       -- seven days after creation
+  used_at timestamptz,
+  used_by uuid references users on delete set null
 )
 
 sessions (
@@ -459,9 +462,10 @@ The frontend runs the same `apply` logic for optimistic updates, so an add shows
 ## Read API
 
 ```
-GET  /api/me                                         user, memberships, main household
+GET  /api/me                                         user, households with role and member count, main household
 PUT  /api/me                                         locale, main household
-GET  /api/households/{id}                            household, locations, members
+GET  /api/households/{id}                            household, your role, locations, members
+PATCH /api/households/{id}                           rename, owner only
 GET  /api/households/{id}/stock                      all lots of the household
 GET  /api/households/{id}/foods                      built-in and custom foods with habits
 GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
@@ -469,8 +473,9 @@ GET  /api/households/{id}/barcodes                   all aliases, for the offlin
 GET  /api/households/{id}/barcodes/{code}/resolve    alias, suggestion, or nothing
 GET  /api/households/{id}/events?before=             history, paged
 POST /api/households                                 create a household
-POST /api/households/{id}/invites                    owner only
-POST /api/invites/{token}/accept
+POST /api/households/{id}/invites                    owner only, returns the code and the link
+GET  /api/invites/{code}                             household name and inviter, before joining
+POST /api/invites/{code}/accept
 DELETE /api/households/{id}/members/{user_id}        owner only, or the member themselves
 GET  /api/health
 ```
@@ -479,13 +484,25 @@ GET  /api/health
 
 Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
 
+## Households
+
+The server creates a user together with a household named after them ("Haushalt von Anna", "Anna's household"), three default locations named in the user's locale (Kühlschrank, Gefrierfach, Vorratskammer, or Fridge, Freezer, Pantry), and an owner membership, in one transaction. Google sign-in and the dev sign-in share this path. The migration that added households gave every existing user a household the same way.
+
+An invite is a single-use code such as `4KQ7-M2XD`: eight Crockford base32 characters, 40 random bits, valid for seven days. The household screen shows it to copy and as a link, `/invite/<code>`. People type codes, so the server ignores case and dashes and reads `O` as `0` and `I` and `L` as `1`. `GET /api/invites/{code}` shows the household name and the inviter before joining. An unknown, used, or expired code answers `404`. Accepting an invite for a household you are already in changes nothing and does not use up the code.
+
+Leaving or removing a member follows three rules:
+
+- An owner can remove anybody. A member can remove only themselves.
+- The last owner cannot leave while other members remain (`409`, `last_owner`).
+- Nobody can leave their only household (`409`, `only_household`). Leaving the main household makes the oldest remaining membership the main household. A household without members is deleted.
+
 ## Authorization
 
 Litestar guards run before every handler:
 
 - `require_session` reads the `__Host-speis_session` cookie, hashes it, and loads the session and user. It runs on every route except `/api/auth/*`, `/api/health`, and `/api/alexa`.
 - `require_membership` runs on every route under `/api/households/{household_id}/`. It loads the membership and rejects the request with `404` if there is none. A `404` instead of `403` hides which households exist. The handler receives the `Membership` as a dependency.
-- `require_owner` is added to owner-only routes.
+- `require_owner` is added to owner-only routes. It answers `403`, because the caller is already a member.
 
 Handlers and the `stock` module never check access again. They receive a household id that the guard already checked.
 

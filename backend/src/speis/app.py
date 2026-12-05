@@ -9,10 +9,19 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.origin import OriginCheck
-from speis.auth.routes import AuthController, dev_login, me
+from speis.auth.routes import AuthController, dev_login
 from speis.auth.sessions import refresh_session_cookie, session_guard
 from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
+from speis.households.guards import membership_guard, provide_membership
+from speis.households.routes import (
+    HouseholdController,
+    accept_invite,
+    invite_preview,
+    me,
+    new_household,
+    update_me,
+)
 from speis.web import frontend_router
 
 
@@ -35,7 +44,17 @@ def create_app(settings: Settings | None = None) -> Litestar:
     )
     public_handlers = [health, AuthController, *([dev_login] if settings.dev_login else [])]
     public_api = Router(path="/api", route_handlers=public_handlers)
-    private_api = Router(path="/api", route_handlers=[me], guards=[session_guard(alchemy)])
+    household_api = Router(
+        path="/households/{household_id:uuid}",
+        route_handlers=[HouseholdController],
+        guards=[membership_guard(alchemy)],
+        dependencies={"membership": Provide(provide_membership, sync_to_thread=False)},
+    )
+    private_api = Router(
+        path="/api",
+        route_handlers=[me, update_me, new_household, invite_preview, accept_invite, household_api],
+        guards=[session_guard(alchemy)],
+    )
     return Litestar(
         route_handlers=[public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],

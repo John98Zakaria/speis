@@ -45,8 +45,8 @@ async def test_sign_in_creates_a_user_and_a_session(
         assert attribute in cookie
     me = await client.get("/api/me")
     assert me.status_code == 200
-    assert me.json() | {"id": None} == {
-        "id": None,
+    body = me.json()
+    assert {key: body[key] for key in ("email", "display_name", "avatar_url", "locale")} == {
         "email": "anna@example.com",
         "display_name": "Anna Beispiel",
         "avatar_url": "https://lh3.googleusercontent.com/anna",

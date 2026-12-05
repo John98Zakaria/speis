@@ -1,0 +1,335 @@
+from datetime import datetime, timedelta
+from typing import Annotated, Any
+from uuid import UUID
+
+from litestar import Controller, Request, Response, delete, get, patch, post, put
+from litestar.datastructures import State
+from litestar.di import NamedDependency
+from litestar.exceptions import ClientException, NotFoundException, PermissionDeniedException
+from litestar.params import FromPath, JSONBody
+from msgspec import Meta, Struct
+from sqlalchemy import delete as sql_delete
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from speis.config import Settings
+from speis.db.models import (
+    Household,
+    Invite,
+    Locale,
+    Location,
+    LocationKind,
+    Membership,
+    Role,
+    User,
+)
+from speis.households.guards import require_owner
+from speis.households.invites import hash_code, new_code, normalize_code
+from speis.households.service import create_household, find_membership
+
+INVITE_LIFETIME = timedelta(days=7)
+
+HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
+
+
+class HouseholdSummary(Struct):
+    id: UUID
+    name: str
+    role: Role
+    notify_expiry: bool
+    member_count: int
+
+
+class Me(Struct):
+    id: UUID
+    email: str
+    display_name: str
+    avatar_url: str | None
+    locale: Locale
+    main_household_id: UUID
+    households: list[HouseholdSummary]
+
+
+class MeUpdate(Struct):
+    locale: Locale | None = None
+    main_household_id: UUID | None = None
+
+
+class LocationOut(Struct):
+    id: UUID
+    name: str
+    kind: LocationKind
+    sort_order: int
+
+
+class Member(Struct):
+    user_id: UUID
+    display_name: str
+    avatar_url: str | None
+    role: Role
+    joined_at: datetime
+
+
+class HouseholdDetail(Struct):
+    id: UUID
+    name: str
+    timezone: str
+    role: Role
+    locations: list[LocationOut]
+    members: list[Member]
+
+
+class NewHousehold(Struct):
+    name: HouseholdName
+
+
+class HouseholdUpdate(Struct):
+    name: HouseholdName
+
+
+class InviteOut(Struct):
+    code: str
+    url: str
+    expires_at: datetime
+
+
+class InvitePreview(Struct):
+    household_id: UUID
+    household_name: str
+    invited_by: str
+    expires_at: datetime
+    already_member: bool
+
+
+async def household_summaries(db: AsyncSession, user_id: UUID) -> list[HouseholdSummary]:
+    member_count = (
+        select(func.count())
+        .where(Membership.household_id == Household.id)
+        .correlate(Household)
+        .scalar_subquery()
+    )
+    rows = await db.execute(
+        select(
+            Household.id, Household.name, Membership.role, Membership.notify_expiry, member_count
+        )
+        .join(Membership, Membership.household_id == Household.id)
+        .where(Membership.user_id == user_id)
+        .order_by(Membership.joined_at, Household.name)
+    )
+    return [HouseholdSummary(*row) for row in rows]
+
+
+async def build_me(db: AsyncSession, user: User) -> Me:
+    return Me(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        avatar_url=user.avatar_url,
+        locale=user.locale,
+        main_household_id=user.main_household_id,
+        households=await household_summaries(db, user.id),
+    )
+
+
+async def household_detail(db: AsyncSession, household_id: UUID, role: Role) -> HouseholdDetail:
+    household = await db.get_one(Household, household_id)
+    locations = await db.scalars(
+        select(Location).where(Location.household_id == household_id).order_by(Location.sort_order)
+    )
+    members = await db.execute(
+        select(User.id, User.display_name, User.avatar_url, Membership.role, Membership.joined_at)
+        .join(Membership, Membership.user_id == User.id)
+        .where(Membership.household_id == household_id)
+        .order_by(Membership.joined_at)
+    )
+    return HouseholdDetail(
+        id=household.id,
+        name=household.name,
+        timezone=household.timezone,
+        role=role,
+        locations=[LocationOut(loc.id, loc.name, loc.kind, loc.sort_order) for loc in locations],
+        members=[Member(*row) for row in members],
+    )
+
+
+@get("/me")
+async def me(request: Request[User, Any, State], db_session: NamedDependency[AsyncSession]) -> Me:
+    return await build_me(db_session, request.user)
+
+
+@put("/me")
+async def update_me(
+    data: JSONBody[MeUpdate],
+    request: Request[User, Any, State],
+    db_session: NamedDependency[AsyncSession],
+) -> Me:
+    user = request.user
+    if data.main_household_id is not None:
+        if await find_membership(db_session, user.id, data.main_household_id) is None:
+            raise NotFoundException()
+        user.main_household_id = data.main_household_id
+    if data.locale is not None:
+        user.locale = data.locale
+    await db_session.flush()
+    return await build_me(db_session, user)
+
+
+@post("/households")
+async def new_household(
+    data: JSONBody[NewHousehold],
+    request: Request[User, Any, State],
+    db_session: NamedDependency[AsyncSession],
+) -> HouseholdDetail:
+    household_id = await create_household(
+        db_session,
+        name=data.name.strip(),
+        locale=request.user.locale,
+        owner_id=request.user.id,
+        notify_expiry=False,
+    )
+    return await household_detail(db_session, household_id, "owner")
+
+
+async def _open_invite(db: AsyncSession, code: str, now: datetime, *, lock: bool) -> Invite:
+    normalized = normalize_code(code)
+    if normalized is None:
+        raise NotFoundException()
+    statement = select(Invite).where(Invite.code_hash == hash_code(normalized))
+    invite = await db.scalar(statement.with_for_update() if lock else statement)
+    if invite is None or invite.used_at is not None or invite.expires_at <= now:
+        raise NotFoundException()
+    return invite
+
+
+@get("/invites/{code:str}")
+async def invite_preview(
+    code: FromPath[str],
+    request: Request[User, Any, State],
+    db_session: NamedDependency[AsyncSession],
+) -> InvitePreview:
+    invite = await _open_invite(db_session, code, datetime.now().astimezone(), lock=False)
+    household = await db_session.get_one(Household, invite.household_id)
+    inviter = await db_session.get_one(User, invite.created_by)
+    membership = await find_membership(db_session, request.user.id, invite.household_id)
+    return InvitePreview(
+        household_id=household.id,
+        household_name=household.name,
+        invited_by=inviter.display_name,
+        expires_at=invite.expires_at,
+        already_member=membership is not None,
+    )
+
+
+@post("/invites/{code:str}/accept")
+async def accept_invite(
+    code: FromPath[str],
+    request: Request[User, Any, State],
+    db_session: NamedDependency[AsyncSession],
+) -> HouseholdSummary:
+    now = datetime.now().astimezone()
+    invite = await _open_invite(db_session, code, now, lock=True)
+    user = request.user
+    if await find_membership(db_session, user.id, invite.household_id) is None:
+        db_session.add(
+            Membership(
+                user_id=user.id,
+                household_id=invite.household_id,
+                role="member",
+                notify_expiry=False,
+            )
+        )
+        invite.used_at = now
+        invite.used_by = user.id
+        await db_session.flush()
+    summaries = await household_summaries(db_session, user.id)
+    return next(s for s in summaries if s.id == invite.household_id)
+
+
+class HouseholdController(Controller):
+    path = ""
+
+    @get("")
+    async def show(
+        self,
+        household_id: FromPath[UUID],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> HouseholdDetail:
+        return await household_detail(db_session, household_id, membership.role)
+
+    @patch("", guards=[require_owner])
+    async def rename(
+        self,
+        household_id: FromPath[UUID],
+        data: JSONBody[HouseholdUpdate],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> HouseholdDetail:
+        await db_session.execute(
+            update(Household).where(Household.id == household_id).values(name=data.name.strip())
+        )
+        return await household_detail(db_session, household_id, membership.role)
+
+    @post("/invites", guards=[require_owner])
+    async def invite(
+        self,
+        household_id: FromPath[UUID],
+        request: Request[User, Any, State],
+        settings: NamedDependency[Settings],
+        db_session: NamedDependency[AsyncSession],
+    ) -> InviteOut:
+        code = new_code()
+        expires_at = datetime.now().astimezone() + INVITE_LIFETIME
+        db_session.add(
+            Invite(
+                code_hash=hash_code(normalize_code(code) or ""),
+                household_id=household_id,
+                created_by=request.user.id,
+                expires_at=expires_at,
+            )
+        )
+        return InviteOut(
+            code=code, url=f"{settings.public_url}/invite/{code}", expires_at=expires_at
+        )
+
+    @delete("/members/{user_id:uuid}", status_code=204)
+    async def remove_member(
+        self,
+        household_id: FromPath[UUID],
+        user_id: FromPath[UUID],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> Response[None]:
+        if user_id != membership.user_id and membership.role != "owner":
+            raise PermissionDeniedException("Only an owner can remove other members")
+        members = list(
+            await db_session.scalars(
+                select(Membership)
+                .where(Membership.household_id == household_id)
+                .order_by(Membership.joined_at)
+            )
+        )
+        target = next((m for m in members if m.user_id == user_id), None)
+        if target is None:
+            raise NotFoundException()
+        owners = [m for m in members if m.role == "owner"]
+        if owners == [target] and len(members) > 1:
+            raise ClientException("last_owner", status_code=409)
+        others = list(
+            await db_session.scalars(
+                select(Membership.household_id)
+                .where(Membership.user_id == user_id, Membership.household_id != household_id)
+                .order_by(Membership.joined_at)
+            )
+        )
+        if not others:
+            raise ClientException("only_household", status_code=409)
+        await db_session.execute(
+            update(User)
+            .where(User.id == user_id, User.main_household_id == household_id)
+            .values(main_household_id=others[0])
+        )
+        await db_session.delete(target)
+        if len(members) == 1:
+            await db_session.execute(sql_delete(Household).where(Household.id == household_id))
+        return Response(None, status_code=204)

@@ -1,6 +1,7 @@
 import os
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -47,7 +48,13 @@ def migrated_database(settings: Settings) -> None:
 async def empty_tables(settings: Settings) -> None:
     engine = create_async_engine(settings.database_url)
     async with engine.begin() as connection:
-        await connection.execute(text("truncate users, sessions"))
+        tables = await connection.scalars(
+            text(
+                "select tablename from pg_tables"
+                " where schemaname = 'public' and tablename <> 'alembic_version'"
+            )
+        )
+        await connection.execute(text(f"truncate {', '.join(tables)} cascade"))
     await engine.dispose()
 
 
@@ -111,3 +118,32 @@ async def sign_in(
         "/api/auth/google/callback",
         params={"code": "auth-code", "state": authorization["state"]},
     )
+
+
+MakeUser = Callable[..., Awaitable[AsyncTestClient]]
+
+
+@pytest.fixture
+async def make_user(settings: Settings, fake_google: FakeGoogle) -> AsyncIterator[MakeUser]:
+    """Signs in a new person with their own client, so several members can act at once."""
+    async with AsyncExitStack() as stack:
+
+        async def make(name: str, locale: str = "de") -> AsyncTestClient:
+            client = await stack.enter_async_context(
+                AsyncTestClient(app=create_app(settings), base_url=PUBLIC_URL)
+            )
+            client.follow_redirects = False
+            client.headers["origin"] = PUBLIC_URL
+            client.headers["accept-language"] = locale
+            slug = name.lower()
+            response = await sign_in(
+                client, fake_google, sub=f"sub-{slug}", email=f"{slug}@example.com", name=name
+            )
+            assert response.status_code == 302
+            return client
+
+        yield make
+
+
+async def main_household(client: AsyncTestClient) -> str:
+    return (await client.get("/api/me")).json()["main_household_id"]
