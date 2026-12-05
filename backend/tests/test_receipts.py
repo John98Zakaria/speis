@@ -97,6 +97,11 @@ def test_units_stay_in_the_range_an_add_accepts() -> None:
     assert parse_rewe(text) == [ReceiptLine("SAHNE", 1), ReceiptLine("WASSER", 999)]
 
 
+def test_a_long_line_is_cut_to_what_a_link_accepts() -> None:
+    assert receipt_text("x" * 100) == "X" * 80
+    assert receipt_text("a" * 79 + " b") == "A" * 79
+
+
 @pytest.mark.parametrize("text", ["", "Hello", "EUR\nMILCH  1,19 B\n", "MILCH 1,19 B\nSUMME 1,19"])
 def test_text_that_is_not_a_rewe_receipt(text: str) -> None:
     with pytest.raises(NotAReweReceipt):
@@ -180,3 +185,13 @@ async def test_linking_a_receipt_line_needs_text_and_a_food(anna: Home) -> None:
 
     assert blank[0]["reason"] == "invalid_entry"
     assert missing[0]["reason"] == "food_not_found"
+
+
+async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> None:
+    pdf = receipt_pdf("M" * 100 + "  1,19 B")
+
+    [line] = (await anna.read_receipt(pdf)).json()
+    [result] = await anna.send(command("link_receipt_text", text=line["text"], food_id=MILK))
+
+    assert result["status"] == "applied"
+    assert (await anna.read_receipt(pdf)).json()[0]["match"] == {"type": "known", "food_id": MILK}
