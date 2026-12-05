@@ -66,7 +66,9 @@ export function FoodGrid({
           className="pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-card px-1 text-[13px] font-bold text-ink"
         >
           <Tile name={name(food.names)} tile={food.tile} />
-          <span className="w-full truncate text-center">{name(food.names)}</span>
+          <span className="w-full line-clamp-2 break-words hyphens-auto text-center leading-tight">
+            {name(food.names)}
+          </span>
         </button>
       ))}
     </div>
@@ -119,7 +121,7 @@ export function FoodSearch({
   return (
     <Sheet label={title} onClose={onClose} tall>
       <div className="flex items-center gap-2">
-        <label className="flex h-12 flex-1 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
+        <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
           <Icon name="search" />
           <span className="sr-only">{title}</span>
           <input
@@ -142,7 +144,7 @@ export function FoodSearch({
         <button
           type="button"
           onClick={onClose}
-          className="min-h-11 rounded-xl px-2 font-extrabold text-brand-ink"
+          className="min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
         >
           {t("common.cancel")}
         </button>

@@ -42,13 +42,13 @@ export function StockMeta({ item }: { item: StockItem }) {
   const language = useLanguage();
   const today = useToday();
   return (
-    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap text-xs font-semibold text-ink-2">
-      <span className="rounded-full bg-chip px-2 py-0.5 font-bold text-chip-ink">
+    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-ink-2">
+      <span className="whitespace-nowrap rounded-full bg-chip px-2 py-0.5 font-bold text-chip-ink">
         {item.location.name}
       </span>
       <LevelBars level={item.level} />
       {item.openedOn ? (
-        <span className="inline-flex items-center gap-[3px]">
+        <span className="inline-flex min-w-0 items-center gap-[3px]">
           <Icon name="opened" size={12} />
           {t("stock.openedWhen", { when: relativeDay(item.openedOn, today, t, language) })}
         </span>
@@ -127,7 +127,7 @@ export function SwipeCard({
               type="button"
               disabled={disabled}
               onClick={() => onAction(action)}
-              className={`flex w-[58px] flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-bold leading-[1.1] text-white transition-opacity duration-150 disabled:opacity-45 ${className}`}
+              className={`flex w-[58px] flex-col items-center justify-center gap-1 px-0.5 text-center text-[11px] font-bold leading-[1.1] text-white break-words hyphens-auto transition-opacity duration-150 disabled:opacity-45 ${className}`}
             >
               <Icon name={icon} size={20} />
               {t(`actions.${action}`)}
@@ -157,7 +157,7 @@ export function SwipeCard({
         >
           <Tile name={name} tile={item.tile} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-base font-bold">
+            <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
               {name}
               {item.units > 1 && <span className="font-semibold text-ink-2"> ×{item.units}</span>}
             </span>

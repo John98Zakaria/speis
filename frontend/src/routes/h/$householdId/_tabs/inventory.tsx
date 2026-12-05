@@ -193,8 +193,10 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
       >
         <Tile name={label} tile="grey" size="md" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-bold text-ink-2">{label}</span>
-          <span className="mt-0.5 flex items-center gap-2 overflow-hidden whitespace-nowrap text-xs font-semibold text-ink-2">
+          <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug text-ink-2">
+            {label}
+          </span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
             <span className="inline-flex items-center gap-[3px] font-extrabold text-ink-3">
               <Icon name="question" size={13} />
               {t("inventory.unsure")}
@@ -219,11 +221,11 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
       >
         <Tile name={label} tile={first.tile} size="md" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-bold">
+          <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
             {label}
             {units > 1 && <span className="font-semibold text-ink-2"> ×{units}</span>}
           </span>
-          <span className="mt-0.5 flex items-center gap-2 overflow-hidden whitespace-nowrap text-xs font-semibold text-ink-2">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
             <LevelBars level={first.level} />
             {t(`level.${first.level}`)}
           </span>
@@ -242,10 +244,10 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
         >
           <Tile name={label} tile={first.tile} size="md" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-base font-bold">
+            <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
               {label} <span className="font-semibold text-ink-2">×{units}</span>
             </span>
-            <span className="mt-0.5 block truncate text-xs font-semibold text-ink-2">
+            <span className="mt-0.5 block text-xs font-semibold text-ink-2">
               {t("inventory.batches", { count: group.lots.length })}
             </span>
           </span>
@@ -280,7 +282,7 @@ function BatchRow({ lot }: { lot: StockItem }) {
   return (
     <div className="flex min-h-[34px] items-center gap-2 border-divider border-t text-[13px] font-semibold text-ink-3">
       <LevelBars level={lot.level} />
-      <span className="flex-1 truncate">
+      <span className="min-w-0 flex-1 py-1 leading-snug">
         {lot.openedOn
           ? t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })
           : t("stock.sealed")}
