@@ -246,7 +246,8 @@
     "signIn": "Mit Google anmelden",
     "signInFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuche es noch einmal.",
     "devName": "Dein Name",
-    "devSignIn": "Dev-Anmeldung"
+    "devSignIn": "Dev-Anmeldung",
+    "invited": "Melde dich an, um dem Haushalt beizutreten."
   },
   "relative": {
     "today": "heute",
@@ -285,5 +286,20 @@
   "sync": {
     "waiting_one": "{{count}} Änderung wartet",
     "waiting_other": "{{count}} Änderungen warten"
+  },
+  "invite": {
+    "title": "Einladung in den Haushalt",
+    "body": "{{name}} lädt dich ein. Ihr seht dann dieselben Vorräte und dieselbe Einkaufsliste.",
+    "already": "Du bist schon dabei.",
+    "join": "Beitreten",
+    "joining": "Trete bei …",
+    "open": "Haushalt öffnen",
+    "failed": "Beitreten ging nicht. Bist du online?",
+    "gone": "Diese Einladung ist abgelaufen oder wurde schon benutzt. Frag nach einem neuen Code.",
+    "offline": "Die Einladung lässt sich gerade nicht laden. Bist du online?",
+    "home": "Zur App",
+    "enterCode": "Einladungscode",
+    "codePlaceholder": "z. B. 4KQ7-M2XD",
+    "go": "Weiter"
   }
 }

@@ -590,7 +590,7 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 
 ```
 /login
-/invite/$token
+/invite/$code                    preview a household, sign in if needed, and join
 /h/$householdId/                 use soon list and stock, grouped by food
 /h/$householdId/add              camera and food grid
 /h/$householdId/food/$foodId     lots of one food, history

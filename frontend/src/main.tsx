@@ -45,6 +45,10 @@ async function main() {
     }),
     maxAge: WEEK_MS,
     buster: "1",
+    dehydrateOptions: {
+      shouldDehydrateQuery: (query) =>
+        query.state.status === "success" && query.queryKey[0] !== "invite",
+    },
   });
   await Promise.all([restored.catch(() => undefined), speis.sync.load()]);
   speis.sync.start();

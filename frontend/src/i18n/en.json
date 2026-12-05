@@ -246,7 +246,8 @@
     "signIn": "Sign in with Google",
     "signInFailed": "Sign-in failed. Please try again.",
     "devName": "Your name",
-    "devSignIn": "Dev sign-in"
+    "devSignIn": "Dev sign-in",
+    "invited": "Sign in to join the household."
   },
   "relative": {
     "today": "today",
@@ -285,5 +286,20 @@
   "sync": {
     "waiting_one": "{{count}} change waiting",
     "waiting_other": "{{count}} changes waiting"
+  },
+  "invite": {
+    "title": "Invitation to a household",
+    "body": "{{name}} invites you. You'll share the same stock and shopping list.",
+    "already": "You're already in.",
+    "join": "Join",
+    "joining": "Joining …",
+    "open": "Open household",
+    "failed": "Couldn't join. Are you online?",
+    "gone": "This invite has expired or was already used. Ask for a new code.",
+    "offline": "The invite can't be loaded right now. Are you online?",
+    "home": "Go to the app",
+    "enterCode": "Invite code",
+    "codePlaceholder": "e.g. 4KQ7-M2XD",
+    "go": "Continue"
   }
 }

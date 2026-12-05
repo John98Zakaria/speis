@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as HHouseholdIdRouteRouteImport } from './routes/h/$householdId/route'
+import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as HHouseholdIdTabsRouteRouteImport } from './routes/h/$householdId/_tabs/route'
 import { Route as HHouseholdIdAddRouteImport } from './routes/h/$householdId/add'
 import { Route as HHouseholdIdCheckRouteImport } from './routes/h/$householdId/check'
@@ -34,6 +35,11 @@ const LoginRoute = LoginRouteImport.update({
 const HHouseholdIdRouteRoute = HHouseholdIdRouteRouteImport.update({
   id: '/h/$householdId',
   path: '/h/$householdId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteCodeRoute = InviteCodeRouteImport.update({
+  id: '/invite/$code',
+  path: '/invite/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HHouseholdIdTabsRouteRoute = HHouseholdIdTabsRouteRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/h/$householdId': typeof HHouseholdIdRouteRouteWithChildren
+  '/invite/$code': typeof InviteCodeRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
@@ -95,6 +102,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/h/$householdId': typeof HHouseholdIdTabsIndexRoute
+  '/invite/$code': typeof InviteCodeRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/h/$householdId': typeof HHouseholdIdRouteRouteWithChildren
+  '/invite/$code': typeof InviteCodeRoute
   '/h/$householdId/_tabs': typeof HHouseholdIdTabsRouteRouteWithChildren
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
@@ -122,6 +131,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/h/$householdId'
+    | '/invite/$code'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
     | '/h/$householdId/inventory'
@@ -134,6 +144,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/h/$householdId'
+    | '/invite/$code'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
     | '/h/$householdId/inventory'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/h/$householdId'
+    | '/invite/$code'
     | '/h/$householdId/_tabs'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
@@ -159,6 +171,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
   HHouseholdIdRouteRoute: typeof HHouseholdIdRouteRouteWithChildren
+  InviteCodeRoute: typeof InviteCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -182,6 +195,13 @@ declare module '@tanstack/react-router' {
       path: '/h/$householdId'
       fullPath: '/h/$householdId'
       preLoaderRoute: typeof HHouseholdIdRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite/$code': {
+      id: '/invite/$code'
+      path: '/invite/$code'
+      fullPath: '/invite/$code'
+      preLoaderRoute: typeof InviteCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/h/$householdId/_tabs': {
@@ -283,6 +303,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
   HHouseholdIdRouteRoute: HHouseholdIdRouteRouteWithChildren,
+  InviteCodeRoute: InviteCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -4,21 +4,30 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery, useData } from "../data/queries";
 
-type LoginSearch = { error?: "sign_in_failed" };
+type LoginSearch = { error?: "sign_in_failed"; redirect?: string };
+
+/** Only a path on this site, so a crafted link cannot send someone elsewhere after sign-in. */
+function localPath(value: unknown): string | undefined {
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
+    ? value
+    : undefined;
+}
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>): LoginSearch =>
-    search.error === "sign_in_failed" ? { error: "sign_in_failed" } : {},
-  beforeLoad: async ({ context }) => {
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    ...(search.error === "sign_in_failed" ? { error: "sign_in_failed" } : {}),
+    ...(localPath(search.redirect) ? { redirect: localPath(search.redirect) } : {}),
+  }),
+  beforeLoad: async ({ context, search }) => {
     const me = await context.queryClient.ensureQueryData(meQuery(context.speis.data));
-    if (me) throw redirect({ to: "/" });
+    if (me) throw redirect({ href: search.redirect ?? "/" });
   },
   component: Login,
 });
 
 function Login() {
   const { t } = useTranslation();
-  const { error } = Route.useSearch();
+  const { error, redirect: next = "/" } = Route.useSearch();
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 bg-canvas p-6 text-center">
       <img src="/logo.svg" alt="" className="mx-auto size-24" />
@@ -26,23 +35,28 @@ function Login() {
         <h1 className="text-3xl font-bold">Speis</h1>
         <p className="text-ink-2">{t("login.tagline")}</p>
       </div>
+      {next.startsWith("/invite/") && (
+        <p className="m-0 rounded-xl bg-brand-soft p-3 font-bold text-brand-ink">
+          {t("login.invited")}
+        </p>
+      )}
       {error && (
         <p className="rounded-xl bg-card p-3 font-semibold text-danger-ink">
           {t("login.signInFailed")}
         </p>
       )}
       <a
-        href="/api/auth/google/start?next=%2F"
+        href={`/api/auth/google/start?next=${encodeURIComponent(next)}`}
         className="pressable rounded-2xl bg-brand px-4 py-3.5 text-lg font-extrabold text-white"
       >
         {t("login.signIn")}
       </a>
-      {import.meta.env.DEV && <DevLogin />}
+      {import.meta.env.DEV && <DevLogin next={next} />}
     </main>
   );
 }
 
-function DevLogin() {
+function DevLogin({ next }: { next: string }) {
   const { t } = useTranslation();
   const [name, setName] = useState("Dev");
   const [failed, setFailed] = useState(false);
@@ -61,7 +75,7 @@ function DevLogin() {
       ? await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 })
       : null;
     setFailed(!me);
-    if (me) await navigate({ to: "/" });
+    if (me) await navigate({ href: next });
   }
 
   return (
