@@ -1,0 +1,66 @@
+import { devices, expect, test } from "@playwright/test";
+import { signIn, signUp } from "./support";
+
+test("someone new names their household and picks when the reminder comes", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["notifications"]);
+  await signUp(page);
+  await expect(
+    page.getByRole("heading", { name: "Iss, was da ist, bevor es schlecht wird." }),
+  ).toBeVisible();
+  const name = page.getByLabel("Haushalt anlegen");
+  await expect(name).toHaveValue("Zuhause");
+  await name.fill("WG Küche");
+  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
+
+  await expect(page.getByRole("heading", { name: "Ein Hinweis am Tag, nie mehr" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 2 von 2" })).toBeVisible();
+  await page.getByRole("button", { name: "17:00" }).click();
+  await expect(page.getByRole("img", { name: "Beispiel-Mitteilung" })).toContainText("17:00");
+  await page.getByRole("button", { name: "Mitteilungen erlauben" }).click();
+
+  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  await page.getByRole("link", { name: "Haushalt" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("WG Küche");
+  await expect(page.getByLabel("Kommt um")).toHaveValue("17:00");
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+});
+
+test("on an iPhone, someone joins with a code and is shown the Home Screen steps", async ({
+  page,
+  browser,
+}) => {
+  const householdId = await signIn(page);
+  const code = await page.evaluate(async (id) => {
+    const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
+    return (await response.json()).code as string;
+  }, householdId);
+
+  const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "de-DE" });
+  const guest = await phone.newPage();
+  await signUp(guest);
+  await guest.getByLabel("Mit Einladungscode beitreten").fill("AAAA-AAAA");
+  await guest.getByRole("button", { name: "Beitreten" }).click();
+  await expect(guest.getByRole("alert")).toHaveText(
+    "Dieser Code passt nicht. Prüf ihn oder lass dir einen neuen geben.",
+  );
+  await guest.getByLabel("Mit Einladungscode beitreten").fill(code.toLowerCase());
+  await guest.getByRole("button", { name: "Beitreten" }).click();
+
+  await expect(guest.getByRole("heading", { name: "Speis auf den Home-Bildschirm" })).toBeVisible();
+  await expect(guest.getByRole("img", { name: "Schritt 2 von 3" })).toBeVisible();
+  await guest.getByRole("button", { name: "Später, im Browser weiter" }).click();
+  await guest.getByRole("button", { name: "Nicht jetzt" }).click();
+
+  await expect(guest).toHaveURL(`/h/${householdId}`);
+  const households = await guest.evaluate(
+    async () => (await (await fetch("/api/me")).json()).households.length,
+  );
+  expect(households).toBe(1);
+  await guest.goto("/");
+  await expect(guest).toHaveURL(`/h/${householdId}`);
+  await phone.close();
+});

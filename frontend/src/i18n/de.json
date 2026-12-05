@@ -542,6 +542,54 @@
       "thisMonth": "Dieser Monat",
       "nothing": "Nichts weggeworfen.",
       "thrownAway": "weggeworfen"
+    },
+    "welcome": {
+      "progress": "Schritt {{step}} von {{of}}",
+      "tagline": "Iss, was da ist, bevor es schlecht wird.",
+      "sub": "Eine gemeinsame Liste für alle zu Hause.",
+      "start": "Haushalt anlegen",
+      "defaultName": "Zuhause",
+      "create": "Haushalt erstellen",
+      "or": "oder",
+      "joinLabel": "Mit Einladungscode beitreten",
+      "join": "Beitreten",
+      "joinHint": "Den Code finden die anderen unter Haushalt.",
+      "badCode": "Dieser Code passt nicht. Prüf ihn oder lass dir einen neuen geben.",
+      "failed": "Das hat nicht geklappt. Versuch es nochmal.",
+      "home": {
+        "title": "Speis auf den Home-Bildschirm",
+        "body": "Auf dem iPhone kommt die tägliche Erinnerung nur vom Home-Bildschirm. Das sind drei Tipps in Safari.",
+        "share": "Tippe auf Teilen",
+        "shareHint": "Unten in der Safari-Leiste",
+        "add": "Wähle „Zum Home-Bildschirm“",
+        "addHint": "Dafür etwas nach unten scrollen",
+        "open": "Tippe auf „Hinzufügen“ und öffne Speis",
+        "openHint": "Über das neue Symbol, nicht über Safari",
+        "tip": "In Chrome oder einer anderen App geöffnet? Öffne Speis zuerst in Safari. Auf Android tippst du auf Installieren, wenn der Browser es anbietet.",
+        "done": "Hab ich hinzugefügt",
+        "later": "Später, im Browser weiter"
+      },
+      "notify": {
+        "title": "Ein Hinweis am Tag, nie mehr",
+        "body": "Nur an Tagen, an denen etwas weg muss. Ruhige Tage bleiben ruhig.",
+        "example": "Beispiel-Mitteilung",
+        "exampleTitle": "Heute 3 Sachen aufbrauchen",
+        "exampleBody": "Spinat, Sahne, Hähnchenbrust.",
+        "when": "Wann soll er kommen?",
+        "time": "Uhrzeit der Erinnerung",
+        "other": "Andere",
+        "hint": "17:00 passt, wenn du auf dem Heimweg übers Abendessen entscheidest.",
+        "allow": "Mitteilungen erlauben",
+        "notNow": "Nicht jetzt",
+        "confirm": "Dein Handy fragt gleich noch einmal nach. Ändern kannst du das jederzeit unter Haushalt."
+      }
+    },
+    "reminder": {
+      "title": "Tägliche Erinnerung",
+      "at": "Kommt um",
+      "hint": "Nur an Tagen, an denen etwas weg muss.",
+      "allow": "Mitteilungen erlauben",
+      "blocked": "Mitteilungen sind in den Einstellungen dieses Browsers blockiert."
     }
   }
 }

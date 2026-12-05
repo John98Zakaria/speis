@@ -87,6 +87,8 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await guest.getByRole("button", { name: "Dev-Anmeldung" }).click();
   await expect(guest.getByRole("heading", { name: householdName })).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
+  await expect(guest.getByRole("heading", { name: "Ein Hinweis am Tag, nie mehr" })).toBeVisible();
+  await guest.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(guest).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await guest.getByRole("link", { name: "Haushalt" }).click();
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText(householdName);
@@ -99,7 +101,7 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await guest.close();
 });
 
-test("a full page load after signing in elsewhere opens the household", async ({ page }) => {
+test("a full page load after signing in elsewhere opens the welcome steps", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Dev-Anmeldung" })).toBeVisible();
   await page.waitForTimeout(300);
@@ -109,5 +111,5 @@ test("a full page load after signing in elsewhere opens the household", async ({
   });
   expect(response.ok()).toBe(true);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  await expect(page).toHaveURL(/\/welcome\?step=household$/);
 });

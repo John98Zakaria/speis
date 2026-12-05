@@ -64,6 +64,8 @@ export function toMe(me: ApiMe): Me {
       isMain: h.id === me.main_household_id,
       members: h.member_count,
     })),
+    onboarded: me.onboarded,
+    digestTime: me.digest_time.slice(0, 5),
   };
 }
 

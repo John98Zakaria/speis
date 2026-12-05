@@ -11,6 +11,7 @@ import { Households, Leave } from "../../../../household/Households";
 import { Locations } from "../../../../household/Locations";
 import { Members } from "../../../../household/Members";
 import { useServerChange } from "../../../../household/parts";
+import { Reminder } from "../../../../household/Reminder";
 import { Icon } from "../../../../ui/Icon";
 import type { Household, Language } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
@@ -94,6 +95,8 @@ function HouseholdSettings() {
       )}
 
       <JoinWithCode />
+
+      <Reminder />
 
       <section className="flex flex-col gap-1.5">
         <SectionTitle>{t("household.language")}</SectionTitle>

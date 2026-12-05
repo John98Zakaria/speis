@@ -68,6 +68,7 @@ export function createApiData(baseUrl = ""): SpeisData {
       await ok(api.PUT("/api/me", { body: { locale: language } }));
     },
     setMainHousehold: (id) => ok(api.PUT("/api/me", { body: { main_household_id: id } })),
+    updateMe: (changes) => ok(api.PUT("/api/me", { body: changes })),
     createHousehold: (name) => ok(api.POST("/api/households", { body: { name } })),
     renameHousehold: (id, name) =>
       ok(api.PATCH("/api/households/{household_id}", { ...household(id), body: { name } })),

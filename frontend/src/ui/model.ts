@@ -42,6 +42,9 @@ export type Me = {
   language: Language;
   mainHouseholdId: string;
   households: HouseholdRef[];
+  onboarded: boolean;
+  /** "08:00": when the daily reminder arrives. */
+  digestTime: string;
 };
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };

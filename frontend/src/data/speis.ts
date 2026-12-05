@@ -36,6 +36,7 @@ export interface SpeisData {
   acceptInvite(code: string): Promise<Schemas["HouseholdSummary"]>;
   setLanguage(language: Language): Promise<void>;
   setMainHousehold(householdId: string): Promise<ApiMe>;
+  updateMe(changes: Schemas["MeUpdate"]): Promise<ApiMe>;
   createHousehold(name: string): Promise<ApiHousehold>;
   renameHousehold(householdId: string, name: string): Promise<ApiHousehold>;
   setMemberRole(householdId: string, userId: string, role: Role): Promise<ApiHousehold>;

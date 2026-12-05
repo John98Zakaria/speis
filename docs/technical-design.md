@@ -227,6 +227,8 @@ users (
   locale text not null check (locale in ('de', 'en')),
   main_household_id uuid not null,
   created_at timestamptz not null,
+  onboarded_at timestamptz,             -- null until the welcome steps are done
+  digest_time time not null default '08:00',  -- when the daily reminder arrives, household time
   foreign key (id, main_household_id) references memberships (user_id, household_id)
     deferrable initially deferred        -- user and first membership are created in one transaction
 )
@@ -464,7 +466,7 @@ The format:
 
 ```
 GET  /api/me                                         user, households with role and member count, main household
-PUT  /api/me                                         locale, main household
+PUT  /api/me                                         locale, main household, reminder time, onboarded
 GET  /api/households/{id}                            household, your role, locations, members
 PATCH /api/households/{id}                           rename, owner only
 GET  /api/households/{id}/stock                      all lots and shopping entries, with an ETag
@@ -617,9 +619,12 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 /h/$householdId/shopping         shopping list
 /h/$householdId/settings         members and invites, places, your households, language, leave
 /h/$householdId/waste            waste log: this or last month, what gets thrown away most
+/welcome?step=                   first sign-in: household, Home Screen, reminder time
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
 ```
+
+`/` and every household route send someone whose `onboarded` is false to `/welcome`. Step 1 sets it through `PUT /api/me`. The device steps are remembered in `localStorage` (`speis.welcomed`); only an iPhone that has not seen them is sent back to them, because Safari and the Home Screen app do not share storage.
 
 ### Offline
 
@@ -708,7 +713,7 @@ The app runs at `https://speis.jsorial.com`. Before the first deploy, you add a 
    4. Restore one backup into a scratch database once, to prove that the backups work.
 
    The R2 free tier includes 10 GB of storage. A compressed dump of this database stays in the megabyte range, so 30 daily backups fit easily.
-6. Phase 2: add a scheduled task `litestar speis expiry-check` that runs every hour. The task sends a notification to households whose local time is 08:00. One task then serves every time zone.
+6. Phase 2: add a scheduled task `litestar speis expiry-check` that runs every hour. The task sends each member their reminder when the household's local time reaches their `digest_time`, 08:00 unless they picked another. One task then serves every time zone.
 
 ### Continuous integration
 

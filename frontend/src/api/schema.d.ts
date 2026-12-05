@@ -693,12 +693,17 @@ export interface components {
             /** Format: uuid */
             main_household_id: string;
             households: components["schemas"]["HouseholdSummary"][];
+            onboarded: boolean;
+            /** Format: duration */
+            digest_time: string;
         };
         /** MeUpdate */
         MeUpdate: {
             /** @enum {null|string} */
             locale?: "de" | "en" | null;
             main_household_id?: string | null;
+            digest_time?: string | null;
+            onboarded?: boolean | null;
         };
         /** Member */
         Member: {

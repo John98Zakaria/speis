@@ -542,6 +542,54 @@
       "thisMonth": "This month",
       "nothing": "Nothing thrown away.",
       "thrownAway": "thrown away"
+    },
+    "welcome": {
+      "progress": "Step {{step}} of {{of}}",
+      "tagline": "Eat what you have, before it turns.",
+      "sub": "One shared list for everyone at home.",
+      "start": "Start a household",
+      "defaultName": "Home",
+      "create": "Create household",
+      "or": "or",
+      "joinLabel": "Join with an invite code",
+      "join": "Join",
+      "joinHint": "Your partner finds the code under Household.",
+      "badCode": "This code does not work. Check it or ask for a new one.",
+      "failed": "That did not work. Try again.",
+      "home": {
+        "title": "Put Speis on your Home Screen",
+        "body": "On iPhone the daily reminder only works from the Home Screen. It takes three taps in Safari.",
+        "share": "Tap the Share button",
+        "shareHint": "In the Safari toolbar at the bottom",
+        "add": "Choose “Add to Home Screen”",
+        "addHint": "Scroll down the list a little",
+        "open": "Tap “Add”, then open Speis",
+        "openHint": "From the new icon, not from Safari",
+        "tip": "Opened this in Chrome or another app? Open it in Safari first. On Android, tap Install when your browser offers it.",
+        "done": "I have added it",
+        "later": "Later, continue in the browser"
+      },
+      "notify": {
+        "title": "One nudge a day, never more",
+        "body": "Only on days when something needs using up. Quiet days stay quiet.",
+        "example": "Example notification",
+        "exampleTitle": "3 things to use up today",
+        "exampleBody": "Spinach, cream, chicken breast.",
+        "when": "When should it arrive?",
+        "time": "Reminder time",
+        "other": "Other",
+        "hint": "17:00 suits people who decide dinner on the way home.",
+        "allow": "Allow notifications",
+        "notNow": "Not now",
+        "confirm": "Your phone asks once more to confirm. Change it any time under Household."
+      }
+    },
+    "reminder": {
+      "title": "Daily reminder",
+      "at": "Arrives at",
+      "hint": "Only on days when something needs using up.",
+      "allow": "Allow notifications",
+      "blocked": "Notifications are blocked in this browser's settings."
     }
   }
 }

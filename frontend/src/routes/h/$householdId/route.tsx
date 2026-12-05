@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { rememberHousehold } from "../../../data/device";
+import { rememberHousehold, welcomeStep } from "../../../data/device";
 import { householdQuery, meQuery, useMe } from "../../../data/queries";
 
 export const Route = createFileRoute("/h/$householdId")({
@@ -12,6 +12,8 @@ export const Route = createFileRoute("/h/$householdId")({
       me = await context.queryClient.fetchQuery({ ...query, staleTime: 0 }).catch(() => me);
     }
     if (!me) throw redirect({ to: "/login", search: { redirect: location.pathname } });
+    const step = welcomeStep(me);
+    if (step) throw redirect({ to: "/welcome", search: { step } });
     if (!me.households.some((h) => h.id === params.householdId)) {
       throw redirect({ to: "/h/$householdId", params: { householdId: me.mainHouseholdId } });
     }

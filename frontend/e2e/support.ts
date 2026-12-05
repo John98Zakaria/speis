@@ -1,12 +1,18 @@
 import { expect, type Page } from "@playwright/test";
 
-export async function signIn(
-  page: Page,
-  name = `E2E ${crypto.randomUUID().slice(0, 8)}`,
-): Promise<string> {
+/** Signs in a new person and leaves them on the first welcome step. */
+export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
   await page.goto("/login");
   await page.getByLabel("Dein Name").fill(name);
   await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
+  await expect(page).toHaveURL(/\/welcome\?step=household/);
+}
+
+/** Signs in a new person who went through the welcome steps; returns their household id. */
+export async function signIn(page: Page, name?: string): Promise<string> {
+  await signUp(page, name);
+  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
+  await page.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   return new URL(page.url()).pathname.split("/")[2] as string;
 }

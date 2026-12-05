@@ -68,6 +68,14 @@ The add screen is an unpack session, not a single scan:
 
 ## The first minutes
 
+Someone signing in for the first time goes through three short steps before anything else:
+
+1. **Start a household or join one.** The household that came with the account gets a name, "Zuhause" by default. Or an invite code joins someone else's household; that household becomes the main one and the empty one from sign-up goes away. A wrong code says so and keeps what was typed.
+2. **Put Speis on the Home Screen.** Only on a phone that is not already running Speis from the Home Screen: three numbered steps for Safari, and a hint for Chrome and Android. **I have added it** and **Later, continue in the browser** both go on.
+3. **One nudge a day.** An example notification, a choice of when it arrives (07:00, 08:00, 12:00, 17:00, or another time), **Allow notifications**, which asks the phone for permission, and **Not now**. The time is kept per person and can be changed under Household.
+
+Someone who follows an invite link joins first and starts at step 2. An iPhone asks steps 2 and 3 again once per device, because Safari and the Home Screen app keep separate storage and reminders only work from the Home Screen. People who used Speis before these steps existed skip them.
+
 A new household is empty. Eat soon and Inventory then explain the two ways in, scanning a package or tapping a food without a barcode, with one button, **Unpack shopping**, that opens the add screen. The add grid starts with a mixed starter set (milk, eggs, butter, bread, yogurt, cheese, tomatoes, cucumber, apples, bananas, onions, potatoes) until the household's own habits replace it. Screens that need stock, such as the fridge check, say so instead of showing zeros.
 
 ## Core loop

@@ -3206,17 +3206,26 @@
                             "$ref": "#/components/schemas/HouseholdSummary"
                         },
                         "type": "array"
+                    },
+                    "onboarded": {
+                        "type": "boolean"
+                    },
+                    "digest_time": {
+                        "type": "string",
+                        "format": "duration"
                     }
                 },
                 "type": "object",
                 "required": [
                     "avatar_url",
+                    "digest_time",
                     "display_name",
                     "email",
                     "households",
                     "id",
                     "locale",
-                    "main_household_id"
+                    "main_household_id",
+                    "onboarded"
                 ],
                 "title": "Me"
             },
@@ -3238,6 +3247,27 @@
                             {
                                 "type": "string",
                                 "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "digest_time": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "duration"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "onboarded": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
                             },
                             {
                                 "type": "null"

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -40,11 +40,17 @@ class Me(Struct):
     locale: Locale
     main_household_id: UUID
     households: list[HouseholdSummary]
+    onboarded: bool
+    digest_time: time
 
 
 class MeUpdate(Struct):
+    """`onboarded` true marks the welcome steps done; false is ignored."""
+
     locale: Locale | None = None
     main_household_id: UUID | None = None
+    digest_time: time | None = None
+    onboarded: bool | None = None
 
 
 class LocationOut(Struct):
@@ -141,6 +147,8 @@ async def build_me(db: AsyncSession, user: User) -> Me:
         locale=user.locale,
         main_household_id=user.main_household_id,
         households=await household_summaries(db, user.id),
+        onboarded=user.onboarded_at is not None,
+        digest_time=user.digest_time,
     )
 
 
@@ -183,6 +191,10 @@ async def update_me(
         user.main_household_id = data.main_household_id
     if data.locale is not None:
         user.locale = data.locale
+    if data.digest_time is not None:
+        user.digest_time = data.digest_time.replace(second=0, microsecond=0, tzinfo=None)
+    if data.onboarded and user.onboarded_at is None:
+        user.onboarded_at = datetime.now().astimezone()
     await db_session.flush()
     return await build_me(db_session, user)
 
