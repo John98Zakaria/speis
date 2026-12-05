@@ -26,6 +26,17 @@ def test_rejects_a_missing_variable(missing: str) -> None:
         load_settings(env)
 
 
+def test_dev_login_is_allowed_on_localhost() -> None:
+    env = {**VALID_ENV, "PUBLIC_URL": "http://localhost:5173", "DEV_LOGIN": "true"}
+
+    assert load_settings(env).dev_login
+
+
+def test_dev_login_is_rejected_on_a_public_url() -> None:
+    with pytest.raises(ConfigError, match="DEV_LOGIN"):
+        load_settings({**VALID_ENV, "DEV_LOGIN": "true"})
+
+
 @pytest.mark.parametrize(
     ("name", "value"),
     [

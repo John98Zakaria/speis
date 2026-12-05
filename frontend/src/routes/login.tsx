@@ -1,4 +1,6 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery } from "../api/client";
 
@@ -31,6 +33,43 @@ function Login() {
       >
         {t("login.signIn")}
       </a>
+      {import.meta.env.DEV && <DevLogin />}
     </section>
+  );
+}
+
+function DevLogin() {
+  const { t } = useTranslation();
+  const [name, setName] = useState("Dev");
+  const [failed, setFailed] = useState(false);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const response = await fetch("/api/auth/dev-login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    setFailed(!response.ok);
+    if (!response.ok) return;
+    await queryClient.invalidateQueries({ queryKey: ["me"] });
+    await navigate({ to: "/" });
+  }
+
+  return (
+    <form onSubmit={submit} className="flex gap-2 border-t border-dashed border-stone-300 pt-6">
+      <input
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        aria-label={t("login.devName")}
+        className="min-w-0 flex-1 rounded-lg border border-stone-300 px-3 py-2"
+      />
+      <button type="submit" className="rounded-lg border border-stone-400 px-4 py-2">
+        {t("login.devSignIn")}
+      </button>
+      {failed && <p className="sr-only">{t("login.signInFailed")}</p>}
+    </form>
   );
 }

@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.origin import OriginCheck
-from speis.auth.routes import AuthController, me
+from speis.auth.routes import AuthController, dev_login, me
 from speis.auth.sessions import refresh_session_cookie, session_guard
 from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
@@ -33,7 +33,8 @@ def create_app(settings: Settings | None = None) -> Litestar:
         before_send_handler="autocommit_include_redirects",
         create_all=False,
     )
-    public_api = Router(path="/api", route_handlers=[health, AuthController])
+    public_handlers = [health, AuthController, *([dev_login] if settings.dev_login else [])]
+    public_api = Router(path="/api", route_handlers=public_handlers)
     private_api = Router(path="/api", route_handlers=[me], guards=[session_guard(alchemy)])
     return Litestar(
         route_handlers=[public_api, private_api, frontend_router()],

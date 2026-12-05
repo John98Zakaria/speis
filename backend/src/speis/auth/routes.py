@@ -11,7 +11,7 @@ from litestar.di import NamedDependency
 from litestar.exceptions import ValidationException
 from litestar.params import FromQuery, QueryParameter
 from litestar.response import Redirect
-from msgspec import Struct
+from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth import google
@@ -98,6 +98,26 @@ class AuthController(Controller):
         if token:
             await delete_session(db_session, token)
         return Response(None, status_code=204, cookies=[host_cookie(SESSION_COOKIE, "", 0)])
+
+
+class DevLogin(Struct):
+    name: Annotated[str, Meta(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9 ]+$")]
+
+
+@post("/auth/dev-login", status_code=204, include_in_schema=False)
+async def dev_login(
+    data: DevLogin, request: Request[Any, Any, State], db_session: NamedDependency[AsyncSession]
+) -> Response[None]:
+    """Signs in as a local test user without Google. Only registered when DEV_LOGIN is on."""
+    slug = data.name.strip().lower().replace(" ", "-")
+    identity = google.GoogleIdentity(
+        sub=f"dev:{slug}", email=f"{slug}@dev.localhost", name=data.name.strip()
+    )
+    user_id = await upsert_user(
+        db_session, identity, pick_locale(request.headers.get("accept-language"))
+    )
+    token = create_session(db_session, user_id, datetime.now().astimezone())
+    return Response(None, status_code=204, cookies=[session_cookie(token)])
 
 
 class Me(Struct):

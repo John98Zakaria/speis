@@ -13,6 +13,7 @@ PUBLIC_URL = "http://localhost:5173"
 GOOGLE_CLIENT_ID = "set-in-.env"
 GOOGLE_CLIENT_SECRET = "set-in-.env"
 COOKIE_SECRET = "ZGV2LW9ubHktY29va2llLXNlY3JldC0zMi1ieXRlcyE="
+DEV_LOGIN = "true"
 _.file = ".env"
 
 [tasks.install]

@@ -11,7 +11,9 @@ mise install          # Python, Node, uv, pnpm, lefthook
 lefthook install      # git hooks
 ```
 
-`mise.toml` sets development values for every setting. To sign in with Google locally, create an OAuth client with the redirect URI `http://localhost:5173/api/auth/google/callback` and put its credentials in a `.env` file in the repository root:
+`mise.toml` sets development values for every setting and turns on `DEV_LOGIN`. The login page then shows a **Dev sign-in** form that signs you in as a local user with the name you type, without Google. The app refuses to start with `DEV_LOGIN` when `PUBLIC_URL` is not `localhost`, so production cannot enable it.
+
+To sign in with Google locally, create an OAuth client with the redirect URI `http://localhost:5173/api/auth/google/callback` and put its credentials in a `.env` file in the repository root:
 
 ```sh
 GOOGLE_CLIENT_ID=...

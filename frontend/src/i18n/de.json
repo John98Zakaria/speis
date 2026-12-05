@@ -7,7 +7,9 @@
   "login": {
     "tagline": "Vorratskammer, Kühlschrank und Gefrierfach deines Haushalts.",
     "signIn": "Mit Google anmelden",
-    "signInFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuche es noch einmal."
+    "signInFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuche es noch einmal.",
+    "devName": "Dein Name",
+    "devSignIn": "Dev-Anmeldung"
   },
   "scanner": {
     "title": "Scanner-Test",

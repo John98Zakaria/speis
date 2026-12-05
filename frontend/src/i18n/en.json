@@ -7,7 +7,9 @@
   "login": {
     "tagline": "Your household's pantry, fridge, and freezer.",
     "signIn": "Sign in with Google",
-    "signInFailed": "Sign-in failed. Please try again."
+    "signInFailed": "Sign-in failed. Please try again.",
+    "devName": "Your name",
+    "devSignIn": "Dev sign-in"
   },
   "scanner": {
     "title": "Scanner test",
