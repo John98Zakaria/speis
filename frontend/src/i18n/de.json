@@ -18,5 +18,39 @@
     "again": "Noch einmal scannen",
     "cameraError": "Die Kamera konnte nicht gestartet werden.",
     "back": "Zurück"
+  },
+  "relative": {
+    "today": "heute",
+    "yesterday": "gestern",
+    "tomorrow": "morgen",
+    "daysAgo_one": "vor {{count}} Tag",
+    "daysAgo_other": "vor {{count}} Tagen",
+    "inDays_one": "in {{count}} Tag",
+    "inDays_other": "in {{count}} Tagen"
+  },
+  "badge": {
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
+    "weeks_one": "{{count}} Woche",
+    "weeks_other": "{{count}} Wochen",
+    "months_one": "{{count}} Monat",
+    "months_other": "{{count}} Monate",
+    "noDate": "Ohne Datum",
+    "check": "Prüfen",
+    "overdue": "Abgelaufen",
+    "today": "Heute",
+    "tomorrow": "Morgen"
+  },
+  "dateKind": {
+    "use_by": "verbrauchen bis",
+    "best_before": "mind. haltbar bis"
+  },
+  "chips": {
+    "days_one": "+{{count}} Tag",
+    "days_other": "+{{count}} Tage",
+    "week": "+1 Woche",
+    "month": "+1 Monat",
+    "months6": "+6 Monate",
+    "none": "Kein Datum"
   }
 }

@@ -1,0 +1,178 @@
+import i18next from "i18next";
+import { describe, expect, it } from "vitest";
+import de from "../i18n/de.json";
+import en from "../i18n/en.json";
+import {
+  addDays,
+  daysBetween,
+  expiryBadge,
+  expiryChips,
+  groupByUrgency,
+  type Language,
+  matchesQuery,
+  relativeDay,
+  type StockItem,
+  shortLabel,
+} from "./model";
+
+function translator(language: Language) {
+  const instance = i18next.createInstance();
+  void instance.init({
+    resources: { de: { translation: de }, en: { translation: en } },
+    lng: language,
+    initAsync: false,
+    interpolation: { escapeValue: false },
+  });
+  return instance.t;
+}
+
+const tDe = translator("de");
+const tEn = translator("en");
+const today = "2026-12-04";
+
+function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_by"): StockItem {
+  return {
+    id: `lot-${expiresOn}-${dateKind}`,
+    foodId: "milk",
+    names: { de: "Milch", en: "Milk" },
+    category: "dairy",
+    tile: "blue",
+    location: { id: "fridge", name: "Kühlschrank", kind: "fridge" },
+    level: "full",
+    units: 1,
+    expiresOn,
+    dateKind,
+    openedOn: null,
+    addedOn: today,
+    addedBy: null,
+    confirmedOn: today,
+  };
+}
+
+describe("dates", () => {
+  it("counts calendar days across a month and a daylight saving change", () => {
+    expect(daysBetween("2026-10-24", "2026-10-26")).toBe(2);
+    expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
+  });
+
+  it("says today, yesterday and days ago in both languages", () => {
+    expect(relativeDay(today, today, tDe, "de")).toBe("heute");
+    expect(relativeDay("2026-12-03", today, tEn, "en")).toBe("yesterday");
+    expect(relativeDay("2026-12-02", today, tDe, "de")).toBe("vor 2 Tagen");
+    expect(relativeDay("2026-12-06", today, tEn, "en")).toBe("in 2 days");
+  });
+
+  it("falls back to day and month beyond a week", () => {
+    expect(relativeDay("2026-11-20", today, tEn, "en")).toBe("Nov 20");
+    expect(relativeDay("2026-11-20", today, tDe, "de")).toBe("20. Nov.");
+  });
+});
+
+describe("expiryBadge", () => {
+  it("fills a use-by date and outlines a best-before date", () => {
+    expect(expiryBadge(item("2026-12-06", "use_by"), today, tEn, "en")).toMatchObject({
+      tone: "amber",
+      filled: true,
+      label: "2 days",
+      caption: "use by",
+    });
+    expect(expiryBadge(item("2026-12-07", "best_before"), today, tEn, "en")).toMatchObject({
+      tone: "amber",
+      filled: false,
+      label: "3 days",
+      caption: "best before",
+    });
+  });
+
+  it("is red with words today and when a use-by date has passed", () => {
+    expect(expiryBadge(item(today), today, tDe, "de")).toMatchObject({
+      tone: "red",
+      label: "Heute",
+      caption: "verbrauchen bis",
+    });
+    expect(expiryBadge(item("2026-12-02"), today, tEn, "en")).toMatchObject({
+      tone: "red",
+      label: "Overdue",
+      caption: "use by 2 days ago",
+    });
+  });
+
+  it("asks to check a passed best-before date instead of calling it bad", () => {
+    expect(expiryBadge(item("2026-12-03", "best_before"), today, tEn, "en")).toEqual({
+      tone: "amber",
+      filled: false,
+      check: true,
+      label: "Check it",
+      caption: "best before yesterday",
+    });
+  });
+
+  it("is green later and switches to weeks and months", () => {
+    expect(expiryBadge(item("2026-12-09"), today, tDe, "de")).toMatchObject({
+      tone: "green",
+      label: "5 Tage",
+    });
+    expect(expiryBadge(item("2026-12-25"), today, tEn, "en").label).toBe("3 weeks");
+    expect(expiryBadge(item("2027-03-04"), today, tDe, "de").label).toBe("3 Monate");
+  });
+
+  it("names a missing date instead of guessing", () => {
+    expect(expiryBadge(item(null), today, tEn, "en")).toMatchObject({
+      tone: "none",
+      label: "No date",
+    });
+  });
+});
+
+describe("groupByUrgency", () => {
+  it("sorts items into today and overdue, next 3 days, this week and later", () => {
+    const groups = groupByUrgency(
+      [
+        item("2026-12-20"),
+        item("2026-12-07"),
+        item("2026-12-01"),
+        item(null),
+        item("2026-12-11"),
+        item(today),
+        item("2026-12-05"),
+      ],
+      today,
+    );
+    expect(groups.today.map((i) => i.expiresOn)).toEqual(["2026-12-01", today]);
+    expect(groups.next3.map((i) => i.expiresOn)).toEqual(["2026-12-05", "2026-12-07"]);
+    expect(groups.week.map((i) => i.expiresOn)).toEqual(["2026-12-11"]);
+    expect(groups.later.map((i) => i.expiresOn)).toEqual(["2026-12-20", null]);
+  });
+
+  it("puts use-by before best-before on the same day", () => {
+    const groups = groupByUrgency([item(today, "best_before"), item(today, "use_by")], today);
+    expect(groups.today.map((i) => i.dateKind)).toEqual(["use_by", "best_before"]);
+  });
+});
+
+describe("expiryChips", () => {
+  it("preselectable chips include the prediction once", () => {
+    expect(expiryChips(7, tEn).map((c) => c.label)).toEqual([
+      "+3 days",
+      "+1 week",
+      "+1 month",
+      "+6 months",
+      "None",
+    ]);
+    expect(expiryChips(5, tDe).map((c) => c.days)).toEqual([5, 3, 7, 30, 180, null]);
+  });
+});
+
+describe("search and labels", () => {
+  it("finds a food by either language and common misspellings", () => {
+    const yogurt = { de: "Joghurt", en: "Yogurt" };
+    expect(matchesQuery(yogurt, "jogurt")).toBe(true);
+    expect(matchesQuery(yogurt, "yog")).toBe(true);
+    expect(matchesQuery(yogurt, "milch")).toBe(false);
+  });
+
+  it("derives a two-letter tile label", () => {
+    expect(shortLabel("Hähnchenbrust")).toBe("Hä");
+    expect(shortLabel("Milch 1,5 %")).toBe("Mi");
+  });
+});
