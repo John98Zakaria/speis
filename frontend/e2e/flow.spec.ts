@@ -98,3 +98,16 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await expect(guest.getByText(/abgelaufen oder wurde schon benutzt/)).toBeVisible();
   await guest.close();
 });
+
+test("a full page load after signing in elsewhere opens the household", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Dev-Anmeldung" })).toBeVisible();
+  await page.waitForTimeout(300);
+  const response = await page.request.post("/api/auth/dev-login", {
+    headers: { origin: new URL(page.url()).origin },
+    data: { name: `Reload ${Date.now()}` },
+  });
+  expect(response.ok()).toBe(true);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+});
