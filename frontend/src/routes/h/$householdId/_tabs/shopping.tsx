@@ -12,7 +12,7 @@ import { useCommands, useFoods, useShopping } from "../../../../data/queries";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import type { ShoppingItem } from "../../../../ui/model";
-import { Avatar, PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
+import { Avatar, Checkbox, PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
 import { useUndoable } from "../../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/shopping")({
@@ -153,19 +153,11 @@ function Row({ item, householdId }: { item: ShoppingItem; householdId: string })
   return (
     <div className="border-divider border-t first:border-t-0">
       <div className="flex min-h-[50px] items-center">
-        <label className="flex min-h-[50px] min-w-0 flex-1 cursor-pointer items-center gap-3 pl-3.5 text-base font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73] has-[:focus-visible]:-outline-offset-2">
-          <input
-            type="checkbox"
-            checked={item.checked}
-            onChange={() => send(shoppingCheckCommand(item, !item.checked))}
-            className="sr-only"
-          />
-          <span
-            aria-hidden="true"
-            className={`flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors duration-150 ${item.checked ? "border-brand bg-brand text-white" : "border-[#8f978f]"}`}
-          >
-            {item.checked && <Icon name="check" size={16} strokeWidth={3} />}
-          </span>
+        <Checkbox
+          checked={item.checked}
+          onChange={() => send(shoppingCheckCommand(item, !item.checked))}
+          className="flex min-h-[50px] min-w-0 flex-1 cursor-pointer items-center gap-3 pl-3.5 text-base font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73] has-[:focus-visible]:-outline-offset-2"
+        >
           <span
             className={`min-w-0 flex-1 break-words ${item.checked ? "text-ink-2 line-through" : ""}`}
           >
@@ -181,7 +173,7 @@ function Row({ item, householdId }: { item: ShoppingItem; householdId: string })
               <span className="text-xs font-semibold text-ink-2">{t("shopping.auto")}</span>
             )
           )}
-        </label>
+        </Checkbox>
         <button
           type="button"
           aria-expanded={open}

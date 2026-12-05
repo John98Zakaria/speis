@@ -319,6 +319,9 @@ export function toReceiptItems(
   return items.map(({ text, units, match }) => ({
     text,
     units,
-    match: matchedFood(match, foods) ?? { kind: "unknown" },
+    match:
+      match.type === "not_food"
+        ? { kind: "not_food" }
+        : (matchedFood(match, foods) ?? { kind: "unknown" }),
   }));
 }

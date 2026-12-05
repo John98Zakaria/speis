@@ -1,0 +1,349 @@
+import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useCommands } from "../data/queries";
+import { Icon } from "../ui/Icon";
+import type { FoodChoice, Location } from "../ui/model";
+import { Checkbox, PrimaryButton, SectionTitle, Tile, useName } from "../ui/parts";
+import { SetDateSheet } from "../ui/SetDateSheet";
+import { DraftForm, useExpiryLine } from "./DraftForm";
+import { FoodSearch, Sheet } from "./FoodSearch";
+import { NewProduct, type NewProductAdd } from "./NewProduct";
+import type { ReceiptEvent, ReceiptRow } from "./receipt";
+
+type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
+type Placed = { index: number; row: ReceiptRow };
+type FoodPlaced = Placed & { line: FoodLine };
+
+/** The rows by section, each with its place in the receipt. */
+function sections(rows: readonly ReceiptRow[]) {
+  const needsFood: Placed[] = [];
+  const foods: FoodPlaced[] = [];
+  const notFood: Placed[] = [];
+  rows.forEach((row, index) => {
+    const { line } = row;
+    if (line.kind === "food") foods.push({ index, row, line });
+    else (line.kind === "needs_food" ? needsFood : notFood).push({ index, row });
+  });
+  return { needsFood, foods, notFood };
+}
+
+/**
+ * A receipt as a list in place of the camera: lines that need a food at the top, the foods to
+ * add, and the lines that are not food collapsed at the bottom.
+ */
+export function ReceiptList({
+  rows,
+  householdId,
+  locations,
+  onChange,
+  onAdd,
+  onClose,
+}: {
+  rows: readonly ReceiptRow[];
+  householdId: string;
+  locations: readonly Location[];
+  onChange: (event: ReceiptEvent) => void;
+  onAdd: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const { send } = useCommands(householdId);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [dating, setDating] = useState(false);
+  const [picking, setPicking] = useState<number | null>(null);
+  const [creating, setCreating] = useState<{ index: number; name: string } | null>(null);
+
+  const { needsFood, foods, notFood } = sections(rows);
+  const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
+  const edited = foods.find(({ index }) => index === editing);
+  const picked = picking === null ? undefined : rows[picking];
+
+  const pick = (food: FoodChoice) => {
+    if (picking !== null) onChange({ type: "pick", index: picking, food });
+    setPicking(null);
+  };
+
+  /** A food named on New product is created at once and picked for its line. */
+  const create = (index: number, { food, create, location, expiry }: NewProductAdd) => {
+    send(create);
+    onChange({ type: "pick", index, food });
+    onChange({ type: "set_location", index, location });
+    if (expiry) onChange({ type: "set_expiry", index, ...expiry });
+    setCreating(null);
+  };
+
+  return (
+    <section
+      aria-label={t("add.receipt.title")}
+      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-canvas text-ink"
+    >
+      <header className="flex shrink-0 items-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("add.receipt.close")}
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink"
+        >
+          <Icon name="close" size={22} />
+        </button>
+        <div className="min-w-0">
+          <h1 className="m-0 text-xl font-extrabold leading-tight">{t("add.receipt.title")}</h1>
+          <p className="m-0 text-[13px] font-semibold text-ink-2">
+            {t("add.receipt.lines", { count: rows.length })}
+          </p>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+        {needsFood.length > 0 && (
+          <Group title={t("add.receipt.needsFood")}>
+            {needsFood.map(({ row, index }) => (
+              <li key={index} className="flex min-h-16 items-center gap-2 py-1 pr-1.5 pl-3.5">
+                <button
+                  type="button"
+                  onClick={() => setPicking(index)}
+                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-dashed border-line text-ink-3"
+                  >
+                    <Icon name="search" size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words font-bold leading-snug">
+                      {row.text}
+                      {row.units > 1 && ` ×${row.units}`}
+                    </span>
+                    <span className="block text-xs font-semibold text-brand-ink">
+                      {t("add.receipt.pickFood")}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange({ type: "not_food", index })}
+                  className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-ink-2"
+                >
+                  {t("add.receipt.notFood")}
+                </button>
+              </li>
+            ))}
+          </Group>
+        )}
+
+        {foods.length > 0 && (
+          <Group title={t("add.receipt.food")}>
+            {foods.map(({ row, line, index }) => (
+              <FoodRow
+                key={index}
+                text={row.text}
+                line={line}
+                onToggle={() => onChange({ type: "toggle", index })}
+                onOpen={() => setEditing(index)}
+              />
+            ))}
+          </Group>
+        )}
+
+        {notFood.length > 0 && (
+          <Group title={`${t("add.receipt.notFood")} · ${notFood.length}`} collapsible>
+            {notFood.map(({ row, index }) => (
+              <li key={index} className="flex min-h-14 items-center gap-2 py-1 pr-1.5 pl-3.5">
+                <span className="min-w-0 flex-1 break-words font-semibold text-ink-2">
+                  {row.text}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onChange({ type: "is_food", index })}
+                  className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-brand-ink"
+                >
+                  {t("add.receipt.isFood")}
+                </button>
+              </li>
+            ))}
+          </Group>
+        )}
+      </div>
+
+      <div className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
+        <PrimaryButton size="lg" icon="plus" onClick={onAdd} disabled={count === 0}>
+          {count === 0 ? t("add.receipt.nothingChecked") : t("add.receipt.add", { count })}
+        </PrimaryButton>
+      </div>
+
+      {edited && (
+        <Sheet label={edited.row.text} onClose={() => setEditing(null)}>
+          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
+            <DraftForm
+              draft={edited.line.draft}
+              locations={locations}
+              hint={edited.row.text}
+              onEdit={(edit) => onChange({ ...edit, index: edited.index })}
+              onNotThis={() => setPicking(edited.index)}
+              onSetDate={() => setDating(true)}
+              actions={
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange({ type: "not_food", index: edited.index });
+                      setEditing(null);
+                    }}
+                    className="pressable flex min-h-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
+                  >
+                    {t("add.receipt.notFood")}
+                  </button>
+                  <PrimaryButton size="lg" icon="check" onClick={() => setEditing(null)}>
+                    {t("common.done")}
+                  </PrimaryButton>
+                </div>
+              }
+            />
+          </div>
+        </Sheet>
+      )}
+      {dating && edited && (
+        <SetDateSheet
+          name={name(edited.line.draft.food.names)}
+          current={edited.line.draft}
+          estimated={!edited.line.draft.expiryTouched}
+          onSave={(choice) => {
+            onChange({ type: "set_expiry", index: edited.index, ...choice });
+            setDating(false);
+          }}
+          onClose={() => setDating(false)}
+        />
+      )}
+      {picking !== null && (
+        <FoodSearch
+          householdId={householdId}
+          initialQuery={picked?.line.kind === "food" ? "" : (picked?.text ?? "")}
+          title={t(
+            picked?.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
+          )}
+          onPick={pick}
+          onCreate={(text) => {
+            setCreating({ index: picking, name: text });
+            setPicking(null);
+          }}
+          onClose={() => setPicking(null)}
+        />
+      )}
+      {creating && (
+        <NewProduct
+          householdId={householdId}
+          barcode={null}
+          initialName={creating.name}
+          locations={locations}
+          backLabel={t("add.receipt.back")}
+          onBack={() => setCreating(null)}
+          onPickExisting={(food) => {
+            onChange({ type: "pick", index: creating.index, food });
+            setCreating(null);
+          }}
+          onAdd={(add) => create(creating.index, add)}
+        />
+      )}
+    </section>
+  );
+}
+
+/** One section of the list. A collapsible one starts closed and opens from its title. */
+function Group({
+  title,
+  collapsible = false,
+  children,
+}: {
+  title: string;
+  collapsible?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(!collapsible);
+  return (
+    <div className="flex flex-col gap-2">
+      <SectionTitle>
+        {collapsible ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="flex min-h-11 items-center gap-1 uppercase"
+          >
+            {title}
+            <Icon name={open ? "chevronUp" : "chevronDown"} size={16} />
+          </button>
+        ) : (
+          title
+        )}
+      </SectionTitle>
+      {open && (
+        <ul className="m-0 flex list-none flex-col rounded-2xl bg-card p-0 [&>li+li]:border-divider [&>li+li]:border-t">
+          {children}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function FoodRow({
+  text,
+  line,
+  onToggle,
+  onOpen,
+}: {
+  text: string;
+  line: FoodLine;
+  onToggle: () => void;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const expiryLine = useExpiryLine();
+  const { draft, checked, suggested } = line;
+  const foodName = name(draft.food.names);
+  return (
+    <li className="flex min-h-16 items-center pr-2">
+      <Checkbox
+        checked={checked}
+        onChange={onToggle}
+        label={`${foodName} · ${text}`}
+        className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
+      />
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${checked ? "" : "opacity-55"}`}
+      >
+        <Tile name={foodName} tile={draft.food.tile} size="md" homemade={draft.food.homemade} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="min-w-0 truncate font-bold leading-snug">
+              {foodName}
+              {draft.units > 1 && ` ×${draft.units}`}
+            </span>
+            {suggested && (
+              <span
+                role="img"
+                aria-label={t("add.receipt.guessed")}
+                title={t("add.receipt.guessed")}
+                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-fill text-xs font-extrabold text-amber-fill-ink"
+              >
+                ?
+              </span>
+            )}
+          </span>
+          <span className="block truncate text-xs font-semibold text-ink-2">{text}</span>
+          <span className="block truncate text-xs font-semibold text-ink-2">
+            {[
+              ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),
+              draft.location.name,
+            ].join(" · ")}
+          </span>
+        </span>
+        <Icon name="chevronRight" size={18} className="shrink-0 text-ink-3" />
+      </button>
+    </li>
+  );
+}

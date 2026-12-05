@@ -1,20 +1,26 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DraftForm, useExpiryLine } from "../../../add/DraftForm";
 import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { Homemade, type HomemadeAdd } from "../../../add/Homemade";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { QuickAdd, type QuickPick } from "../../../add/QuickAdd";
+import { ReceiptList } from "../../../add/ReceiptList";
+import {
+  commitReceipt,
+  type ReceiptEvent,
+  type ReceiptReview,
+  receipt,
+  receiptReview,
+} from "../../../add/receipt";
 import {
   addedCount,
-  type Draft,
   initialUnpack,
   isRepeat,
-  receiptLeft,
   type SessionEntry,
-  type Source,
-  sheetItem,
+  type UnpackContext,
   type UnpackEvent,
   unpack,
 } from "../../../add/unpack";
@@ -30,16 +36,8 @@ import {
   useShopping,
 } from "../../../data/queries";
 import { Icon } from "../../../ui/Icon";
-import {
-  type DateKind,
-  daysBetween,
-  durationLabel,
-  type FoodChoice,
-  formatDate,
-  type IsoDate,
-  type ShoppingItem,
-} from "../../../ui/model";
-import { Segmented, Tile, useLanguage, useName, useToday } from "../../../ui/parts";
+import type { DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
+import { PrimaryButton, Tile, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useToast } from "../../../ui/toast";
 
@@ -64,7 +62,7 @@ type Search = {
 type DateTarget = { kind: "draft" } | { kind: "entry"; id: string };
 
 type Page =
-  | { kind: "new"; source: Source | null; name: string; units: number }
+  | { kind: "new"; barcode: string | null; name: string; units: number }
   | { kind: "quick" | "cooked" };
 
 function Unpack() {
@@ -84,6 +82,7 @@ function Unpack() {
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
+  const [review, setReview] = useState<ReceiptReview | null>(null);
   const [search, setSearch] = useState<Search | null>(null);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [dating, setDating] = useState<DateTarget | null>(null);
@@ -97,7 +96,10 @@ function Unpack() {
     [shopping],
   );
   const video = useRef<HTMLVideoElement>(null);
+  /** A receipt list in place of the camera: the camera pauses and nothing reads. */
+  const covered = review !== null;
   const modalOpen =
+    covered ||
     search !== null ||
     sessionOpen ||
     dating !== null ||
@@ -105,38 +107,31 @@ function Unpack() {
     state.sheet.kind === "unknown";
   const newProduct =
     state.sheet.kind === "unknown"
-      ? {
-          source: state.sheet.source,
-          name:
-            state.sheet.productName ??
-            (state.sheet.source.kind === "receipt" ? state.sheet.source.text : ""),
-          units: state.sheet.units,
-        }
+      ? { barcode: state.sheet.barcode, name: state.sheet.productName ?? "", units: 1 }
       : page?.kind === "new"
         ? page
         : null;
-  const newBarcode = newProduct?.source?.kind === "barcode" ? newProduct.source.code : null;
   const modalRef = useRef(modalOpen);
   modalRef.current = modalOpen;
 
+  const context = useMemo<UnpackContext | null>(
+    () =>
+      household
+        ? { locations: household.locations, today, newId, now: nowIso, listedFoodIds }
+        : null,
+    [household, today, listedFoodIds],
+  );
+
   const step = useCallback(
     (event: UnpackEvent) => {
-      if (!household) return;
-      const before = sheetItem(stateRef.current);
-      const result = unpack(stateRef.current, event, {
-        locations: household.locations,
-        today,
-        newId,
-        now: nowIso,
-        listedFoodIds,
-      });
+      if (!context) return;
+      const result = unpack(stateRef.current, event, context);
       stateRef.current = result.state;
       setState(result.state);
-      if (sheetItem(result.state) !== before) setSearch(null);
       if (result.send.length > 0) send(...result.send);
       if (result.bumped) setBump((n) => n + 1);
     },
-    [household, today, send, listedFoodIds],
+    [context, send],
   );
 
   const onRead = useCallback(
@@ -155,6 +150,7 @@ function Unpack() {
   const camera = useCamera(video, {
     onRead,
     armed: !modalOpen && state.sheet.kind === "empty",
+    paused: covered,
   });
 
   useEffect(() => {
@@ -178,7 +174,7 @@ function Unpack() {
 
   const close = () => {
     const open = stateRef.current.sheet;
-    if (open.kind === "draft" && open.draft.source?.kind !== "receipt") {
+    if (open.kind === "draft") {
       step({ type: "commit" });
       const added = stateRef.current.session.at(-1);
       if (added) {
@@ -229,7 +225,7 @@ function Unpack() {
       const items = await readReceipt(pdf);
       if (ticket !== latestImport.current) return;
       if (items.length === 0) toast({ message: t("add.receipt.empty") });
-      else step({ type: "receipt", items });
+      else if (context) setReview(receiptReview(items, context));
     } catch (error) {
       if (ticket !== latestImport.current) return;
       toast({ message: t(`add.receipt.errors.${receiptError(error)}`) });
@@ -238,16 +234,30 @@ function Unpack() {
     }
   };
 
+  const changeReceipt = (event: ReceiptEvent) => {
+    if (context) setReview((current) => current && receipt(current, event, context));
+  };
+
+  const addReceipt = () => {
+    if (!review || !context) return;
+    const since = stateRef.current.session.length;
+    const { entries, send: commands } = commitReceipt(review, context);
+    send(...commands);
+    step({ type: "added", entries });
+    setReview(null);
+    toastAdded(t("flows.quick.added", { count: addedCount(entries) }), since);
+  };
+
   const addNewProduct = ({ food, create, location, expiry }: NewProductAdd) => {
-    const source = newProduct?.source;
+    const barcode = newProduct?.barcode;
     const open = stateRef.current.sheet;
-    if (open.kind === "draft" && !open.draft.source) step({ type: "discard" });
+    if (open.kind === "draft" && !open.draft.barcode) step({ type: "discard" });
     step({
       type: "add_now",
       food,
       units: newProduct?.units ?? 1,
       location,
-      ...(source ? { source } : {}),
+      ...(barcode ? { barcode } : {}),
       ...(expiry ? { expiry: { ...expiry, estimated: false } } : {}),
       before: [create],
     });
@@ -255,9 +265,9 @@ function Unpack() {
   };
 
   const pickExisting = (food: FoodChoice) => {
-    const source = page?.kind === "new" ? page.source : null;
-    if (source && stateRef.current.sheet.kind !== "unknown") {
-      step({ type: "add_now", food, units: page?.kind === "new" ? page.units : 1, source });
+    const barcode = page?.kind === "new" ? page.barcode : null;
+    if (barcode && stateRef.current.sheet.kind !== "unknown") {
+      step({ type: "add_now", food, units: page?.kind === "new" ? page.units : 1, barcode });
     } else {
       step({ type: "pick", food });
     }
@@ -315,6 +325,19 @@ function Unpack() {
   const onList = (food: FoodChoice) =>
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id);
+
+  if (review && household) {
+    return (
+      <ReceiptList
+        rows={review.rows}
+        householdId={householdId}
+        locations={household.locations}
+        onChange={changeReceipt}
+        onAdd={addReceipt}
+        onClose={() => setReview(null)}
+      />
+    );
+  }
 
   return (
     <div className="fixed inset-0 mx-auto flex max-w-md flex-col overflow-hidden bg-cam text-white">
@@ -411,10 +434,7 @@ function Unpack() {
           className="mt-2.5 h-[5px] w-10 shrink-0 self-center rounded-[3px] bg-bar-off"
         />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-          <div className="-my-2 flex items-center justify-between gap-2">
-            <p className="m-0 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-              {receiptLeft(state) > 0 && t("add.receipt.left", { count: receiptLeft(state) })}
-            </p>
+          <div className="-my-2 flex items-center justify-end gap-2">
             <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
               <Icon name="receipt" size={18} />
               {t("add.receipt.import")}
@@ -434,13 +454,36 @@ function Unpack() {
           {draft ? (
             <DraftForm
               draft={draft}
+              locations={household?.locations ?? []}
               bump={bump}
               onList={onList(draft.food)}
-              total={count + draft.units}
-              onChange={step}
+              onEdit={step}
               onNotThis={() => setSearch({ query: "", title: "notThis" })}
               onSetDate={() => setDating({ kind: "draft" })}
-              onDone={close}
+              actions={
+                <>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      aria-label={t("add.discard")}
+                      onClick={() => step({ type: "discard" })}
+                      className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
+                    >
+                      <Icon name="close" size={22} />
+                    </button>
+                    <PrimaryButton size="lg" icon="plus" onClick={() => step({ type: "commit" })}>
+                      {t("add.addNext")}
+                    </PrimaryButton>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={close}
+                    className="pressable flex min-h-12 items-center justify-center rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
+                  >
+                    {t("flows.add.doneCount", { count: count + draft.units })}
+                  </button>
+                </>
+              }
             />
           ) : state.sheet.kind === "resolving" ? (
             <Resolving />
@@ -496,7 +539,7 @@ function Unpack() {
             setSearch(null);
             setPage({
               kind: "new",
-              source: draft?.source ?? null,
+              barcode: draft?.barcode ?? null,
               name: text,
               units: draft?.units ?? 1,
             });
@@ -506,9 +549,9 @@ function Unpack() {
       )}
       {household && newProduct && (
         <NewProduct
-          key={newBarcode ?? newProduct.name}
+          key={newProduct.barcode ?? newProduct.name}
           householdId={householdId}
-          barcode={newBarcode}
+          barcode={newProduct.barcode}
           initialName={newProduct.name}
           locations={household.locations}
           onBack={() => {
@@ -675,215 +718,6 @@ function Resolving() {
   );
 }
 
-/** "~ 7 days · use by · Fridge" for an estimate, "Fri 11 Dec · Fridge" for a typed date. */
-function useEntryLine() {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const today = useToday();
-  return (entry: { expiresOn: IsoDate | null; dateKind: DateKind; estimated: boolean }) => {
-    const parts: string[] = [];
-    if (entry.expiresOn) {
-      parts.push(
-        entry.estimated
-          ? `~ ${durationLabel(Math.max(0, daysBetween(today, entry.expiresOn)), t)}`
-          : formatDate(entry.expiresOn, language, "short"),
-      );
-      if (entry.dateKind === "use_by") parts.push(t("expiry.useBy").toLowerCase());
-    }
-    return parts;
-  };
-}
-
-function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => void }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const today = useToday();
-  const kind = t(draft.dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore");
-  const estimated = !draft.expiryTouched;
-  const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
-
-  return (
-    <div className="overflow-hidden rounded-2xl bg-card">
-      <div className="flex items-center gap-3 p-3.5">
-        <span className="min-w-0 flex-1">
-          <span className="block text-[22px] font-extrabold leading-tight">
-            {days === null
-              ? t("flows.add.noEstimate")
-              : `${estimated ? "~ " : ""}${durationLabel(days, t)}`}
-          </span>
-          <span className="mt-0.5 block text-[13px] font-semibold text-ink-2">
-            {days === null
-              ? t("flows.add.noEstimateLine")
-              : estimated
-                ? t("flows.add.estimateLine", {
-                    category: t(`category.${draft.food.category}`),
-                    kind: kind.toLowerCase(),
-                  })
-                : t("flows.add.exactLine", { kind: kind.toLowerCase() })}
-          </span>
-        </span>
-        {draft.expiresOn && (
-          <span
-            className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${draft.dateKind === "use_by" ? "border-danger-ink text-danger-ink" : "border-brand text-brand"}`}
-          >
-            {estimated ? "~ " : ""}
-            {formatDate(draft.expiresOn, language, "short")}
-          </span>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={onSetDate}
-        className="pressable flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 text-left text-sm font-extrabold text-brand-ink"
-      >
-        <Icon name="calendar" size={18} />
-        <span className="flex-1">{t("flows.setDate.setRealDate")}</span>
-        <span className="font-semibold text-ink-2">{t("flows.setDate.optional")}</span>
-        <Icon name="chevronRight" size={16} className="text-ink-2" />
-      </button>
-    </div>
-  );
-}
-
-function DraftForm({
-  draft,
-  bump,
-  onList,
-  total,
-  onChange,
-  onNotThis,
-  onSetDate,
-  onDone,
-}: {
-  draft: Draft;
-  bump: number;
-  onList: boolean;
-  total: number;
-  onChange: (event: UnpackEvent) => void;
-  onNotThis: () => void;
-  onSetDate: () => void;
-  onDone: () => void;
-}) {
-  const { t } = useTranslation();
-  const name = useName();
-  const language = useLanguage();
-  const { householdId } = Route.useParams();
-  const household = useHousehold(householdId).data;
-  const foodName = name(draft.food.names);
-  const meta = [
-    draft.productName ??
-      (draft.source?.kind === "receipt" ? draft.source.text : t(`category.${draft.food.category}`)),
-  ];
-  if (onList) meta.push(t("flows.add.onYourList"));
-
-  return (
-    <>
-      <div className="flex items-center gap-3.5">
-        <span className="relative">
-          <Tile name={foodName} tile={draft.food.tile} size="xl" homemade={draft.food.homemade} />
-          {draft.units > 1 && (
-            <span
-              key={bump}
-              className="absolute -top-1.5 -right-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-extrabold text-white motion-safe:animate-[toast-in_160ms_ease-out]"
-            >
-              ×{draft.units}
-            </span>
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
-            {foodName}
-          </span>
-          <span className="block truncate text-[13px] font-semibold text-ink-2">
-            {meta.join(" · ")}
-          </span>
-          <button
-            type="button"
-            onClick={onNotThis}
-            className="-ml-1 min-h-8 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
-          >
-            {t("add.notThis")}
-          </button>
-        </span>
-        <fieldset
-          aria-label={t("add.units")}
-          className="m-0 flex min-w-0 items-center rounded-full border-0 bg-track p-0.5"
-        >
-          <button
-            type="button"
-            aria-label={t("add.fewer")}
-            disabled={draft.units <= 1}
-            onClick={() => onChange({ type: "set_units", units: draft.units - 1 })}
-            className="flex size-11 items-center justify-center rounded-full text-ink-3 disabled:opacity-40"
-          >
-            <Icon name="minus" size={18} />
-          </button>
-          <output className="w-5 text-center text-base font-extrabold" aria-live="polite">
-            {draft.units}
-          </output>
-          <button
-            type="button"
-            aria-label={t("add.more")}
-            onClick={() => onChange({ type: "set_units", units: draft.units + 1 })}
-            className="flex size-11 items-center justify-center rounded-full text-ink-3"
-          >
-            <Icon name="plus" size={18} />
-          </button>
-        </fieldset>
-      </div>
-
-      <EstimateCard draft={draft} onSetDate={onSetDate} />
-
-      <div>
-        <div className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-          {t("add.where")}
-        </div>
-        <Segmented
-          label={t("add.where")}
-          size="lg"
-          value={draft.location.id}
-          onChange={(id) => {
-            const location = household?.locations.find((l) => l.id === id);
-            if (location) onChange({ type: "set_location", location });
-          }}
-          options={(household?.locations ?? []).map((l) => ({ value: l.id, label: l.name }))}
-        />
-      </div>
-
-      <div className="sticky bottom-0 -mx-4 mt-auto flex flex-col gap-2 bg-canvas px-4 pt-1">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            aria-label={t("add.discard")}
-            onClick={() => onChange({ type: "discard" })}
-            className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
-          >
-            <Icon name="close" size={22} />
-          </button>
-          <button
-            type="button"
-            onClick={() => onChange({ type: "commit" })}
-            className="pressable flex min-h-[58px] flex-1 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-lg font-extrabold text-white shadow-[0_6px_16px_rgba(31,77,54,.25)]"
-          >
-            <Icon name="plus" size={22} />
-            {t("add.addNext")}
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={onDone}
-          className="pressable flex min-h-12 items-center justify-center rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
-        >
-          {t("flows.add.doneCount", { count: total })}
-        </button>
-      </div>
-      <span className="sr-only" aria-live="polite">
-        {draft.expiresOn ? formatDate(draft.expiresOn, language, "short") : ""}
-      </span>
-    </>
-  );
-}
-
 function ListChips({
   title,
   items,
@@ -933,7 +767,7 @@ function UnpackList({
 }) {
   const { t } = useTranslation();
   const name = useName();
-  const line = useEntryLine();
+  const line = useExpiryLine();
   const live = [...entries].filter((e) => !e.undone).reverse();
   const latest = live[0]?.id;
 
@@ -1003,14 +837,11 @@ function UnpackList({
         </button>
         . {t("flows.add.staysOnList")}
       </p>
-      <button
-        type="button"
-        onClick={onDone}
-        className="pressable sticky bottom-0 mt-auto flex min-h-14 shrink-0 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
-      >
-        <Icon name="check" size={20} />
-        {t("flows.add.doneUnpacking")}
-      </button>
+      <div className="sticky bottom-0 mt-auto shrink-0">
+        <PrimaryButton icon="check" onClick={onDone}>
+          {t("flows.add.doneUnpacking")}
+        </PrimaryButton>
+      </div>
     </>
   );
 }
@@ -1026,7 +857,7 @@ function SessionList({
 }) {
   const { t } = useTranslation();
   const name = useName();
-  const line = useEntryLine();
+  const line = useExpiryLine();
   return (
     <Sheet label={t("flows.add.scanned")} onClose={onClose}>
       <div className="flex items-center justify-between">

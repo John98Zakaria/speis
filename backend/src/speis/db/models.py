@@ -306,7 +306,7 @@ class ReceiptAlias(Base):
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
     )
     text: Mapped[str] = mapped_column(primary_key=True)
-    food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
 
 
 class Recipe(Base):

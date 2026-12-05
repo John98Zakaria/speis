@@ -43,6 +43,7 @@ export function NewProduct({
   barcode,
   initialName,
   locations,
+  backLabel,
   onBack,
   onPickExisting,
   onAdd,
@@ -51,6 +52,8 @@ export function NewProduct({
   barcode: string | null;
   initialName: string;
   locations: readonly Location[];
+  /** Where Back leads, when not to the scanner. */
+  backLabel?: string;
   onBack: () => void;
   onPickExisting: (food: FoodChoice) => void;
   onAdd: (add: NewProductAdd) => void;
@@ -106,7 +109,7 @@ export function NewProduct({
   return (
     <AddPage
       title={t("flows.manual.title")}
-      backLabel={t("flows.manual.back")}
+      backLabel={backLabel ?? t("flows.manual.back")}
       onBack={onBack}
       footer={
         <div className="flex flex-col gap-1 px-4 pb-[max(20px,env(safe-area-inset-bottom))]">

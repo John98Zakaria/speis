@@ -29,10 +29,14 @@ class ReceiptUpload:
     file: UploadFile
 
 
+class NotFood(Struct, tag="not_food"):
+    """The household marked this line as not food."""
+
+
 class ReceiptItem(Struct):
     text: str
     units: int
-    match: Resolution
+    match: Resolution | NotFood
 
 
 def pdf_text(content: bytes) -> str:
@@ -70,10 +74,11 @@ class ReceiptsController(Controller):
             )
         )
         aliases = {text: food_id for text, food_id in rows}
-        matches: dict[str, Resolution] = {}
+        matches: dict[str, Resolution | NotFood] = {}
         for text in dict.fromkeys(line.text for line in lines):
-            if (known := aliases.get(text)) is not None:
-                matches[text] = Known(food_id=known)
+            if text in aliases:
+                known = aliases[text]
+                matches[text] = NotFood() if known is None else Known(food_id=known)
             elif found := await search_foods(db_session, household_id, text, SUGGESTIONS):
                 matches[text] = Suggested(food_ids=found, product=None)
             else:

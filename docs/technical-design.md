@@ -317,7 +317,7 @@ barcode_aliases (
 receipt_aliases (
   household_id uuid references households on delete cascade,
   text text not null,                    -- a receipt line as receipt_text() normalizes it
-  food_id uuid references foods on delete cascade,
+  food_id uuid references foods on delete cascade,  -- null: the line is not food
   primary key (household_id, text)
 )
 
@@ -443,7 +443,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `delete_recipe` | `recipe_id` | Deletes the recipe. A recipe that is already gone is a no-op. |
 | `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
-`link_barcode` (`barcode`, `food_id`) is described in [Barcode resolution](#barcode-resolution), and `link_receipt_text` (`text`, `food_id`) in [Receipt import](#receipt-import).
+`link_barcode` (`barcode`, `food_id`) is described in [Barcode resolution](#barcode-resolution), and `link_receipt_text` (`text`, `food_id` or null) in [Receipt import](#receipt-import).
 
 The frontend derives its types from the generated schema, for example `components["schemas"]["Add"]`. The `type` values and the error codes reach TypeScript as string unions.
 
@@ -646,18 +646,39 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 class ReceiptItem(Struct):
 	text: str                             # "H-MILCH MINUS L", as receipt_text() normalizes it
 	units: int                            # 2 for a following "2 Stk x 1,89" line
-	match: Known | Suggested | Unknown    # the shapes of barcode resolution, product always None
+	match: Known | Suggested | Unknown | NotFood  # barcode resolution's shapes, product always None
+
+class NotFood(Struct, tag="not_food"):
+	pass                                  # the household marked this line as not food
 ```
 
 The route reads the text with `pypdf` in a worker thread, so a slow PDF does not hold up other requests, and hands it to `parse_rewe(text) -> list[ReceiptLine]` in `receipts/rewe.py`, a pure function. The items are the lines between the `EUR` header and the total line, `SUMME` and `EUR` followed by the amount. A divider or a page footer in between does not end them, and neither does an item called `SUMMER ROLLS`. Each item line ends in an amount and a tax letter. A `2 Stk x 1,89` line sets the units of the item line above it, even with other lines such as a page break or a weight in between, within the 1 to 999 that `add` accepts; a weight line such as `0,512 kg x 3,99 EUR/kg` leaves them at 1. The parser drops deposit and empties lines (`PFAND`, `LEERG`, `LEERGUT`), coupons and discounts, and every line with a negative amount; a `Stk` line under one of them sets nothing. `receipt_text()` strips the text, collapses inner whitespace, upper-cases it, and cuts it to the 80 characters that `link_receipt_text` accepts (`RECEIPT_TEXT_LENGTH`). It is the one alias key: the parser, the route, and `link_receipt_text` all use it.
 
-1. The backend looks up `receipt_aliases` for the household. A hit returns `Known`.
+1. The backend looks up `receipt_aliases` for the household. A hit returns `Known`, or `NotFood` when its `food_id` is null.
 2. Otherwise it searches `food_terms` with the receipt text, once for each distinct text, through the same `search_foods()` as `GET /foods/search`, and returns the best three as `Suggested`. Trigram similarity already matches REWE's spelled-out umlauts: "HAEHNCHENBRUST" finds "Hähnchenbrust". Rewriting AE, OE, and UE to A, O, and U before the search matched the same 12 of the 18 lines on a sample receipt and made "GRUENKOHL" match "Tee", so the backend sends the text as printed.
 3. No match returns `Unknown`.
 
-The route stores nothing. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and the phone shows it as too large. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, and a PDF without the `EUR` header and the total with `not_a_rewe_receipt`. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one. Like `link_barcode`, it replaces an earlier link and cannot be undone.
+The route stores nothing. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and the phone shows it as too large. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, and a PDF without the `EUR` header and the total with `not_a_rewe_receipt`. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one, and by `link_receipt_text` with a null `food_id` when the user marks a line as not food. Like `link_barcode`, it replaces an earlier link and cannot be undone.
 
-The phone keeps the items in a queue in the unpack reducer. An empty sheet takes the head of the queue: `Known` or `Suggested` becomes a draft with the receipt's units, and `Unknown` the unknown sheet. The draft's `source` is `{kind: "receipt", text}` instead of `{kind: "barcode", code}`, so committing it links the text the way a scan links its code. A scan parks the receipt sheet with the user's edits in `parked` and takes the sheet; the receipt line stays at the head of the queue, and the parked sheet comes back once the scanned item is added or dropped. Adding a receipt line makes every later line with the same text `Known` for the added food, so the second line neither asks again nor sends a link that undoes the user's correction. Closing the screen commits an open barcode or manual draft but never a receipt line. The phone maps the answer with the foods it has when the answer arrives and waits for the catalog if it has none yet. **Kassenbon einlesen** is disabled while an upload runs, and any open food picker closes when the item on the sheet changes under it. The upload needs the network; offline, the add screen shows a message and keeps its state.
+The phone shows the answer as a review list, kept in its own reducer in `add/receipt.ts`, apart from the unpack reducer. Each line is one row, and its state is a union, so a checked row always has a food:
+
+```ts
+type ReceiptRow = {
+  text: string;                    // the alias key
+  units: number;                   // a food line's draft has the same units
+  line:
+    | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
+    | { kind: "needs_food" }
+    | { kind: "not_food" };
+};
+
+type ReceiptReview = {
+  rows: ReceiptRow[];
+  linked: ReadonlyMap<string, FoodId | "not_food">;  // what the server already remembers per text
+};
+```
+
+`Known` and `Suggested` become a checked `food` row with a draft built by `draftFor()` and the receipt's units, `Unknown` a `needs_food` row, and `NotFood` a `not_food` row. Picking a food, marking a line as not food, and **This is food** change every row with the same text. Picking a food for a `needs_food` row makes it a checked `food` row, and **This is food** makes a `not_food` row a `needs_food` row. A `needs_food` row whose search finds nothing opens New product, which sends its `create_food` at once and picks the new food for the text; **Back** sends nothing. **Add** turns every checked row into an `add` command, through the same `commit()` the unpack reducer uses, and sends one `link_receipt_text` for each text whose final choice differs from its entry in `linked`. The final choice is the food of a checked row or not food; an unchecked suggestion is no choice and links nothing. Each add carries the row's estimate unless someone set a real date in its form. The new adds go into the unpack session as one step, so "Scanned this unpack", the counter, and undo work as they do for scans. The unpack reducer keeps no receipt state. The phone maps the answer with the foods it has when the answer arrives and waits for the catalog if it has none yet. The phone sends the outbox before the upload, so the server reads the receipt with every link made so far; a `link_receipt_text` that is still in the outbox after that, because its send failed, overrides the server's match. **Kassenbon einlesen** is disabled while an upload runs. The upload needs the network; offline, the add screen shows a message and keeps its state.
 
 ## Frontend
 

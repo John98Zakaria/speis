@@ -323,6 +323,7 @@ describe("toReceiptItems", () => {
             match: { type: "suggested", food_ids: ["cream", "milk"], product: null },
           },
           { text: "NATURELLE", units: 1, match: { type: "unknown", product: null } },
+          { text: "TRAGETASCHE", units: 1, match: { type: "not_food" } },
         ],
         foods,
       ),
@@ -330,6 +331,7 @@ describe("toReceiptItems", () => {
       { text: "H-MILCH", units: 2, match: { kind: "known", food: { id: "milk" } } },
       { text: "SAHNE", units: 1, match: { kind: "suggested", food: { id: "cream" } } },
       { text: "NATURELLE", units: 1, match: { kind: "unknown" } },
+      { text: "TRAGETASCHE", units: 1, match: { kind: "not_food" } },
     ]);
   });
 });

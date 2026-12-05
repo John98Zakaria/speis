@@ -693,8 +693,7 @@ export interface components {
             /** Format: date-time */
             occurred_at: string;
             text: string;
-            /** Format: uuid */
-            food_id: string;
+            food_id: string | null;
             /** @constant */
             type: "link_receipt_text";
         };
@@ -816,6 +815,11 @@ export interface components {
             /** @enum {string} */
             kind: "fridge" | "freezer" | "pantry" | "other";
         };
+        /** NotFood */
+        NotFood: {
+            /** @constant */
+            type: "not_food";
+        };
         /** Open */
         Open: {
             /** Format: uuid */
@@ -836,7 +840,7 @@ export interface components {
         ReceiptItem: {
             text: string;
             units: number;
-            match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"];
+            match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
         };
         /** ReceiptUpload */
         ReceiptUpload: {

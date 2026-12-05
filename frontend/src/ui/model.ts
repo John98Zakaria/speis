@@ -127,7 +127,10 @@ export type ScanResult =
 export type ReceiptItem = {
   text: string;
   units: number;
-  match: { kind: "known" | "suggested"; food: FoodChoice } | { kind: "unknown" };
+  match:
+    | { kind: "known" | "suggested"; food: FoodChoice }
+    | { kind: "unknown" }
+    | { kind: "not_food" };
 };
 
 export type HistoryKind =

@@ -1,0 +1,197 @@
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Icon } from "../ui/Icon";
+import {
+  type DateKind,
+  daysBetween,
+  durationLabel,
+  formatDate,
+  type IsoDate,
+  type Location,
+} from "../ui/model";
+import { Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
+import type { Draft, DraftEdit } from "./unpack";
+
+/** "~ 7 days · use by" for an estimate, "Fri 11 Dec" for a typed date. */
+export function useExpiryLine() {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  return (item: { expiresOn: IsoDate | null; dateKind: DateKind; estimated: boolean }) => {
+    const parts: string[] = [];
+    if (item.expiresOn) {
+      parts.push(
+        item.estimated
+          ? `~ ${durationLabel(Math.max(0, daysBetween(today, item.expiresOn)), t)}`
+          : formatDate(item.expiresOn, language, "short"),
+      );
+      if (item.dateKind === "use_by") parts.push(t("expiry.useBy").toLowerCase());
+    }
+    return parts;
+  };
+}
+
+function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => void }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  const kind = t(draft.dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore");
+  const estimated = !draft.expiryTouched;
+  const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
+
+  return (
+    <div className="overflow-hidden rounded-2xl bg-card">
+      <div className="flex items-center gap-3 p-3.5">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[22px] font-extrabold leading-tight">
+            {days === null
+              ? t("flows.add.noEstimate")
+              : `${estimated ? "~ " : ""}${durationLabel(days, t)}`}
+          </span>
+          <span className="mt-0.5 block text-[13px] font-semibold text-ink-2">
+            {days === null
+              ? t("flows.add.noEstimateLine")
+              : estimated
+                ? t("flows.add.estimateLine", {
+                    category: t(`category.${draft.food.category}`),
+                    kind: kind.toLowerCase(),
+                  })
+                : t("flows.add.exactLine", { kind: kind.toLowerCase() })}
+          </span>
+        </span>
+        {draft.expiresOn && (
+          <span
+            className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${draft.dateKind === "use_by" ? "border-danger-ink text-danger-ink" : "border-brand text-brand"}`}
+          >
+            {estimated ? "~ " : ""}
+            {formatDate(draft.expiresOn, language, "short")}
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onSetDate}
+        className="pressable flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 text-left text-sm font-extrabold text-brand-ink"
+      >
+        <Icon name="calendar" size={18} />
+        <span className="flex-1">{t("flows.setDate.setRealDate")}</span>
+        <span className="font-semibold text-ink-2">{t("flows.setDate.optional")}</span>
+        <Icon name="chevronRight" size={16} className="text-ink-2" />
+      </button>
+    </div>
+  );
+}
+
+/** The form for one item, from a scan or a receipt line. `actions` is its bottom bar. */
+export function DraftForm({
+  draft,
+  locations,
+  hint,
+  onList = false,
+  bump = 0,
+  onEdit,
+  onNotThis,
+  onSetDate,
+  actions,
+}: {
+  draft: Draft;
+  locations: readonly Location[];
+  /** What the item was read as, when not a product name: a receipt line. */
+  hint?: string;
+  onList?: boolean;
+  bump?: number;
+  onEdit: (edit: DraftEdit) => void;
+  onNotThis: () => void;
+  onSetDate: () => void;
+  actions: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const language = useLanguage();
+  const foodName = name(draft.food.names);
+  const meta = [draft.productName ?? hint ?? t(`category.${draft.food.category}`)];
+  if (onList) meta.push(t("flows.add.onYourList"));
+
+  return (
+    <>
+      <div className="flex items-center gap-3.5">
+        <span className="relative">
+          <Tile name={foodName} tile={draft.food.tile} size="xl" homemade={draft.food.homemade} />
+          {draft.units > 1 && (
+            <span
+              key={bump}
+              className="absolute -top-1.5 -right-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-extrabold text-white motion-safe:animate-[toast-in_160ms_ease-out]"
+            >
+              ×{draft.units}
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
+            {foodName}
+          </span>
+          <span className="block truncate text-[13px] font-semibold text-ink-2">
+            {meta.join(" · ")}
+          </span>
+          <button
+            type="button"
+            onClick={onNotThis}
+            className="-ml-1 min-h-8 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
+          >
+            {t("add.notThis")}
+          </button>
+        </span>
+        <fieldset
+          aria-label={t("add.units")}
+          className="m-0 flex min-w-0 items-center rounded-full border-0 bg-track p-0.5"
+        >
+          <button
+            type="button"
+            aria-label={t("add.fewer")}
+            disabled={draft.units <= 1}
+            onClick={() => onEdit({ type: "set_units", units: draft.units - 1 })}
+            className="flex size-11 items-center justify-center rounded-full text-ink-3 disabled:opacity-40"
+          >
+            <Icon name="minus" size={18} />
+          </button>
+          <output className="w-5 text-center text-base font-extrabold" aria-live="polite">
+            {draft.units}
+          </output>
+          <button
+            type="button"
+            aria-label={t("add.more")}
+            onClick={() => onEdit({ type: "set_units", units: draft.units + 1 })}
+            className="flex size-11 items-center justify-center rounded-full text-ink-3"
+          >
+            <Icon name="plus" size={18} />
+          </button>
+        </fieldset>
+      </div>
+
+      <EstimateCard draft={draft} onSetDate={onSetDate} />
+
+      <div>
+        <div className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+          {t("add.where")}
+        </div>
+        <Segmented
+          label={t("add.where")}
+          size="lg"
+          value={draft.location.id}
+          onChange={(id) => {
+            const location = locations.find((l) => l.id === id);
+            if (location) onEdit({ type: "set_location", location });
+          }}
+          options={locations.map((l) => ({ value: l.id, label: l.name }))}
+        />
+      </div>
+
+      <div className="sticky bottom-0 -mx-4 mt-auto flex flex-col gap-2 bg-canvas px-4 pt-1">
+        {actions}
+      </div>
+      <span className="sr-only" aria-live="polite">
+        {draft.expiresOn ? formatDate(draft.expiresOn, language, "short") : ""}
+      </span>
+    </>
+  );
+}
