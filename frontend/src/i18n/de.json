@@ -1,0 +1,20 @@
+{
+  "home": {
+    "greeting": "Hallo, {{name}}",
+    "signOut": "Abmelden",
+    "scannerTest": "Scanner testen"
+  },
+  "login": {
+    "tagline": "Vorratskammer, Kühlschrank und Gefrierfach deines Haushalts.",
+    "signIn": "Mit Google anmelden",
+    "signInFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuche es noch einmal."
+  },
+  "scanner": {
+    "title": "Scanner-Test",
+    "hint": "Halte einen Barcode vor die Kamera.",
+    "result": "Gelesener Barcode",
+    "again": "Noch einmal scannen",
+    "cameraError": "Die Kamera konnte nicht gestartet werden.",
+    "back": "Zurück"
+  }
+}

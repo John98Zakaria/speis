@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Speis</title>
+  <rect width="512" height="512" rx="96" fill="#166534"/>
+  <rect x="176" y="112" width="160" height="48" rx="12" fill="#fef3c7"/>
+  <path d="M160 176h192a24 24 0 0 1 24 24v176a48 48 0 0 1-48 48H184a48 48 0 0 1-48-48V200a24 24 0 0 1 24-24z" fill="#fef3c7"/>
+  <rect x="176" y="248" width="160" height="72" rx="8" fill="#16a34a"/>
+</svg>

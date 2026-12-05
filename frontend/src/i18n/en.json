@@ -1,0 +1,20 @@
+{
+  "home": {
+    "greeting": "Hello, {{name}}",
+    "signOut": "Sign out",
+    "scannerTest": "Test the scanner"
+  },
+  "login": {
+    "tagline": "Your household's pantry, fridge, and freezer.",
+    "signIn": "Sign in with Google",
+    "signInFailed": "Sign-in failed. Please try again."
+  },
+  "scanner": {
+    "title": "Scanner test",
+    "hint": "Hold a barcode in front of the camera.",
+    "result": "Read barcode",
+    "again": "Scan again",
+    "cameraError": "The camera could not be started.",
+    "back": "Back"
+  }
+}
