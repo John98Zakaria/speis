@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { moveCommand, openCommand, takeOutCommand } from "../data/commands";
@@ -39,8 +40,26 @@ export function commandFor(
       if (!freezer || item.location.kind === "freezer") return null;
       return moveCommand(item, freezer, today);
     case "open":
-      return item.openedOn ? null : openCommand(item, today);
+      return canOpen(item) ? openCommand(item, today) : null;
   }
+}
+
+/** A lot counted by the piece has no opened unit: you take pieces out instead. */
+export function canOpen(item: StockItem): boolean {
+  return item.openedOn === null && !item.counted;
+}
+
+/** "6 pieces" or "3 portions" for a counted lot, null for one with a level. */
+export function countLabel(t: TFunction, item: StockItem): string | null {
+  if (!item.counted) return null;
+  return item.homemade
+    ? t("flows.homemade.portionCount", { count: item.units })
+    : t("stock.pieceCount", { count: item.units });
+}
+
+/** The " ×3" after a name: a counted lot says its count elsewhere. */
+export function showsTimes(item: StockItem): boolean {
+  return item.units > 1 && !item.counted;
 }
 
 /**
@@ -61,7 +80,8 @@ export function useStockAction(householdId: string) {
   return (item: StockItem, action: StockAction, units = 1) => {
     const command = commandFor(action, item, freezer, today, units);
     if (!command) return;
-    const done = t(`actions.done.${action}`, { name: name(item.names) });
+    const label = item.counted && units > 1 ? `${name(item.names)} ×${units}` : name(item.names);
+    const done = t(`actions.done.${action}`, { name: label });
     const left = (stock ?? [])
       .filter((other) => other.foodId === item.foodId)
       .reduce((sum, other) => sum + other.units, 0);
@@ -81,10 +101,8 @@ export function StockMeta({ item }: { item: StockItem }) {
       <span className="whitespace-nowrap rounded-full bg-chip px-2 py-0.5 font-bold text-chip-ink">
         {item.location.name}
       </span>
-      {item.homemade ? (
-        <span className="font-extrabold text-ink">
-          {t("flows.homemade.portionCount", { count: item.units })}
-        </span>
+      {item.counted ? (
+        <span className="font-extrabold text-ink">{countLabel(t, item)}</span>
       ) : (
         <LevelBars level={item.level} />
       )}
@@ -169,7 +187,7 @@ export function SwipeCard({
           const disabled =
             (action === "freeze" && item.location.kind === "freezer") ||
             (action === "move" && !onMove) ||
-            (action === "open" && item.openedOn !== null);
+            (action === "open" && !canOpen(item));
           return (
             <button
               key={action}
@@ -212,9 +230,7 @@ export function SwipeCard({
           <span className="min-w-0 flex-1">
             <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
               {name}
-              {item.units > 1 && !item.homemade && (
-                <span className="font-semibold text-ink-2"> ×{item.units}</span>
-              )}
+              {showsTimes(item) && <span className="font-semibold text-ink-2"> ×{item.units}</span>}
             </span>
             <StockMeta item={item} />
           </span>

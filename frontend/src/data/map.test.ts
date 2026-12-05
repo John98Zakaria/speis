@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { FoodChoice } from "../ui/model";
 import type { Lot } from "./apply";
 import {
+  piecesIn,
   shoppingId,
   toFoods,
   toHistory,
@@ -34,6 +36,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     staple: true,
     default_location_id: null,
     predicted_days: { [FRIDGE]: 7, [FREEZER]: 90 },
+    pack_size: null,
     ...extra,
   };
 }
@@ -130,10 +133,12 @@ describe("toFoods", () => {
       },
       { type: "rename_food", id: "r", occurred_at: at, food_id: "new", name: " Humus " },
       { type: "set_staple", id: "s", occurred_at: at, food_id: "milk", staple: false },
+      { type: "set_pack_size", id: "p", occurred_at: at, food_id: "new", pack_size: 4 },
     ]);
     expect(pending.find((f) => f.id === "new")).toMatchObject({
       names: { de: "Humus", en: "Humus" },
       custom: true,
+      packSize: 4,
     });
     expect(pending.find((f) => f.id === "milk")?.staple).toBe(false);
   });
@@ -182,6 +187,13 @@ describe("toStockItems", () => {
   it("gives two lots of one food in two places different ids", () => {
     const items = toStockItems([lot, { ...lot, location_id: FREEZER }], foods, household);
     expect(new Set(items.map((i) => i.id)).size).toBe(2);
+  });
+
+  it("counts the pieces of a food counted by the piece, and of a dish", () => {
+    const eggs = { ...(foods.get("milk") as FoodChoice), id: "eggs", packSize: 10 };
+    const counted = new Map([...foods, ["eggs", eggs]]);
+    const [milk, egg] = toStockItems([lot, { ...lot, food_id: "eggs" }], counted, household);
+    expect([milk?.counted, egg?.counted]).toEqual([false, true]);
   });
 
   it("leaves out a lot whose food is not known yet", () => {
@@ -303,11 +315,29 @@ describe("toScanResult", () => {
         foods,
       ),
     ).toMatchObject({ kind: "suggested", food: { id: "cream" }, productName: "Schlagsahne" });
+    expect(
+      toScanResult({ type: "known", food_id: "milk", pack_size: 6 }, "4", foods),
+    ).toMatchObject({ packSize: 6 });
+    expect(
+      toScanResult(
+        { type: "suggested", food_ids: ["cream"], product: { name: null, quantity: "6 Stück" } },
+        "5",
+        foods,
+      ),
+    ).toMatchObject({ packSize: 6 });
     expect(toScanResult({ type: "unknown", product: null }, "3", foods)).toEqual({
       kind: "unknown",
       barcode: "3",
       productName: null,
     });
+  });
+});
+
+describe("piecesIn", () => {
+  it("reads pieces from a package's quantity and ignores weights and volumes", () => {
+    expect(
+      ["10 Stück", "6 Stk.", "12 pcs", "4 x", "10 Eier", "500 g", "1 l", "", null].map(piecesIn),
+    ).toEqual([10, 6, 12, 4, 10, null, null, null, null]);
   });
 });
 

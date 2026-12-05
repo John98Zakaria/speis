@@ -422,7 +422,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 
 | `type` | Fields | Effect |
 | --- | --- | --- |
-| `add` | `food_id`, `location_id`, `expires_on`, `date_kind`, `units = 1`, `estimated = false` | Adds units, merging into a lot with the same key. Counts toward the add grid, takes the food off the shopping list (see below), and remembers the shelf life unless the date is an estimate. |
+| `add` | `food_id`, `location_id`, `expires_on`, `date_kind`, `units = 1`, `estimated = false`, `pack_size = null` | Adds units, merging into a lot with the same key. Counts toward the add grid, takes the food off the shopping list (see below), and remembers the shelf life unless the date is an estimate. For a food counted by the piece, `units` counts pieces and `pack_size` is the pieces in one pack: the household remembers it, and the shopping list counts `ceil(units / pack_size)` packs. |
 | `use_up` | `lot`, `units = 1` | Eaten. Removes at most the units that exist. The opened unit goes first, so the rest is sealed and full. |
 | `discard` | `lot`, `units = 1` | Thrown away. Same rules as `use_up`. |
 | `gone` | `lot`, `units = 1` | Gone, and nobody said how. Same rules as `use_up`, but it counts neither as eaten nor as thrown away. The phone sends it for a use by lot a week past its date that nobody answered the "What happened?" prompt for, and the fridge check sends it for **Gone**. |
@@ -434,6 +434,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `confirm` | `lot` | Still here: sets `last_confirmed_at` and `last_confirmed_by`, for the fridge check. |
 | `create_food` | `name`, `category`, `location_kind`, `date_kind = best_before` | A custom food. The command id becomes the food id, so the phone can add it right away. |
 | `rename_food` | `food_id`, `name` | Renames a custom food of this household, for search too. A built-in food id is `food_not_found`. |
+| `set_pack_size` | `food_id`, `pack_size` or null | Counts a custom food of this household by the piece, with `pack_size` pieces in a pack, or by its fill level again with null. Also replaces the pack the household remembers. A built-in food id is `food_not_found`: the catalog's `pack_size` decides for built-in foods. |
 | `set_staple` | `food_id`, `staple` | Staple foods go on the shopping list when they run out. Every food is a staple until a member turns it off. |
 | `shopping_add` | `food_id` or `text`, `quantity = 1` | Adds an entry, or adds to the quantity of the entry that exists and unchecks it. Text entries match without regard to case. |
 | `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock. |
@@ -443,7 +444,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `delete_recipe` | `recipe_id` | Deletes the recipe. A recipe that is already gone is a no-op. |
 | `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
-`link_barcode` (`barcode`, `food_id`) is described in [Barcode resolution](#barcode-resolution), and `link_receipt_text` (`text`, `food_id` or null) in [Receipt import](#receipt-import).
+`link_barcode` (`barcode`, `food_id`, `pack_size = null`) is described in [Barcode resolution](#barcode-resolution), and `link_receipt_text` (`text`, `food_id` or null) in [Receipt import](#receipt-import).
 
 The frontend derives its types from the generated schema, for example `components["schemas"]["Add"]`. The `type` values and the error codes reach TypeScript as string unions.
 
@@ -459,7 +460,7 @@ All commands in one request run in one database transaction, in list order. Each
 6. Run the effects:
    - `add` updates `food_habits` and fulfils the shopping list: an entry for the food loses `units` from its quantity and goes away at zero, checked or not.
    - `use_up`, `discard`, or `gone` that removes a food's last lot in the household puts the food on the shopping list with `auto = true`, if it is a staple and not on the list yet.
-7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_staple`, `link_barcode`, `link_receipt_text`, `save_recipe`, `delete_recipe`, and `undo` itself cannot be undone (`cannot_undo`). The phone undoes a recipe delete by saving the recipe again. Undo does not lower `add_count`.
+7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_pack_size`, `set_staple`, `link_barcode`, `link_receipt_text`, `save_recipe`, `delete_recipe`, and `undo` itself cannot be undone (`cannot_undo`). The phone undoes a recipe delete by saving the recipe again. Undo does not lower `add_count`.
 
 The response has one result per command:
 
@@ -634,7 +635,7 @@ class Unknown(Struct, tag="unknown"):
 2. Otherwise it fetches `{OFF_URL}/api/v2/product/{code}?fields=product_name,product_name_de,product_name_en,quantity,categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first.
 3. A match returns `Suggested`. A product without a match returns `Unknown` with the product, so the sheet can still show "Schlagsahne 30 %, 200 ml" while the user picks a food. A timeout, an error, or an unknown product returns `Unknown` without a product.
 
-The resolve endpoint stores nothing, and the product name is never stored. The alias is created by the `link_barcode` command (`barcode`, `food_id`) after the user confirms. Linking a barcode that already has an alias replaces it, which is how **Not this?** fixes a wrong alias. `link_barcode` cannot be undone; linking again fixes it. Offline, the phone resolves known barcodes from its cached alias list (`GET /barcodes`) and treats every other barcode as `Unknown`.
+The resolve endpoint stores nothing, and the product name is never stored. The alias is created by the `link_barcode` command (`barcode`, `food_id`, `pack_size`) after the user confirms. For a food counted by the piece, `pack_size` is the pieces in that package; `Known` and `GET /barcodes` return it, and the phone links the code again when the user changes the pack size in the scan sheet. Linking a barcode that already has an alias replaces it, which is how **Not this?** fixes a wrong alias. `link_barcode` cannot be undone; linking again fixes it. Offline, the phone resolves known barcodes from its cached alias list (`GET /barcodes`) and treats every other barcode as `Unknown`.
 
 The backend validates the barcode at the boundary. It must be 8, 12, or 13 digits with a correct GS1 check digit, or an 8-digit UPC-E code whose check digit matches its expanded UPC-A form. Anything else answers `422` with the detail `invalid_barcode` before the backend calls Open Food Facts, and `link_barcode` rejects it with `invalid_barcode`. The backend stores codes as scanned and does not convert UPC-A to EAN-13, so the phone's offline lookup needs no conversion either.
 

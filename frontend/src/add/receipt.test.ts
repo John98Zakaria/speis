@@ -29,6 +29,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     staple: false,
     custom: false,
     homemade: false,
+    packSize: null,
   };
 }
 

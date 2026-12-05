@@ -126,7 +126,7 @@ async def test_a_linked_barcode_is_known_without_asking_open_food_facts(
     aliases = await anna.client.get(f"/api/households/{anna.id}/barcodes")
 
     assert response.json() == {"type": "known", "food_id": MILK}
-    assert aliases.json() == [{"barcode": CODE, "food_id": MILK}]
+    assert aliases.json() == [{"barcode": CODE, "food_id": MILK, "pack_size": None}]
     assert not route.called
 
 

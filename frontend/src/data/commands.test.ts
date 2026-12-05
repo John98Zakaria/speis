@@ -24,6 +24,7 @@ function lot(location: Location, units: number): StockItem {
     needsReview: false,
     estimated: false,
     homemade: false,
+    counted: false,
     predictedDays: { freezer: 180 },
     openedDays: null,
     addedOn: today,

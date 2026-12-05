@@ -46,6 +46,16 @@ class RenameFood(Struct, tag="rename_food", kw_only=True):
     name: FoodName
 
 
+class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
+    """Counts one of the household's custom foods by the piece, with `pack_size` pieces in a
+    pack, or with None by its fill level again. Built-in foods keep the catalog's choice."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID
+    pack_size: Units | None
+
+
 class SetStaple(Struct, tag="set_staple", kw_only=True):
     """Staple foods go on the shopping list when the last unit is used up or thrown away."""
 
@@ -94,12 +104,14 @@ class ShoppingRemove(Struct, tag="shopping_remove", kw_only=True):
 
 
 class LinkBarcode(Struct, tag="link_barcode", kw_only=True):
-    """Remembers that a barcode is this food, replacing an earlier link."""
+    """Remembers that a barcode is this food, replacing an earlier link. `pack_size` is the
+    pieces in this package, for a food counted by the piece."""
 
     id: UUID
     occurred_at: datetime
     barcode: str
     food_id: UUID
+    pack_size: Units | None = None
 
 
 class LinkReceiptText(Struct, tag="link_receipt_text", kw_only=True):
@@ -133,6 +145,7 @@ Command = (
     | Confirm
     | CreateFood
     | RenameFood
+    | SetPackSize
     | SetStaple
     | LinkBarcode
     | LinkReceiptText
@@ -159,6 +172,7 @@ CommandKind = Literal[
     "confirm",
     "create_food",
     "rename_food",
+    "set_pack_size",
     "set_staple",
     "link_barcode",
     "link_receipt_text",
