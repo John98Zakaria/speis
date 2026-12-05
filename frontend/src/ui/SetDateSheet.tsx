@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
+import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
 import {
   addDays,
+  addMonths,
   type DateKind,
   daysBetween,
   durationLabel,
@@ -13,22 +15,28 @@ import {
 } from "./model";
 import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
 
-export type DateChoice = { expiresOn: IsoDate; dateKind: DateKind };
+type Step = "plus2" | "week" | "month";
+const NO_TAPS: Record<Step, number> = { plus2: 0, week: 0, month: 0 };
+
+export type DateChoice = { expiresOn: IsoDate; dateKind: DateKind; units?: number };
 
 /**
  * "What does the package say?": a typed date for one item. Opening it is always optional; an
- * estimate stays until someone saves a real date here.
+ * estimate stays until someone saves a real date here. With `units` above one it also asks how
+ * many carry this date, so two jars bought apart can keep their own dates.
  */
 export function SetDateSheet({
   name,
   current,
   estimated,
+  units: total = 1,
   onSave,
   onClose,
 }: {
   name: string;
   current: { expiresOn: IsoDate | null; dateKind: DateKind };
   estimated: boolean;
+  units?: number;
   onSave: (choice: DateChoice) => void;
   onClose: () => void;
 }) {
@@ -37,6 +45,7 @@ export function SetDateSheet({
   const today = useToday();
   const [picked, setPicked] = useState<IsoDate>(current.expiresOn ?? today);
   const [dateKind, setDateKind] = useState<DateKind>(current.dateKind);
+  const [units, setUnits] = useState(total);
   const [month, setMonth] = useState<IsoDate>(`${picked.slice(0, 7)}-01`);
   const grid = monthGrid(month);
   const monthName = new Intl.DateTimeFormat(language, {
@@ -45,19 +54,27 @@ export function SetDateSheet({
     timeZone: "UTC",
   }).format(new Date(`${month}T00:00:00Z`));
   const weekday = new Intl.DateTimeFormat(language, { weekday: "short", timeZone: "UTC" });
-  const shift = (months: number) => {
-    const [y, m] = month.split("-").map(Number);
-    const next = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1 + months, 1));
-    setMonth(next.toISOString().slice(0, 10));
-  };
-  const pick = (date: IsoDate) => {
+  const shift = (months: number) => setMonth(addMonths(month, months));
+  // Taps on +2 days, +1 week and +1 month since the last reset. They stack: +1 week twice is
+  // two weeks.
+  const [taps, setTaps] = useState<Record<Step, number>>(NO_TAPS);
+  const show = (date: IsoDate) => {
     setPicked(date);
     setMonth(`${date.slice(0, 7)}-01`);
   };
-  const quick = [
-    { label: t("flows.setDate.today"), date: today },
-    { label: t("flows.setDate.plus2"), date: addDays(today, 2) },
-    { label: t("flows.setDate.week"), date: addDays(today, 7) },
+  const pick = (date: IsoDate) => {
+    setTaps(NO_TAPS);
+    show(date);
+  };
+  const step = (key: Step) => {
+    const next = { ...taps, [key]: taps[key] + 1 };
+    setTaps(next);
+    show(addDays(addMonths(today, next.month), next.plus2 * 2 + next.week * 7));
+  };
+  const steps: { key: Step; label: string }[] = [
+    { key: "plus2", label: t("flows.setDate.plus2") },
+    { key: "week", label: t("flows.setDate.week") },
+    { key: "month", label: t("flows.setDate.month") },
   ];
   const estimate =
     estimated && current.expiresOn
@@ -79,10 +96,26 @@ export function SetDateSheet({
           </h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{estimate}</p>
         </div>
-        <div className="flex gap-1.5">
-          {quick.map((chip) => (
-            <Choice key={chip.date} on={picked === chip.date} onClick={() => pick(chip.date)}>
-              {chip.label}
+        {total > 1 && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
+            <span className="text-base font-extrabold">{t("flows.setDate.howMany")}</span>
+            <Stepper
+              value={units}
+              onChange={setUnits}
+              max={total}
+              fewer={t("flows.setDate.fewer")}
+              more={t("flows.setDate.more")}
+            />
+          </div>
+        )}
+        <div className="flex flex-wrap gap-1.5">
+          <Choice on={picked === today} onClick={() => pick(today)}>
+            {t("flows.setDate.today")}
+          </Choice>
+          {steps.map(({ key, label }) => (
+            <Choice key={key} on={taps[key] > 0} onClick={() => step(key)}>
+              {label}
+              {taps[key] > 1 && <span aria-hidden="true">×{taps[key]}</span>}
             </Choice>
           ))}
         </div>
@@ -167,7 +200,7 @@ export function SetDateSheet({
             },
           ]}
         />
-        <PrimaryButton onClick={() => onSave({ expiresOn: picked, dateKind })}>
+        <PrimaryButton onClick={() => onSave({ expiresOn: picked, dateKind, units })}>
           {t("flows.setDate.save", { date: formatDate(picked, language, "short") })}
         </PrimaryButton>
         <button

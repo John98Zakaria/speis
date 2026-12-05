@@ -114,7 +114,7 @@ function ExpiredSheet({
   };
   const stillFine = () => {
     undoable(
-      setExpiryCommand(item, addDays(today, 2), item.dateKind, true),
+      setExpiryCommand(item, addDays(today, 2), item.dateKind, { estimated: true }),
       t("flows.expired.checkAgain", { name: foodName }),
     );
     onDone();

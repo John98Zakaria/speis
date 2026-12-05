@@ -204,6 +204,13 @@ export function addDays(date: IsoDate, days: number): IsoDate {
   return new Date((dayNumber(date) + days) * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** Calendar months later, on the same day or the month's last day if it has fewer. */
+export function addMonths(date: IsoDate, months: number): IsoDate {
+  const [y = 2026, m = 1, d = 1] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
 export function daysBetween(from: IsoDate, to: IsoDate): number {
   return Math.round(dayNumber(to) - dayNumber(from));
 }

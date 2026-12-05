@@ -7,6 +7,7 @@ import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
 import type { Location, StockItem } from "./model";
 import { useName, useToday } from "./parts";
+import { partName } from "./StockCard";
 import { useUndoable } from "./toast";
 import { VariantSheet } from "./VariantSheet";
 
@@ -45,7 +46,7 @@ export function MoveSheet({
     undoable(
       moveCommand(item, to, today, units),
       t("actions.done.move", {
-        name: units < item.units ? `${name} ×${units}` : name,
+        name: partName(name, item, units),
         place: to.name,
       }),
     );

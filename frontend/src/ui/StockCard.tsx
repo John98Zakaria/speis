@@ -62,6 +62,11 @@ export function showsTimes(item: StockItem): boolean {
   return item.units > 1 && !item.counted;
 }
 
+/** A name for part of a lot, such as "Milch ×2", or the plain name for all of it. */
+export function partName(name: string, item: StockItem, units: number | undefined): string {
+  return units !== undefined && units < item.units ? `${name} ×${units}` : name;
+}
+
 /**
  * Runs a stock action with an undo toast. Taking out the last one of a staple also says that it
  * went on the shopping list, which is the server's rule, so nobody has to add it by hand.

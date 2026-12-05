@@ -5,6 +5,7 @@ import en from "../i18n/en.json";
 import {
   abandoned,
   addDays,
+  addMonths,
   agoLabel,
   daysBetween,
   expiredItems,
@@ -66,6 +67,13 @@ describe("dates", () => {
   it("counts calendar days across a month and a daylight saving change", () => {
     expect(daysBetween("2026-10-24", "2026-10-26")).toBe(2);
     expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
+  });
+
+  it("adds calendar months, ending on the last day of a shorter month", () => {
+    expect(addMonths("2026-12-06", 1)).toBe("2027-01-06");
+    expect(addMonths("2026-12-06", 3)).toBe("2027-03-06");
+    expect(addMonths("2027-01-31", 1)).toBe("2027-02-28");
+    expect(addMonths("2028-01-31", 1)).toBe("2028-02-29");
   });
 
   it("says today, yesterday and days ago in both languages", () => {

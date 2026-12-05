@@ -4153,6 +4153,18 @@
                         "type": "boolean",
                         "default": false
                     },
+                    "units": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 999,
+                        "minimum": 1
+                    },
                     "type": {
                         "type": "string",
                         "const": "set_expiry"

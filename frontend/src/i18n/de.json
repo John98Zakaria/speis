@@ -437,6 +437,7 @@
       "today": "Heute",
       "plus2": "+2 Tage",
       "week": "+1 Woche",
+      "month": "+1 Monat",
       "prevMonth": "Voriger Monat",
       "nextMonth": "Nächster Monat",
       "save": "Speichern · {{date}}",
@@ -444,7 +445,10 @@
       "setRealDate": "Echtes Datum eintragen",
       "setDate": "Datum eintragen",
       "saved": "{{name}}: Datum gespeichert",
-      "optional": "optional"
+      "optional": "optional",
+      "howMany": "Wie viele?",
+      "fewer": "Eins weniger",
+      "more": "Eins mehr"
     },
     "add": {
       "modeLabel": "Wie hinzufügen",
