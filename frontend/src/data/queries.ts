@@ -246,22 +246,31 @@ export function useResolveBarcode(householdId: string) {
   );
 }
 
-/** Reads a receipt on the server. A line linked in a command still in the outbox is known. */
+/**
+ * Reads a receipt on the server, then maps it with the foods and the outbox as they are when the
+ * answer arrives, waiting for the catalog if it is not loaded yet. A line linked in a command
+ * still in the outbox is known.
+ */
 export function useReadReceipt(householdId: string) {
   const speis = useSpeis();
-  const pending = usePending(householdId);
-  const foods = useFoodMap(householdId);
+  const queryClient = useQueryClient();
   return useCallback(
     async (pdf: File): Promise<ReceiptItem[]> => {
-      const map = foods ?? new Map<string, FoodChoice>();
+      const items = await speis.data.readReceipt(householdId, pdf);
+      const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
+      const pending = speis.sync
+        .entries()
+        .filter((e) => e.householdId === householdId)
+        .map((e) => e.command);
+      const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      return toReceiptItems(await speis.data.readReceipt(householdId, pdf), map).map((item) => {
+      return toReceiptItems(items, map).map((item) => {
         const linked = links.findLast((link) => link.text === item.text);
         const food = linked ? map.get(linked.food_id) : undefined;
         return food ? { ...item, match: { kind: "known", food } } : item;
       });
     },
-    [speis, householdId, pending, foods],
+    [speis, queryClient, householdId],
   );
 }
 

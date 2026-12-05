@@ -122,3 +122,25 @@ test("a second receipt waits for the first, and closes a picker opened for the o
   await expect(sheet.getByText("BUTTER", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Kassenbon einlesen")).toBeEnabled();
 });
+
+test("a receipt read before the foods arrive still finds its foods", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/api\/households\/[^/]+\/foods$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  const sheet = page.getByRole("region", { name: "Gescannt" });
+
+  const answered = page.waitForResponse("**/receipts");
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  await answered;
+  release();
+
+  await expect(sheet.getByText("H-MILCH MINUS L")).toBeVisible();
+  await expect(sheet.getByText("H-Milch", { exact: true })).toBeVisible();
+});
