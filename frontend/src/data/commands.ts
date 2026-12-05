@@ -57,7 +57,12 @@ export function takeOutCommand(item: StockItem, how: "eaten" | "discarded", unit
 }
 
 /** The freezer date comes from the food's expected shelf life there, so a replay gives the same lot. */
-export function freezeCommand(item: StockItem, freezer: Location, today: IsoDate): Command {
+export function freezeCommand(
+  item: StockItem,
+  freezer: Location,
+  today: IsoDate,
+  units?: number,
+): Command {
   const days = item.predictedDays[freezer.id];
   return {
     type: "freeze",
@@ -65,6 +70,7 @@ export function freezeCommand(item: StockItem, freezer: Location, today: IsoDate
     lot: item.key,
     to_location_id: freezer.id,
     expires_on: days === undefined ? null : addDays(today, days),
+    ...partOf(item, units),
   };
 }
 
@@ -135,8 +141,22 @@ export function setStapleCommand(foodId: string, staple: boolean): Command {
   return { type: "set_staple", ...stamp(), food_id: foodId, staple };
 }
 
-export function moveCommand(item: StockItem, to: Location): Command {
-  return { type: "move", ...stamp(), lot: item.key, to_location_id: to.id };
+/** Moving into a freezer from somewhere else freezes, so the lot gets a freezer date. */
+export function moveCommand(
+  item: StockItem,
+  to: Location,
+  today: IsoDate,
+  units?: number,
+): Command {
+  if (to.kind === "freezer" && item.location.kind !== "freezer") {
+    return freezeCommand(item, to, today, units);
+  }
+  return { type: "move", ...stamp(), lot: item.key, to_location_id: to.id, ...partOf(item, units) };
+}
+
+/** Leaving out `units` moves the whole lot, which keeps the opened unit with it. */
+function partOf(item: StockItem, units: number | undefined): { units?: number } {
+  return units === undefined || units >= item.units ? {} : { units };
 }
 
 export function linkBarcodeCommand(barcode: string, foodId: string): Command {

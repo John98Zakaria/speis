@@ -76,13 +76,10 @@ export const householdQuery = (speis: Speis, queryClient: QueryClient, household
     },
   });
 
-const stockQuery = ({ data, sync }: Speis, householdId: string) =>
+const stockQuery = ({ sync }: Speis, householdId: string) =>
   queryOptions({
     queryKey: keys.stock(householdId),
-    queryFn: async () => {
-      await sync.settled();
-      return data.stock(householdId);
-    },
+    queryFn: () => sync.stock(householdId),
     refetchOnMount: "always",
   });
 

@@ -1,0 +1,75 @@
+import { QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+import type { ApiStock, Command, SpeisData } from "./speis";
+import { createSync, keys } from "./sync";
+
+vi.mock("idb-keyval", () => ({
+  get: async () => undefined,
+  set: async () => undefined,
+  del: async () => undefined,
+}));
+
+const HOUSEHOLD = "h";
+const server: ApiStock = { lots: [], shopping: [] };
+const add = {
+  type: "shopping_add",
+  id: "add-1",
+  occurred_at: "2026-12-05T10:00:00+01:00",
+  text: "Kerzen",
+} as Command;
+
+/** A server that takes every batch; `stockFails` makes the next stock fetch fail. */
+function setUp() {
+  const batches: Command[][] = [];
+  const state = { stockFails: false };
+  const data = {
+    send: async (_: string, commands: Command[]) => {
+      batches.push(commands);
+      return commands.map((c) => ({ id: c.id, status: "applied" }));
+    },
+    stock: async () => {
+      if (state.stockFails) {
+        state.stockFails = false;
+        throw new TypeError("Failed to fetch");
+      }
+      return server;
+    },
+  } as unknown as SpeisData;
+  const queryClient = new QueryClient();
+  return { sync: createSync(data, queryClient), batches, state, queryClient };
+}
+
+/** The server took `add`, then the stock fetch after it failed. */
+async function sentButUnseen() {
+  const setup = setUp();
+  setup.state.stockFails = true;
+  setup.sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await setup.sync.settled();
+  return setup;
+}
+
+describe("sync", () => {
+  it("keeps a batch whose stock fetch failed, so it still shows, and does not send it again", async () => {
+    const { sync, batches, queryClient } = await sentButUnseen();
+    expect(sync.entries()).toEqual([{ householdId: HOUSEHOLD, command: add, sent: true }]);
+
+    await sync.flush();
+    expect(batches).toEqual([[add]]);
+    expect(sync.entries()).toEqual([]);
+    expect(queryClient.getQueryData(keys.stock(HOUSEHOLD))).toBe(server);
+  });
+
+  it("asks the server to undo a batch it took, even when no stock showed it yet", async () => {
+    const { sync, batches } = await sentButUnseen();
+    sync.undo(HOUSEHOLD, add.id);
+    await sync.settled();
+    expect(batches[1]).toEqual([expect.objectContaining({ type: "undo", event_id: add.id })]);
+  });
+
+  it("drops sent commands when a stock query fetches the stock", async () => {
+    const { sync, queryClient } = await sentButUnseen();
+    await sync.stock(HOUSEHOLD);
+    expect(sync.entries()).toEqual([]);
+    expect(queryClient.getQueryData(keys.stock(HOUSEHOLD))).toBe(server);
+  });
+});

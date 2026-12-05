@@ -30,6 +30,7 @@
   --color-act-eaten: #2e6a4c;
   --color-act-thrown: #9a4b3f;
   --color-act-freeze: #2f5f8a;
+  --color-act-move: #4f5d75;
   --color-act-opened: #6b6250;
   --color-freeze-ink: var(--freeze-ink);
   --color-offline: var(--offline);

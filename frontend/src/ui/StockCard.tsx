@@ -1,24 +1,27 @@
 import { Link } from "@tanstack/react-router";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { freezeCommand, openCommand, takeOutCommand } from "../data/commands";
+import { moveCommand, openCommand, takeOutCommand } from "../data/commands";
 import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
+import { HOLDABLE, SLOP, useLongPress } from "./longPress";
 import { type Location, relativeDay, type StockItem } from "./model";
 import { Avatar, ExpiryStack, LevelBars, Tile, useLanguage, useName, useToday } from "./parts";
 import { useUndoable } from "./toast";
 
 export type StockAction = "eaten" | "discarded" | "freeze" | "open";
 
-const ACTIONS: { action: StockAction; icon: IconName; className: string }[] = [
+/** `move` sends no command: it asks where to. */
+const ACTIONS: { action: StockAction | "move"; icon: IconName; className: string }[] = [
   { action: "eaten", icon: "check", className: "bg-act-eaten" },
   { action: "discarded", icon: "bin", className: "bg-act-thrown" },
   { action: "freeze", icon: "snow", className: "bg-act-freeze" },
+  { action: "move", icon: "box", className: "bg-act-move" },
   { action: "open", icon: "opened", className: "bg-act-opened" },
 ];
 
-const ACTION_WIDTH = 58;
+const ACTION_WIDTH = 56;
 const OPEN_X = -ACTION_WIDTH * ACTIONS.length;
 
 export function commandFor(
@@ -34,7 +37,7 @@ export function commandFor(
       return takeOutCommand(item, action, units);
     case "freeze":
       if (!freezer || item.location.kind === "freezer") return null;
-      return freezeCommand(item, freezer, today);
+      return moveCommand(item, freezer, today);
     case "open":
       return item.openedOn ? null : openCommand(item, today);
   }
@@ -103,21 +106,26 @@ export function SwipeCard({
   open,
   onOpenChange,
   onAction,
+  onMove,
 }: {
   item: StockItem;
   householdId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAction: (action: StockAction) => void;
+  /** Opens the move sheet, from the Move action or a long press. `null`: nowhere to move to. */
+  onMove: (() => void) | null;
 }) {
   const { t } = useTranslation();
   const name = useName()(item.names);
+  const hold = useLongPress(onMove);
   const [dragX, setDragX] = useState<number | null>(null);
   const gesture = useRef<{ x: number; y: number; base: number; dragging: boolean } | null>(null);
   const dragged = useRef(false);
   const x = dragX ?? (open ? OPEN_X : 0);
 
   const down = (event: PointerEvent) => {
+    hold.onPointerDown(event);
     if (event.button !== 0) return;
     dragged.current = false;
     gesture.current = {
@@ -128,6 +136,7 @@ export function SwipeCard({
     };
   };
   const move = (event: PointerEvent<HTMLElement>) => {
+    hold.onPointerMove(event);
     const g = gesture.current;
     if (!g) return;
     const dx = event.clientX - g.x;
@@ -137,7 +146,7 @@ export function SwipeCard({
         gesture.current = null;
         return;
       }
-      if (Math.abs(dx) < 8) return;
+      if (Math.abs(dx) < SLOP) return;
       g.dragging = true;
       dragged.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -145,6 +154,7 @@ export function SwipeCard({
     setDragX(Math.min(0, Math.max(OPEN_X - 24, g.base + dx)));
   };
   const up = () => {
+    hold.onPointerUp();
     const g = gesture.current;
     gesture.current = null;
     if (!g?.dragging || dragX === null) return;
@@ -158,14 +168,16 @@ export function SwipeCard({
         {ACTIONS.map(({ action, icon, className }) => {
           const disabled =
             (action === "freeze" && item.location.kind === "freezer") ||
+            (action === "move" && !onMove) ||
             (action === "open" && item.openedOn !== null);
           return (
             <button
               key={action}
               type="button"
               disabled={disabled}
-              onClick={() => onAction(action)}
-              className={`flex w-[58px] flex-col items-center justify-center gap-1 px-0.5 text-center text-[11px] font-bold leading-[1.1] text-white break-words hyphens-auto transition-opacity duration-150 disabled:opacity-45 ${className}`}
+              onClick={() => (action === "move" ? onMove?.() : onAction(action))}
+              style={{ width: ACTION_WIDTH }}
+              className={`flex flex-col items-center justify-center gap-1 px-0.5 text-center text-[11px] font-bold leading-[1.1] text-white break-words hyphens-auto transition-opacity duration-150 disabled:opacity-45 ${className}`}
             >
               <Icon name={icon} size={20} />
               {t(`actions.${action}`)}
@@ -178,13 +190,16 @@ export function SwipeCard({
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
-        className={`relative flex min-h-[64px] touch-pan-y select-none items-center rounded-2xl bg-card ${dragX === null ? "transition-transform duration-[180ms] ease-out" : ""} ${x < 0 ? "shadow-[4px_0_12px_rgba(30,38,33,.12)]" : ""}`}
+        onPointerLeave={hold.onPointerLeave}
+        className={`relative flex min-h-[64px] touch-pan-y ${HOLDABLE} items-center rounded-2xl bg-card ${dragX === null ? "transition-transform duration-[180ms] ease-out" : ""} ${x < 0 ? "shadow-[4px_0_12px_rgba(30,38,33,.12)]" : ""}`}
         style={{ transform: `translateX(${x}px)` }}
       >
         <Link
           to="/h/$householdId/food/$foodId"
           params={{ householdId, foodId: item.foodId }}
           draggable={false}
+          onContextMenu={hold.onContextMenu}
+          onClickCapture={hold.onClickCapture}
           onClick={(event) => {
             if (dragged.current || open) {
               event.preventDefault();

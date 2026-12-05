@@ -7,6 +7,7 @@ import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
+import { MoveSheet, useCanMove } from "../../../../ui/MoveSheet";
 import {
   daysBetween,
   formatDate,
@@ -100,13 +101,19 @@ function Groups({
 }) {
   const { t } = useTranslation();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [moving, setMoving] = useState<StockItem | null>(null);
+  const canMove = useCanMove(householdId);
   const stockAction = useStockAction(householdId);
   const act = (item: StockItem, action: StockAction) => {
     setOpenId(null);
     stockAction(item, action);
   };
+  const move = (item: StockItem) => {
+    setOpenId(null);
+    setMoving(item);
+  };
 
-  return URGENCY_GROUPS.map((group) => {
+  const sections = URGENCY_GROUPS.map((group) => {
     const items = groups[group];
     if (items.length === 0) return null;
     const hidden = items.length - SHOWN[group];
@@ -137,11 +144,20 @@ function Groups({
             open={openId === item.id}
             onOpenChange={(open) => setOpenId(open ? item.id : null)}
             onAction={(action) => act(item, action)}
+            onMove={canMove ? () => move(item) : null}
           />
         ))}
       </section>
     );
   });
+  return (
+    <>
+      {sections}
+      {moving && (
+        <MoveSheet householdId={householdId} item={moving} onClose={() => setMoving(null)} />
+      )}
+    </>
+  );
 }
 
 function NothingUrgent({ householdId, later }: { householdId: string; later: StockItem[] }) {

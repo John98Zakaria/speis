@@ -2,30 +2,21 @@ import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  freezeCommand,
-  moveCommand,
   renameFoodCommand,
   setExpiryCommand,
   setLevelCommand,
   setStapleCommand,
   shoppingAddCommand,
 } from "../../../data/commands";
-import {
-  useCommands,
-  useFoods,
-  useHistory,
-  useHousehold,
-  useShopping,
-  useStock,
-} from "../../../data/queries";
+import { useCommands, useFoods, useHistory, useShopping, useStock } from "../../../data/queries";
 import { Icon, type IconName } from "../../../ui/Icon";
+import { MoveSheet, useCanMove } from "../../../ui/MoveSheet";
 import {
   byExpiry,
   type FoodChoice,
   formatDayMonth,
   type HistoryKind,
   type Level,
-  type Location,
   type Names,
   relativeDay,
   type StockItem,
@@ -249,21 +240,11 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const language = useLanguage();
   const today = useToday();
   const name = useName();
-  const household = useHousehold(householdId).data;
   const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
-  const others = (household?.locations ?? []).filter((l) => l.id !== lot.location.id);
-
-  const moveTo = (to: Location) => {
-    setMoving(false);
-    const command =
-      to.kind === "freezer" && lot.location.kind !== "freezer"
-        ? freezeCommand(lot, to, today)
-        : moveCommand(lot, to);
-    undoable(command, t("actions.done.move", { name: name(lot.names), place: to.name }));
-  };
+  const canMove = useCanMove(householdId);
 
   const stockAction = useStockAction(householdId);
   const act = (action: StockAction) => stockAction(lot, action);
@@ -274,15 +255,14 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
         <h2 className="m-0 min-w-0 text-base font-extrabold">
           <button
             type="button"
-            onClick={() => setMoving(!moving)}
-            aria-expanded={moving}
-            disabled={others.length === 0}
+            onClick={() => setMoving(true)}
+            disabled={!canMove}
             aria-label={t("detail.moveLabel", { place: lot.location.name })}
             className="pressable -my-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-left"
           >
             <span className="break-words">{lot.location.name}</span>
             {lot.units > 1 && <span className="font-semibold text-ink-2">×{lot.units}</span>}
-            {others.length > 0 && <Icon name="chevronDown" size={16} className="text-ink-2" />}
+            {canMove && <Icon name="chevronDown" size={16} className="text-ink-2" />}
           </button>
         </h2>
         <button
@@ -298,29 +278,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
       </div>
 
       {moving && (
-        <fieldset
-          aria-label={t("detail.moveTo")}
-          className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0 motion-safe:animate-[fade-in_150ms_ease-out]"
-        >
-          <legend className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-            {t("detail.moveTo")}
-          </legend>
-          <div className="flex flex-wrap gap-1.5">
-            {others.map((location) => (
-              <button
-                key={location.id}
-                type="button"
-                onClick={() => moveTo(location)}
-                className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-line bg-card px-3.5 text-sm font-bold"
-              >
-                {location.kind === "freezer" && (
-                  <Icon name="snow" size={16} className="text-freeze-ink" />
-                )}
-                {location.name}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <MoveSheet householdId={householdId} item={lot} onClose={() => setMoving(false)} />
       )}
 
       <fieldset
@@ -404,11 +362,10 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
         />
         <ActionButton icon="bin" label={t("actions.discarded")} onClick={() => act("discarded")} />
         <ActionButton
-          icon="snow"
-          label={t("actions.freeze")}
-          className="text-freeze-ink"
-          disabled={lot.location.kind === "freezer"}
-          onClick={() => act("freeze")}
+          icon="box"
+          label={t("actions.move")}
+          disabled={!canMove}
+          onClick={() => setMoving(true)}
         />
         <ActionButton
           icon="opened"

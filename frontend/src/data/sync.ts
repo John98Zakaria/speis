@@ -3,9 +3,10 @@ import { del, get, set } from "idb-keyval";
 import { ApiError } from "./api";
 import { undoCommand } from "./commands";
 import type { Snapshot } from "./optimistic";
-import type { Command, SpeisData } from "./speis";
+import type { ApiStock, Command, SpeisData } from "./speis";
 
-export type OutboxEntry = { householdId: string; command: Command };
+/** `sent`: the server has it, but no stock fetched since shows it. It stays to keep showing. */
+export type OutboxEntry = { householdId: string; command: Command; sent?: boolean };
 
 const STORAGE_KEY = "speis.outbox";
 const MAX_BATCH = 500;
@@ -36,9 +37,10 @@ function isPermanent(error: unknown): boolean {
 }
 
 /**
- * Commands wait in an IndexedDB outbox until the server has them. After each batch the server's
- * stock replaces the cached stock in the same step that removes the batch from the outbox, so the
- * optimistic state never shows a command twice or not at all.
+ * Commands wait in an IndexedDB outbox until a stock fetched from the server contains them. That
+ * stock replaces the cached stock in the same step that removes them from the outbox, so the
+ * optimistic state never shows a command twice or not at all. A batch the server took whose
+ * stock fetch failed stays in the outbox, marked `sent`, until a later fetch succeeds.
  */
 export function createSync(data: SpeisData, queryClient: QueryClient) {
   let entries: readonly OutboxEntry[] = [];
@@ -54,39 +56,58 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     for (const listener of listeners) listener();
   };
 
+  /** Fetches the stock and, in the same step, drops the commands in `contained` from the outbox. */
+  async function refresh(householdId: string, contained: ReadonlySet<string>): Promise<ApiStock> {
+    const stock = await data.stock(householdId);
+    queryClient.setQueryData(keys.stock(householdId), stock);
+    if (contained.size === 0) return stock;
+    const recipes = entries.some(
+      (e) => contained.has(e.command.id) && e.command.type.endsWith("_recipe"),
+    );
+    change(entries.filter((entry) => !contained.has(entry.command.id)));
+    for (const key of [
+      keys.household(householdId),
+      keys.foods(householdId),
+      keys.barcodes(householdId),
+      ["history", householdId],
+      ...(recipes ? [keys.recipes(householdId)] : []),
+    ]) {
+      void queryClient.invalidateQueries({ queryKey: key });
+    }
+    return stock;
+  }
+
+  const sentIds = (householdId: string) =>
+    entries.filter((e) => e.sent && e.householdId === householdId).map((e) => e.command.id);
+
   async function send(householdId: string, batch: readonly OutboxEntry[]): Promise<boolean> {
+    const unsent = batch.filter((entry) => !entry.sent);
     for (const entry of batch) inFlight.add(entry.command.id);
     try {
-      const results = await data.send(
-        householdId,
-        batch.map((entry) => entry.command),
-      );
-      for (const result of results) {
-        if (result.status === "rejected") {
-          console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
+      if (unsent.length > 0) {
+        const results = await data.send(
+          householdId,
+          unsent.map((entry) => entry.command),
+        );
+        for (const result of results) {
+          if (result.status === "rejected") {
+            console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
+          }
         }
       }
-      const fresh = await data.stock(householdId).catch(() => undefined);
       const done = new Set(batch.map((entry) => entry.command.id));
-      if (fresh) queryClient.setQueryData(keys.stock(householdId), fresh);
-      change(entries.filter((entry) => !done.has(entry.command.id)));
-      for (const key of [
-        keys.household(householdId),
-        keys.foods(householdId),
-        keys.barcodes(householdId),
-        ["history", householdId],
-      ]) {
-        void queryClient.invalidateQueries({ queryKey: key });
+      const fresh = await refresh(householdId, done).catch(() => undefined);
+      if (!fresh) {
+        change(
+          entries.map((entry) => (done.has(entry.command.id) ? { ...entry, sent: true } : entry)),
+        );
+        return false;
       }
-      if (batch.some((entry) => entry.command.type.endsWith("_recipe"))) {
-        void queryClient.invalidateQueries({ queryKey: keys.recipes(householdId) });
-      }
-      if (!fresh) void queryClient.invalidateQueries({ queryKey: keys.stock(householdId) });
       return true;
     } catch (error) {
       if (!isPermanent(error)) return false;
       console.error("Speis: dropping commands the server refused", error);
-      const dropped = new Set(batch.map((entry) => entry.command.id));
+      const dropped = new Set(unsent.map((entry) => entry.command.id));
       change(entries.filter((entry) => !dropped.has(entry.command.id)));
       void queryClient.invalidateQueries({ queryKey: keys.stock(householdId) });
       return true;
@@ -160,8 +181,8 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
 
     /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it. */
     undo(householdId: string, commandId: string) {
-      const waiting = entries.some((e) => e.command.id === commandId) && !inFlight.has(commandId);
-      if (waiting) {
+      const entry = entries.find((e) => e.command.id === commandId);
+      if (entry && !entry.sent && !inFlight.has(commandId)) {
         change(entries.filter((entry) => entry.command.id !== commandId));
         return;
       }
@@ -170,9 +191,15 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
 
     flush,
 
-    /** Resolves once no batch is on its way, so a stock fetch cannot race a batch. */
+    /** Resolves once no batch is on its way, so a fetch cannot race a batch. */
     async settled(): Promise<void> {
       while (flushing) await flushing;
+    },
+
+    /** The server's stock, fetched once no batch is on its way. */
+    async stock(householdId: string): Promise<ApiStock> {
+      await this.settled();
+      return refresh(householdId, new Set(sentIds(householdId)));
     },
 
     async clear() {

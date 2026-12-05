@@ -49,6 +49,7 @@
     "eaten": "Gegessen",
     "discarded": "Weg­geworfen",
     "freeze": "Einfrieren",
+    "move": "Umräumen",
     "open": "Geöffnet",
     "isOpen": "Ist offen",
     "more": "Aktionen für {{name}}",
@@ -60,6 +61,13 @@
       "move": "{{name}}: jetzt {{place}}"
     },
     "onList": "{{done}}, steht jetzt auf der Einkaufsliste"
+  },
+  "move": {
+    "title": "Wohin mit {{name}}?",
+    "now": "Jetzt: {{place}}",
+    "howMany": "Wie viele?",
+    "fewer": "Weniger umräumen",
+    "more": "Mehr umräumen"
   },
   "home": {
     "headline_one": "{{count}} Sache heute aufbrauchen",
@@ -127,8 +135,7 @@
     "stapleOff": "Kommt nicht von selbst auf die Einkaufsliste.",
     "rename": "Namen ändern",
     "nameLabel": "Name des Lebensmittels",
-    "moveLabel": "{{place}}: woanders hinlegen",
-    "moveTo": "Woanders hinlegen",
+    "moveLabel": "{{place}}: umräumen",
     "batches": "Was da ist",
     "onList": "Steht auf der Einkaufsliste",
     "addToList": "Auf die Einkaufsliste",
