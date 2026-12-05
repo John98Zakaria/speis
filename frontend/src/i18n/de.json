@@ -1,8 +1,238 @@
 {
+  "common": {
+    "undo": "Rückgängig",
+    "back": "Zurück",
+    "clear": "Leeren",
+    "cancel": "Abbrechen",
+    "done": "Fertig"
+  },
+  "tabs": {
+    "label": "Hauptmenü",
+    "eatSoon": "Bald essen",
+    "inventory": "Vorrat",
+    "shopping": "Einkaufen",
+    "household": "Haushalt",
+    "add": "Auspacken oder scannen"
+  },
+  "level": {
+    "full": "Voll",
+    "half": "Halb voll",
+    "low": "Fast leer"
+  },
+  "levelShort": {
+    "full": "Voll",
+    "half": "Halb",
+    "low": "Wenig"
+  },
+  "category": {
+    "dairy": "Milchprodukte",
+    "vegetables": "Gemüse",
+    "fruit": "Obst",
+    "meat": "Fleisch",
+    "bakery": "Brot & Backwaren",
+    "frozen": "Tiefkühl",
+    "jars": "Gläser & Soßen",
+    "drinks": "Getränke",
+    "staples": "Grundvorrat",
+    "other": "Sonstiges"
+  },
+  "stock": {
+    "openedWhen": "geöffnet {{when}}",
+    "openedWhenCap": "Geöffnet {{when}}",
+    "sealed": "Verschlossen"
+  },
+  "actions": {
+    "eaten": "Gegessen",
+    "discarded": "Weg­geworfen",
+    "freeze": "Einfrieren",
+    "open": "Geöffnet",
+    "isOpen": "Ist offen",
+    "more": "Aktionen für {{name}}",
+    "done": {
+      "eaten": "{{name}} gegessen",
+      "discarded": "{{name}} weggeworfen",
+      "freeze": "{{name}} eingefroren",
+      "open": "{{name}} geöffnet"
+    }
+  },
   "home": {
-    "greeting": "Hallo, {{name}}",
-    "signOut": "Abmelden",
-    "scannerTest": "Scanner testen"
+    "headline_one": "{{count}} Sache heute aufbrauchen",
+    "headline_other": "{{count}} Sachen heute aufbrauchen",
+    "headlineSoon_one": "Heute nichts. {{count}} Sache in den nächsten 3 Tagen",
+    "headlineSoon_other": "Heute nichts. {{count}} Sachen in den nächsten 3 Tagen",
+    "restCanWait": "Der Rest kann warten.",
+    "rescued_one": "Diese Woche {{count}} Sache gerettet.",
+    "rescued_other": "Diese Woche {{count}} Sachen gerettet.",
+    "more": "+ {{count}} mehr",
+    "groups": {
+      "today": "Heute & überfällig",
+      "next3": "Nächste 3 Tage",
+      "week": "Diese Woche",
+      "later": "Später"
+    },
+    "empty": {
+      "title": "Nichts dringend, schön.",
+      "goodFor_one": "Alles hält noch mindestens {{count}} Tag.",
+      "goodFor_other": "Alles hält noch mindestens {{count}} Tage.",
+      "nothingStocked": "Noch nichts im Vorrat. Tippe unten auf Scannen und pack aus.",
+      "comingUp": "Kommt später",
+      "fridgeCheck": "Schneller Kühlschrank-Check",
+      "fridgeCheckHint": "Dauert etwa eine Minute"
+    }
+  },
+  "inventory": {
+    "title": "Vorrat",
+    "searchLabel": "Vorrat durchsuchen",
+    "searchPlaceholder": "Milch, Spinat … suchen",
+    "filterLabel": "Ort",
+    "all": "Alle",
+    "unsure": "Unsicher",
+    "notConfirmed_one": "{{count}} Woche ungeprüft",
+    "notConfirmed_other": "{{count}} Wochen ungeprüft",
+    "stillThere": "Noch da?",
+    "batches_one": "{{count}} Charge",
+    "batches_other": "{{count}} Chargen",
+    "expand": "Chargen von {{name}} zeigen",
+    "collapse": "Chargen von {{name}} ausblenden",
+    "noMatch": "Nichts gefunden für „{{query}}“.",
+    "emptyLocation": "Hier ist nichts.",
+    "addToList": "„{{name}}“ auf die Einkaufsliste"
+  },
+  "check": {
+    "title": "Kühlschrank-Check",
+    "close": "Check schließen",
+    "progress": "Fortschritt",
+    "still": "Noch da",
+    "less": "Weniger",
+    "gone": "Weg",
+    "doneTitle": "Kühlschrank ist aktuell",
+    "doneBody_one": "{{count}} Sache bestätigt. Bis nächste Woche.",
+    "doneBody_other": "{{count}} Sachen bestätigt. Bis nächste Woche.",
+    "again": "Noch einmal",
+    "addMissing": "Etwas Fehlendes hinzufügen",
+    "addedBy": "hinzugefügt von"
+  },
+  "detail": {
+    "inStock_one": "{{count}} auf Lager",
+    "inStock_other": "{{count}} auf Lager",
+    "noneLeft": "nichts mehr da",
+    "batches_one": "Charge",
+    "batches_other": "Chargen",
+    "changeDate": "Datum ändern",
+    "levelLabel": "Füllstand",
+    "confirmed": "Bestätigt {{when}}",
+    "added": "Hinzugefügt am {{when}}",
+    "history": "Verlauf"
+  },
+  "history": {
+    "added": "Hinzugefügt",
+    "opened": "Geöffnet",
+    "level_set": "Füllstand",
+    "used_up": "Gegessen",
+    "discarded": "Weggeworfen",
+    "frozen": "Eingefroren",
+    "expiry_set": "Datum geändert",
+    "confirmed": "Bestätigt"
+  },
+  "expiry": {
+    "label": "Haltbar bis",
+    "none": "Kein Datum",
+    "pick": "Wählen",
+    "kindLabel": "Art des Datums",
+    "bestBefore": "Mind. haltbar",
+    "useBy": "Verbrauchen bis"
+  },
+  "shopping": {
+    "title": "Einkaufen",
+    "openCount_one": "{{count}} offen",
+    "openCount_other": "{{count}} offen",
+    "addLabel": "Etwas hinzufügen",
+    "addPlaceholder": "Hinzufügen, z. B. Zwiebeln",
+    "addButton": "Zur Liste hinzufügen",
+    "empty": "Die Liste ist leer. Was alle ist, landet hier von selbst.",
+    "ranOut": "Aufgebraucht",
+    "addedByHand": "Von euch notiert",
+    "basket": "Im Korb · {{count}}",
+    "unpackHint": "Kommt beim Auspacken in den Vorrat",
+    "unpackNow": "Jetzt auspacken",
+    "auto": "auto",
+    "added": "„{{name}}“ steht auf der Liste"
+  },
+  "household": {
+    "title": "Haushalt",
+    "thisMonth": "Diesen Monat",
+    "stats": "{{eaten}} gegessen, {{frozen}} eingefroren, {{discarded}} weggeworfen",
+    "fewerThrown_one": "{{count}} weniger weggeworfen als letzten Monat.",
+    "fewerThrown_other": "{{count}} weniger weggeworfen als letzten Monat.",
+    "members": "Mitglieder",
+    "you": "du",
+    "role": {
+      "owner": "Verwaltet den Haushalt",
+      "member": "Mitglied"
+    },
+    "inviteCode": "Einladungscode",
+    "copy": "Kopieren",
+    "share": "Link teilen",
+    "copied": "Link kopiert",
+    "copyFailed": "Kopieren ging nicht",
+    "shareText": "Komm in unseren Speis-Haushalt",
+    "switch": "Haushalt wechseln",
+    "main": "Haupthaushalt",
+    "language": "Sprache",
+    "signOut": "Abmelden"
+  },
+  "add": {
+    "close": "Auspacken beenden",
+    "added_one": "{{count}} hinzugefügt",
+    "added_other": "{{count}} hinzugefügt",
+    "typeIt": "Eintippen",
+    "struggling": "Klappt nicht? Eintippen",
+    "fromList": "Von der Liste",
+    "listEmpty": "Liste ist leer",
+    "sheetLabel": "Gescannt",
+    "emptyHint": "Halte einen Barcode vor die Kamera oder tippe auf ein Lebensmittel.",
+    "searchPlaceholder": "Lebensmittel suchen",
+    "frequent": "Häufig",
+    "unknownTitle": "Unbekannter Barcode",
+    "unknownWithName": "„{{name}}“: welches Lebensmittel ist das?",
+    "unknownHint": "Code {{code}}. Wähle das Lebensmittel, beim nächsten Mal kennt Speis den Code.",
+    "resolving": "Barcode wird gesucht …",
+    "notThis": "Nicht das?",
+    "units": "Anzahl",
+    "fewer": "Eins weniger",
+    "more": "Eins mehr",
+    "where": "Wo",
+    "usual": "üblich für {{name}}: {{when}}",
+    "discard": "Verwerfen",
+    "addNext": "Hinzufügen & weiter",
+    "sessionTitle": "Diesmal ausgepackt",
+    "undone": "Rückgängig gemacht",
+    "addedFromList": "{{name}} hinzugefügt",
+    "createFood": "„{{name}}“ als neues Lebensmittel",
+    "searchTitle": {
+      "type": "Lebensmittel suchen",
+      "notThis": "Anderes Lebensmittel wählen",
+      "unknown": "Welches Lebensmittel ist das?"
+    },
+    "camera": {
+      "live": "Auf einen Barcode richten. Scannt automatisch.",
+      "starting": "Kamera startet …",
+      "asleep": "Kamera pausiert, um Akku zu sparen.",
+      "wake": "Weiter scannen",
+      "retry": "Erneut versuchen",
+      "denied": {
+        "title": "Kamera nicht erlaubt",
+        "body": "Tippe auf das Schloss neben der Adresse und erlaube die Kamera. iPhone: Einstellungen › Apps › Safari › Kamera. Eintippen und die Liste gehen auch ohne."
+      },
+      "unavailable": {
+        "title": "Keine Kamera gefunden",
+        "body": "Tippe Lebensmittel ein oder nimm sie von der Liste."
+      },
+      "failed": {
+        "title": "Die Kamera startet nicht",
+        "body": "Vielleicht nutzt eine andere App sie gerade."
+      }
+    }
   },
   "login": {
     "tagline": "Vorratskammer, Kühlschrank und Gefrierfach deines Haushalts.",
@@ -10,14 +240,6 @@
     "signInFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuche es noch einmal.",
     "devName": "Dein Name",
     "devSignIn": "Dev-Anmeldung"
-  },
-  "scanner": {
-    "title": "Scanner-Test",
-    "hint": "Halte einen Barcode vor die Kamera.",
-    "result": "Gelesener Barcode",
-    "again": "Noch einmal scannen",
-    "cameraError": "Die Kamera konnte nicht gestartet werden.",
-    "back": "Zurück"
   },
   "relative": {
     "today": "heute",

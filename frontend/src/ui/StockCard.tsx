@@ -1,0 +1,181 @@
+import { Link } from "@tanstack/react-router";
+import { type PointerEvent, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { newId } from "../data/queries";
+import type { StockCommand } from "../data/stock";
+import { Icon, type IconName } from "./Icon";
+import { addDays, type Location, relativeDay, type StockItem } from "./model";
+import { Avatar, ExpiryStack, LevelBars, Tile, useLanguage, useName, useToday } from "./parts";
+
+export type StockAction = "eaten" | "discarded" | "freeze" | "open";
+
+const ACTIONS: { action: StockAction; icon: IconName; className: string }[] = [
+  { action: "eaten", icon: "check", className: "bg-act-eaten" },
+  { action: "discarded", icon: "bin", className: "bg-act-thrown" },
+  { action: "freeze", icon: "snow", className: "bg-act-freeze" },
+  { action: "open", icon: "opened", className: "bg-act-opened" },
+];
+
+const ACTION_WIDTH = 58;
+const OPEN_X = -ACTION_WIDTH * ACTIONS.length;
+
+export function commandFor(
+  action: StockAction,
+  item: StockItem,
+  freezer: Location | undefined,
+  today: string,
+): StockCommand | null {
+  const id = newId();
+  switch (action) {
+    case "eaten":
+    case "discarded":
+      return { type: "use_up", id, item, how: action, units: 1 };
+    case "freeze":
+      if (!freezer || item.location.kind === "freezer") return null;
+      return { type: "freeze", id, item, to: freezer, expiresOn: addDays(today, 90) };
+    case "open":
+      return item.openedOn ? null : { type: "open", id, item };
+  }
+}
+
+export function StockMeta({ item }: { item: StockItem }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap text-xs font-semibold text-ink-2">
+      <span className="rounded-full bg-chip px-2 py-0.5 font-bold text-chip-ink">
+        {item.location.name}
+      </span>
+      <LevelBars level={item.level} />
+      {item.openedOn ? (
+        <span className="inline-flex items-center gap-[3px]">
+          <Icon name="opened" size={12} />
+          {t("stock.openedWhen", { when: relativeDay(item.openedOn, today, t, language) })}
+        </span>
+      ) : (
+        item.addedBy && <Avatar member={item.addedBy} />
+      )}
+    </span>
+  );
+}
+
+export function SwipeCard({
+  item,
+  householdId,
+  open,
+  onOpenChange,
+  onAction,
+}: {
+  item: StockItem;
+  householdId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onAction: (action: StockAction) => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName()(item.names);
+  const [dragX, setDragX] = useState<number | null>(null);
+  const gesture = useRef<{ x: number; y: number; base: number; dragging: boolean } | null>(null);
+  const dragged = useRef(false);
+  const x = dragX ?? (open ? OPEN_X : 0);
+
+  const down = (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    dragged.current = false;
+    gesture.current = {
+      x: event.clientX,
+      y: event.clientY,
+      base: open ? OPEN_X : 0,
+      dragging: false,
+    };
+  };
+  const move = (event: PointerEvent<HTMLElement>) => {
+    const g = gesture.current;
+    if (!g) return;
+    const dx = event.clientX - g.x;
+    const dy = event.clientY - g.y;
+    if (!g.dragging) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        gesture.current = null;
+        return;
+      }
+      if (Math.abs(dx) < 8) return;
+      g.dragging = true;
+      dragged.current = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    setDragX(Math.min(0, Math.max(OPEN_X - 24, g.base + dx)));
+  };
+  const up = () => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g?.dragging || dragX === null) return;
+    onOpenChange(dragX < (g.base === 0 ? -72 : OPEN_X + 72));
+    setDragX(null);
+  };
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl bg-track">
+      <div className="absolute inset-y-0 right-0 flex" aria-hidden={!open} inert={!open}>
+        {ACTIONS.map(({ action, icon, className }) => {
+          const disabled =
+            (action === "freeze" && item.location.kind === "freezer") ||
+            (action === "open" && item.openedOn !== null);
+          return (
+            <button
+              key={action}
+              type="button"
+              disabled={disabled}
+              onClick={() => onAction(action)}
+              className={`flex w-[58px] flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-bold leading-[1.1] text-white transition-opacity duration-150 disabled:opacity-45 ${className}`}
+            >
+              <Icon name={icon} size={20} />
+              {t(`actions.${action}`)}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        className={`relative flex min-h-[64px] touch-pan-y select-none items-center rounded-2xl bg-card ${dragX === null ? "transition-transform duration-[180ms] ease-out" : ""} ${x < 0 ? "shadow-[4px_0_12px_rgba(30,38,33,.12)]" : ""}`}
+        style={{ transform: `translateX(${x}px)` }}
+      >
+        <Link
+          to="/h/$householdId/food/$foodId"
+          params={{ householdId, foodId: item.foodId }}
+          draggable={false}
+          onClick={(event) => {
+            if (dragged.current || open) {
+              event.preventDefault();
+              if (open && !dragged.current) onOpenChange(false);
+            }
+          }}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-2.5 pl-3 text-ink no-underline"
+        >
+          <Tile name={name} tile={item.tile} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-base font-bold">
+              {name}
+              {item.units > 1 && <span className="font-semibold text-ink-2"> ×{item.units}</span>}
+            </span>
+            <StockMeta item={item} />
+          </span>
+          <ExpiryStack item={item} />
+        </Link>
+        <button
+          type="button"
+          aria-label={t("actions.more", { name })}
+          aria-expanded={open}
+          onClick={() => onOpenChange(!open)}
+          className="flex h-11 w-9 shrink-0 items-center justify-center rounded-xl text-ink-2"
+        >
+          <Icon name="more" size={20} strokeWidth={3} />
+        </button>
+      </div>
+    </div>
+  );
+}

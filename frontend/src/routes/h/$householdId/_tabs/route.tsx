@@ -1,0 +1,72 @@
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { Icon, type IconName } from "../../../../ui/Icon";
+
+export const Route = createFileRoute("/h/$householdId/_tabs")({
+  component: TabsLayout,
+});
+
+type Tab = {
+  to:
+    | "/h/$householdId"
+    | "/h/$householdId/inventory"
+    | "/h/$householdId/shopping"
+    | "/h/$householdId/settings";
+  icon: IconName;
+  label: "tabs.eatSoon" | "tabs.inventory" | "tabs.shopping" | "tabs.household";
+};
+
+const LEFT: Tab[] = [
+  { to: "/h/$householdId", icon: "leaf", label: "tabs.eatSoon" },
+  { to: "/h/$householdId/inventory", icon: "box", label: "tabs.inventory" },
+];
+const RIGHT: Tab[] = [
+  { to: "/h/$householdId/shopping", icon: "basket", label: "tabs.shopping" },
+  { to: "/h/$householdId/settings", icon: "home", label: "tabs.household" },
+];
+
+function TabLink({ tab, householdId }: { tab: Tab; householdId: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to={tab.to}
+      params={{ householdId }}
+      activeOptions={{ exact: true }}
+      className="group flex min-h-[52px] w-[68px] flex-col items-center gap-[3px] rounded-xl text-[11px] font-bold text-ink-2 no-underline data-[status=active]:text-brand-ink"
+    >
+      <span className="flex h-[30px] w-[52px] items-center justify-center rounded-xl transition-colors duration-150 group-data-[status=active]:bg-brand-soft">
+        <Icon name={tab.icon} size={24} />
+      </span>
+      {t(tab.label)}
+    </Link>
+  );
+}
+
+function TabsLayout() {
+  const { t } = useTranslation();
+  const { householdId } = Route.useParams();
+  return (
+    <div className="mx-auto min-h-dvh max-w-md bg-canvas pb-[calc(96px+env(safe-area-inset-bottom))]">
+      <Outlet />
+      <nav
+        aria-label={t("tabs.label")}
+        className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-md items-start justify-around border-line border-t bg-card px-1.5 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
+      >
+        {LEFT.map((tab) => (
+          <TabLink key={tab.to} tab={tab} householdId={householdId} />
+        ))}
+        <Link
+          to="/h/$householdId/add"
+          params={{ householdId }}
+          aria-label={t("tabs.add")}
+          className="pressable -mt-[26px] flex size-[62px] items-center justify-center rounded-[22px] bg-brand text-white shadow-[0_6px_16px_rgba(31,77,54,.3)]"
+        >
+          <Icon name="scan" size={28} />
+        </Link>
+        {RIGHT.map((tab) => (
+          <TabLink key={tab.to} tab={tab} householdId={householdId} />
+        ))}
+      </nav>
+    </div>
+  );
+}
