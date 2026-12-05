@@ -295,6 +295,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/barcodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aliases */
+        get: operations["ApiHouseholdsHouseholdIdBarcodesAliases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/barcodes/{code}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve */
+        get: operations["ApiHouseholdsHouseholdIdBarcodesCodeResolveResolve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -317,6 +351,12 @@ export interface components {
             /** @constant */
             type: "add";
         };
+        /** Alias */
+        Alias: {
+            barcode: string;
+            /** Format: uuid */
+            food_id: string;
+        };
         /** CategoryOut */
         CategoryOut: {
             /** @enum {string} */
@@ -332,7 +372,7 @@ export interface components {
             /** @enum {string} */
             status: "applied" | "duplicate" | "rejected";
             /** @enum {null|string} */
-            reason?: "food_not_found" | "location_not_found" | "invalid_entry" | "event_not_found" | "cannot_undo" | null;
+            reason?: "food_not_found" | "location_not_found" | "invalid_entry" | "event_not_found" | "cannot_undo" | "invalid_barcode" | null;
         };
         /** Confirm */
         Confirm: {
@@ -380,7 +420,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "add" | "use_up" | "discard" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "set_staple" | "shopping_add" | "shopping_check" | "shopping_remove" | "undo";
+            kind: "add" | "use_up" | "discard" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "set_staple" | "link_barcode" | "shopping_add" | "shopping_check" | "shopping_remove" | "undo";
             user_id: string | null;
             /** Format: date-time */
             occurred_at: string;
@@ -389,7 +429,7 @@ export interface components {
             food_id: string | null;
             units: number;
             undone: boolean;
-            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["SetStaple"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"];
+            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"];
         };
         /** EventPage */
         EventPage: {
@@ -485,6 +525,25 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
             already_member: boolean;
+        };
+        /** Known */
+        Known: {
+            /** Format: uuid */
+            food_id: string;
+            /** @constant */
+            type: "known";
+        };
+        /** LinkBarcode */
+        LinkBarcode: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            barcode: string;
+            /** Format: uuid */
+            food_id: string;
+            /** @constant */
+            type: "link_barcode";
         };
         /** LocationOut */
         LocationOut: {
@@ -586,6 +645,11 @@ export interface components {
             opened_expires_on?: string | null;
             /** @constant */
             type: "open";
+        };
+        /** Product */
+        Product: {
+            name: string | null;
+            quantity: string | null;
         };
         /** SetExpiry */
         SetExpiry: {
@@ -692,6 +756,13 @@ export interface components {
             lots: components["schemas"]["Lot"][];
             shopping: components["schemas"]["ShoppingEntry"][];
         };
+        /** Suggested */
+        Suggested: {
+            food_ids: string[];
+            product: components["schemas"]["Product"];
+            /** @constant */
+            type: "suggested";
+        };
         /** Tally */
         Tally: {
             eaten: number;
@@ -708,6 +779,12 @@ export interface components {
             event_id: string;
             /** @constant */
             type: "undo";
+        };
+        /** Unknown */
+        Unknown: {
+            product: components["schemas"]["Product"] | null;
+            /** @constant */
+            type: "unknown";
         };
         /** UseUp */
         UseUp: {
@@ -1257,7 +1334,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["SetStaple"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"])[];
+                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["Undo"])[];
             };
         };
         responses: {
@@ -1383,6 +1460,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Stock"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdBarcodesAliases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alias"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdBarcodesCodeResolveResolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

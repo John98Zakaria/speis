@@ -407,7 +407,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `shopping_remove` | `food_id` or `text` | Removes the entry. |
 | `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
-`link_barcode` is described in [Barcode resolution](#barcode-resolution).
+`link_barcode` (`barcode`, `food_id`) is described in [Barcode resolution](#barcode-resolution).
 
 The frontend derives its types from the generated schema, for example `components["schemas"]["Add"]`. The `type` values and the error codes reach TypeScript as string unions.
 
@@ -468,7 +468,7 @@ GET  /api/households/{id}/stock                      all lots and shopping entri
 GET  /api/households/{id}/foods                      categories, foods with habits and predictions, the add grid
 GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
 GET  /api/households/{id}/barcodes                   all aliases, for the offline cache
-GET  /api/households/{id}/barcodes/{code}/resolve    alias, suggestion, or nothing
+GET  /api/households/{id}/barcodes/{code}/resolve    alias, suggestion, or nothing, with the Open Food Facts product as a hint
 GET  /api/households/{id}/events?food_id=&before=&limit=   history, newest first, paged by event id
 GET  /api/households/{id}/stats                      rescued this week, this and last month's tallies
 POST /api/households                                 create a household
@@ -559,26 +559,31 @@ Every `add` with an expiry date appends `expires_on - today` to `recent_shelf_li
 
 ## Barcode resolution
 
-`GET /barcodes/{code}/resolve` returns one of three shapes:
+`GET /barcodes/{code}/resolve` returns one of three shapes, tagged by `type`:
 
 ```python
+class Product(Struct):                    # what Open Food Facts calls the package
+	name: str | None                      # in the user's language if Open Food Facts has it
+	quantity: str | None                  # "200 ml"
+
 class Known(Struct, tag="known"):
 	food_id: UUID
 
 class Suggested(Struct, tag="suggested"):
 	food_ids: list[UUID]                  # best match first, at most 3
+	product: Product
 
 class Unknown(Struct, tag="unknown"):
-	pass
+	product: Product | None               # None when Open Food Facts has nothing
 ```
 
-1. The backend looks up `barcode_aliases` for the household. A hit returns `Known`.
-2. Otherwise it fetches `https://world.openfoodfacts.org/api/v2/product/{code}?fields=categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first.
-3. A timeout, an error, or no match returns `Unknown`.
+1. The backend looks up `barcode_aliases` for the household. A hit returns `Known` at once, without a network call.
+2. Otherwise it fetches `https://world.openfoodfacts.org/api/v2/product/{code}?fields=product_name,product_name_de,product_name_en,quantity,categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first.
+3. A match returns `Suggested`. A product without a match returns `Unknown` with the product, so the sheet can still show "Schlagsahne 30 %, 200 ml" while the user picks a food. A timeout, an error, or an unknown product returns `Unknown` without a product.
 
-The resolve endpoint stores nothing. The alias is created by the `link_barcode` command after the user confirms. Offline, the phone resolves known barcodes from its cached alias list and treats every other barcode as `Unknown`.
+The resolve endpoint stores nothing, and the product name is never stored. The alias is created by the `link_barcode` command (`barcode`, `food_id`) after the user confirms. Linking a barcode that already has an alias replaces it, which is how **Not this?** fixes a wrong alias. `link_barcode` cannot be undone; linking again fixes it. Offline, the phone resolves known barcodes from its cached alias list (`GET /barcodes`) and treats every other barcode as `Unknown`.
 
-The backend validates the barcode at the boundary. It must be 8, 12, or 13 digits with a correct check digit. Anything else returns `422` before the backend calls Open Food Facts.
+The backend validates the barcode at the boundary. It must be 8, 12, or 13 digits with a correct GS1 check digit, or an 8-digit UPC-E code whose check digit matches its expanded UPC-A form. Anything else answers `422` with the detail `invalid_barcode` before the backend calls Open Food Facts, and `link_barcode` rejects it with `invalid_barcode`. The backend stores codes as scanned and does not convert UPC-A to EAN-13, so the phone's offline lookup needs no conversion either.
 
 ## Frontend
 

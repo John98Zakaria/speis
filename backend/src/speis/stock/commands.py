@@ -70,6 +70,15 @@ class ShoppingRemove(Struct, tag="shopping_remove", kw_only=True):
     text: ShoppingText | None = None
 
 
+class LinkBarcode(Struct, tag="link_barcode", kw_only=True):
+    """Remembers that a barcode is this food, replacing an earlier link."""
+
+    id: UUID
+    occurred_at: datetime
+    barcode: str
+    food_id: UUID
+
+
 class Undo(Struct, tag="undo", kw_only=True):
     """Restores the lots and shopping entries an earlier event changed to their state before it."""
 
@@ -90,6 +99,7 @@ Command = (
     | Confirm
     | CreateFood
     | SetStaple
+    | LinkBarcode
     | ShoppingAdd
     | ShoppingCheck
     | ShoppingRemove
@@ -109,6 +119,7 @@ CommandKind = Literal[
     "confirm",
     "create_food",
     "set_staple",
+    "link_barcode",
     "shopping_add",
     "shopping_check",
     "shopping_remove",
@@ -121,6 +132,7 @@ RejectReason = Literal[
     "invalid_entry",
     "event_not_found",
     "cannot_undo",
+    "invalid_barcode",
 ]
 
 UNDOABLE: frozenset[str] = frozenset(

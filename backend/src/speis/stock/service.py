@@ -9,7 +9,16 @@ from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import EventRow, Food, FoodHabit, Location, LotRow, ShoppingEntryRow
+from speis.barcodes.rules import is_valid_barcode
+from speis.db.models import (
+    BarcodeAlias,
+    EventRow,
+    Food,
+    FoodHabit,
+    Location,
+    LotRow,
+    ShoppingEntryRow,
+)
 from speis.foods.catalog import tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
@@ -30,6 +39,7 @@ from speis.stock.commands import (
     Command,
     CommandResult,
     CreateFood,
+    LinkBarcode,
     RejectReason,
     SetStaple,
     ShoppingAdd,
@@ -138,6 +148,20 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
     match command:
         case CreateFood():
             return await _create_food(db, ctx, command)
+        case LinkBarcode():
+            if not is_valid_barcode(command.barcode):
+                raise Rejected("invalid_barcode")
+            await _require_food(db, ctx, command.food_id)
+            statement = pg_insert(BarcodeAlias).values(
+                household_id=ctx.household_id, barcode=command.barcode, food_id=command.food_id
+            )
+            await db.execute(
+                statement.on_conflict_do_update(
+                    index_elements=[BarcodeAlias.household_id, BarcodeAlias.barcode],
+                    set_={"food_id": statement.excluded.food_id},
+                )
+            )
+            return Record(food_id=command.food_id)
         case SetStaple():
             await _require_food(db, ctx, command.food_id)
             await _upsert_habit(db, ctx, command.food_id, staple=command.staple)

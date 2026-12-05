@@ -1,0 +1,91 @@
+from typing import Any
+from uuid import UUID
+
+from litestar import Controller, Request, get
+from litestar.datastructures import State
+from litestar.di import NamedDependency
+from litestar.exceptions import ClientException
+from litestar.params import FromPath
+from msgspec import Struct
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from speis.barcodes.off import fetch_product
+from speis.barcodes.rules import is_valid_barcode, match_categories
+from speis.config import Settings
+from speis.db.models import BarcodeAlias, Food, User
+
+
+class Alias(Struct):
+    barcode: str
+    food_id: UUID
+
+
+class Product(Struct):
+    """What Open Food Facts calls the package, shown as a hint and never stored."""
+
+    name: str | None
+    quantity: str | None
+
+
+class Known(Struct, tag="known"):
+    food_id: UUID
+
+
+class Suggested(Struct, tag="suggested"):
+    food_ids: list[UUID]
+    product: Product
+
+
+class Unknown(Struct, tag="unknown"):
+    product: Product | None
+
+
+Resolution = Known | Suggested | Unknown
+
+
+class BarcodesController(Controller):
+    path = "/barcodes"
+
+    @get("")
+    async def aliases(
+        self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
+    ) -> list[Alias]:
+        rows = await db_session.execute(
+            select(BarcodeAlias.barcode, BarcodeAlias.food_id)
+            .where(BarcodeAlias.household_id == household_id)
+            .order_by(BarcodeAlias.barcode)
+        )
+        return [Alias(*row) for row in rows]
+
+    @get("/{code:str}/resolve")
+    async def resolve(
+        self,
+        household_id: FromPath[UUID],
+        code: FromPath[str],
+        request: Request[User, Any, State],
+        settings: NamedDependency[Settings],
+        db_session: NamedDependency[AsyncSession],
+    ) -> Resolution:
+        if not is_valid_barcode(code):
+            raise ClientException("invalid_barcode", status_code=422)
+        known = await db_session.scalar(
+            select(BarcodeAlias.food_id).where(
+                BarcodeAlias.household_id == household_id, BarcodeAlias.barcode == code
+            )
+        )
+        if known is not None:
+            return Known(food_id=known)
+        off = await fetch_product(code, settings.public_url)
+        if off is None:
+            return Unknown(product=None)
+        product = Product(name=off.name(request.user.locale), quantity=off.quantity or None)
+        foods = await db_session.execute(
+            select(Food.id, Food.off_categories)
+            .where(or_(Food.household_id.is_(None), Food.household_id == household_id))
+            .order_by(Food.key)
+        )
+        matches = match_categories(off.categories_tags, [(row[0], row[1]) for row in foods])
+        if matches:
+            return Suggested(food_ids=matches, product=product)
+        return Unknown(product=product)

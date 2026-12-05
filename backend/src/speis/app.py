@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.auth.origin import OriginCheck
 from speis.auth.routes import AuthController, dev_login
 from speis.auth.sessions import refresh_session_cookie, session_guard
+from speis.barcodes.routes import BarcodesController
 from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
 from speis.foods.routes import FoodsController
@@ -48,7 +49,12 @@ def create_app(settings: Settings | None = None) -> Litestar:
     public_api = Router(path="/api", route_handlers=public_handlers)
     household_api = Router(
         path="/households/{household_id:uuid}",
-        route_handlers=[HouseholdController, FoodsController, StockController],
+        route_handlers=[
+            HouseholdController,
+            FoodsController,
+            StockController,
+            BarcodesController,
+        ],
         guards=[membership_guard(alchemy)],
         dependencies={"membership": Provide(provide_membership, sync_to_thread=False)},
     )

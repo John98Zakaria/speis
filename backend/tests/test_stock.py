@@ -106,6 +106,10 @@ async def _shopping_remove(home: Home) -> dict[str, Any]:
     return command("shopping_remove", text="Zwiebeln")
 
 
+async def _link_barcode(home: Home) -> dict[str, Any]:
+    return command("link_barcode", barcode="4006381333931", food_id=MILK)
+
+
 async def _undo(home: Home) -> dict[str, Any]:
     await home.send(add := home.add())
     return command("undo", event_id=add["id"])
@@ -123,6 +127,7 @@ SCENARIOS: dict[str, Scenario] = {
     "confirm": _confirm,
     "create_food": _create_food,
     "set_staple": _set_staple,
+    "link_barcode": _link_barcode,
     "shopping_add": _shopping_add,
     "shopping_check": _shopping_check,
     "shopping_remove": _shopping_remove,
@@ -130,22 +135,25 @@ SCENARIOS: dict[str, Scenario] = {
 }
 
 
+async def observe(home: Home) -> list[Any]:
+    """Everything a command can change, as the API shows it."""
+    paths = ("stock", "foods", "barcodes")
+    return [(await home.client.get(f"/api/households/{home.id}/{p}")).json() for p in paths]
+
+
 @pytest.mark.parametrize("kind", SCENARIOS)
 async def test_every_command_applies_once(anna: Home, kind: str) -> None:
     cmd = await SCENARIOS[kind](anna)
-    before = await anna.stock()
-    foods_before = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
+    before = await observe(anna)
 
     first = await anna.send(cmd)
-    after = await anna.stock()
-    foods_after = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()
+    after = await observe(anna)
     replay = await anna.send(cmd)
 
     assert first == [{"id": cmd["id"], "status": "applied", "reason": None}]
-    assert (after, foods_after) != (before, foods_before)
+    assert after != before
     assert replay == [{"id": cmd["id"], "status": "duplicate", "reason": None}]
-    assert await anna.stock() == after
-    assert (await anna.client.get(f"/api/households/{anna.id}/foods")).json() == foods_after
+    assert await observe(anna) == after
 
 
 async def test_the_command_effects(anna: Home) -> None:

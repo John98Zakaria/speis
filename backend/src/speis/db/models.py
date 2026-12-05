@@ -277,3 +277,13 @@ class ShoppingEntryRow(Base):
     added_at: Mapped[datetime]
     checked_at: Mapped[datetime | None]
     checked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class BarcodeAlias(Base):
+    __tablename__ = "barcode_aliases"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    barcode: Mapped[str] = mapped_column(primary_key=True)
+    food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))

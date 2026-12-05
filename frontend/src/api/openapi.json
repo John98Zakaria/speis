@@ -1024,6 +1024,9 @@
                                             "$ref": "#/components/schemas/SetStaple"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/LinkBarcode"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/ShoppingAdd"
                                         },
                                         {
@@ -1361,6 +1364,168 @@
                 },
                 "deprecated": false
             }
+        },
+        "/api/households/{household_id}/barcodes": {
+            "get": {
+                "summary": "Aliases",
+                "operationId": "ApiHouseholdsHouseholdIdBarcodesAliases",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/Alias"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/barcodes/{code}/resolve": {
+            "get": {
+                "summary": "Resolve",
+                "operationId": "ApiHouseholdsHouseholdIdBarcodesCodeResolveResolve",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/Known"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/Suggested"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/Unknown"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
         }
     },
     "components": {
@@ -1423,6 +1588,23 @@
                     "type"
                 ],
                 "title": "Add"
+            },
+            "Alias": {
+                "properties": {
+                    "barcode": {
+                        "type": "string"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "barcode",
+                    "food_id"
+                ],
+                "title": "Alias"
             },
             "CategoryOut": {
                 "properties": {
@@ -1489,6 +1671,7 @@
                             "invalid_entry",
                             "event_not_found",
                             "cannot_undo",
+                            "invalid_barcode",
                             null
                         ]
                     }
@@ -1647,6 +1830,7 @@
                             "confirm",
                             "create_food",
                             "set_staple",
+                            "link_barcode",
                             "shopping_add",
                             "shopping_check",
                             "shopping_remove",
@@ -1723,6 +1907,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/SetStaple"
+                            },
+                            {
+                                "$ref": "#/components/schemas/LinkBarcode"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingAdd"
@@ -2142,6 +2329,56 @@
                 ],
                 "title": "InvitePreview"
             },
+            "Known": {
+                "properties": {
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "known"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "type"
+                ],
+                "title": "Known"
+            },
+            "LinkBarcode": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "barcode": {
+                        "type": "string"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "link_barcode"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "barcode",
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "LinkBarcode"
+            },
             "LocationOut": {
                 "properties": {
                     "id": {
@@ -2537,6 +2774,36 @@
                     "type"
                 ],
                 "title": "Open"
+            },
+            "Product": {
+                "properties": {
+                    "name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "quantity": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "name",
+                    "quantity"
+                ],
+                "title": "Product"
             },
             "SetExpiry": {
                 "properties": {
@@ -2965,6 +3232,31 @@
                 ],
                 "title": "Stock"
             },
+            "Suggested": {
+                "properties": {
+                    "food_ids": {
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "type": "array"
+                    },
+                    "product": {
+                        "$ref": "#/components/schemas/Product"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "suggested"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_ids",
+                    "product",
+                    "type"
+                ],
+                "title": "Suggested"
+            },
             "Tally": {
                 "properties": {
                     "eaten": {
@@ -3012,6 +3304,30 @@
                     "type"
                 ],
                 "title": "Undo"
+            },
+            "Unknown": {
+                "properties": {
+                    "product": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Product"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "unknown"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "product",
+                    "type"
+                ],
+                "title": "Unknown"
             },
             "UseUp": {
                 "properties": {
