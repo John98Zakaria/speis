@@ -287,3 +287,13 @@ class BarcodeAlias(Base):
     )
     barcode: Mapped[str] = mapped_column(primary_key=True)
     food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+
+
+class ReceiptAlias(Base):
+    __tablename__ = "receipt_aliases"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    text: Mapped[str] = mapped_column(primary_key=True)
+    food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))

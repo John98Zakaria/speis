@@ -20,6 +20,7 @@ from speis.stock.apply import (
 
 FoodName = Annotated[str, Meta(min_length=1, max_length=60)]
 ShoppingText = Annotated[str, Meta(min_length=1, max_length=80)]
+ReceiptText = Annotated[str, Meta(min_length=1, max_length=80)]
 
 
 class CreateFood(Struct, tag="create_food", kw_only=True):
@@ -98,6 +99,15 @@ class LinkBarcode(Struct, tag="link_barcode", kw_only=True):
     food_id: UUID
 
 
+class LinkReceiptText(Struct, tag="link_receipt_text", kw_only=True):
+    """Remembers that a receipt line is this food, replacing an earlier link."""
+
+    id: UUID
+    occurred_at: datetime
+    text: ReceiptText
+    food_id: UUID
+
+
 class Undo(Struct, tag="undo", kw_only=True):
     """Restores the lots and shopping entries an earlier event changed to their state before it."""
 
@@ -120,6 +130,7 @@ Command = (
     | RenameFood
     | SetStaple
     | LinkBarcode
+    | LinkReceiptText
     | ShoppingAdd
     | ShoppingCheck
     | ShoppingSetQuantity
@@ -142,6 +153,7 @@ CommandKind = Literal[
     "rename_food",
     "set_staple",
     "link_barcode",
+    "link_receipt_text",
     "shopping_add",
     "shopping_check",
     "shopping_set_quantity",
