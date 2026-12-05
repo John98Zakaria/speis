@@ -147,6 +147,15 @@ function partOf(item: StockItem, units: number | undefined): { units?: number } 
   return units === undefined || units >= item.units ? {} : { units };
 }
 
+export function linkBarcodeCommand(barcode: string, foodId: string): Command {
+  return { type: "link_barcode", ...stamp(), barcode, food_id: foodId };
+}
+
+/** Counts a custom food by the piece, `packSize` to a pack, or with `null` by its fill level. */
+export function setPackSizeCommand(foodId: string, packSize: number | null): Command {
+  return { type: "set_pack_size", ...stamp(), food_id: foodId, pack_size: packSize };
+}
+
 type ShoppingTarget = { food_id: string } | { text: string };
 
 /** A typed name that matches a food exactly goes on the list as that food. */

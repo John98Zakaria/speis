@@ -46,6 +46,8 @@ class FoodOut(Struct):
     predicted_days: dict[UUID, int]
     variants: list[str]
     """Varieties the catalog suggests, such as a flour's type."""
+    pack_size: int | None
+    """Set for a food counted by the piece: the pieces in the pack the household adds."""
 
 
 class FoodCatalog(Struct):
@@ -62,6 +64,13 @@ def default_location(
     same_kind = [loc for loc in locations if loc.kind == food.location_kind]
     chosen = same_kind or list(locations)
     return chosen[0].id if chosen else None
+
+
+def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
+    """The household's own pack size for a food counted by the piece, else the usual one."""
+    if food.pack_size is None:
+        return None
+    return (habit.pack_size if habit else None) or food.pack_size
 
 
 def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
@@ -94,6 +103,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         default_location_id=default_location(food, habit, locations),
         predicted_days=predicted,
         variants=food.variants,
+        pack_size=pack_size(food, habit),
     )
 
 

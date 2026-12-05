@@ -1,7 +1,7 @@
 """foods matched by a word in the Open Food Facts product name
 
-Revision ID: 7f2b9c4d1e68
-Revises: e1a3c5f7b9d2
+Revision ID: 6c00f66ee4b4
+Revises: 7f2b9c4d1e68
 Create Date: 2026-12-09 09:00:00
 """
 
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "7f2b9c4d1e68"
-down_revision: str | Sequence[str] | None = "e1a3c5f7b9d2"
+revision: str = "6c00f66ee4b4"
+down_revision: str | Sequence[str] | None = "7f2b9c4d1e68"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

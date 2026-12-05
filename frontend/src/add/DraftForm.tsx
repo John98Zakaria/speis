@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, VARIANT_LENGTH } from "../data/apply";
+import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "../ui/Icon";
 import {
   type DateKind,
@@ -233,6 +234,17 @@ export function DraftForm({
         chips={chips}
         onChange={(variant) => onEdit({ type: "set_variant", variant })}
       />
+      {draft.packSize !== null && (
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-1.5">
+          <span className="text-base font-extrabold">{t("add.perPack")}</span>
+          <Stepper
+            value={draft.packSize}
+            onChange={(packSize) => onEdit({ type: "set_pack_size", packSize })}
+            fewer={t("detail.packFewer")}
+            more={t("detail.packMore")}
+          />
+        </div>
+      )}
 
       <EstimateCard draft={draft} onSetDate={onSetDate} />
 

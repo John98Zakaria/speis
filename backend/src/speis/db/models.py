@@ -137,6 +137,7 @@ class Food(Base):
         CheckConstraint(
             "location_kind in ('fridge', 'freezer', 'pantry', 'other')", name="location_kind"
         ),
+        CheckConstraint("pack_size > 0", name="pack_size"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -157,6 +158,8 @@ class Food(Base):
     off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     off_name_words: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     variants: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+    # Set for a food counted by the piece, such as eggs: the pieces in a usual pack.
+    pack_size: Mapped[int | None]
 
     @classmethod
     def visible_to(cls, household_id: UUID) -> ColumnElement[bool]:
@@ -184,6 +187,7 @@ class FoodTerm(Base):
 
 class FoodHabit(Base):
     __tablename__ = "food_habits"
+    __table_args__ = (CheckConstraint("pack_size > 0", name="pack_size"),)
 
     household_id: Mapped[UUID] = mapped_column(
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
@@ -198,6 +202,8 @@ class FoodHabit(Base):
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
     staple: Mapped[bool] = mapped_column(server_default="true")
+    # The pieces in the pack this household added last, for a food counted by the piece.
+    pack_size: Mapped[int | None]
 
 
 class LotRow(Base):
@@ -295,6 +301,7 @@ class ShoppingEntryRow(Base):
 
 class BarcodeAlias(Base):
     __tablename__ = "barcode_aliases"
+    __table_args__ = (CheckConstraint("pack_size > 0", name="pack_size"),)
 
     household_id: Mapped[UUID] = mapped_column(
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
@@ -302,6 +309,8 @@ class BarcodeAlias(Base):
     barcode: Mapped[str] = mapped_column(primary_key=True)
     food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
     variant: Mapped[str | None]
+    # The pieces in this package, for a food counted by the piece.
+    pack_size: Mapped[int | None]
 
 
 class ReceiptAlias(Base):

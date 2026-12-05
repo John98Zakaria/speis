@@ -27,7 +27,8 @@ import {
   useName,
   useToday,
 } from "../../../../ui/parts";
-import { type StockAction, SwipeCard, useStockAction } from "../../../../ui/StockCard";
+import { type StockAction, SwipeCard } from "../../../../ui/StockCard";
+import { useTakeOut } from "../../../../ui/TakeOutSheet";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
   component: EatSoon,
@@ -103,10 +104,10 @@ function Groups({
   const [openId, setOpenId] = useState<string | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
   const canMove = useCanMove(householdId);
-  const stockAction = useStockAction(householdId);
+  const takeOut = useTakeOut(householdId);
   const act = (item: StockItem, action: StockAction) => {
     setOpenId(null);
-    stockAction(item, action);
+    takeOut.act(item, action);
   };
   const move = (item: StockItem) => {
     setOpenId(null);
@@ -156,6 +157,7 @@ function Groups({
       {moving && (
         <MoveSheet householdId={householdId} item={moving} onClose={() => setMoving(null)} />
       )}
+      {takeOut.sheet}
     </>
   );
 }

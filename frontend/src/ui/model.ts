@@ -19,7 +19,8 @@ export type TileHue =
   | "red"
   | "butter"
   | "amber"
-  | "grey";
+  | "grey"
+  | "tin";
 export type MemberHue = "blue" | "peach" | "green" | "lilac";
 export type Category = components["schemas"]["FoodOut"]["category"];
 export type LotKey = components["schemas"]["LotKey"];
@@ -84,6 +85,11 @@ export type FoodChoice = {
   homemade: boolean;
   /** Varieties the catalog suggests, such as the types of flour. Never chosen on their own. */
   variants: string[];
+  /**
+   * Set for a food counted by the piece, such as eggs: the pieces in the pack the household
+   * adds. Its lots count pieces, and have no fill level.
+   */
+  packSize: number | null;
 };
 
 /** One lot: all units of one food in one location with one expiry date. */
@@ -107,6 +113,8 @@ export type StockItem = {
   /** Nobody typed the date: it is a prediction, shown with "~". */
   estimated: boolean;
   homemade: boolean;
+  /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
+  counted: boolean;
   /** From the food: expected shelf life by location id, and after opening. */
   predictedDays: Record<string, number>;
   openedDays: number | null;
@@ -134,8 +142,9 @@ export type FoodMatch = {
   variant: string | null;
 };
 
+/** `packSize` is what the code's package holds, when the link or the product says so. */
 export type ScanResult =
-  | (FoodMatch & { barcode: string; productName: string | null })
+  | (FoodMatch & { barcode: string; productName: string | null; packSize: number | null })
   | { kind: "unknown"; barcode: string; productName: string | null };
 
 export type ReceiptItem = {
@@ -377,6 +386,7 @@ export const CATEGORY_KIND: Record<Category, LocationKind> = {
   frozen: "freezer",
   leftovers: "fridge",
   pantry: "pantry",
+  canned: "pantry",
   spreads: "fridge",
   sauces: "pantry",
   snacks: "pantry",

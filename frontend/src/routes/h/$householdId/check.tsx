@@ -27,6 +27,7 @@ import {
   useName,
   useToday,
 } from "../../../ui/parts";
+import { countLabel, showsTimes } from "../../../ui/StockCard";
 import { useToast } from "../../../ui/toast";
 
 type CheckSearch = { unsure?: boolean };
@@ -105,7 +106,8 @@ function FridgeCheck() {
 
   const answer = (kind: "still" | "less" | "gone") => {
     if (!current || !session) return;
-    const lower = LOWER[current.level];
+    // A lot counted by the piece has no level: less is one piece fewer.
+    const lower = current.counted ? null : LOWER[current.level];
     const next = { ...session, done: session.done + 1 };
     let commands: Command[];
     if (kind === "still") {
@@ -116,6 +118,10 @@ function FridgeCheck() {
       next.confirmed += 1;
     } else if (kind === "less") {
       commands = [takeOutCommand(current, "eaten", 1)];
+      if (current.counted && current.units > 1) {
+        commands.push(confirmCommand(current));
+        next.confirmed += 1;
+      }
     } else {
       const command = goneCommand(current);
       commands = [command];
@@ -385,11 +391,17 @@ function CheckCard({ item }: { item: StockItem }) {
       <Tile short={item.short} tile={item.tile} size="card" homemade={item.homemade} />
       <h2 className="m-0 text-[28px] font-extrabold">
         {name}
-        {item.units > 1 && <span className="font-semibold text-ink-2"> ×{item.units}</span>}
+        {showsTimes(item) && <span className="font-semibold text-ink-2"> ×{item.units}</span>}
       </h2>
       <span className="inline-flex items-center gap-2.5 text-[15px] font-bold text-ink-3">
-        <LevelBars level={item.level} large />
-        {t(`level.${item.level}`)}
+        {item.counted ? (
+          countLabel(t, item)
+        ) : (
+          <>
+            <LevelBars level={item.level} large />
+            {t(`level.${item.level}`)}
+          </>
+        )}
       </span>
       <span className="text-sm font-semibold text-ink-2">
         {item.openedOn

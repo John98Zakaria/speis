@@ -1,4 +1,5 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DraftForm, useExpiryLine } from "../../../add/DraftForm";
@@ -536,6 +537,7 @@ function Unpack() {
           initialQuery={search.query}
           title={t(`add.searchTitle.${search.title}`)}
           onPick={pick}
+          newName={search.title === "notThis" ? (draft?.productName ?? undefined) : undefined}
           onCreate={(text) => {
             setSearch(null);
             setPage({
@@ -599,7 +601,7 @@ function Unpack() {
   );
 }
 
-function statusLine(status: CameraStatus, t: ReturnType<typeof useTranslation>["t"]): string {
+function statusLine(status: CameraStatus, t: TFunction): string {
   if (status === "live") return t("add.camera.live");
   if (status === "starting") return t("add.camera.starting");
   return "";

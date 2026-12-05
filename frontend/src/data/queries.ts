@@ -256,7 +256,14 @@ export function useBarcodeLinks(householdId: string): Alias[] {
       ...(aliases ?? []),
       ...pending.flatMap((c) =>
         c.type === "link_barcode"
-          ? [{ barcode: c.barcode, food_id: c.food_id, variant: c.variant ?? null }]
+          ? [
+              {
+                barcode: c.barcode,
+                food_id: c.food_id,
+                variant: c.variant ?? null,
+                pack_size: c.pack_size ?? null,
+              },
+            ]
           : [],
       ),
     ],
@@ -275,8 +282,8 @@ export function useResolveBarcode(householdId: string) {
       const linked = links.findLast((link) => link.barcode === barcode);
       const linkedFood = linked ? map.get(linked.food_id) : undefined;
       if (linked && linkedFood) {
-        const variant = linked.variant ?? null;
-        return { kind: "known", barcode, food: linkedFood, variant, productName: null };
+        const { variant, pack_size: packSize } = linked;
+        return { kind: "known", barcode, food: linkedFood, variant, productName: null, packSize };
       }
       try {
         const resolution = await speis.data.resolveBarcode(householdId, barcode);

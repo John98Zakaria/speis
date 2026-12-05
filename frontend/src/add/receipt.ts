@@ -111,6 +111,7 @@ export function receipt(
     case "set_expiry":
     case "set_units":
     case "set_variant":
+    case "set_pack_size":
       return withRows(
         onTarget((row) => {
           if (row.line.kind !== "food") return row;

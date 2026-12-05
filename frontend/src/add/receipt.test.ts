@@ -31,6 +31,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     custom: false,
     homemade: false,
     variants: [],
+    packSize: null,
   };
 }
 

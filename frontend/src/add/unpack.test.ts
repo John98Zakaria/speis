@@ -39,6 +39,7 @@ function food(
     custom: false,
     homemade: false,
     variants: [],
+    packSize: null,
   };
 }
 
@@ -96,6 +97,7 @@ describe("unpack session", () => {
           food: cream,
           variant: null,
           productName: "Schlagsahne 30 %",
+          packSize: null,
         },
       },
     ]);
@@ -117,7 +119,14 @@ describe("unpack session", () => {
       { type: "read", barcode: "1" },
       {
         type: "resolved",
-        result: { kind: "suggested", barcode: "1", food: cream, variant: null, productName: null },
+        result: {
+          kind: "suggested",
+          barcode: "1",
+          food: cream,
+          variant: null,
+          productName: null,
+          packSize: null,
+        },
       },
       { type: "read", barcode: "1" },
       { type: "read", barcode: "1" },
@@ -132,7 +141,14 @@ describe("unpack session", () => {
       { type: "read", barcode: "1" },
       {
         type: "resolved",
-        result: { kind: "known", barcode: "1", food: cream, variant: null, productName: null },
+        result: {
+          kind: "known",
+          barcode: "1",
+          food: cream,
+          variant: null,
+          productName: null,
+          packSize: null,
+        },
       },
       { type: "read", barcode: "1" },
     ]);
@@ -241,7 +257,14 @@ describe("unpack session", () => {
       { type: "read", barcode: "1" },
       {
         type: "resolved",
-        result: { kind: "suggested", barcode: "1", food: cream, variant: null, productName: null },
+        result: {
+          kind: "suggested",
+          barcode: "1",
+          food: cream,
+          variant: null,
+          productName: null,
+          packSize: null,
+        },
       },
       { type: "read", barcode: "2" },
     ]);
@@ -313,7 +336,14 @@ describe("unpack session", () => {
       { type: "read", barcode: "1" },
       {
         type: "resolved",
-        result: { kind: "suggested", barcode: "1", food: cream, variant: null, productName: null },
+        result: {
+          kind: "suggested",
+          barcode: "1",
+          food: cream,
+          variant: null,
+          productName: null,
+          packSize: null,
+        },
       },
       { type: "commit" },
     ]);
@@ -322,7 +352,14 @@ describe("unpack session", () => {
       { type: "read", barcode: "1" },
       {
         type: "resolved",
-        result: { kind: "known", barcode: "1", food: cream, variant: null, productName: null },
+        result: {
+          kind: "known",
+          barcode: "1",
+          food: cream,
+          variant: null,
+          productName: null,
+          packSize: null,
+        },
       },
     ]);
     expect(known.sent).toEqual(["cream×1"]);
@@ -330,7 +367,13 @@ describe("unpack session", () => {
 
   it("adds a known code with its remembered variety, and links a changed one again", () => {
     const pudding = food("pudding", "Proteinpudding", "best_before", { fridge: 14 });
-    const known = { kind: "known", barcode: "1", food: pudding, productName: null } as const;
+    const known = {
+      kind: "known",
+      barcode: "1",
+      food: pudding,
+      productName: null,
+      packSize: null,
+    } as const;
     const remembered = run([
       { type: "read", barcode: "1" },
       { type: "resolved", result: { ...known, variant: "Schoko" } },
@@ -378,9 +421,106 @@ describe("unpack session", () => {
       { type: "pick", food: milk },
       {
         type: "resolved",
-        result: { kind: "known", barcode: "1", food: cream, variant: null, productName: null },
+        result: {
+          kind: "known",
+          barcode: "1",
+          food: cream,
+          variant: null,
+          productName: null,
+          packSize: null,
+        },
       },
     ]);
     expect(state.sheet).toMatchObject({ draft: { food: { id: "milk" } } });
+  });
+
+  describe("a food counted by the piece", () => {
+    const eggs = { ...food("eggs", "Eier", "best_before", { fridge: 21 }), packSize: 10 };
+    const sentAdds = (step: UnpackStep) =>
+      step.send.flatMap((c) => (c.type === "add" ? [[c.units, c.pack_size]] : []));
+
+    it("adds the pieces of the code's own pack, and a repeat adds another pack", () => {
+      const step = run([
+        { type: "read", barcode: "1" },
+        {
+          type: "resolved",
+          result: {
+            kind: "known",
+            barcode: "1",
+            food: eggs,
+            variant: null,
+            productName: null,
+            packSize: 6,
+          },
+        },
+        { type: "read", barcode: "1" },
+      ]);
+      expect(step.sent).toEqual(["eggs×6", "eggs×6"]);
+      expect(sentAdds(step)).toEqual([[6, 6]]);
+      expect(step.state.session[0]).toMatchObject({ units: 2, packSize: 6 });
+      expect(addedCount(step.state.session)).toBe(2);
+    });
+
+    it("starts at the pack the product names and remembers a changed one for the code", () => {
+      const opened = run([
+        { type: "read", barcode: "1" },
+        {
+          type: "resolved",
+          result: {
+            kind: "suggested",
+            barcode: "1",
+            food: eggs,
+            variant: null,
+            productName: null,
+            packSize: 6,
+          },
+        },
+      ]);
+      expect(opened.state.sheet).toMatchObject({ draft: { packSize: 6, units: 1 } });
+      const { state, send } = run([{ type: "set_pack_size", packSize: 4 }, { type: "commit" }], {
+        ...opened.state,
+      });
+      expect(state.session[0]).toMatchObject({ packSize: 4 });
+      expect(send).toEqual([
+        expect.objectContaining({ type: "add", units: 4, pack_size: 4 }),
+        expect.objectContaining({ type: "link_barcode", food_id: "eggs", pack_size: 4 }),
+      ]);
+    });
+
+    it("relinks a known code whose pack size changed", () => {
+      const { send } = run([
+        { type: "read", barcode: "1" },
+        {
+          type: "resolved",
+          result: {
+            kind: "known",
+            barcode: "1",
+            food: eggs,
+            variant: null,
+            productName: null,
+            packSize: null,
+          },
+        },
+      ]);
+      expect(send).toEqual([
+        expect.objectContaining({ type: "add", units: 10, pack_size: 10 }),
+        expect.objectContaining({ type: "link_barcode", pack_size: 10 }),
+      ]);
+    });
+
+    it("multiplies packs without a code by the food's pack", () => {
+      const step = run([
+        { type: "quick_add", food: eggs, shoppingItem: listed("Eier", "eggs", 2) },
+      ]);
+      expect(sentAdds(step)).toEqual([[20, 10]]);
+    });
+
+    it("leaves the pack size of other foods alone", () => {
+      const { state } = run([
+        { type: "pick", food: milk },
+        { type: "set_pack_size", packSize: 4 },
+      ]);
+      expect(state.sheet).toMatchObject({ draft: { packSize: null } });
+    });
   });
 });

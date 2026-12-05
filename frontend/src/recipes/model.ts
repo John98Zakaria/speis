@@ -202,6 +202,12 @@ export function cookCommands(
       commands.push(takeOutCommand(lot, "eaten", unitsOf(match.ingredient.amount)));
       continue;
     }
+    if (lot.counted) {
+      // Pieces have no level: some left takes the recipe's pieces and leaves at least one.
+      const units = Math.min(unitsOf(match.ingredient.amount), lot.units - 1);
+      if (units > 0) commands.push(takeOutCommand(lot, "eaten", units));
+      continue;
+    }
     const lower = LOWER[lot.level];
     if (lower) commands.push(setLevelCommand(lot, lower));
   }

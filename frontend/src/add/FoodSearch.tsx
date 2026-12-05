@@ -1,8 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createFoodCommand } from "../data/commands";
-import { toPendingFood } from "../data/map";
-import { useCommands, useFoods } from "../data/queries";
+import { useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, searchFoods } from "../ui/model";
 import { SKELETON_KEYS, Tile, useName } from "../ui/parts";
@@ -91,20 +89,22 @@ export function FoodSearch({
   title,
   onPick,
   onCreate,
+  newName,
   onClose,
 }: {
   householdId: string;
   initialQuery: string;
   title: string;
   onPick: (food: FoodChoice) => void;
-  /** Names a new food on its own screen instead of creating it at once. */
-  onCreate?: (text: string) => void;
+  /** Names a new food on its own screen. */
+  onCreate: (text: string) => void;
+  /** What a new food is called before anything is typed, such as the scanned product's name. */
+  newName?: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const name = useName();
   const foods = useFoods(householdId).data;
-  const { send } = useCommands(householdId);
   const [query, setQuery] = useState(initialQuery);
   const input = useRef<HTMLInputElement>(null);
   const text = query.trim();
@@ -114,16 +114,6 @@ export function FoodSearch({
   );
 
   useEffect(() => input.current?.focus(), []);
-
-  const create = () => {
-    if (onCreate) {
-      onCreate(text);
-      return;
-    }
-    const command = createFoodCommand(text);
-    send(command);
-    onPick(toPendingFood(command));
-  };
 
   return (
     <Sheet label={title} onClose={onClose} tall>
@@ -140,7 +130,7 @@ export function FoodSearch({
               if (event.key !== "Enter") return;
               const first = matches[0];
               if (first) onPick(first);
-              else if (text) create();
+              else if (text) onCreate(text);
             }}
             placeholder={t("add.searchPlaceholder")}
             enterKeyHint="go"
@@ -161,6 +151,12 @@ export function FoodSearch({
           <FoodGridSkeleton />
         ) : text === "" ? (
           <>
+            <ul className="m-0 mb-3 list-none overflow-hidden rounded-2xl bg-card p-0">
+              <CreateRow
+                label={newName ? t("add.createFood", { name: newName }) : t("add.newFood")}
+                onClick={() => onCreate(newName ?? "")}
+              />
+            </ul>
             <h2 className="mx-1 mt-1 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
               {t("add.frequent")}
             </h2>
@@ -186,22 +182,31 @@ export function FoodSearch({
               </li>
             ))}
             {!exact && (
-              <li className="border-divider border-t first:border-t-0">
-                <button
-                  type="button"
-                  onClick={create}
-                  className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-extrabold text-brand-ink"
-                >
-                  <span className="flex size-[38px] items-center justify-center rounded-[11px] bg-brand-soft">
-                    <Icon name="plus" />
-                  </span>
-                  {t("add.createFood", { name: text })}
-                </button>
-              </li>
+              <CreateRow
+                label={t("add.createFood", { name: text })}
+                onClick={() => onCreate(text)}
+              />
             )}
           </ul>
         )}
       </div>
     </Sheet>
+  );
+}
+
+function CreateRow({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <li className="border-divider border-t first:border-t-0">
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-extrabold text-brand-ink"
+      >
+        <span className="flex size-[38px] items-center justify-center rounded-[11px] bg-brand-soft">
+          <Icon name="plus" />
+        </span>
+        {label}
+      </button>
+    </li>
   );
 }

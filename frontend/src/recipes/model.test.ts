@@ -35,6 +35,7 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     custom: false,
     homemade: false,
     variants: [],
+    packSize: null,
     ...more,
   };
 }
@@ -58,6 +59,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     estimated: false,
     homemade: false,
     variant: null,
+    counted: false,
     predictedDays: {},
     openedDays: null,
     addedOn: today,
@@ -192,6 +194,20 @@ describe("cooking", () => {
       { type: "use_up", lot: tomatoes.lot?.key, units: 4 },
       { type: "set_level", lot: onions.lot?.key, level: "low" },
     ]);
+  });
+
+  it("takes the pieces of a counted food that has some left, and always leaves one", () => {
+    if (!tomatoes) throw new Error("tomatoes");
+    const counted = { ...tomatoes, lot: tomatoes.lot && { ...tomatoes.lot, counted: true } };
+    const few = { ...counted, lot: counted.lot && { ...counted.lot, units: 3 } };
+    const commands = cookCommands(
+      [
+        { match: counted, choice: "some_left" },
+        { match: few, choice: "some_left" },
+      ],
+      null,
+    );
+    expect(commands.map((c) => ("units" in c ? c.units : c.type))).toEqual([4, 2]);
   });
 
   it("puts leftovers in the fridge as a new leftovers food, and reuses it next time", () => {

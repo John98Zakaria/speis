@@ -43,6 +43,7 @@ const CATEGORY_TILE: Record<Category, TileHue> = {
   frozen: "blue",
   leftovers: "grey",
   pantry: "cream",
+  canned: "tin",
   spreads: "red",
   sauces: "butter",
   snacks: "lilac",
@@ -129,6 +130,7 @@ export function toFood(food: ApiFood): FoodChoice {
     custom: food.custom,
     homemade: food.custom && food.category === "leftovers",
     variants: food.variants,
+    packSize: food.pack_size ?? null,
   };
 }
 
@@ -157,24 +159,28 @@ export function toPendingFood(
     custom: true,
     homemade: command.category === "leftovers",
     variants: [],
+    packSize: null,
   };
 }
 
-/** A food as the outbox will leave it: renamed, or with its staple flag changed. */
+/** A food as the outbox will leave it: renamed, counted differently, or with its staple flag changed. */
 function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice {
-  let { names, staple } = food;
+  let { names, staple, packSize } = food;
   for (const command of pending) {
-    if (command.type === "rename_food" && command.food_id === food.id) {
+    if (!("food_id" in command) || command.food_id !== food.id) continue;
+    if (command.type === "rename_food") {
       const name = command.name.trim();
       names = { de: name, en: name };
     }
-    if (command.type === "set_staple" && command.food_id === food.id) staple = command.staple;
+    if (command.type === "set_staple") staple = command.staple;
+    if (command.type === "set_pack_size") packSize = command.pack_size ?? null;
   }
-  if (names === food.names && staple === food.staple) return food;
+  if (names === food.names && staple === food.staple && packSize === food.packSize) return food;
   return {
     ...food,
     names,
     staple,
+    packSize,
     short: names === food.names ? food.short : shortNames(names.de),
   };
 }
@@ -228,6 +234,7 @@ export function toStockItems(
         needsReview: lot.needs_review,
         estimated: lot.estimated,
         homemade: food.homemade,
+        counted: food.homemade || food.packSize !== null,
         predictedDays: food.predictedDays,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
@@ -317,6 +324,14 @@ function matchedFood(
     : { kind: "suggested", food, variant: null };
 }
 
+/** "10 Stück" or "6 pcs" on a package: how many pieces it holds. Weights and volumes say nothing. */
+export function piecesIn(quantity: string | null | undefined): number | null {
+  const pieces = /^\s*(\d{1,3})\s*(?:stück|stk|st\b|pcs|pc\b|pieces|x\b|eier|eggs)/i.exec(
+    quantity ?? "",
+  )?.[1];
+  return pieces && Number(pieces) > 0 ? Number(pieces) : null;
+}
+
 export function toScanResult(
   resolution: Resolution,
   barcode: string,
@@ -325,7 +340,11 @@ export function toScanResult(
   const productName = resolution.type === "known" ? null : (resolution.product?.name ?? null);
   const match = matchedFood(resolution, foods);
   if (!match) return { kind: "unknown", barcode, productName };
-  return { ...match, barcode, productName };
+  const packSize =
+    resolution.type === "known"
+      ? (resolution.pack_size ?? null)
+      : piecesIn(resolution.product?.quantity);
+  return { ...match, barcode, productName, packSize };
 }
 
 export function toReceiptItems(

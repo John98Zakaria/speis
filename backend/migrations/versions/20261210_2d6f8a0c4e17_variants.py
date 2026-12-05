@@ -1,7 +1,7 @@
 """a lot's variant, remembered per barcode and receipt line, and suggested by the catalog
 
 Revision ID: 2d6f8a0c4e17
-Revises: 7f2b9c4d1e68
+Revises: 6c00f66ee4b4
 Create Date: 2026-12-10 09:00:00
 """
 
@@ -12,7 +12,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "2d6f8a0c4e17"
-down_revision: str | Sequence[str] | None = "7f2b9c4d1e68"
+down_revision: str | Sequence[str] | None = "6c00f66ee4b4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
