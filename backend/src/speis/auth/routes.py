@@ -9,7 +9,7 @@ from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ValidationException
-from litestar.params import QueryParameter
+from litestar.params import FromQuery, QueryParameter
 from litestar.response import Redirect
 from msgspec import Struct
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,7 +42,7 @@ class AuthController(Controller):
     async def google_start(
         self,
         settings: NamedDependency[Settings],
-        next_path: Annotated[str, QueryParameter(query="next")] = "/",
+        next_path: Annotated[str, QueryParameter(name="next")] = "/",
     ) -> Redirect:
         if not is_local_path(next_path):
             raise ValidationException("next must be a path on this site")
@@ -59,8 +59,8 @@ class AuthController(Controller):
         request: Request[Any, Any, State],
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
-        code: str | None = None,
-        returned_state: Annotated[str | None, QueryParameter(query="state")] = None,
+        code: FromQuery[str | None] = None,
+        returned_state: Annotated[str | None, QueryParameter(name="state")] = None,
     ) -> Redirect:
         now = datetime.now().astimezone()
         cleared_flow = host_cookie(FLOW_COOKIE, "", 0)

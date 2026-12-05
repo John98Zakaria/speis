@@ -108,7 +108,7 @@ def session_guard(alchemy: SQLAlchemyAsyncConfig) -> Guard:
         ).one_or_none()
         if row is None:
             raise NotAuthorizedException()
-        session, user = row.tuple()
+        session, user = row
         if now - session.last_seen_at > SESSION_REFRESH_AFTER:
             session.last_seen_at = now
             session.expires_at = now + SESSION_LIFETIME
