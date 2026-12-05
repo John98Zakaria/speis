@@ -2,10 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { freezeCommand, openCommand, takeOutCommand } from "../data/commands";
+import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
 import { type Location, relativeDay, type StockItem } from "./model";
 import { Avatar, ExpiryStack, LevelBars, Tile, useLanguage, useName, useToday } from "./parts";
+import { useUndoable } from "./toast";
 
 export type StockAction = "eaten" | "discarded" | "freeze" | "open";
 
@@ -35,6 +37,35 @@ export function commandFor(
     case "open":
       return item.openedOn ? null : openCommand(item, today);
   }
+}
+
+/**
+ * Runs a stock action with an undo toast. Taking out the last one of a staple also says that it
+ * went on the shopping list, which is the server's rule, so nobody has to add it by hand.
+ */
+export function useStockAction(householdId: string) {
+  const { t } = useTranslation();
+  const name = useName();
+  const today = useToday();
+  const household = useHousehold(householdId).data;
+  const stock = useStock(householdId).data;
+  const foods = useFoods(householdId).data;
+  const shopping = useShopping(householdId).data;
+  const undoable = useUndoable(householdId);
+  const freezer = household?.locations.find((l) => l.kind === "freezer");
+
+  return (item: StockItem, action: StockAction) => {
+    const command = commandFor(action, item, freezer, today);
+    if (!command) return;
+    const done = t(`actions.done.${action}`, { name: name(item.names) });
+    const left = (stock ?? [])
+      .filter((other) => other.foodId === item.foodId)
+      .reduce((sum, other) => sum + other.units, 0);
+    const listed = (shopping ?? []).some((entry) => entry.foodId === item.foodId);
+    const staple = foods?.find((f) => f.id === item.foodId)?.staple ?? true;
+    const restocks = (action === "eaten" || action === "discarded") && left === 1 && staple;
+    undoable(command, restocks && !listed ? t("actions.onList", { done }) : done);
+  };
 }
 
 export function StockMeta({ item }: { item: StockItem }) {

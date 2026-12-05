@@ -23,8 +23,7 @@ import {
   useName,
   useToday,
 } from "../../../../ui/parts";
-import { commandFor, type StockAction, SwipeCard } from "../../../../ui/StockCard";
-import { useUndoable } from "../../../../ui/toast";
+import { type StockAction, SwipeCard, useStockAction } from "../../../../ui/StockCard";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
   component: EatSoon,
@@ -91,17 +90,11 @@ function Groups({
   groups: Record<UrgencyGroup, StockItem[]>;
 }) {
   const { t } = useTranslation();
-  const name = useName();
-  const today = useToday();
-  const household = useHousehold(householdId).data;
-  const undoable = useUndoable(householdId);
   const [openId, setOpenId] = useState<string | null>(null);
-  const freezer = household?.locations.find((l) => l.kind === "freezer");
-
+  const stockAction = useStockAction(householdId);
   const act = (item: StockItem, action: StockAction) => {
-    const command = commandFor(action, item, freezer, today);
     setOpenId(null);
-    if (command) undoable(command, t(`actions.done.${action}`, { name: name(item.names) }));
+    stockAction(item, action);
   };
 
   return URGENCY_GROUPS.map((group) => {

@@ -78,7 +78,7 @@ A new household is empty. Eat soon and Inventory then explain the two ways in, s
 3. **Use up.** Swipe an item to reveal **Eaten**, **Thrown away**, **Freeze**, and **Opened**. The level bars on an item change it to full, half, or nearly empty.
 4. **Restock.** A food that runs out goes onto the household's shopping list automatically.
 
-The item page shows every lot of one food. Tapping a lot's place moves it somewhere else; moving it into a freezer freezes it with a freezer date. A switch, **Always keep in stock**, decides whether the food goes on the shopping list when the last one is gone; it is on for every food until someone turns it off. A food the household made itself can be renamed there. One tap on **Put on the shopping list** lists the food; when it is already listed, the row says so and opens the list.
+The item page shows every lot of one food. Tapping a lot's place moves it somewhere else; moving it into a freezer freezes it with a freezer date. A switch, **Always keep in stock**, decides whether the food goes on the shopping list when the last one is gone; it is on for every food until someone turns it off. When the last one of such a food is eaten or thrown away, the undo message says that it is now on the shopping list. A food the household made itself can be renamed there. One tap on **Put on the shopping list** lists the food; when it is already listed, the row says so and opens the list.
 
 The app tracks generic foods, not branded products. "Weihenstephan H-Milch 1,5 %" and "Milsani Frischmilch" are both "Milch". A generic food answers the questions people ask at home: "Do we have milk?" and "What do I need to buy?". Brand and package size answer neither question, and asking for them slows every add.
 

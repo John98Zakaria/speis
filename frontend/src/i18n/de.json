@@ -59,7 +59,8 @@
       "freeze": "{{name}} eingefroren",
       "open": "{{name}} geöffnet",
       "move": "{{name}}: jetzt {{place}}"
-    }
+    },
+    "onList": "{{done}}, steht jetzt auf der Einkaufsliste"
   },
   "home": {
     "headline_one": "{{count}} Sache heute aufbrauchen",

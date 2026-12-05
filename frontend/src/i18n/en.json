@@ -59,7 +59,8 @@
       "freeze": "{{name}} frozen",
       "open": "{{name}} opened",
       "move": "{{name}}: now in {{place}}"
-    }
+    },
+    "onList": "{{done}}, now on the shopping list"
   },
   "home": {
     "headline_one": "{{count}} thing to use up today",

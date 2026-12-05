@@ -44,7 +44,7 @@ import {
   useName,
   useToday,
 } from "../../../ui/parts";
-import { commandFor, type StockAction } from "../../../ui/StockCard";
+import { type StockAction, useStockAction } from "../../../ui/StockCard";
 import { useUndoable } from "../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/food/$foodId")({
@@ -278,15 +278,8 @@ function Batch({
     undoable(command, t("actions.done.move", { name: name(lot.names), place: to.name }));
   };
 
-  const act = (action: StockAction) => {
-    const next = commandFor(
-      action,
-      lot,
-      household?.locations.find((l) => l.kind === "freezer"),
-      today,
-    );
-    if (next) undoable(next, t(`actions.done.${action}`, { name: name(lot.names) }));
-  };
+  const stockAction = useStockAction(householdId);
+  const act = (action: StockAction) => stockAction(lot, action);
 
   return (
     <article className="flex flex-col gap-3 rounded-[18px] bg-card p-3.5">
