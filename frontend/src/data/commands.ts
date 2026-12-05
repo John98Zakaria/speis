@@ -10,6 +10,7 @@ import {
   type StockItem,
   toIsoDate,
 } from "../ui/model";
+import { normalizeVariant } from "./apply";
 import type { Command } from "./speis";
 
 export type AddCommand = Extract<Command, { type: "add" }>;
@@ -33,24 +34,6 @@ export function nowIso(date = new Date()): string {
 }
 
 const stamp = () => ({ id: newId(), occurred_at: nowIso() });
-
-export function addCommand(input: {
-  food: FoodChoice;
-  location: Location;
-  expiresOn: IsoDate | null;
-  dateKind: DateKind;
-  units: number;
-}): AddCommand {
-  return {
-    type: "add",
-    ...stamp(),
-    food_id: input.food.id,
-    location_id: input.location.id,
-    expires_on: input.expiresOn,
-    date_kind: input.dateKind,
-    units: input.units,
-  };
-}
 
 export function takeOutCommand(item: StockItem, how: "eaten" | "discarded", units = 1): Command {
   return { type: how === "eaten" ? "use_up" : "discard", ...stamp(), lot: item.key, units };
@@ -106,6 +89,11 @@ export function setExpiryCommand(
 /** The lot left the kitchen and nobody said how: logged as unknown, never as waste. */
 export function goneCommand(item: StockItem): Command {
   return { type: "gone", ...stamp(), lot: item.key, units: item.units };
+}
+
+/** Re-keys the lot, so it merges with a lot of that variety in the same place and date. */
+export function setVariantCommand(item: StockItem, variant: string | null): Command {
+  return { type: "set_variant", ...stamp(), lot: item.key, variant: normalizeVariant(variant) };
 }
 
 export function confirmCommand(item: StockItem): Command {

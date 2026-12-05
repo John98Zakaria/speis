@@ -10,6 +10,7 @@ from tests.conftest import main_household
 MILK = str(built_in_food_id("milk"))
 CREAM = str(built_in_food_id("cream"))
 SALT = str(built_in_food_id("salt"))
+PUDDING = str(built_in_food_id("protein_pudding"))
 NOW = "2026-12-04T18:30:00+01:00"
 
 
@@ -95,12 +96,17 @@ class Home:
         )
 
     def key(
-        self, food_id: str = MILK, location_id: str | None = None, expires_on: Any = "2026-12-10"
+        self,
+        food_id: str = MILK,
+        location_id: str | None = None,
+        expires_on: Any = "2026-12-10",
+        variant: str | None = None,
     ):
         return {
             "food_id": food_id,
             "location_id": location_id or self.fridge,
             "expires_on": expires_on,
+            "variant": variant,
         }
 
 

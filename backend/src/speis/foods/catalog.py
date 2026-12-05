@@ -5,7 +5,7 @@ from uuid import UUID, uuid5
 
 import msgspec
 
-from speis.domain import Category, DateKind, StockKind
+from speis.domain import Category, DateKind, StockKind, Variant
 
 SPEIS_NAMESPACE = UUID("6f1c7a52-3d0e-4b8e-9a51-0c8f2e7d4b19")
 CATALOG_PATH = Path(__file__).with_name("foods.yaml")
@@ -38,6 +38,8 @@ class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     location: StockKind
     shelf_life_days: ShelfLife
     off_categories: list[str]
+    off_name_words: list[str] = msgspec.field(default_factory=list)
+    variants: list[Variant] = msgspec.field(default_factory=list)
     opened_days: int | None = None
     date_kind: DateKind = "best_before"
     short: Names | None = None

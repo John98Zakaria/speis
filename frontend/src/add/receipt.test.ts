@@ -17,6 +17,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
   return {
     id,
     names: { de: id, en: id },
+    short: { de: "Xx", en: "Xx" },
     category: "dairy",
     tile: "blue",
     locationKind,
@@ -29,6 +30,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     staple: false,
     custom: false,
     homemade: false,
+    variants: [],
     packSize: null,
   };
 }
@@ -56,9 +58,9 @@ function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptRevie
 function added(state: ReceiptReview): string[] {
   return commitReceipt(state, context()).send.map((c) =>
     c.type === "add"
-      ? `add ${c.food_id}×${c.units} ${c.location_id}`
+      ? `add ${c.food_id}×${c.units} ${c.location_id}${c.variant ? ` ${c.variant}` : ""}`
       : c.type === "link_receipt_text"
-        ? `link ${c.text}=${c.food_id ?? "not food"}`
+        ? `link ${c.text}=${c.food_id ?? "not food"}${c.variant ? ` ${c.variant}` : ""}`
         : c.type,
   );
 }
@@ -66,12 +68,12 @@ function added(state: ReceiptReview): string[] {
 const milkLine: ReceiptItem = {
   text: "H-MILCH",
   units: 2,
-  match: { kind: "known", food: milk },
+  match: { kind: "known", food: milk, variant: null },
 };
 const creamLine: ReceiptItem = {
   text: "SAHNE",
   units: 1,
-  match: { kind: "suggested", food: cream },
+  match: { kind: "suggested", food: cream, variant: null },
 };
 const waterLine: ReceiptItem = { text: "NATURELLE", units: 2, match: { kind: "unknown" } };
 const bagLine: ReceiptItem = { text: "TRAGETASCHE", units: 1, match: { kind: "not_food" } };
@@ -87,8 +89,8 @@ describe("receipt review list", () => {
       ["TRAGETASCHE", 1, "not_food"],
     ]);
     expect([...state.linked]).toEqual([
-      ["H-MILCH", "milk"],
-      ["TRAGETASCHE", "not_food"],
+      ["H-MILCH", { foodId: "milk", variant: null }],
+      ["TRAGETASCHE", { foodId: null, variant: null }],
     ]);
     expect(state.rows[0]?.line).toMatchObject({
       checked: true,
@@ -183,5 +185,21 @@ describe("receipt review list", () => {
 
     expect(state.rows.map((row) => row.line.kind)).toEqual(["needs_food", "not_food"]);
     expect(added(state)).toEqual([]);
+  });
+
+  it("fills in the variety a line was linked with, and links a new one", () => {
+    const pudding: ReceiptItem = {
+      text: "PROTEINPUDD. SCH",
+      units: 1,
+      match: { kind: "known", food: milk, variant: "Schoko" },
+    };
+
+    expect(added(review([pudding]))).toEqual(["add milk×1 fridge Schoko"]);
+    expect(
+      added(review([pudding], [{ type: "set_variant", index: 0, variant: "Vanille" }])),
+    ).toEqual(["add milk×1 fridge Vanille", "link PROTEINPUDD. SCH=milk Vanille"]);
+    expect(added(review([creamLine], [{ type: "set_variant", index: 0, variant: "Bio" }]))).toEqual(
+      ["add cream×1 fridge Bio", "link SAHNE=cream Bio"],
+    );
   });
 });

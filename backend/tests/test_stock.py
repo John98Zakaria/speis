@@ -5,13 +5,32 @@ from typing import Any
 
 import pytest
 
+from speis.domain import normalize_variant
 from tests.conftest import MakeUser, main_household
-from tests.stock_helpers import CREAM, MILK, NOW, SALT, Home, command, receipt_pdf, summary
+from tests.stock_helpers import (
+    CREAM,
+    MILK,
+    NOW,
+    PUDDING,
+    SALT,
+    Home,
+    command,
+    receipt_pdf,
+    summary,
+)
 
 
 @pytest.fixture
 async def anna(make_user: MakeUser) -> Home:
     return await Home.of(await make_user("Anna"))
+
+
+def by_variant(lots: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(lots, key=lambda lot: lot["variant"] or "")
+
+
+def variants(lots: list[dict[str, Any]]) -> list[tuple[str | None, int]]:
+    return sorted(((lot["variant"], lot["units"]) for lot in lots), key=lambda v: v[0] or "")
 
 
 async def test_an_add_shows_in_the_stock(anna: Home) -> None:
@@ -25,6 +44,7 @@ async def test_an_add_shows_in_the_stock(anna: Home) -> None:
             "food_id": MILK,
             "location_id": anna.fridge,
             "expires_on": "2026-12-10",
+            "variant": None,
             "units": 2,
             "level": "full",
             "date_kind": "best_before",
@@ -81,6 +101,10 @@ async def _move(home: Home) -> dict[str, Any]:
 
 async def _set_expiry(home: Home) -> dict[str, Any]:
     return await _lot_cmd("set_expiry", home, expires_on="2026-12-12", date_kind="use_by")
+
+
+async def _set_variant(home: Home) -> dict[str, Any]:
+    return await _lot_cmd("set_variant", home, variant="Bio")
 
 
 async def _confirm(home: Home) -> dict[str, Any]:
@@ -145,6 +169,7 @@ SCENARIOS: dict[str, Scenario] = {
     "move": _move,
     "set_expiry": _set_expiry,
     "confirm": _confirm,
+    "set_variant": _set_variant,
     "create_food": _create_food,
     "rename_food": _rename_food,
     "set_staple": _set_staple,
@@ -472,6 +497,70 @@ async def test_undo_restores_the_lot_and_the_list(anna: Home) -> None:
     assert cannot[0]["reason"] == "cannot_undo"
 
 
+async def test_two_variants_are_two_lots_and_the_same_variant_merges(anna: Home) -> None:
+    await anna.send(
+        anna.add(PUDDING, variant="Schoko"),
+        anna.add(PUDDING, variant="Vanille"),
+        anna.add(PUDDING, variant="Schoko", units=2),
+    )
+
+    assert variants(await anna.lots()) == [("Schoko", 3), ("Vanille", 1)]
+
+
+async def test_a_variant_is_compared_after_spaces_are_tidied(anna: Home) -> None:
+    await anna.send(
+        anna.add(PUDDING, variant="Dark  Schoko"),
+        anna.add(PUDDING, variant="  Dark Schoko "),
+        anna.add(PUDDING, variant=""),
+        anna.add(PUDDING, variant="  "),
+    )
+
+    assert variants(await anna.lots()) == [(None, 2), ("Dark Schoko", 2)]
+
+
+async def test_set_variant_moves_the_lot_merges_it_and_undo_brings_it_back(anna: Home) -> None:
+    await anna.send(
+        anna.add(PUDDING, units=2, variant="Vanille"),
+        anna.add(PUDDING, units=3, variant="Schoko"),
+    )
+    before = await anna.lots()
+
+    await anna.send(
+        rename := command("set_variant", lot=anna.key(PUDDING, variant="Vanille"), variant="Schoko")
+    )
+    merged = variants(await anna.lots())
+    await anna.send(command("undo", event_id=rename["id"]))
+
+    assert merged == [("Schoko", 5)]
+    assert by_variant(await anna.lots()) == by_variant(before)
+
+
+async def test_the_variant_of_a_thrown_away_lot_shows_in_the_waste_log(anna: Home) -> None:
+    await anna.send(anna.add(PUDDING, variant="Schoko"))
+    await anna.send(command("discard", lot=anna.key(PUDDING, variant="Schoko")))
+
+    waste = (
+        await anna.client.get(f"/api/households/{anna.id}/waste", params={"month": "2026-12-01"})
+    ).json()
+
+    assert [(e["food_id"], e["variant"]) for e in waste["entries"]] == [(PUDDING, "Schoko")]
+
+
+@pytest.mark.parametrize(
+    ("text", "variant"),
+    [
+        ("Schoko", "Schoko"),
+        ("  Schoko  ", "Schoko"),
+        ("Dark \t Schoko", "Dark Schoko"),
+        ("", None),
+        ("   ", None),
+        (None, None),
+    ],
+)
+def test_normalize_variant(text: str | None, variant: str | None) -> None:
+    assert normalize_variant(text) == variant
+
+
 async def test_the_history_of_a_food_pages_backwards(anna: Home) -> None:
     adds = [anna.add(expires_on=f"2026-12-1{i}") for i in range(5)]
     await anna.send(*adds, anna.add(food_id=CREAM, date_kind="use_by"))
@@ -575,6 +664,10 @@ CONVERGENCE: dict[str, tuple[Phone, Phone]] = {
             "set_expiry", lot=h.key(), expires_on="2026-12-14", date_kind="best_before"
         ),
         lambda h: h.add(expires_on="2026-12-14"),
+    ),
+    "a new variant merges into a lot the other phone adds": (
+        lambda h: command("set_variant", lot=h.key(), variant="Bio"),
+        lambda h: h.add(variant="Bio"),
     ),
     "both phones add the same food": (
         lambda h: h.add(),

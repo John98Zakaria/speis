@@ -36,6 +36,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     staple: true,
     default_location_id: null,
     predicted_days: { [FRIDGE]: 7, [FREEZER]: 90 },
+    variants: [],
     pack_size: null,
     ...extra,
   };
@@ -137,10 +138,25 @@ describe("toFoods", () => {
     ]);
     expect(pending.find((f) => f.id === "new")).toMatchObject({
       names: { de: "Humus", en: "Humus" },
+      short: { de: "Hu", en: "Hu" },
       custom: true,
       packSize: 4,
     });
     expect(pending.find((f) => f.id === "milk")?.staple).toBe(false);
+  });
+
+  it("keeps the tile letters the catalog gives, so look-alike names stay apart", () => {
+    const protein = toFoods({
+      ...catalog,
+      foods: [
+        food("protein_pudding", "Proteinpudding", { short: { de: "PP", en: "PP" } }),
+        food("protein_yogurt", "Proteinjoghurt", { short: { de: "PJ", en: "PY" } }),
+      ],
+    });
+    expect(Object.fromEntries(protein.map((f) => [f.id, f.short]))).toEqual({
+      protein_pudding: { de: "PP", en: "PP" },
+      protein_yogurt: { de: "PJ", en: "PY" },
+    });
   });
 
   it("keys predictions by location id and picks a tile colour per category", () => {
@@ -300,7 +316,9 @@ describe("toHistory", () => {
 
 describe("toScanResult", () => {
   it("turns known and suggested codes into foods, and anything else into unknown", () => {
-    expect(toScanResult({ type: "known", food_id: "milk" }, "1", foods)).toMatchObject({
+    expect(
+      toScanResult({ type: "known", food_id: "milk", variant: null }, "1", foods),
+    ).toMatchObject({
       kind: "known",
       food: { id: "milk" },
     });
@@ -316,7 +334,7 @@ describe("toScanResult", () => {
       ),
     ).toMatchObject({ kind: "suggested", food: { id: "cream" }, productName: "Schlagsahne" });
     expect(
-      toScanResult({ type: "known", food_id: "milk", pack_size: 6 }, "4", foods),
+      toScanResult({ type: "known", food_id: "milk", variant: null, pack_size: 6 }, "4", foods),
     ).toMatchObject({ packSize: 6 });
     expect(
       toScanResult(
@@ -346,7 +364,7 @@ describe("toReceiptItems", () => {
     expect(
       toReceiptItems(
         [
-          { text: "H-MILCH", units: 2, match: { type: "known", food_id: "milk" } },
+          { text: "H-MILCH", units: 2, match: { type: "known", food_id: "milk", variant: null } },
           {
             text: "SAHNE",
             units: 1,

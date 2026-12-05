@@ -4,7 +4,7 @@ from uuid import UUID
 
 from msgspec import Meta, Struct
 
-from speis.domain import Category, DateKind, LocationKind
+from speis.domain import Category, DateKind, LocationKind, NormalizesVariant, Variant
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.stock.apply import (
     Add,
@@ -16,6 +16,7 @@ from speis.stock.apply import (
     Open,
     SetExpiry,
     SetLevel,
+    SetVariant,
     Units,
     UseUp,
 )
@@ -103,25 +104,27 @@ class ShoppingRemove(Struct, tag="shopping_remove", kw_only=True):
     text: ShoppingText | None = None
 
 
-class LinkBarcode(Struct, tag="link_barcode", kw_only=True):
-    """Remembers that a barcode is this food, replacing an earlier link. `pack_size` is the
-    pieces in this package, for a food counted by the piece."""
+class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
+    """Remembers that a barcode is this food and variant, replacing an earlier link.
+    `pack_size` is the pieces in this package, for a food counted by the piece."""
 
     id: UUID
     occurred_at: datetime
     barcode: str
     food_id: UUID
+    variant: Variant | None = None
     pack_size: Units | None = None
 
 
-class LinkReceiptText(Struct, tag="link_receipt_text", kw_only=True):
-    """Remembers that a receipt line is this food, or with no food that it is not food,
-    replacing an earlier link."""
+class LinkReceiptText(NormalizesVariant, Struct, tag="link_receipt_text", kw_only=True):
+    """Remembers that a receipt line is this food and variant, or with no food that it is not
+    food, replacing an earlier link."""
 
     id: UUID
     occurred_at: datetime
     text: ReceiptText
     food_id: UUID | None
+    variant: Variant | None = None
 
 
 class Undo(Struct, tag="undo", kw_only=True):
@@ -143,6 +146,7 @@ Command = (
     | Move
     | SetExpiry
     | Confirm
+    | SetVariant
     | CreateFood
     | RenameFood
     | SetPackSize
@@ -170,6 +174,7 @@ CommandKind = Literal[
     "move",
     "set_expiry",
     "confirm",
+    "set_variant",
     "create_food",
     "rename_food",
     "set_pack_size",
@@ -213,6 +218,7 @@ UNDOABLE: frozenset[str] = frozenset(
         "move",
         "set_expiry",
         "confirm",
+        "set_variant",
         "shopping_add",
         "shopping_check",
         "shopping_set_quantity",

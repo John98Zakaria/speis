@@ -7,9 +7,12 @@
 # foods: key, name {de, en}, aliases (both languages and common spellings), category,
 #   location (fridge, freezer or pantry), shelf_life_days per location kind,
 #   opened_days (shelf life once opened, optional), date_kind (use_by or best_before, default
-#   best_before), off_categories (Open Food Facts category tags), short {de, en} (optional
-#   two-letter tile label; defaults to the first two letters of the name), pack_size (optional:
-#   the food is counted by the piece, and this many pieces come in a usual pack).
+#   best_before), off_categories (Open Food Facts category tags), off_name_words (optional:
+#   the food matches a scanned product only when its name holds one of these words, and then
+#   ranks first), short {de, en} (optional two-letter tile label; defaults to the first two
+#   letters of the name), variants (optional: varieties the add sheet suggests as chips, such
+#   as a flour's type; never set on their own), pack_size (optional: the food is counted by the
+#   piece, and this many pieces come in a usual pack).
 # starter: what the add grid shows a household that has not added anything yet.
 
 categories:
@@ -43,23 +46,32 @@ foods:
   - {key: cream, name: {de: Sahne, en: Cream}, aliases: [Schlagsahne, Kochsahne, Schlagrahm, Rahm, whipping cream, heavy cream], category: dairy, location: fridge, shelf_life_days: {fridge: 7, freezer: 90}, opened_days: 3, date_kind: use_by, off_categories: ["en:creams", "en:whipping-creams"]}
   - {key: sour_cream, name: {de: Saure Sahne, en: Sour cream}, aliases: [Schmand, Sauerrahm, Creme fraiche, Crème fraîche, creme fraiche], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:sour-creams", "en:creme-fraiche"]}
   - {key: yogurt, name: {de: Joghurt, en: Yogurt}, aliases: [Jogurt, Yoghurt, Yogurt, Naturjoghurt, Joghurt Natur, Fruchtjoghurt, griechischer Joghurt, yoghurt, greek yogurt], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:yogurts"]}
+  - {key: protein_yogurt, name: {de: Proteinjoghurt, en: Protein yogurt}, aliases: [Protein Joghurt, High Protein Joghurt, Eiweißjoghurt, protein yoghurt, high protein yogurt], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:yogurts"], off_name_words: [protein], short: {de: PJ, en: PY}}
+  - {key: protein_drink, name: {de: Proteindrink, en: Protein drink}, aliases: [YoPro, Proteinshake, Protein Shake, Eiweißshake, Proteinmilch, High Protein Drink, protein shake], category: dairy, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 2, off_categories: ["en:protein-shakes"], short: {de: PD, en: PD}}
   - {key: quark, name: {de: Quark, en: Quark}, aliases: [Magerquark, Speisequark, Topfen, curd cheese], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, off_categories: ["en:quarks", "en:fresh-cheeses"]}
   - {key: skyr, name: {de: Skyr, en: Skyr}, aliases: [], category: dairy, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 4, off_categories: ["en:skyrs"]}
   - {key: pudding, name: {de: Pudding, en: Pudding}, aliases: [Grießpudding, Milchreis, Dessert, Schokopudding], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, off_categories: ["en:dairy-desserts", "en:puddings"]}
+  - {key: protein_pudding, name: {de: Proteinpudding, en: Protein pudding}, aliases: [Protein Pudding, High Protein Pudding, Eiweißpudding, High Protein Milchreis, Proteinmilchreis, protein dessert], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, off_categories: ["en:dairy-desserts", "en:puddings"], off_name_words: [protein], short: {de: PP, en: PP}}
   - {key: butter, name: {de: Butter, en: Butter}, aliases: [Süßrahmbutter, Sauerrahmbutter, Kräuterbutter], category: dairy, location: fridge, shelf_life_days: {fridge: 42, freezer: 180}, off_categories: ["en:butters"]}
   - {key: margarine, name: {de: Margarine, en: Margarine}, aliases: [Pflanzenmargarine, Halbfettmargarine], category: dairy, location: fridge, shelf_life_days: {fridge: 60}, off_categories: ["en:margarines"]}
   - {key: eggs, name: {de: Eier, en: Eggs}, aliases: [Ei, Freilandeier, Bioeier, egg], category: dairy, location: fridge, shelf_life_days: {fridge: 21, pantry: 14}, off_categories: ["en:eggs", "en:chicken-eggs"], pack_size: 10}
   # Cheese
   - {key: cheese_sliced, name: {de: Käse in Scheiben, en: Sliced cheese}, aliases: [Käsescheiben, Scheibenkäse, Aufschnittkäse, Butterkäse, cheese slices], category: cheese, location: fridge, shelf_life_days: {fridge: 21, freezer: 90}, opened_days: 7, off_categories: ["en:sliced-cheeses"]}
-  - {key: gouda, name: {de: Gouda, en: Gouda}, aliases: [Gouda jung, Gouda mittelalt, Hartkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 30, freezer: 90}, opened_days: 14, off_categories: ["en:goudas"]}
+  - {key: gouda, name: {de: Gouda, en: Gouda}, aliases: [Gouda jung, Gouda mittelalt, Hartkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 30, freezer: 90}, opened_days: 14, off_categories: ["en:gouda"]}
   - {key: emmental, name: {de: Emmentaler, en: Emmental}, aliases: [Emmentaler, Bergkäse, Swiss cheese], category: cheese, location: fridge, shelf_life_days: {fridge: 30, freezer: 90}, opened_days: 14, off_categories: ["en:emmentaler"]}
-  - {key: grated_cheese, name: {de: Reibekäse, en: Grated cheese}, aliases: [geriebener Käse, Pizzakäse, Streukäse, shredded cheese], category: cheese, location: fridge, shelf_life_days: {fridge: 21, freezer: 90}, opened_days: 5, off_categories: ["en:grated-cheeses", "en:shredded-cheeses"]}
+  - {key: grated_cheese, name: {de: Reibekäse, en: Grated cheese}, aliases: [geriebener Käse, Pizzakäse, Streukäse, shredded cheese], category: cheese, location: fridge, shelf_life_days: {fridge: 21, freezer: 90}, opened_days: 5, off_categories: ["en:grated-cheese"]}
   - {key: parmesan, name: {de: Parmesan, en: Parmesan}, aliases: [Grana Padano, Parmigiano, Hartkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 60}, opened_days: 30, off_categories: ["en:parmigiano-reggiano", "en:grana-padano"]}
   - {key: mozzarella, name: {de: Mozzarella, en: Mozzarella}, aliases: [Mozarella, Büffelmozzarella, Burrata], category: cheese, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 2, off_categories: ["en:mozzarella"]}
   - {key: feta, name: {de: Feta, en: Feta}, aliases: [Schafskäse, Hirtenkäse, Salzlakenkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 30}, opened_days: 5, off_categories: ["en:feta"]}
   - {key: cream_cheese, name: {de: Frischkäse, en: Cream cheese}, aliases: [Philadelphia, Kräuterfrischkäse, Doppelrahmfrischkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 30}, opened_days: 7, off_categories: ["en:cream-cheeses"]}
   - {key: camembert, name: {de: Camembert, en: Camembert}, aliases: [Brie, Weichkäse, soft cheese], category: cheese, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 5, off_categories: ["en:camemberts", "en:bries"]}
   - {key: halloumi, name: {de: Halloumi, en: Halloumi}, aliases: [Grillkäse, grilling cheese], category: cheese, location: fridge, shelf_life_days: {fridge: 60}, opened_days: 4, off_categories: ["en:halloumi"]}
+  - {key: cottage_cheese, name: {de: Hüttenkäse, en: Cottage cheese}, aliases: [Hüttenkäse körnig, Körniger Hüttenkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:cottage-cheeses", "en:plain-cottage-cheeses"]}
+  - {key: cheddar, name: {de: Cheddar, en: Cheddar}, aliases: [Cheddarkäse, cheddar cheese], category: cheese, location: fridge, shelf_life_days: {fridge: 30, freezer: 90}, opened_days: 14, off_categories: ["en:cheddar-cheese"]}
+  - {key: blue_cheese, name: {de: Blauschimmelkäse, en: Blue cheese}, aliases: [Gorgonzola, Roquefort, Edelpilzkäse, Bavaria blu, Blauschimmel], category: cheese, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 7, off_categories: ["en:blue-veined-cheeses", "en:gorgonzolas"]}
+  - {key: goat_cheese, name: {de: Ziegenkäse, en: Goat cheese}, aliases: [Ziegenfrischkäse, Chèvre, chevre], category: cheese, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 5, off_categories: ["en:goat-cheeses"]}
+  - {key: ricotta, name: {de: Ricotta, en: Ricotta}, aliases: [], category: cheese, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, off_categories: ["en:ricotta"]}
+  - {key: mascarpone, name: {de: Mascarpone, en: Mascarpone}, aliases: [], category: cheese, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 3, off_categories: ["en:mascarpone"]}
   # Meat & cold cuts
   - {key: chicken_breast, name: {de: Hähnchenbrust, en: Chicken breast}, aliases: [Hähnchen, Hühnchen, Hühnerbrust, Hähnchenbrustfilet, chicken], category: meat, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:chicken-breasts", "en:chickens"]}
   - {key: chicken_legs, name: {de: Hähnchenschenkel, en: Chicken legs}, aliases: [Hähnchenkeulen, Chicken wings, Hähnchenflügel, chicken thighs], category: meat, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:chicken-legs", "en:chicken-thighs"]}
@@ -155,7 +167,7 @@ foods:
   # Pantry staples
   - {key: pasta, name: {de: Nudeln, en: Pasta}, aliases: [Pasta, Spaghetti, Penne, Fusilli, Makkaroni, Bandnudeln, noodles], category: pantry, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:pastas", "en:dry-pastas"]}
   - {key: rice, name: {de: Reis, en: Rice}, aliases: [Basmatireis, Jasminreis, Langkornreis, Risottoreis, Milchreis], category: pantry, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:rices"]}
-  - {key: flour, name: {de: Mehl, en: Flour}, aliases: [Weizenmehl, Dinkelmehl, Vollkornmehl, Type 405], category: pantry, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:flours", "en:wheat-flours"]}
+  - {key: flour, name: {de: Mehl, en: Flour}, aliases: [Weizenmehl, Dinkelmehl, Vollkornmehl], category: pantry, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:flours", "en:wheat-flours"], variants: ["405", "550", "630", "1050", "Tipo 00"]}
   - {key: breadcrumbs, name: {de: Paniermehl, en: Breadcrumbs}, aliases: [Semmelbrösel, Semmelmehl, Brösel, Panko, bread crumbs], short: {de: Pa, en: Bc}, category: pantry, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:bread-crumbs"]}
   - {key: sugar, name: {de: Zucker, en: Sugar}, aliases: [Puderzucker, brauner Zucker, Rohrzucker, Vanillezucker], category: pantry, location: pantry, shelf_life_days: {pantry: 1825}, off_categories: ["en:sugars"]}
   - {key: salt, name: {de: Salz, en: Salt}, aliases: [Meersalz, Jodsalz, Speisesalz], category: pantry, location: pantry, shelf_life_days: {pantry: 1825}, off_categories: ["en:salts"]}

@@ -5,10 +5,10 @@ import pytest
 import respx
 
 from speis.barcodes.off import PRODUCT_PATH
-from speis.barcodes.rules import is_valid_barcode, match_categories
+from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.foods.catalog import built_in_food_id, load_catalog
 from tests.conftest import PUBLIC_URL, MakeUser
-from tests.stock_helpers import CREAM, MILK, Home, command
+from tests.stock_helpers import CREAM, MILK, PUDDING, Home, command
 
 CODE = "4006381333931"
 
@@ -42,10 +42,32 @@ def test_invalid_barcodes(code: str) -> None:
 
 def test_the_most_specific_category_wins() -> None:
     milk, cream, dairy = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-    foods = [(dairy, ["en:dairies"]), (milk, ["en:milks"]), (cream, ["en:creams"])]
+    foods = [
+        OffFood(dairy, ["en:dairies"], []),
+        OffFood(milk, ["en:milks"], []),
+        OffFood(cream, ["en:creams"], []),
+    ]
 
-    assert match_categories(["en:dairies", "en:milks", "en:whole-milks"], foods) == [milk, dairy]
-    assert match_categories(["en:sodas"], foods) == []
+    assert match_categories(["en:dairies", "en:milks", "en:whole-milks"], "", foods) == [
+        milk,
+        dairy,
+    ]
+    assert match_categories(["en:sodas"], "", foods) == []
+
+
+def test_a_word_in_the_product_name_picks_the_variant_of_a_food() -> None:
+    pudding, protein_pudding = uuid.uuid4(), uuid.uuid4()
+    foods = [
+        OffFood(pudding, ["en:puddings"], []),
+        OffFood(protein_pudding, ["en:puddings"], ["protein"]),
+    ]
+    tags = ["en:desserts", "en:puddings"]
+
+    assert match_categories(tags, "High-Protein-Pudding Schoko", foods) == [
+        protein_pudding,
+        pudding,
+    ]
+    assert match_categories(tags, "Schokopudding", foods) == [pudding]
 
 
 @pytest.mark.parametrize(
@@ -60,9 +82,11 @@ def test_the_most_specific_category_wins() -> None:
 def test_the_catalog_names_a_product_by_its_most_specific_category(
     tags: list[str], key: str
 ) -> None:
-    foods = [(food.id, food.off_categories) for food in load_catalog().foods]
+    foods = [
+        OffFood(food.id, food.off_categories, food.off_name_words) for food in load_catalog().foods
+    ]
 
-    assert match_categories(tags, foods)[0] == built_in_food_id(key)
+    assert match_categories(tags, "", foods)[0] == built_in_food_id(key)
 
 
 async def test_a_new_barcode_suggests_foods_and_shows_the_product(
@@ -143,9 +167,25 @@ async def test_a_linked_barcode_is_known_without_asking_open_food_facts(
     response = await resolve(anna)
     aliases = await anna.client.get(f"/api/households/{anna.id}/barcodes")
 
-    assert response.json() == {"type": "known", "food_id": MILK}
-    assert aliases.json() == [{"barcode": CODE, "food_id": MILK, "pack_size": None}]
+    assert response.json() == {"type": "known", "food_id": MILK, "variant": None}
+    assert aliases.json() == [
+        {"barcode": CODE, "food_id": MILK, "variant": None, "pack_size": None}
+    ]
     assert not route.called
+
+
+async def test_a_linked_barcode_remembers_its_variant(anna: Home) -> None:
+    await anna.send(command("link_barcode", barcode=CODE, food_id=PUDDING, variant=" Schoko "))
+    first = (await resolve(anna)).json()
+    await anna.send(command("link_barcode", barcode=CODE, food_id=PUDDING))
+    second = (await resolve(anna)).json()
+    aliases = await anna.client.get(f"/api/households/{anna.id}/barcodes")
+
+    assert first == {"type": "known", "food_id": PUDDING, "variant": "Schoko"}
+    assert second == {"type": "known", "food_id": PUDDING, "variant": None}
+    assert aliases.json() == [
+        {"barcode": CODE, "food_id": PUDDING, "variant": None, "pack_size": None}
+    ]
 
 
 async def test_aliases_belong_to_one_household(

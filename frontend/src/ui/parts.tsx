@@ -10,9 +10,9 @@ import {
   type Level,
   type MemberRef,
   type Names,
-  shortLabel,
   type TileHue,
   todayIso,
+  withVariant,
 } from "./model";
 
 export function useLanguage(): Language {
@@ -20,9 +20,10 @@ export function useLanguage(): Language {
   return i18n.language === "en" ? "en" : "de";
 }
 
-export function useName(): (names: Names) => string {
+/** A food's name in the user's language, as "Proteinpudding · Schoko" when a variety is given. */
+export function useName(): (names: Names, variant?: string | null) => string {
   const language = useLanguage();
-  return (names) => names[language] || names.de;
+  return (names, variant) => withVariant(names[language] || names.de, variant);
 }
 
 const TILE_SIZE = {
@@ -35,24 +36,26 @@ const TILE_SIZE = {
 };
 
 export function Tile({
-  name,
+  short,
   tile,
   size = "lg",
   homemade = false,
 }: {
-  name: string;
+  /** The food's two tile letters; `shortNames` makes them for a name the catalog does not know. */
+  short: Names;
   tile: TileHue;
   size?: keyof typeof TILE_SIZE;
   /** Something the household cooked carries the pot mark. */
   homemade?: boolean;
 }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   return (
     <span
       data-tile={tile}
       className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
     >
-      <span aria-hidden="true">{shortLabel(name)}</span>
+      <span aria-hidden="true">{short[language] || short.de}</span>
       {homemade && (
         <span
           role="img"

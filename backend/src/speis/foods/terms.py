@@ -24,9 +24,12 @@ _SEARCH = text(
     group by t.food_id, h.add_count
     order by max(
         greatest(similarity(t.term, query.q), word_similarity(query.q, t.term))
-        + case when starts_with(t.term, query.q) then 0.5 else 0 end
+        + case when starts_with(t.term, query.q) or starts_with(query.q, t.term || ' ')
+            then 0.5 else 0 end
       ) desc,
-      coalesce(h.add_count, 0) desc
+      max(similarity(t.term, query.q)) desc,
+      coalesce(h.add_count, 0) desc,
+      t.food_id
     limit :limit
     """
 )
@@ -49,5 +52,8 @@ async def insert_terms(
 
 
 async def search_foods(db: AsyncSession, household_id: UUID, q: str, limit: int) -> list[UUID]:
-    """Built-in and household foods whose terms resemble `q`, best match first."""
+    """Built-in and household foods whose terms resemble `q`, best match first. A term that `q`
+    starts with as a whole word counts like a prefix, in typed search and on receipts alike: the
+    first word names the product and the rest its variety, so "YOPRO BLAUBEERE" and "Gouda jung"
+    find YoPro and Gouda, not Blaubeeren and Joghurt."""
     return list(await db.scalars(_SEARCH, {"q": q, "household_id": household_id, "limit": limit}))

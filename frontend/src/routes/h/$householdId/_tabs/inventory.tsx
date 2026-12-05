@@ -26,20 +26,25 @@ export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
   component: Inventory,
 });
 
-type FoodGroup = { foodId: string; lots: StockItem[] };
+type FoodGroup = { key: string; foodId: string; lots: StockItem[] };
 
+/** One row per food and variety: "Proteinpudding · Schoko" and "· Vanille" are two rows. */
 function byFood(items: readonly StockItem[]): FoodGroup[] {
-  const groups = new Map<string, StockItem[]>();
+  const groups = new Map<string, FoodGroup>();
   for (const item of [...items].sort(byExpiry)) {
-    groups.set(item.foodId, [...(groups.get(item.foodId) ?? []), item]);
+    const key = `${item.foodId}|${item.variant ?? ""}`;
+    const group = groups.get(key) ?? { key, foodId: item.foodId, lots: [] };
+    groups.set(key, { ...group, lots: [...group.lots, item] });
   }
-  return [...groups].map(([foodId, lots]) => ({ foodId, lots }));
+  return [...groups.values()];
 }
 
 function Inventory() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const name = useName();
+  const groupName = ({ lots: [first] }: FoodGroup) =>
+    first ? name(first.names, first.variant) : "";
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
   const [locationId, setLocationId] = useState<string | null>(null);
@@ -114,14 +119,11 @@ function Inventory() {
                       {section.title}
                     </SectionTitle>
                     {byFood(section.items)
-                      .sort((a, b) =>
-                        name(a.lots[0]?.names ?? { de: "", en: "" }).localeCompare(
-                          name(b.lots[0]?.names ?? { de: "", en: "" }),
-                        ),
-                      )
-                      .map((group) => (
+                      .map((group) => ({ group, label: groupName(group) }))
+                      .sort((a, b) => a.label.localeCompare(b.label))
+                      .map(({ group }) => (
                         <FoodCard
-                          key={group.foodId}
+                          key={group.key}
                           group={group}
                           householdId={householdId}
                           onMove={onMove}
@@ -213,7 +215,7 @@ function FoodCard({
   if (!first) return null;
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
   const unsure = single && isUnsure(first, today);
-  const label = name(first.names);
+  const label = name(first.names, first.variant);
   const link = {
     to: "/h/$householdId/food/$foodId",
     params: { householdId, foodId: group.foodId },
@@ -228,7 +230,7 @@ function FoodCard({
         {...hold}
         className={`pressable ${HOLDABLE} flex min-h-[54px] items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-bar-off px-3 py-2 text-ink no-underline`}
       >
-        <Tile name={label} tile="grey" size="md" />
+        <Tile short={first.short} tile="grey" size="md" />
         <span className="min-w-0 flex-1">
           <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug text-ink-2">
             {label}
@@ -257,7 +259,7 @@ function FoodCard({
         {...hold}
         className={`pressable ${HOLDABLE} flex min-h-[54px] items-center gap-3 rounded-[14px] bg-card px-3 py-2 text-ink no-underline`}
       >
-        <Tile name={label} tile={first.tile} size="md" />
+        <Tile short={first.short} tile={first.tile} size="md" />
         <span className="min-w-0 flex-1">
           <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
             {label}
@@ -280,7 +282,7 @@ function FoodCard({
           {...link}
           className="flex min-h-[54px] min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pl-3 text-ink no-underline"
         >
-          <Tile name={label} tile={first.tile} size="md" />
+          <Tile short={first.short} tile={first.tile} size="md" />
           <span className="min-w-0 flex-1">
             <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
               {label} <span className="font-semibold text-ink-2">×{units}</span>

@@ -102,7 +102,7 @@ function ExpiredSheet({
   const household = useHousehold(householdId).data;
   const stockAction = useStockAction(householdId);
   const undoable = useUndoable(householdId);
-  const foodName = name(item.names);
+  const foodName = name(item.names, item.variant);
   const useBy = item.dateKind === "use_by";
   const freezer = household?.locations.find((l) => l.kind === "freezer");
   const when = item.expiresOn ? relativeDay(item.expiresOn, today, t, language) : "";
@@ -123,7 +123,7 @@ function ExpiredSheet({
   return (
     <Sheet label={t("flows.expired.label")} onClose={onLater}>
       <div className="flex items-center gap-3">
-        <Tile name={foodName} tile={item.tile} size="xl" homemade={item.homemade} />
+        <Tile short={item.short} tile={item.tile} size="xl" homemade={item.homemade} />
         <div className="min-w-0 flex-1">
           <h2 className="m-0 text-[21px] font-extrabold leading-tight">
             {t("flows.expired.title", { name: foodName })}

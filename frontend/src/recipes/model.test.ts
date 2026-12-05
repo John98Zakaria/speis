@@ -21,6 +21,7 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
   return {
     id,
     names: { de, en: de },
+    short: { de: "Xx", en: "Xx" },
     category: "pantry",
     tile: "cream",
     locationKind: "fridge",
@@ -33,6 +34,7 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     staple: true,
     custom: false,
     homemade: false,
+    variants: [],
     packSize: null,
     ...more,
   };
@@ -44,6 +46,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     key: { food_id: foodId, location_id: "fridge", expires_on: expiresOn },
     foodId,
     names: { de: foodId, en: foodId },
+    short: { de: "Xx", en: "Xx" },
     category: "pantry",
     tile: "cream",
     location: fridge,
@@ -55,6 +58,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     needsReview: false,
     estimated: false,
     homemade: false,
+    variant: null,
     counted: false,
     predictedDays: {},
     openedDays: null,

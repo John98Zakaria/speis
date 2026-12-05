@@ -22,6 +22,7 @@ import {
   type Names,
   relativeDay,
   type StockItem,
+  shortNames,
   type TileHue,
 } from "../../../ui/model";
 import { NameForm } from "../../../ui/NameForm";
@@ -40,6 +41,7 @@ import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { canOpen, countLabel, type StockAction, showsTimes } from "../../../ui/StockCard";
 import { useTakeOut } from "../../../ui/TakeOutSheet";
 import { useUndoable } from "../../../ui/toast";
+import { VariantSheet } from "../../../ui/VariantSheet";
 
 export const Route = createFileRoute("/h/$householdId/food/$foodId")({
   component: FoodDetail,
@@ -84,6 +86,7 @@ function FoodDetail() {
             householdId={householdId}
             food={food}
             names={names}
+            short={food?.short ?? first?.short ?? shortNames(names.de)}
             tile={food?.tile ?? first?.tile ?? "grey"}
             subtitle={`${t(`category.${food?.category ?? first?.category ?? "pantry"}`)} · ${
               units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")
@@ -110,12 +113,14 @@ function FoodHeader({
   householdId,
   food,
   names,
+  short,
   tile,
   subtitle,
 }: {
   householdId: string;
   food: FoodChoice | undefined;
   names: Names;
+  short: Names;
   tile: TileHue;
   subtitle: string;
 }) {
@@ -139,7 +144,7 @@ function FoodHeader({
   }
   return (
     <header className="flex items-center gap-3.5">
-      <Tile name={name(names)} tile={tile} size="hero" />
+      <Tile short={short} tile={tile} size="hero" />
       <div className="min-w-0 flex-1">
         <h1 className="m-0 break-words text-[26px] font-extrabold leading-[1.15] hyphens-auto">
           {name(names)}
@@ -299,6 +304,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const undoable = useUndoable(householdId);
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [naming, setNaming] = useState(false);
   const canMove = useCanMove(householdId);
 
   const takeOut = useTakeOut(householdId);
@@ -335,6 +341,9 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
       {moving && (
         <MoveSheet householdId={householdId} item={lot} onClose={() => setMoving(false)} />
       )}
+      {naming && (
+        <VariantSheet householdId={householdId} item={lot} onClose={() => setNaming(false)} />
+      )}
       {takeOut.sheet}
 
       {lot.counted ? (
@@ -364,7 +373,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
 
       {editing && (
         <SetDateSheet
-          name={`${name(lot.names)} · ${lot.location.name}`}
+          name={`${name(lot.names, lot.variant)} · ${lot.location.name}`}
           current={lot}
           estimated={lot.estimated}
           onClose={() => setEditing(false)}
@@ -372,13 +381,25 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
             setEditing(false);
             undoable(
               setExpiryCommand(lot, choice.expiresOn, choice.dateKind),
-              t("flows.setDate.saved", { name: name(lot.names) }),
+              t("flows.setDate.saved", { name: name(lot.names, lot.variant) }),
             );
           }}
         />
       )}
 
       <div className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-3">
+        <button
+          type="button"
+          onClick={() => setNaming(true)}
+          aria-label={t("variant.change")}
+          className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left"
+        >
+          <Icon name="pencil" size={15} />
+          <span className={lot.variant ? "font-extrabold text-ink" : ""}>
+            {lot.variant ?? t("variant.none")}
+          </span>
+          <span className="font-extrabold text-brand-ink">{t("variant.change")}</span>
+        </button>
         {lot.counted ? null : lot.openedOn ? (
           <span className="flex items-center gap-2">
             <Icon name="opened" size={15} />

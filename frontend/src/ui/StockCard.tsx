@@ -80,7 +80,8 @@ export function useStockAction(householdId: string) {
   return (item: StockItem, action: StockAction, units = 1) => {
     const command = commandFor(action, item, freezer, today, units);
     if (!command) return;
-    const label = item.counted && units > 1 ? `${name(item.names)} ×${units}` : name(item.names);
+    const named = name(item.names, item.variant);
+    const label = item.counted && units > 1 ? `${named} ×${units}` : named;
     const done = t(`actions.done.${action}`, { name: label });
     const left = (stock ?? [])
       .filter((other) => other.foodId === item.foodId)
@@ -135,7 +136,7 @@ export function SwipeCard({
   onMove: (() => void) | null;
 }) {
   const { t } = useTranslation();
-  const name = useName()(item.names);
+  const name = useName()(item.names, item.variant);
   const hold = useLongPress(onMove);
   const [dragX, setDragX] = useState<number | null>(null);
   const gesture = useRef<{ x: number; y: number; base: number; dragging: boolean } | null>(null);
@@ -226,7 +227,7 @@ export function SwipeCard({
           }}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-2.5 pl-3 text-ink no-underline"
         >
-          <Tile name={name} tile={item.tile} homemade={item.homemade} />
+          <Tile short={item.short} tile={item.tile} homemade={item.homemade} />
           <span className="min-w-0 flex-1">
             <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
               {name}

@@ -40,6 +40,8 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     key: { food_id: "milk", location_id: "fridge", expires_on: expiresOn },
     foodId: "milk",
     names: { de: "Milch", en: "Milk" },
+    short: { de: "Mi", en: "Mi" },
+    variant: null,
     category: "dairy",
     tile: "blue",
     location: { id: "fridge", name: "Kühlschrank", kind: "fridge" },

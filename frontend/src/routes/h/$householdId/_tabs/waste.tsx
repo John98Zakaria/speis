@@ -5,7 +5,13 @@ import { localDate } from "../../../../data/map";
 import { useFoods, useHousehold, useWaste } from "../../../../data/queries";
 import { ROW } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
-import { type FoodChoice, formatDate, type IsoDate, toIsoDate } from "../../../../ui/model";
+import {
+  type FoodChoice,
+  formatDate,
+  type IsoDate,
+  shortNames,
+  toIsoDate,
+} from "../../../../ui/model";
 import {
   Avatar,
   SectionTitle,
@@ -198,6 +204,7 @@ function WasteLog() {
                     <FoodRow
                       key={entry.id}
                       food={food(entry.food_id)}
+                      variant={entry.variant}
                       units={entry.units}
                       detail={`${formatDate(localDate(entry.occurred_at), language, "short")} · ${t("flows.waste.thrownAway")}`}
                       aside={member && <Avatar member={member} />}
@@ -215,20 +222,27 @@ function WasteLog() {
 
 function FoodRow({
   food,
+  variant = null,
   units = 1,
   detail,
   aside,
 }: {
   food: FoodChoice | undefined;
+  variant?: string | null;
   units?: number;
   detail: string;
   aside: ReactNode;
 }) {
   const name = useName();
-  const label = food ? name(food.names) : "?";
+  const label = food ? name(food.names, variant) : "?";
   return (
     <div className={`${ROW} py-2`}>
-      <Tile name={label} tile={food?.tile ?? "grey"} size="md" homemade={food?.homemade} />
+      <Tile
+        short={food?.short ?? shortNames("?")}
+        tile={food?.tile ?? "grey"}
+        size="md"
+        homemade={food?.homemade}
+      />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold">
           {label}

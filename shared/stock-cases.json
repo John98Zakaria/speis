@@ -22,6 +22,7 @@
     "food_id": "00000000-0000-4000-8000-000000000f01",
     "location_id": "00000000-0000-4000-8000-000000000101",
     "expires_on": "2026-12-10",
+    "variant": null,
     "units": 1,
     "level": "full",
     "date_kind": "best_before",
@@ -273,6 +274,97 @@
       "stock": [{"expires_on": "2026-12-03"}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0063", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-03"}, "expires_on": "2026-12-06", "date_kind": "best_before", "estimated": true},
       "expected": [{"expires_on": "2026-12-06", "estimated": true}],
+      "units": 1
+    },
+    {
+      "name": "add with a variant is another lot than the same food without one",
+      "stock": [{}],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0080", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "date_kind": "best_before", "variant": "Schoko"},
+      "expected": [{}, {"variant": "Schoko", "added_at": "2026-12-04T18:30:00+01:00", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "add with another variant is another lot",
+      "stock": [{"variant": "Schoko"}],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0081", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "date_kind": "best_before", "variant": "Vanille"},
+      "expected": [{"variant": "Schoko"}, {"variant": "Vanille", "added_at": "2026-12-04T18:30:00+01:00", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "add with the same variant merges",
+      "stock": [{"variant": "Schoko"}],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0082", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "date_kind": "best_before", "variant": "Schoko", "units": 2},
+      "expected": [{"variant": "Schoko", "units": 3, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 2
+    },
+    {
+      "name": "use_up of a variant takes from that lot only",
+      "stock": [{"variant": "Schoko", "units": 2}, {"units": 2}],
+      "command": {"type": "use_up", "id": "00000000-0000-4000-8000-0000000c0083", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}},
+      "expected": [{"variant": "Schoko"}, {"units": 2}],
+      "units": 1
+    },
+    {
+      "name": "set_variant moves the lot to its new variant",
+      "stock": [{"units": 2, "level": "half", "opened_on": "2026-12-02"}],
+      "command": {"type": "set_variant", "id": "00000000-0000-4000-8000-0000000c0084", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "variant": "Schoko"},
+      "expected": [{"variant": "Schoko", "units": 2, "level": "half", "opened_on": "2026-12-02"}],
+      "units": 2
+    },
+    {
+      "name": "set_variant into a lot with that variant merges",
+      "stock": [{"variant": "Vanille"}, {"variant": "Schoko", "units": 2}],
+      "command": {"type": "set_variant", "id": "00000000-0000-4000-8000-0000000c0085", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Vanille"}, "variant": "Schoko"},
+      "expected": [{"variant": "Schoko", "units": 3}],
+      "units": 1
+    },
+    {
+      "name": "set_variant without a variant takes it away",
+      "stock": [{"variant": "Schoko"}],
+      "command": {"type": "set_variant", "id": "00000000-0000-4000-8000-0000000c0086", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}, "variant": null},
+      "expected": [{}],
+      "units": 1
+    },
+    {
+      "name": "set_variant to the variant it has changes nothing",
+      "stock": [{"variant": "Schoko", "units": 2}],
+      "command": {"type": "set_variant", "id": "00000000-0000-4000-8000-0000000c0087", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}, "variant": "Schoko"},
+      "expected": [{"variant": "Schoko", "units": 2}],
+      "units": 0
+    },
+    {
+      "name": "set_variant of a lot that is gone changes nothing",
+      "stock": [{"variant": "Schoko"}],
+      "command": {"type": "set_variant", "id": "00000000-0000-4000-8000-0000000c0088", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "variant": "Vanille"},
+      "expected": [{"variant": "Schoko"}],
+      "units": 0
+    },
+    {
+      "name": "move keeps the variant and merges only with the same variant",
+      "stock": [{"variant": "Schoko", "units": 2}, {"location_id": "00000000-0000-4000-8000-000000000103", "variant": "Schoko"}, {"location_id": "00000000-0000-4000-8000-000000000103"}],
+      "command": {"type": "move", "id": "00000000-0000-4000-8000-0000000c0089", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}, "to_location_id": "00000000-0000-4000-8000-000000000103", "units": 1},
+      "expected": [{"variant": "Schoko"}, {"location_id": "00000000-0000-4000-8000-000000000103", "variant": "Schoko", "units": 2}, {"location_id": "00000000-0000-4000-8000-000000000103"}],
+      "units": 1
+    },
+    {
+      "name": "freeze keeps the variant",
+      "stock": [{"variant": "Schoko"}],
+      "command": {"type": "freeze", "id": "00000000-0000-4000-8000-0000000c0090", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}, "to_location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04"},
+      "expected": [{"variant": "Schoko", "location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "estimated": true}],
+      "units": 1
+    },
+    {
+      "name": "open with a shorter date keeps the variant on the opened unit",
+      "stock": [{"variant": "Schoko", "units": 2}],
+      "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0091", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}, "opened_expires_on": "2026-12-07"},
+      "expected": [{"variant": "Schoko"}, {"variant": "Schoko", "expires_on": "2026-12-07", "opened_on": "2026-12-04", "estimated": true}],
+      "units": 1
+    },
+    {
+      "name": "set_expiry keeps the variant",
+      "stock": [{"variant": "Schoko", "expires_on": null, "needs_review": true}],
+      "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0092", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": null, "variant": "Schoko"}, "expires_on": "2026-12-09", "date_kind": "use_by"},
+      "expected": [{"variant": "Schoko", "expires_on": "2026-12-09", "date_kind": "use_by"}],
       "units": 1
     }
   ]

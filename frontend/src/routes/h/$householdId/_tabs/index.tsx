@@ -191,8 +191,8 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
                 params={{ householdId, foodId: item.foodId }}
                 className="flex min-h-[52px] items-center gap-3 border-divider border-t px-3.5 text-[15px] font-bold text-ink no-underline first:border-t-0"
               >
-                <Tile name={name(item.names)} tile={item.tile} size="sm" />
-                <span className="flex-1">{name(item.names)}</span>
+                <Tile short={item.short} tile={item.tile} size="sm" />
+                <span className="flex-1">{name(item.names, item.variant)}</span>
                 <Pill badge={badge(item)} />
               </Link>
             ))}

@@ -1,4 +1,5 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DraftForm, useExpiryLine } from "../../../add/DraftForm";
@@ -179,7 +180,7 @@ function Unpack() {
       const added = stateRef.current.session.at(-1);
       if (added) {
         toast({
-          message: t("add.addedOnClose", { name: name(open.draft.food.names) }),
+          message: t("add.addedOnClose", { name: name(open.draft.food.names, added.variant) }),
           undo: () => undoCommands(added),
         });
       }
@@ -453,6 +454,7 @@ function Unpack() {
           </div>
           {draft ? (
             <DraftForm
+              householdId={householdId}
               draft={draft}
               locations={household?.locations ?? []}
               bump={bump}
@@ -588,7 +590,7 @@ function Unpack() {
       )}
       {dating && dated && (
         <SetDateSheet
-          name={name(dated.food.names)}
+          name={name(dated.food.names, dated.variant)}
           current={{ expiresOn: dated.expiresOn, dateKind: dated.dateKind }}
           estimated={dated.estimated}
           onSave={(choice) => saveDate(dating, choice.expiresOn, choice.dateKind)}
@@ -599,7 +601,7 @@ function Unpack() {
   );
 }
 
-function statusLine(status: CameraStatus, t: ReturnType<typeof useTranslation>["t"]): string {
+function statusLine(status: CameraStatus, t: TFunction): string {
   if (status === "live") return t("add.camera.live");
   if (status === "starting") return t("add.camera.starting");
   return "";
@@ -781,7 +783,7 @@ function UnpackList({
         </h2>
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {live.map((entry) => {
-            const foodName = name(entry.food.names);
+            const foodName = name(entry.food.names, entry.variant);
             const meta = [...line(entry), entry.location.name].join(" · ");
             const isLatest = entry.id === latest;
             return (
@@ -792,7 +794,7 @@ function UnpackList({
                   className={`pressable flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 text-left ${isLatest ? "border-brand" : "border-transparent"}`}
                 >
                   <Tile
-                    name={foodName}
+                    short={entry.food.short}
                     tile={entry.food.tile}
                     size="md"
                     homemade={entry.food.homemade}
@@ -878,14 +880,14 @@ function SessionList({
             className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0"
           >
             <Tile
-              name={name(entry.food.names)}
+              short={entry.food.short}
               tile={entry.food.tile}
               size="md"
               homemade={entry.food.homemade}
             />
             <span className={`min-w-0 flex-1 ${entry.undone ? "text-ink-2 line-through" : ""}`}>
               <span className="block line-clamp-2 break-words hyphens-auto font-bold leading-snug">
-                {name(entry.food.names)}
+                {name(entry.food.names, entry.variant)}
                 {entry.units > 1 && ` ×${entry.units}`}
               </span>
               <span className="block truncate text-xs font-semibold text-ink-2">

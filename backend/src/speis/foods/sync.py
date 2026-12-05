@@ -33,6 +33,8 @@ async def sync_foods(db: AsyncSession, catalog: Catalog) -> int:
             "opened_days": food.opened_days,
             "date_kind": food.date_kind,
             "off_categories": food.off_categories,
+            "off_name_words": food.off_name_words,
+            "variants": food.variants,
             "pack_size": food.pack_size,
         }
         for food in catalog.foods

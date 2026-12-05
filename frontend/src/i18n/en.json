@@ -72,6 +72,17 @@
     "fewer": "Move fewer",
     "more": "Move more"
   },
+  "variant": {
+    "label": "Variety",
+    "chips": "Varieties",
+    "placeholder": "e.g. chocolate (optional)",
+    "change": "Change variety",
+    "title": "Which variety is {{name}}?",
+    "save": "Save variety",
+    "changed": "Now {{name}}",
+    "none": "No variety",
+    "now": "Now: {{variant}}"
+  },
   "home": {
     "headline_one": "{{count}} thing to use up today",
     "headline_other": "{{count}} things to use up today",

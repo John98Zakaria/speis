@@ -17,17 +17,32 @@ export type LotCommand =
   | Schemas["Freeze"]
   | Schemas["Move"]
   | Schemas["SetExpiry"]
-  | Schemas["Confirm"];
+  | Schemas["Confirm"]
+  | Schemas["SetVariant"];
 export type Outcome = { stock: Lot[]; units: number };
 
 const LEVEL_ORDER = { low: 0, half: 1, full: 2 } as const;
 
+export const VARIANT_LENGTH = 40;
+
+/** A variant as it is stored and compared: one space between words, and null for no text. */
+export function normalizeVariant(text: string | null | undefined): string | null {
+  const variant = (text ?? "").split(/\s+/).filter(Boolean).join(" ");
+  return variant === "" ? null : variant;
+}
+
+/** The variant comes last, so a `|` inside it cannot make two keys look alike. */
 export function lotId(key: LotKey): string {
-  return `${key.food_id}|${key.location_id}|${key.expires_on ?? ""}`;
+  return `${key.food_id}|${key.location_id}|${key.expires_on ?? ""}|${key.variant ?? ""}`;
 }
 
 export function keyOf(lot: LotKey): LotKey {
-  return { food_id: lot.food_id, location_id: lot.location_id, expires_on: lot.expires_on };
+  return {
+    food_id: lot.food_id,
+    location_id: lot.location_id,
+    expires_on: lot.expires_on,
+    variant: lot.variant ?? null,
+  };
 }
 
 /** The calendar date of an ISO timestamp in the offset it was written with. */
@@ -39,19 +54,13 @@ export function dayOf(occurredAt: string): string {
 export function touchedKeys(command: LotCommand): LotKey[] {
   switch (command.type) {
     case "add":
-      return [
-        {
-          food_id: command.food_id,
-          location_id: command.location_id,
-          expires_on: command.expires_on,
-        },
-      ];
+      return [keyOf(command)];
     case "move":
     case "freeze": {
       const expires = command.type === "freeze" ? command.expires_on : command.lot.expires_on;
       return [
         command.lot,
-        { food_id: command.lot.food_id, location_id: command.to_location_id, expires_on: expires },
+        { ...keyOf(command.lot), location_id: command.to_location_id, expires_on: expires },
       ];
     }
     case "set_expiry":
@@ -59,6 +68,8 @@ export function touchedKeys(command: LotCommand): LotKey[] {
     case "open":
       if (command.opened_expires_on == null) return [command.lot];
       return [command.lot, { ...keyOf(command.lot), expires_on: command.opened_expires_on }];
+    case "set_variant":
+      return [command.lot, { ...keyOf(command.lot), variant: command.variant }];
     default:
       return [command.lot];
   }
@@ -148,6 +159,7 @@ export function apply(
       food_id: command.food_id,
       location_id: command.location_id,
       expires_on: command.expires_on,
+      variant: command.variant ?? null,
       units,
       level: "full",
       date_kind: command.date_kind,
@@ -226,6 +238,11 @@ export function apply(
         last_confirmed_at: command.occurred_at,
         last_confirmed_by: actor,
       });
+      return stock.done(lot.units);
+    case "set_variant":
+      if (command.variant === (lot.variant ?? null)) return stock.done(0);
+      stock.delete(lot);
+      stock.put({ ...lot, variant: command.variant });
       return stock.done(lot.units);
   }
 }

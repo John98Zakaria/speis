@@ -219,3 +219,32 @@ test("a receipt read before the foods arrive still finds its foods", async ({ pa
   await expect(list.getByRole("checkbox", { name: "H-Milch · H-MILCH MINUS L" })).toBeChecked();
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
 });
+
+test("a receipt line takes a variety, and the next receipt remembers it", async ({ page }) => {
+  await openAdd(page);
+  const pudding = receiptPdf("PROTEINPUDD SCHOKO  1,49 B");
+  await upload(page, "ebon.pdf", pudding);
+  const list = page.getByRole("region", { name: "Kassenbon" });
+
+  await list.getByRole("button", { name: /^Proteinpudding/ }).click();
+  const form = page.getByRole("dialog", { name: "PROTEINPUDD SCHOKO" });
+  await form.getByLabel("Sorte", { exact: true }).fill("Schoko");
+  if (process.env.RECEIPT_VARIANT_SCREENSHOT) {
+    await page.screenshot({ path: process.env.RECEIPT_VARIANT_SCREENSHOT });
+  }
+  await form.getByRole("button", { name: "Fertig" }).click();
+  await expect(
+    list.getByRole("checkbox", { name: "Proteinpudding · Schoko · PROTEINPUDD SCHOKO" }),
+  ).toBeChecked();
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await expect(
+    page.getByRole("region", { name: SCANNED }).getByRole("button", {
+      name: /^Proteinpudding · Schoko ~ /,
+    }),
+  ).toBeVisible();
+
+  await upload(page, "again.pdf", pudding);
+  await expect(
+    list.getByRole("checkbox", { name: "Proteinpudding · Schoko · PROTEINPUDD SCHOKO" }),
+  ).toBeChecked();
+});

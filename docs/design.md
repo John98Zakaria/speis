@@ -211,13 +211,15 @@ class Location:
 	name: str                    # "Kühlschrank", "Gefrierfach", "Vorratskammer"
 	kind: Literal["fridge", "freezer", "pantry", "other"]
 
-# A lot is all units of one food in one location with one expiry date:
-# "the two milks that expire on Friday". A milk with another date is another lot.
+# A lot is all units of one food and variety in one location with one expiry date:
+# "the two milks that expire on Friday". A milk with another date is another lot,
+# and so is a chocolate pudding next to a vanilla one.
 class Lot:
 	id: UUID
 	food_id: UUID
 	location_id: UUID
 	expires_on: date | None
+	variant: str | None          # "Schoko", "405": the flavor or variety, never a brand
 	opened_on: date | None
 	units: int                   # >= 1, derived from events. Usually 1. Pieces for a counted food.
 	level: Literal["full", "half", "low"]   # level of the opened unit, derived from events
@@ -240,6 +242,14 @@ A lot with `units: 3` and `level: "half"` reads as "three jars, one of them half
 The shopping list is a separate table of entries per household. An entry points to a `Food` or holds free text.
 
 On the list, the **⋯** next to an entry sets how many to buy and takes it off the list, with undo. A typed entry such as "Milch vom Bauern" that is unpacked as Milch leaves the list with the add, and undoing the add puts it back.
+
+### Varieties
+
+Speis records generic foods, so a chocolate and a vanilla protein pudding are both Proteinpudding. People still want to tell them apart in the fridge. Each lot therefore has an optional **variety** (Sorte), free text such as "Schoko", "Vanille", or "405" for a type of flour. Every screen that names a lot shows it after the food: "Proteinpudding · Schoko". The variety is part of what makes a lot: two varieties are two lots and two rows in the inventory, and the same variety merges.
+
+The variety never slows down adding. The add sheet has an optional Sorte field. Its chips show the varieties the household already has for that food, in stock or remembered for a barcode, and then the catalog's suggestions, such as the types of flour. A suggestion is only a chip and is never chosen on its own. A barcode or receipt line remembers the variety it was added with, so the second scan of a chocolate pudding adds a chocolate pudding at once. Speis never guesses a variety from the Open Food Facts product name. **Sorte ändern** on the long-press sheet and the food page changes the variety of a lot, and undo takes it back.
+
+The shopping list, recipes, "Do we have …?", the add grid, and the staple rule stay per food. Pudding runs out when the last pudding of any variety is gone.
 
 The split between `Food` and `FoodHabit` matters for households. What milk is stays the same in every household, so built-in foods are shared. Where a household keeps milk and how fast it goes off are habits of that household, so they live on `FoodHabit`.
 
@@ -394,17 +404,18 @@ A barcode identifies a package. The app turns it into a generic food and forgets
 
 The backend resolves a barcode in this order:
 
-1. **Household alias.** The household scanned this barcode before. The app adds the food at once. The user sees only the expiry confirmation.
+1. **Household alias.** The household scanned this barcode before. The app adds the food at once, with the variety the barcode was last added with. The user sees only the expiry confirmation.
 2. **Open Food Facts.** The backend asks Open Food Facts for the product's categories, for example `en:milks`. It matches the categories against `off_categories` in the built-in food catalog and suggests "Milch". The user confirms with one tap, or picks another food from the grid.
 3. **No match.** Open Food Facts does not know the barcode, or no category matches. The app shows the food grid and search. The user picks a food or creates a custom food.
 
-After step 2 or step 3, the backend stores the barcode as an alias of the chosen food. Every later scan of that package takes the fast path in step 1.
+After step 2 or step 3, the backend stores the barcode as an alias of the chosen food and variety. Every later scan of that package takes the fast path in step 1. Adding the package with another variety updates the alias.
 
 ```python
 class BarcodeAlias:
 	household_id: UUID
 	barcode: str
 	food_id: UUID
+	variant: str | None
 ```
 
 The app stores no brand, product name, or image from Open Food Facts. The lookup happens once per barcode per household. A wrong alias is fixed by long-pressing the lot and picking **This is not Milch**, which replaces the alias.

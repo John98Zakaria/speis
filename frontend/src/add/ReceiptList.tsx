@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { normalizeVariant } from "../data/apply";
 import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { FoodChoice, Location } from "../ui/model";
@@ -177,6 +178,7 @@ export function ReceiptList({
         <Sheet label={edited.row.text} onClose={() => setEditing(null)}>
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
             <DraftForm
+              householdId={householdId}
               draft={edited.line.draft}
               locations={locations}
               hint={edited.row.text}
@@ -206,7 +208,7 @@ export function ReceiptList({
       )}
       {dating && edited && (
         <SetDateSheet
-          name={name(edited.line.draft.food.names)}
+          name={name(edited.line.draft.food.names, normalizeVariant(edited.line.draft.variant))}
           current={edited.line.draft}
           estimated={!edited.line.draft.expiryTouched}
           onSave={(choice) => {
@@ -303,13 +305,13 @@ function FoodRow({
   const name = useName();
   const expiryLine = useExpiryLine();
   const { draft, checked, suggested } = line;
-  const foodName = name(draft.food.names);
+  const label = name(draft.food.names, normalizeVariant(draft.variant));
   return (
     <li className="flex min-h-16 items-center pr-2">
       <Checkbox
         checked={checked}
         onChange={onToggle}
-        label={`${foodName} · ${text}`}
+        label={`${label} · ${text}`}
         className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
       />
       <button
@@ -317,11 +319,16 @@ function FoodRow({
         onClick={onOpen}
         className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${checked ? "" : "opacity-55"}`}
       >
-        <Tile name={foodName} tile={draft.food.tile} size="md" homemade={draft.food.homemade} />
+        <Tile
+          short={draft.food.short}
+          tile={draft.food.tile}
+          size="md"
+          homemade={draft.food.homemade}
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="min-w-0 truncate font-bold leading-snug">
-              {foodName}
+              {label}
               {draft.units > 1 && ` ×${draft.units}`}
             </span>
             {suggested && (

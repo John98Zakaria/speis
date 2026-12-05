@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { durationLabel, relativeDay } from "../ui/model";
+import { durationLabel, relativeDay, shortNames } from "../ui/model";
 import { Tile, useLanguage, useToday } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import {
@@ -108,7 +108,7 @@ export function CookSheet({
         {fridge && (
           <div className="overflow-hidden rounded-2xl bg-card">
             <label className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5">
-              <Tile name={match.recipe.name} tile="peach" size="md" />
+              <Tile short={shortNames(match.recipe.name)} tile="peach" size="md" />
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-extrabold">
                   {t("recipes.cook.leftovers")}

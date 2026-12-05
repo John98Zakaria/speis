@@ -1437,6 +1437,9 @@
                                             "$ref": "#/components/schemas/Confirm"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/SetVariant"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/CreateFood"
                                         },
                                         {
@@ -2258,6 +2261,17 @@
                         "type": "boolean",
                         "default": false
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
                     "pack_size": {
                         "oneOf": [
                             {
@@ -2296,6 +2310,16 @@
                         "type": "string",
                         "format": "uuid"
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "pack_size": {
                         "oneOf": [
                             {
@@ -2311,7 +2335,8 @@
                 "required": [
                     "barcode",
                     "food_id",
-                    "pack_size"
+                    "pack_size",
+                    "variant"
                 ],
                 "title": "Alias"
             },
@@ -2581,6 +2606,7 @@
                             "move",
                             "set_expiry",
                             "confirm",
+                            "set_variant",
                             "create_food",
                             "rename_food",
                             "set_pack_size",
@@ -2663,6 +2689,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/Confirm"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SetVariant"
                             },
                             {
                                 "$ref": "#/components/schemas/CreateFood"
@@ -2880,6 +2909,12 @@
                         },
                         "type": "object"
                     },
+                    "variants": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
                     "pack_size": {
                         "oneOf": [
                             {
@@ -2908,7 +2943,8 @@
                     "predicted_days",
                     "shelf_life_days",
                     "short",
-                    "staple"
+                    "staple",
+                    "variants"
                 ],
                 "title": "FoodOut"
             },
@@ -3182,6 +3218,16 @@
                         "type": "string",
                         "format": "uuid"
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "pack_size": {
                         "oneOf": [
                             {
@@ -3200,7 +3246,8 @@
                 "type": "object",
                 "required": [
                     "food_id",
-                    "type"
+                    "type",
+                    "variant"
                 ],
                 "title": "Known"
             },
@@ -3220,6 +3267,17 @@
                     "food_id": {
                         "type": "string",
                         "format": "uuid"
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
                     },
                     "pack_size": {
                         "oneOf": [
@@ -3273,6 +3331,17 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
                     },
                     "type": {
                         "type": "string",
@@ -3389,6 +3458,17 @@
                             }
                         ]
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
                     "units": {
                         "type": "integer"
                     },
@@ -3493,6 +3573,17 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
                     }
                 },
                 "type": "object",
@@ -4187,6 +4278,45 @@
                 ],
                 "title": "SetStaple"
             },
+            "SetVariant": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "lot": {
+                        "$ref": "#/components/schemas/LotKey"
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_variant"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "lot",
+                    "occurred_at",
+                    "type",
+                    "variant"
+                ],
+                "title": "SetVariant"
+            },
             "ShelfLife": {
                 "properties": {
                     "fridge": {
@@ -4705,6 +4835,16 @@
                             }
                         ]
                     },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "user_id": {
                         "oneOf": [
                             {
@@ -4730,7 +4870,8 @@
                     "id",
                     "occurred_at",
                     "units",
-                    "user_id"
+                    "user_id",
+                    "variant"
                 ],
                 "title": "WasteEntry"
             },

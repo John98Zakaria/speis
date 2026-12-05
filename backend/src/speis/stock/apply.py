@@ -8,7 +8,7 @@ from uuid import UUID
 
 from msgspec import Meta, Struct, structs
 
-from speis.domain import DateKind, Level
+from speis.domain import DateKind, Level, NormalizesVariant, Variant
 
 MAX_UNITS = 999
 Units = Annotated[int, Meta(ge=1, le=MAX_UNITS)]
@@ -16,20 +16,24 @@ Units = Annotated[int, Meta(ge=1, le=MAX_UNITS)]
 LEVEL_ORDER: dict[Level, int] = {"low": 0, "half": 1, "full": 2}
 
 
-class LotKey(Struct, frozen=True):
+class LotKey(NormalizesVariant, Struct, frozen=True):
+    """`variant` defaults to None for keys stored before lots had one."""
+
     food_id: UUID
     location_id: UUID
     expires_on: date | None
+    variant: Variant | None = None
 
 
 class Lot(Struct, frozen=True, kw_only=True):
-    """All units of one food in one location with one expiry date. `level` and `opened_on`
-    describe the opened unit, if there is one. `estimated` is true while nobody typed the date:
-    it came from a prediction."""
+    """All units of one food and variant in one location with one expiry date. `level` and
+    `opened_on` describe the opened unit, if there is one. `estimated` is true while nobody typed
+    the date: it came from a prediction."""
 
     food_id: UUID
     location_id: UUID
     expires_on: date | None
+    variant: Variant | None = None
     units: int
     level: Level
     date_kind: DateKind
@@ -43,10 +47,10 @@ class Lot(Struct, frozen=True, kw_only=True):
 
     @property
     def key(self) -> LotKey:
-        return LotKey(self.food_id, self.location_id, self.expires_on)
+        return LotKey(self.food_id, self.location_id, self.expires_on, self.variant)
 
 
-class Add(Struct, tag="add", kw_only=True):
+class Add(NormalizesVariant, Struct, tag="add", kw_only=True):
     """`estimated` says the phone predicted `expires_on` instead of someone typing it.
     `pack_size` is set for a food counted by the piece: `units` counts pieces, and this many
     come in one pack."""
@@ -59,6 +63,7 @@ class Add(Struct, tag="add", kw_only=True):
     date_kind: DateKind
     units: Units = 1
     estimated: bool = False
+    variant: Variant | None = None
     pack_size: Units | None = None
 
 
@@ -145,7 +150,28 @@ class Confirm(Struct, tag="confirm", kw_only=True):
     lot: LotKey
 
 
-LotCommand = Add | UseUp | Discard | Gone | SetLevel | Open | Freeze | Move | SetExpiry | Confirm
+class SetVariant(NormalizesVariant, Struct, tag="set_variant", kw_only=True):
+    """Names the lot's variant, or with None takes it away. Into a lot with that key it merges."""
+
+    id: UUID
+    occurred_at: datetime
+    lot: LotKey
+    variant: Variant | None
+
+
+LotCommand = (
+    Add
+    | UseUp
+    | Discard
+    | Gone
+    | SetLevel
+    | Open
+    | Freeze
+    | Move
+    | SetExpiry
+    | Confirm
+    | SetVariant
+)
 
 
 class Outcome(Struct, frozen=True):
@@ -157,21 +183,25 @@ def touched_keys(command: LotCommand) -> list[LotKey]:
     """Every lot key `apply` may read or write for this command."""
     match command:
         case Add():
-            return [LotKey(command.food_id, command.location_id, command.expires_on)]
+            return [
+                LotKey(command.food_id, command.location_id, command.expires_on, command.variant)
+            ]
         case Move() | Freeze():
             expires_on = (
                 command.expires_on if isinstance(command, Freeze) else command.lot.expires_on
             )
-            target = LotKey(command.lot.food_id, command.to_location_id, expires_on)
-            return [command.lot, target]
-        case SetExpiry():
             return [
                 command.lot,
-                LotKey(command.lot.food_id, command.lot.location_id, command.expires_on),
+                structs.replace(
+                    command.lot, location_id=command.to_location_id, expires_on=expires_on
+                ),
             ]
+        case SetExpiry():
+            return [command.lot, structs.replace(command.lot, expires_on=command.expires_on)]
         case Open() if command.opened_expires_on is not None:
-            target = LotKey(command.lot.food_id, command.lot.location_id, command.opened_expires_on)
-            return [command.lot, target]
+            return [command.lot, structs.replace(command.lot, expires_on=command.opened_expires_on)]
+        case SetVariant():
+            return [command.lot, structs.replace(command.lot, variant=command.variant)]
         case _:
             return [command.lot]
 
@@ -229,6 +259,7 @@ def apply(
                 food_id=command.food_id,
                 location_id=command.location_id,
                 expires_on=command.expires_on,
+                variant=command.variant,
                 units=command.units,
                 level="full",
                 date_kind=command.date_kind,
@@ -308,4 +339,10 @@ def apply(
             stock[lot.key] = structs.replace(
                 lot, last_confirmed_at=command.occurred_at, last_confirmed_by=actor
             )
+            return Outcome(list(stock.values()), lot.units)
+        case SetVariant():
+            if command.variant == lot.variant:
+                return Outcome(list(stock.values()), 0)
+            del stock[lot.key]
+            _put(stock, structs.replace(lot, variant=command.variant))
             return Outcome(list(stock.values()), lot.units)

@@ -65,6 +65,8 @@ export type Household = {
 export type FoodChoice = {
   id: string;
   names: Names;
+  /** The two letters on its tile. The catalog sets them where two foods would look alike. */
+  short: Names;
   category: Category;
   tile: TileHue;
   locationKind: LocationKind;
@@ -81,6 +83,8 @@ export type FoodChoice = {
   custom: boolean;
   /** A dish the household cooked: a custom food among the leftovers. */
   homemade: boolean;
+  /** Varieties the catalog suggests, such as the types of flour. Never chosen on their own. */
+  variants: string[];
   /**
    * Set for a food counted by the piece, such as eggs: the pieces in the pack the household
    * adds. Its lots count pieces, and have no fill level.
@@ -94,6 +98,9 @@ export type StockItem = {
   key: LotKey;
   foodId: string;
   names: Names;
+  short: Names;
+  /** The flavor or variety, such as "Schoko": part of the lot's key. */
+  variant: string | null;
   category: Category;
   tile: TileHue;
   location: Location;
@@ -127,25 +134,29 @@ export type ShoppingItem = {
   checked: boolean;
 };
 
+/** A food a code or receipt line stands for, with the variety it was linked with. */
+export type FoodMatch = {
+  kind: "known" | "suggested";
+  food: FoodChoice;
+  /** Only a known code or line remembers a variety. */
+  variant: string | null;
+};
+
 /** `packSize` is what the code's package holds, when the link or the product says so. */
 export type ScanResult =
-  | {
-      kind: "known" | "suggested";
-      barcode: string;
-      food: FoodChoice;
-      productName: string | null;
-      packSize: number | null;
-    }
+  | (FoodMatch & { barcode: string; productName: string | null; packSize: number | null })
   | { kind: "unknown"; barcode: string; productName: string | null };
 
 export type ReceiptItem = {
   text: string;
   units: number;
-  match:
-    | { kind: "known" | "suggested"; food: FoodChoice }
-    | { kind: "unknown" }
-    | { kind: "not_food" };
+  match: FoodMatch | { kind: "unknown" } | { kind: "not_food" };
 };
+
+/** "Proteinpudding · Schoko": how every screen names a lot. */
+export function withVariant(name: string, variant: string | null | undefined): string {
+  return variant ? `${name} · ${variant}` : name;
+}
 
 export type HistoryKind =
   | "added"
@@ -244,6 +255,12 @@ export function agoLabel(date: IsoDate, today: IsoDate, t: TFunction, language: 
 export function shortLabel(name: string): string {
   const letters = [...name.replace(/[^\p{L}]/gu, "")];
   return (letters[0] ?? "?").toUpperCase() + (letters[1] ?? "").toLowerCase();
+}
+
+/** Tile letters for a name the catalog does not know: a custom food, or text being typed. */
+export function shortNames(name: string): Names {
+  const label = shortLabel(name);
+  return { de: label, en: label };
 }
 
 export type Tone = "red" | "amber" | "green" | "none";
