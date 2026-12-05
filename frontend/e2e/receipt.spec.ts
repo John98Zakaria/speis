@@ -3,7 +3,11 @@ import { signIn } from "./support";
 
 /** A one-page PDF whose text is a REWE receipt with these item lines. */
 function receiptPdf(...items: string[]): Buffer {
-  const lines = ["EUR", ...items, "-".repeat(20), "SUMME EUR 0,00"];
+  return textPdf("EUR", ...items, "-".repeat(20), "SUMME EUR 0,00");
+}
+
+/** A one-page PDF with one line of text for each of these. */
+function textPdf(...lines: string[]): Buffer {
   const stream = `BT /F1 9 Tf 11 TL 20 800 Td ${lines.map((line) => `(${line}) '`).join(" ")} ET`;
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
@@ -79,6 +83,61 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeVisible();
+});
+
+test("the add screen names the stores whose receipts it reads", async ({ page }) => {
+  await openAdd(page);
+
+  const stores = page.getByRole("list", { name: "Kassenbons von" });
+  await expect(stores.getByRole("img", { name: "REWE" })).toBeVisible();
+  await expect(stores.getByRole("img", { name: "Kaufland" })).toBeVisible();
+  await expect(page.getByLabel("Kassenbon einlesen")).toHaveAccessibleDescription(
+    "Nur der digitale eBon als PDF. Fotos und Scans gehen noch nicht.",
+  );
+});
+
+test("a Kaufland receipt opens as a list with its counts", async ({ page }) => {
+  await openAdd(page);
+
+  await upload(
+    page,
+    "kaufland.pdf",
+    textPdf(
+      "Kaufland",
+      "Preis EUR",
+      "Milch 3,5%                        1,19 B",
+      "Schlagsahne",
+      "  2 * 0,99                        1,98 B",
+      "Pfandartikel                      0,25 B",
+      "Summe                             3,42",
+    ),
+  );
+
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  await expect(list.getByText("PFANDARTIKEL")).toBeHidden();
+  await expect(list.getByRole("checkbox", { name: "Milch · MILCH 3,5%" })).toBeChecked();
+  await expect(list.getByText("Sahne ×2")).toBeVisible();
+});
+
+test("a receipt from another store names the stores it reads", async ({ page }) => {
+  await openAdd(page);
+
+  await upload(page, "lidl.pdf", textPdf("LIDL", "Milch 1,19 A", "zu zahlen 1,19"));
+
+  await expect(page.getByText("Speis liest Kassenbons von Kaufland und REWE.")).toBeVisible();
+});
+
+test("a PDF without text is named a scan, not another store", async ({ page }) => {
+  await openAdd(page);
+
+  await upload(page, "scan.pdf", textPdf());
+
+  await expect(
+    page.getByText(
+      "Das sieht nach einem Scan oder Foto aus. Speis liest bisher nur den digitalen eBon als PDF.",
+    ),
+  ).toBeVisible();
 });
 
 test("a line nobody knows is named once on New product", async ({ page }) => {

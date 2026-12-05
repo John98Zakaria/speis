@@ -25,7 +25,7 @@ from speis.db.models import (
 from speis.foods.catalog import catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
-from speis.receipts.rewe import receipt_text
+from speis.receipts.lines import receipt_text
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (

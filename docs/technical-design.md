@@ -25,7 +25,7 @@ speis/
 │   │   ├── foods/                   # catalog, foods.yaml, search, habits
 │   │   ├── stock/                   # commands, pure apply logic, stock queries
 │   │   ├── barcodes/                # aliases, Open Food Facts client
-│   │   ├── receipts/                # REWE eBon parsing, receipt aliases
+│   │   ├── receipts/                # REWE and Kaufland receipt parsing, receipt aliases
 │   │   ├── alexa/                   # phase 2
 │   │   ├── push/                    # phase 2
 │   │   └── cli.py                   # `litestar speis ...` commands
@@ -207,7 +207,7 @@ A new error code in Python without an `errors.<code>` key in `en.json` fails `ts
 | UI components | Tailwind CSS and shadcn/ui | Accessible components that the repo owns as source. |
 | Service worker | `vite-plugin-pwa` (Workbox) | Precaches the app shell and writes the manifest. |
 | Barcode decoding | `barcode-detector` | Native API on Android, ZXing WebAssembly on iOS. |
-| Receipt text | `pypdf` | Pure Python. A REWE eBon is a digital PDF with a text layer, so it needs no OCR. |
+| Receipt text | `pypdf` | Pure Python. A REWE eBon and a Kaufland receipt are digital PDFs with a text layer, so they need no OCR. |
 | Translations | `react-i18next` | German and English JSON files. |
 | Tool versions and tasks | mise | One file pins Python, Node, uv, and pnpm, and defines the tasks for both halves. |
 | Git hooks | lefthook | Fast, language-neutral, configured in one YAML file. |
@@ -652,7 +652,7 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 
 ## Receipt import
 
-`POST /receipts` takes a multipart upload of a REWE eBon PDF and answers one item per food line:
+`POST /receipts` takes a multipart upload of a REWE eBon or Kaufland receipt PDF and answers one item per food line:
 
 ```python
 class ReceiptItem(Struct):
@@ -664,13 +664,13 @@ class NotFood(Struct, tag="not_food"):
 	pass                                  # the household marked this line as not food
 ```
 
-The route reads the text with `pypdf` in a worker thread, so a slow PDF does not hold up other requests, and hands it to `parse_rewe(text) -> list[ReceiptLine]` in `receipts/rewe.py`, a pure function. The items are the lines between the `EUR` header and the total line, `SUMME` and `EUR` followed by the amount. A divider or a page footer in between does not end them, and neither does an item called `SUMMER ROLLS`. Each item line ends in an amount and a tax letter. A `2 Stk x 1,89` line sets the units of the item line above it, even with other lines such as a page break or a weight in between, within the 1 to 999 that `add` accepts; a weight line such as `0,512 kg x 3,99 EUR/kg` leaves them at 1. The parser drops deposit and empties lines (`PFAND`, `LEERG`, `LEERGUT`), coupons and discounts, and every line with a negative amount; a `Stk` line under one of them sets nothing. `receipt_text()` strips the text, collapses inner whitespace, upper-cases it, and cuts it to the 80 characters that `link_receipt_text` accepts (`RECEIPT_TEXT_LENGTH`). It is the one alias key: the parser, the route, and `link_receipt_text` all use it.
+The route reads the text with `pypdf` in a worker thread, so a slow PDF does not hold up other requests, and hands it to `parse_receipt(text) -> list[ReceiptLine]` in `receipts/stores.py`, a pure function. It tries each store's parser in `PARSERS` and takes the first whose header and total the text has; a parser raises `NotAReceipt` otherwise. `parse_rewe` in `receipts/rewe.py` reads a REWE eBon. Its items are the lines between the `EUR` header and the total line, `SUMME` and `EUR` followed by the amount. A divider or a page footer in between does not end them, and neither does an item called `SUMMER ROLLS`. Each item line ends in an amount and a tax letter. A `2 Stk x 1,89` line sets the units of the item line above it, even with other lines such as a page break or a weight in between, within the 1 to 999 that `add` accepts; a weight line such as `0,512 kg x 3,99 EUR/kg` leaves them at 1. The parser drops deposit and empties lines (`PFAND`, `LEERG`, `LEERGUT`), coupons and discounts, and every line with a negative amount; a `Stk` line under one of them sets nothing. `parse_kaufland` in `receipts/kaufland.py` reads a Kaufland receipt. Its items are the lines between the `Preis EUR` header and the `Summe` total. Each item line ends in an amount and a tax letter, and a count such as `2 * 7,79` sits on the item line or, under a name too long to share it, on the next line, which carries the amount. Discount lines such as `K Card XTRA Rabatt` have no tax letter and add nothing. Both parsers share `bought()` in `receipts/lines.py`, which drops deposits (`PFAND`, `PFANDARTIKEL`), empties (`LEERG`, `LEERGUT`), coupons, discounts, and every negative amount. `receipt_text()` strips the text, collapses inner whitespace, upper-cases it, and cuts it to the 80 characters that `link_receipt_text` accepts (`RECEIPT_TEXT_LENGTH`). It is the one alias key: the parser, the route, and `link_receipt_text` all use it.
 
 1. The backend looks up `receipt_aliases` for the household. A hit returns `Known`, or `NotFood` when its `food_id` is null.
 2. Otherwise it searches `food_terms` with the receipt text, once for each distinct text, through the same `search_foods()` as `GET /foods/search`, and returns the best three as `Suggested`. Trigram similarity already matches REWE's spelled-out umlauts: "HAEHNCHENBRUST" finds "Hähnchenbrust". Rewriting AE, OE, and UE to A, O, and U before the search matched the same 12 of the 18 lines on a sample receipt and made "GRUENKOHL" match "Tee", so the backend sends the text as printed.
 3. No match returns `Unknown`.
 
-The route stores nothing. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and the phone shows it as too large. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, and a PDF without the `EUR` header and the total with `not_a_rewe_receipt`. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one, and by `link_receipt_text` with a null `food_id` when the user marks a line as not food. Like `link_barcode`, it replaces an earlier link and cannot be undone.
+The route stores nothing. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and the phone shows it as too large. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, a PDF without a text layer, such as a scan or a photo saved as PDF, with `scanned_receipt`, and a PDF that no store's parser reads with `unsupported_receipt`. Speis has no OCR yet, so the add screen says under **Kassenbon einlesen** that only the digital eBon works. The add screen names the stores it reads next to **Kassenbon einlesen**, with their logos, and the `unsupported_receipt` message lists them too; both come from `RECEIPT_STORES` in `add/ReceiptStores.tsx`, which follows `PARSERS`. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one, and by `link_receipt_text` with a null `food_id` when the user marks a line as not food. Like `link_barcode`, it replaces an earlier link and cannot be undone.
 
 The phone shows the answer as a review list, kept in its own reducer in `add/receipt.ts`, apart from the unpack reducer. Each line is one row, and its state is a union, so a checked row always has a food:
 

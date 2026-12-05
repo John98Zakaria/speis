@@ -334,6 +334,8 @@
     "addedOnClose": "{{name}} hinzugefügt",
     "receipt": {
       "import": "Kassenbon einlesen",
+      "stores": "Kassenbons von",
+      "hint": "Nur der digitale eBon als PDF. Fotos und Scans gehen noch nicht.",
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
       "close": "Kassenbon schließen",
@@ -350,7 +352,8 @@
       "add_other": "{{count}} hinzufügen",
       "nothingChecked": "Nichts ausgewählt",
       "errors": {
-        "not_a_rewe_receipt": "Das ist kein REWE-eBon.",
+        "unsupported_receipt": "Speis liest Kassenbons von {{stores}}.",
+        "scanned_receipt": "Das sieht nach einem Scan oder Foto aus. Speis liest bisher nur den digitalen eBon als PDF.",
         "not_a_pdf": "Das ist kein PDF.",
         "receipt_too_large": "Die Datei ist zu groß für einen Kassenbon.",
         "offline": "Einen Kassenbon einlesen geht nur mit Internet.",

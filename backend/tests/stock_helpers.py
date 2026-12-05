@@ -16,7 +16,16 @@ NOW = "2026-12-04T18:30:00+01:00"
 
 def receipt_pdf(*items: str) -> bytes:
     """A one-page PDF whose text is a REWE receipt with these item lines."""
-    lines = ["EUR", *items, "-" * 20, "SUMME EUR 0,00"]
+    return text_pdf("EUR", *items, "-" * 20, "SUMME EUR 0,00")
+
+
+def kaufland_pdf(*items: str) -> bytes:
+    """A one-page PDF whose text is a Kaufland receipt with these item lines."""
+    return text_pdf("Kaufland", "Preis EUR", *items, "Summe 0,00")
+
+
+def text_pdf(*lines: str) -> bytes:
+    """A one-page PDF with one line of text for each of these."""
     stream = "BT /F1 9 Tf 11 TL 20 800 Td " + " ".join(f"({line}) '" for line in lines) + " ET"
     objects = [
         "<< /Type /Catalog /Pages 2 0 R >>",

@@ -19,7 +19,8 @@ from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias
 from speis.foods.terms import search_foods
-from speis.receipts.rewe import NotAReweReceipt, parse_rewe
+from speis.receipts.lines import NotAReceipt
+from speis.receipts.stores import parse_receipt
 
 MAX_BYTES = 2 * 1024 * 1024
 
@@ -63,10 +64,13 @@ class ReceiptsController(Controller):
         """The receipt's items, each with the food it most likely is. Stores nothing. A body over
         2 MB answers 413 before it is read."""
         content = await data.file.read()
+        text = await anyio.to_thread.run_sync(pdf_text, content)
+        if not text.strip():
+            raise ClientException("scanned_receipt", status_code=422)
         try:
-            lines = parse_rewe(await anyio.to_thread.run_sync(pdf_text, content))
-        except NotAReweReceipt as error:
-            raise ClientException("not_a_rewe_receipt", status_code=422) from error
+            lines = parse_receipt(text)
+        except NotAReceipt as error:
+            raise ClientException("unsupported_receipt", status_code=422) from error
         rows = await db_session.execute(
             select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
                 ReceiptAlias.household_id == household_id,

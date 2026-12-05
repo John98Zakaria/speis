@@ -334,6 +334,8 @@
     "addedOnClose": "{{name}} added",
     "receipt": {
       "import": "Import receipt",
+      "stores": "Receipts from",
+      "hint": "Only the digital eBon as a PDF. Photos and scans don't work yet.",
       "empty": "No food found on this receipt.",
       "title": "Receipt",
       "close": "Close receipt",
@@ -350,7 +352,8 @@
       "add_other": "Add {{count}} items",
       "nothingChecked": "Nothing checked",
       "errors": {
-        "not_a_rewe_receipt": "That is not a REWE eBon.",
+        "unsupported_receipt": "Speis reads receipts from {{stores}}.",
+        "scanned_receipt": "That looks like a scan or photo. Speis reads only the digital eBon PDF for now.",
         "not_a_pdf": "That is not a PDF.",
         "receipt_too_large": "That file is too big for a receipt.",
         "offline": "Reading a receipt needs internet.",
