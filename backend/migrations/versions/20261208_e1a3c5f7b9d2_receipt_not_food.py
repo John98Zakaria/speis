@@ -1,8 +1,8 @@
 """receipt lines that are not food
 
 Revision ID: e1a3c5f7b9d2
-Revises: b4d8e2f6a913
-Create Date: 2026-12-05 19:00:00
+Revises: 6a3d1b8e5c24
+Create Date: 2026-12-08 09:00:00
 """
 
 from collections.abc import Sequence
@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "e1a3c5f7b9d2"
-down_revision: str | Sequence[str] | None = "b4d8e2f6a913"
+down_revision: str | Sequence[str] | None = "6a3d1b8e5c24"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

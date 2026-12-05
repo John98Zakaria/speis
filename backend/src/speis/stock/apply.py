@@ -24,7 +24,8 @@ class LotKey(Struct, frozen=True):
 
 class Lot(Struct, frozen=True, kw_only=True):
     """All units of one food in one location with one expiry date. `level` and `opened_on`
-    describe the opened unit, if there is one."""
+    describe the opened unit, if there is one. `estimated` is true while nobody typed the date:
+    it came from a prediction."""
 
     food_id: UUID
     location_id: UUID
@@ -34,6 +35,7 @@ class Lot(Struct, frozen=True, kw_only=True):
     date_kind: DateKind
     opened_on: date | None
     needs_review: bool
+    estimated: bool
     added_by: UUID | None
     added_at: datetime
     last_confirmed_at: datetime
@@ -45,6 +47,8 @@ class Lot(Struct, frozen=True, kw_only=True):
 
 
 class Add(Struct, tag="add", kw_only=True):
+    """`estimated` says the phone predicted `expires_on` instead of someone typing it."""
+
     id: UUID
     occurred_at: datetime
     food_id: UUID
@@ -52,6 +56,7 @@ class Add(Struct, tag="add", kw_only=True):
     expires_on: date | None
     date_kind: DateKind
     units: Units = 1
+    estimated: bool = False
 
 
 class UseUp(Struct, tag="use_up", kw_only=True):
@@ -65,6 +70,15 @@ class UseUp(Struct, tag="use_up", kw_only=True):
 
 class Discard(Struct, tag="discard", kw_only=True):
     """Thrown away. Same rules as `use_up`."""
+
+    id: UUID
+    occurred_at: datetime
+    lot: LotKey
+    units: Units = 1
+
+
+class Gone(Struct, tag="gone", kw_only=True):
+    """Gone, and nobody said how: neither eaten nor thrown away. Same rules as `use_up`."""
 
     id: UUID
     occurred_at: datetime
@@ -109,11 +123,15 @@ class Move(Struct, tag="move", kw_only=True):
 
 
 class SetExpiry(Struct, tag="set_expiry", kw_only=True):
+    """A date someone read off the package, or with `estimated` a new guess such as "still fine,
+    check again in two days"."""
+
     id: UUID
     occurred_at: datetime
     lot: LotKey
     expires_on: date | None
     date_kind: DateKind
+    estimated: bool = False
 
 
 class Confirm(Struct, tag="confirm", kw_only=True):
@@ -124,7 +142,7 @@ class Confirm(Struct, tag="confirm", kw_only=True):
     lot: LotKey
 
 
-LotCommand = Add | UseUp | Discard | SetLevel | Open | Freeze | Move | SetExpiry | Confirm
+LotCommand = Add | UseUp | Discard | Gone | SetLevel | Open | Freeze | Move | SetExpiry | Confirm
 
 
 class Outcome(Struct, frozen=True):
@@ -157,7 +175,7 @@ def touched_keys(command: LotCommand) -> list[LotKey]:
 
 def merge(existing: Lot, incoming: Lot) -> Lot:
     """Two lots with one key become one: the sum of units, the emptier opened unit, the stricter
-    date kind, the first add, and the latest confirmation."""
+    date kind, a typed date over an estimate, the first add, and the latest confirmation."""
     first = incoming if incoming.added_at < existing.added_at else existing
     last = incoming if incoming.last_confirmed_at > existing.last_confirmed_at else existing
     opened = [day for day in (existing.opened_on, incoming.opened_on) if day is not None]
@@ -170,6 +188,7 @@ def merge(existing: Lot, incoming: Lot) -> Lot:
         else "best_before",
         opened_on=min(opened) if opened else None,
         needs_review=existing.needs_review or incoming.needs_review,
+        estimated=existing.estimated and incoming.estimated,
         added_by=first.added_by,
         added_at=first.added_at,
         last_confirmed_at=last.last_confirmed_at,
@@ -212,6 +231,7 @@ def apply(
                 date_kind=command.date_kind,
                 opened_on=None,
                 needs_review=needs_review,
+                estimated=command.estimated,
                 added_by=actor,
                 added_at=command.occurred_at,
                 last_confirmed_at=command.occurred_at,
@@ -225,7 +245,7 @@ def apply(
         return Outcome(list(stock.values()), 0)
 
     match command:
-        case UseUp() | Discard():
+        case UseUp() | Discard() | Gone():
             removed = min(command.units, lot.units)
             if removed == lot.units:
                 del stock[lot.key]
@@ -251,7 +271,9 @@ def apply(
                 )
             _put(
                 stock,
-                structs.replace(lot, units=1, expires_on=new_date, opened_on=opened),
+                structs.replace(
+                    lot, units=1, expires_on=new_date, opened_on=opened, estimated=True
+                ),
             )
             return Outcome(list(stock.values()), 1)
         case Move() | Freeze():
@@ -262,7 +284,7 @@ def apply(
             taken = _take(stock, lot, units)
             if isinstance(command, Freeze):
                 taken = structs.replace(
-                    taken, expires_on=command.expires_on, date_kind="best_before"
+                    taken, expires_on=command.expires_on, date_kind="best_before", estimated=True
                 )
             _put(stock, structs.replace(taken, location_id=command.to_location_id))
             return Outcome(list(stock.values()), units)
@@ -275,6 +297,7 @@ def apply(
                     expires_on=command.expires_on,
                     date_kind=command.date_kind,
                     needs_review=False,
+                    estimated=command.estimated,
                 ),
             )
             return Outcome(list(stock.values()), lot.units)

@@ -10,18 +10,45 @@ test("a package nobody scanned yet asks for the food once, then knows it", async
   await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
 
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  await expect(product.getByText(`Den Barcode ${UNKNOWN} kennen wir noch nicht`)).toBeVisible({
+    timeout: 20_000,
+  });
+  await product.getByLabel("Name").fill("Joghurt");
+  await product
+    .getByRole("group", { name: "Oder ist es eins davon?" })
+    .getByRole("button", { name: "Joghurt", exact: true })
+    .click();
   const sheet = page.getByRole("region", { name: "Gescannt" });
-  await expect(sheet.getByText("Unbekannter Barcode")).toBeVisible({ timeout: 20_000 });
-  await sheet.getByRole("button", { name: "Lebensmittel suchen" }).click();
-  const search = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
-  await search.getByRole("searchbox").fill("Joghurt");
-  await search.getByRole("button", { name: /^Joghurt/ }).click();
   await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
   await expect(page.getByRole("button", { name: /hinzugefügt$/ })).toBeVisible();
 
-  await expect(sheet.getByText("Joghurt", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(sheet.getByRole("button", { name: "Nicht das?" })).toBeVisible();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
-  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page.getByText("Joghurt", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
+  await expect(list.getByRole("button", { name: /^Joghurt .*gerade eben/ })).toBeVisible({
+    timeout: 20_000,
+  });
+});
+
+test("a new product gets a name and a category, and its estimate comes from the category", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  await product.getByLabel("Name").fill("Bio Feldsalat", { timeout: 20_000 });
+  await product.getByRole("button", { name: "Gemüse" }).click();
+  await expect(product.getByText("~ 4 Tage, prüfen")).toBeVisible();
+  await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+
+  const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
+  await expect(
+    list.getByRole("button", { name: /^Bio Feldsalat ~ 4 Tage · Kühlschrank/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+  await expect(page.getByText("Bio Feldsalat", { exact: true })).toBeVisible();
 });

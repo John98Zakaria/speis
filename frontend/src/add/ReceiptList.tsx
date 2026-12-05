@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { type FoodChoice, formatDate, type Location } from "../ui/model";
-import { Tile, useLanguage, useName } from "../ui/parts";
-import { DraftForm } from "./DraftForm";
+import type { FoodChoice, Location } from "../ui/model";
+import { Tile, useName } from "../ui/parts";
+import { SetDateSheet } from "../ui/SetDateSheet";
+import { DraftForm, useExpiryLine } from "./DraftForm";
 import { FoodSearch, Sheet } from "./FoodSearch";
+import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { type ReceiptEvent, type ReceiptRow, rowUnits } from "./receipt";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
@@ -29,8 +32,12 @@ export function ReceiptList({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const name = useName();
+  const { send } = useCommands(householdId);
   const [editing, setEditing] = useState<number | null>(null);
+  const [dating, setDating] = useState(false);
   const [picking, setPicking] = useState<number | null>(null);
+  const [creating, setCreating] = useState<{ index: number; name: string } | null>(null);
   const [notFoodOpen, setNotFoodOpen] = useState(false);
 
   const indexed = rows.map((row, index) => ({ row, index }));
@@ -46,6 +53,15 @@ export function ReceiptList({
   const pick = (food: FoodChoice) => {
     if (picking !== null) onChange({ type: "pick", index: picking, food });
     setPicking(null);
+  };
+
+  /** A food named on New product is created at once and picked for its line. */
+  const create = (index: number, { food, create, location, expiry }: NewProductAdd) => {
+    send(create);
+    onChange({ type: "pick", index, food });
+    onChange({ type: "set_location", index, location });
+    if (expiry) onChange({ type: "set_expiry", index, ...expiry });
+    setCreating(null);
   };
 
   return (
@@ -181,8 +197,9 @@ export function ReceiptList({
               hint={edited.text}
               onEdit={(edit) => onChange({ ...edit, index: editing })}
               onNotThis={() => setPicking(editing)}
+              onSetDate={() => setDating(true)}
               actions={
-                <>
+                <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -201,23 +218,54 @@ export function ReceiptList({
                     <Icon name="check" size={22} />
                     {t("common.done")}
                   </button>
-                </>
+                </div>
               }
             />
           </div>
         </Sheet>
       )}
+      {dating && edited?.line.kind === "food" && editing !== null && (
+        <SetDateSheet
+          name={name(edited.line.draft.food.names)}
+          current={edited.line.draft}
+          estimated={!edited.line.draft.expiryTouched}
+          onSave={(choice) => {
+            onChange({ type: "set_expiry", index: editing, ...choice });
+            setDating(false);
+          }}
+          onClose={() => setDating(false)}
+        />
+      )}
       {picking !== null && (
         <FoodSearch
           householdId={householdId}
-          initialQuery=""
+          initialQuery={rows[picking]?.line.kind === "food" ? "" : (rows[picking]?.text ?? "")}
           title={t(
             rows[picking]?.line.kind === "food"
               ? "add.searchTitle.notThis"
               : "add.searchTitle.unknown",
           )}
           onPick={pick}
+          onCreate={(text) => {
+            setCreating({ index: picking, name: text });
+            setPicking(null);
+          }}
           onClose={() => setPicking(null)}
+        />
+      )}
+      {creating && (
+        <NewProduct
+          householdId={householdId}
+          barcode={null}
+          initialName={creating.name}
+          locations={locations}
+          backLabel={t("add.receipt.back")}
+          onBack={() => setCreating(null)}
+          onPickExisting={(food) => {
+            onChange({ type: "pick", index: creating.index, food });
+            setCreating(null);
+          }}
+          onAdd={(add) => create(creating.index, add)}
         />
       )}
     </section>
@@ -250,7 +298,7 @@ function FoodRow({
 }) {
   const { t } = useTranslation();
   const name = useName();
-  const language = useLanguage();
+  const expiryLine = useExpiryLine();
   const { draft, checked, suggested } = line;
   const foodName = name(draft.food.names);
   return (
@@ -274,7 +322,7 @@ function FoodRow({
         onClick={onOpen}
         className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${checked ? "" : "opacity-55"}`}
       >
-        <Tile name={foodName} tile={draft.food.tile} size="md" />
+        <Tile name={foodName} tile={draft.food.tile} size="md" homemade={draft.food.homemade} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="min-w-0 truncate font-bold leading-snug">
@@ -294,8 +342,10 @@ function FoodRow({
           </span>
           <span className="block truncate text-xs font-semibold text-ink-2">{text}</span>
           <span className="block truncate text-xs font-semibold text-ink-2">
-            {draft.location.name}
-            {draft.expiresOn && ` · ${formatDate(draft.expiresOn, language, "short")}`}
+            {[
+              ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),
+              draft.location.name,
+            ].join(" · ")}
           </span>
         </span>
         <Icon name="chevronRight" size={18} className="shrink-0 text-ink-3" />

@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 import de from "../i18n/de.json";
 import en from "../i18n/en.json";
 import {
+  abandoned,
   addDays,
+  agoLabel,
   daysBetween,
+  expiredItems,
   expiryBadge,
-  expiryChips,
   groupByUrgency,
   type Language,
   matchesQuery,
+  monthGrid,
   relativeDay,
   type StockItem,
   searchFoods,
@@ -46,6 +49,8 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     dateKind,
     openedOn: null,
     needsReview: false,
+    estimated: false,
+    homemade: false,
     predictedDays: {},
     openedDays: null,
     addedOn: today,
@@ -155,16 +160,17 @@ describe("groupByUrgency", () => {
   });
 });
 
-describe("expiryChips", () => {
-  it("preselectable chips include the prediction once", () => {
-    expect(expiryChips(7, tEn).map((c) => c.label)).toEqual([
-      "+3 days",
-      "+1 week",
-      "+1 month",
-      "+6 months",
-      "None",
-    ]);
-    expect(expiryChips(5, tDe).map((c) => c.days)).toEqual([5, 3, 7, 30, 180, null]);
+describe("monthGrid", () => {
+  it("covers the month in whole weeks that start on Monday", () => {
+    const grid = monthGrid("2026-12-01");
+    expect(grid[0]).toBe("2026-11-30");
+    expect(grid.at(-1)).toBe("2027-01-03");
+    expect(grid).toHaveLength(35);
+  });
+
+  it("starts on the first when the month starts on a Monday", () => {
+    expect(monthGrid("2027-02-01").slice(0, 2)).toEqual(["2027-02-01", "2027-02-02"]);
+    expect(monthGrid("2027-02-01")).toHaveLength(28);
   });
 });
 
@@ -190,5 +196,30 @@ describe("search and labels", () => {
   it("derives a two-letter tile label", () => {
     expect(shortLabel("Hähnchenbrust")).toBe("Hä");
     expect(shortLabel("Milch 1,5 %")).toBe("Mi");
+  });
+});
+
+describe("expired items", () => {
+  const today = "2026-12-05";
+
+  it("lists lots past their date, oldest first, and leaves today's alone", () => {
+    const items = [item("2026-12-04"), item("2026-12-05"), item("2026-11-30"), item(null)];
+    expect(expiredItems(items, today).map((i) => i.expiresOn)).toEqual([
+      "2026-11-30",
+      "2026-12-04",
+    ]);
+  });
+
+  it("logs a use by lot as gone a week after its date, a best before lot never", () => {
+    expect(abandoned(item("2026-11-29"), today)).toBe(false);
+    expect(abandoned(item("2026-11-28"), today)).toBe(true);
+    expect(abandoned(item("2026-10-01", "best_before"), today)).toBe(false);
+  });
+});
+
+describe("agoLabel", () => {
+  it("says weeks after two weeks and months after two months", () => {
+    expect(agoLabel("2026-11-12", "2026-12-05", tEn, "en")).toBe("3 weeks ago");
+    expect(agoLabel("2026-09-01", "2026-12-05", tDe, "de")).toBe("vor 3 Monaten");
   });
 });

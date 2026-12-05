@@ -14,6 +14,7 @@ const lot: Lot = {
   date_kind: "best_before",
   opened_on: null,
   needs_review: false,
+  estimated: false,
   added_by: ANNA,
   added_at: at,
   last_confirmed_at: at,

@@ -1,41 +1,122 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ExpiryEditor } from "../ui/ExpiryEditor";
 import { Icon } from "../ui/Icon";
-import { durationLabel, formatDate, type Location, predictedShelfLife } from "../ui/model";
-import { Segmented, Tile, useLanguage, useName } from "../ui/parts";
+import {
+  type DateKind,
+  daysBetween,
+  durationLabel,
+  formatDate,
+  type IsoDate,
+  type Location,
+} from "../ui/model";
+import { Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
 import type { Draft, DraftEdit } from "./unpack";
+
+/** "~ 7 days · use by" for an estimate, "Fri 11 Dec" for a typed date. */
+export function useExpiryLine() {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  return (item: { expiresOn: IsoDate | null; dateKind: DateKind; estimated: boolean }) => {
+    const parts: string[] = [];
+    if (item.expiresOn) {
+      parts.push(
+        item.estimated
+          ? `~ ${durationLabel(Math.max(0, daysBetween(today, item.expiresOn)), t)}`
+          : formatDate(item.expiresOn, language, "short"),
+      );
+      if (item.dateKind === "use_by") parts.push(t("expiry.useBy").toLowerCase());
+    }
+    return parts;
+  };
+}
+
+function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => void }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  const kind = t(draft.dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore");
+  const estimated = !draft.expiryTouched;
+  const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
+
+  return (
+    <div className="overflow-hidden rounded-2xl bg-card">
+      <div className="flex items-center gap-3 p-3.5">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[22px] font-extrabold leading-tight">
+            {days === null
+              ? t("flows.add.noEstimate")
+              : `${estimated ? "~ " : ""}${durationLabel(days, t)}`}
+          </span>
+          <span className="mt-0.5 block text-[13px] font-semibold text-ink-2">
+            {days === null
+              ? t("flows.add.noEstimateLine")
+              : estimated
+                ? t("flows.add.estimateLine", {
+                    category: t(`category.${draft.food.category}`),
+                    kind: kind.toLowerCase(),
+                  })
+                : t("flows.add.exactLine", { kind: kind.toLowerCase() })}
+          </span>
+        </span>
+        {draft.expiresOn && (
+          <span
+            className={`shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${draft.dateKind === "use_by" ? "border-danger-ink text-danger-ink" : "border-brand text-brand"}`}
+          >
+            {estimated ? "~ " : ""}
+            {formatDate(draft.expiresOn, language, "short")}
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onSetDate}
+        className="pressable flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 text-left text-sm font-extrabold text-brand-ink"
+      >
+        <Icon name="calendar" size={18} />
+        <span className="flex-1">{t("flows.setDate.setRealDate")}</span>
+        <span className="font-semibold text-ink-2">{t("flows.setDate.optional")}</span>
+        <Icon name="chevronRight" size={16} className="text-ink-2" />
+      </button>
+    </div>
+  );
+}
 
 /** The form for one item, from a scan or a receipt line. `actions` is its bottom bar. */
 export function DraftForm({
   draft,
   locations,
   hint,
+  onList = false,
   bump = 0,
   onEdit,
   onNotThis,
+  onSetDate,
   actions,
 }: {
   draft: Draft;
   locations: readonly Location[];
   /** What the item was read as, when not a product name: a receipt line. */
   hint?: string;
+  onList?: boolean;
   bump?: number;
   onEdit: (edit: DraftEdit) => void;
   onNotThis: () => void;
+  onSetDate: () => void;
   actions: ReactNode;
 }) {
   const { t } = useTranslation();
   const name = useName();
   const language = useLanguage();
-  const predictedDays = predictedShelfLife(draft.food, draft.location);
   const foodName = name(draft.food.names);
+  const meta = [draft.productName ?? hint ?? t(`category.${draft.food.category}`)];
+  if (onList) meta.push(t("flows.add.onYourList"));
 
   return (
     <>
       <div className="flex items-center gap-3.5">
         <span className="relative">
-          <Tile name={foodName} tile={draft.food.tile} size="xl" />
+          <Tile name={foodName} tile={draft.food.tile} size="xl" homemade={draft.food.homemade} />
           {draft.units > 1 && (
             <span
               key={bump}
@@ -50,7 +131,7 @@ export function DraftForm({
             {foodName}
           </span>
           <span className="block truncate text-[13px] font-semibold text-ink-2">
-            {draft.productName ?? hint ?? t(`category.${draft.food.category}`)}
+            {meta.join(" · ")}
           </span>
           <button
             type="button"
@@ -62,7 +143,7 @@ export function DraftForm({
         </span>
         <fieldset
           aria-label={t("add.units")}
-          className="m-0 min-w-0 border-0 flex items-center rounded-full bg-track p-0.5"
+          className="m-0 flex min-w-0 items-center rounded-full border-0 bg-track p-0.5"
         >
           <button
             type="button"
@@ -87,6 +168,8 @@ export function DraftForm({
         </fieldset>
       </div>
 
+      <EstimateCard draft={draft} onSetDate={onSetDate} />
+
       <div>
         <div className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
           {t("add.where")}
@@ -103,19 +186,9 @@ export function DraftForm({
         />
       </div>
 
-      <ExpiryEditor
-        idPrefix="add-expiry"
-        value={{ expiresOn: draft.expiresOn, dateKind: draft.dateKind }}
-        predictedDays={predictedDays}
-        hint={
-          predictedDays === null
-            ? undefined
-            : t("add.usual", { name: foodName, when: durationLabel(predictedDays, t) })
-        }
-        onChange={(next) => onEdit({ type: "set_expiry", ...next })}
-      />
-
-      <div className="sticky bottom-0 -mx-4 mt-auto flex gap-2 bg-canvas px-4 pt-1">{actions}</div>
+      <div className="sticky bottom-0 -mx-4 mt-auto flex flex-col gap-2 bg-canvas px-4 pt-1">
+        {actions}
+      </div>
       <span className="sr-only" aria-live="polite">
         {draft.expiresOn ? formatDate(draft.expiresOn, language, "short") : ""}
       </span>

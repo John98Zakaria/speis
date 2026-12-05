@@ -39,6 +39,8 @@ async function openAdd(page: Page) {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
 }
 
+const SCANNED = "In diesem Einkauf gescannt";
+
 const MILK_AND_CREAM = receiptPdf("H-MILCH MINUS L     1,89 B", "SCHLAGSAHNE         0,99 B");
 
 test("a REWE receipt opens as a list and adds its checked lines", async ({ page }) => {
@@ -65,15 +67,47 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
   await expect(list.getByRole("img", { name: "Geraten, bitte prüfen" }).first()).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Gescannt" })).toBeHidden();
+  await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
 
   await list.getByRole("button", { name: "3 hinzufügen" }).click();
 
   await expect(list).toBeHidden();
   await expect(page.getByRole("button", { name: "3 hinzugefügt" })).toBeVisible();
-  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  const scanned = page.getByRole("region", { name: SCANNED });
+  await expect(scanned.getByRole("button", { name: /^H-Milch ×2 ~ / })).toBeVisible();
+  await expect(scanned.getByRole("button", { name: /^Sahne ~ / })).toBeVisible();
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeVisible();
+});
+
+test("a line nobody knows is named once on New product", async ({ page }) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", receiptPdf("XQZJ VWKY           1,00 B"));
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  const picker = page.getByRole("dialog", { name: "Welches Lebensmittel ist das?" });
+
+  await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
+  await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
+  await expect(product.getByLabel("Name")).toHaveValue("XQZJ VWKY");
+  await product.getByRole("button", { name: "Zurück zum Kassenbon" }).click();
+  await expect(list.getByText("Braucht ein Lebensmittel")).toBeVisible();
+
+  await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
+  await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
+  await product.getByLabel("Name").fill("Bio Feldsalat");
+  await product.getByRole("button", { name: "Gemüse" }).click();
+  await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+
+  await expect(product).toBeHidden();
+  await expect(list.getByRole("checkbox", { name: "Bio Feldsalat · XQZJ VWKY" })).toBeChecked();
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: SCANNED })
+      .getByRole("button", { name: /^Bio Feldsalat ~ 4 Tage · Kühlschrank/ }),
+  ).toBeVisible();
 });
 
 test("a row's form changes that line, and an unchecked line stays out", async ({ page }) => {
@@ -89,7 +123,7 @@ test("a row's form changes that line, and an unchecked line stays out", async ({
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
 
   await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
-  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeHidden();
 });

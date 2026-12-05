@@ -65,7 +65,7 @@ export function FoodGrid({
           onClick={() => onPick(food)}
           className="pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-card px-1 text-[13px] font-bold text-ink"
         >
-          <Tile name={name(food.names)} tile={food.tile} />
+          <Tile name={name(food.names)} tile={food.tile} homemade={food.homemade} />
           <span className="w-full line-clamp-2 break-words hyphens-auto text-center leading-tight">
             {name(food.names)}
           </span>
@@ -90,12 +90,15 @@ export function FoodSearch({
   initialQuery,
   title,
   onPick,
+  onCreate,
   onClose,
 }: {
   householdId: string;
   initialQuery: string;
   title: string;
   onPick: (food: FoodChoice) => void;
+  /** Names a new food on its own screen instead of creating it at once. */
+  onCreate?: (text: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -113,6 +116,10 @@ export function FoodSearch({
   useEffect(() => input.current?.focus(), []);
 
   const create = () => {
+    if (onCreate) {
+      onCreate(text);
+      return;
+    }
     const command = createFoodCommand(text);
     send(command);
     onPick(toPendingFood(command));
@@ -168,7 +175,12 @@ export function FoodSearch({
                   onClick={() => onPick(food)}
                   className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-bold text-ink"
                 >
-                  <Tile name={name(food.names)} tile={food.tile} size="md" />
+                  <Tile
+                    name={name(food.names)}
+                    tile={food.tile}
+                    size="md"
+                    homemade={food.homemade}
+                  />
                   <span className="flex-1">
                     {name(food.names)}
                     <span className="block text-xs font-semibold text-ink-2">

@@ -43,3 +43,43 @@ async def test_existing_users_get_a_main_household(settings: Settings) -> None:
             ("Old's household", "Pantry", "owner"),
         ]
     await engine.dispose()
+
+
+async def test_existing_users_skip_the_welcome_steps(settings: Settings) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "4c2e8a1f6b90")
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "insert into households (id, name) values"
+                " ('00000000-0000-0000-0000-0000000000a1', 'Old')"
+            )
+        )
+        await connection.execute(
+            text(
+                "insert into users (id, google_sub, email, display_name, locale,"
+                " main_household_id) values ('00000000-0000-0000-0000-0000000000b1',"
+                " 'dev:older', 'older@dev.localhost', 'Older', 'en',"
+                " '00000000-0000-0000-0000-0000000000a1')"
+            )
+        )
+        await connection.execute(
+            text(
+                "insert into memberships (user_id, household_id, role, notify_expiry) values"
+                " ('00000000-0000-0000-0000-0000000000b1',"
+                " '00000000-0000-0000-0000-0000000000a1', 'owner', true)"
+            )
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        row = (
+            await connection.execute(
+                text(
+                    "select onboarded_at = created_at, digest_time::text from users"
+                    " where google_sub = 'dev:older'"
+                )
+            )
+        ).one()
+        assert tuple(row) == (True, "08:00:00")
+    await engine.dispose()

@@ -44,7 +44,7 @@ A household is the unit that owns everything: locations, custom foods, stock, an
 
 Roles stay minimal. An `owner` can invite members, remove members, and rename or delete the household. A `member` can change the stock and the shopping list.
 
-The **Household** tab holds everything about the current household: its name, the members and the invite code, the places (fridge, freezer, cellar, …), your other households, and a button to leave. An owner can let another member manage the household too, which is how the last owner hands it over before leaving. Every member can add, rename, reorder, and delete places; a place with food in it cannot be deleted. The rules for leaving show next to the button before anybody taps it.
+The **Household** screen opens from the gear on **Eat soon**, and its back button returns there. It holds everything about the current household: its name, the members and the invite code, the places (fridge, freezer, cellar, …), your other households, and a button to leave. An owner can let another member manage the household too, which is how the last owner hands it over before leaving. Every member can add, rename, reorder, and delete places; a place with food in it cannot be deleted. The rules for leaving show next to the button before anybody taps it.
 
 Destructive actions never ask "are you sure?". They happen at once and show **Undo** for five seconds. Leaving a household, removing a member, and deleting a place reach the server only when the undo time is over.
 
@@ -54,22 +54,33 @@ People add food in batches. They come home with a bag and unpack six to fifteen 
 
 The add screen is an unpack session, not a single scan:
 
-- **The screen is usable at once.** The bottom sheet, the "From list" chips, and **Type it** render before the camera starts. The camera area shows a calm placeholder until the first frame arrives. Nothing waits on the camera.
+- **The screen is usable at once.** The bottom sheet, the shopping list chips, and **Type it** render before the camera starts. The camera area shows a calm placeholder until the first frame arrives. Nothing waits on the camera.
 - **The camera starts once per session.** It stays on between items. Adding an item does not restart it. The session ends when the user closes the screen or after two minutes without a scan, to save battery. The camera pauses while a receipt list covers it.
-- **A scan never interrupts.** A scan fills the bottom sheet with the item, the usual location, the predicted expiry date, and the date kind. One tap on **Add & scan next** saves it and clears the sheet for the next item. A second scan of the same code while the sheet is open adds one more unit to the open item, so three yogurts are three beeps. A scan of a different code saves the open item first, and so does closing the screen; only the **×** next to **Add & scan next** drops it.
+- **A scan never interrupts.** A code the household has scanned before is added at once, with the estimated date, and lands at the top of "Scanned this unpack" marked "just now". A scan of that code again adds one more unit to the same row, so three yogurts are three beeps. A code that Open Food Facts maps to a food, and a food tapped in the grid or found by **Type it**, fill the bottom sheet first: the item, a card with the estimate ("~ 7 days, estimated, usual for dairy, best before") and an optional **Set real date**, and the usual location. One tap on **Add & scan next** saves it. A second scan of the same code while the sheet is open adds one more unit; a scan of a different code saves the open item first, and so does closing the screen or **Done, 6 items added**; only the **×** next to **Add & scan next** drops it.
+- **Dates are optional.** Every row in "Scanned this unpack" has **Set date**, which opens "What does the package say?" with Today, +2 days, +1 week and a month calendar. Saving there sends a `set_expiry` for that lot, which makes the date exact and teaches Speis the product's real shelf life.
 - **A scan gives clear feedback.** A short vibration where the phone supports it, a sound, and the scan frame turns green. The user then looks at the packages, not at the screen.
-- **The user can always get out of the camera.** **Type it** opens search over foods. The "From list" chips show the shopping list; one tap adds that food and checks it off the list. Most fresh food has no barcode, so these two paths are as important as the camera.
+- **The user can always get out of the camera.** **Type it** opens search over foods. The sheet shows the shopping list as dashed chips, "From your list" before the first add and "Still on your list" after it; one tap adds that food and takes it off the list. Anything not bought stays on the list. Most fresh food has no barcode, so these two paths are as important as the camera.
+- **Three ways to add, one switch.** Under the camera, **Scan**, **No barcode** and **Cooked it** switch the way in. **No barcode** opens Quick add: a grid of loose produce and bread the household often buys, each with its estimate ("~ 7 days"). One tap per item counts it up (×2), the badge takes one back, and **Add to stock** adds them all with estimated dates. **Cooked it** opens "Something you cooked": a name with the household's recent dishes as chips, portions instead of a fill level, the day it was cooked, and Fridge or Freezer. A dish is a custom food in the leftovers category, always use by ("~ 3 days, use by" in the fridge, "~ 3 months" in the freezer), and carries the pot mark on its tile everywhere.
+- **An unknown barcode is named once.** A code that neither the household nor Open Food Facts knows opens "New product": the name (prefilled with the Open Food Facts product name when there is one), "Or is it one of these?" with matching foods, and the category. The category sets the estimate and the date kind ("~ 4 days, check it" for best before, "~ 2 days, use by" for meat). **Add & scan next** creates the food, adds it and links the code, so the next scan adds it at once. **Set real date instead** types the date first. A name typed in search that matches no food opens the same screen without a code.
 - **The app is honest when the scanner struggles.** After five seconds with a code in view but no read, a hint suggests **Type it**. If the camera permission is denied, the camera area explains how to allow it, and the rest of the screen still works.
 - **The app shows what it read.** After a first scan, the sheet shows the product name from Open Food Facts as a hint, for example "Schlagsahne 30 %, 200 ml", next to the food it maps to, "Sahne". **Not this?** picks another food. The app does not store the product name.
-- **A receipt opens as a list.** **Kassenbon einlesen** reads the PDF eBon that REWE sends after a purchase and shows it as a list in place of the camera, one row per food line in receipt order. Deposits, empties, and discounts never show up. Each row shows the food, the receipt text as a hint ("H-MILCH MINUS L" under "H-Milch"), the units printed on the receipt ("2 Stk x" is two), and the usual place and predicted date. A line the household linked before shows its food. Any other line gets the food whose name comes closest, marked with a **?** so a wrong guess stands out. Every row with a food starts checked, and unchecking it leaves that line out of this receipt.
-  - Tapping a row with a food opens the same form as a scan: **Not this?**, units, place, and date. **Done** returns to the list. A food picked for a line is picked for every line with the same text.
-  - A line with no close food sits at the top under **Needs a food**, unchecked. Tapping it opens the food search, and picking a food checks it. Its row has **Not food** as well.
+- **A receipt opens as a list.** **Kassenbon einlesen** reads the PDF eBon that REWE sends after a purchase and shows it as a list in place of the camera, one row per food line in receipt order. Deposits, empties, and discounts never show up. Each row shows the food, the receipt text as a hint ("H-MILCH MINUS L" under "H-Milch"), the units printed on the receipt ("2 Stk x" is two), and the estimate and usual place ("~ 7 days · Fridge"). A line the household linked before shows its food. Any other line gets the food whose name comes closest, marked with a **?** so a wrong guess stands out. Every row with a food starts checked, and unchecking it leaves that line out of this receipt.
+  - Tapping a row with a food opens the same form as a scan: **Not this?**, units, the estimate card with **Set real date**, and the place. **Done** returns to the list. A food picked for a line is picked for every line with the same text.
+  - A line with no close food sits at the top under **Needs a food**, unchecked. Tapping it opens the food search with the receipt text, and picking a food checks it. A search with no match leads to **New product**, with the receipt text as its name; adding there creates the food, picks it for every line with that text, and returns to the list, and **Back** returns to the list unchanged. Its row has **Not food** as well.
   - Not everything on a receipt is food. **Not food** in the form marks a line such as a carrier bag or detergent, and the household remembers it. On later receipts the line sits under **Not food** at the bottom, collapsed and unchecked, and **This is food** takes it back.
-  - **Add 16 items** adds every checked row, remembers each food the user picked for a line the same way it remembers a barcode, and returns to the scan screen, where the counter shows the items with undo. Closing the list adds nothing. The list replaces any receipt still open, and a scan does nothing while it is open.
+  - **Add 16 items** adds every checked row with its estimate, remembers each food the user picked for a line the same way it remembers a barcode, and returns to the scan screen, where the items show in "Scanned this unpack" and the counter, each with undo. Closing the list adds nothing. The list replaces any receipt still open, and a scan does nothing while it is open.
   - Reading a receipt needs the network.
-- **A counter shows progress.** "6 items added" at the top confirms that the scans landed. Tapping it lists the session's items, each with undo.
+- **A counter shows progress.** "6 items added" at the top confirms that the scans landed. Once something came off the shopping list, it reads "3 of 8 from your list" instead. Tapping it lists the session's items, each with undo. **Done unpacking** closes the screen.
 
 ## The first minutes
+
+Someone signing in for the first time goes through three short steps before anything else:
+
+1. **Start a household or join one.** The household that came with the account gets a name, "Zuhause" by default. Or an invite code joins someone else's household; that household becomes the main one and the empty one from sign-up goes away. A wrong code says so and keeps what was typed.
+2. **Put Speis on the Home Screen.** Skipped when Speis already runs from the Home Screen. An iPhone gets three numbered steps for Safari's Share menu. Where Chrome offers to install Speis, on Android or a desktop, the step shows **Install**, which opens Chrome's own prompt and goes on once Speis is installed. An Android browser that offers nothing, such as Firefox, or a prompt someone already dismissed, gets three steps through the ⋮ menu. A desktop browser without a prompt skips the step. **Later, continue in the browser** always goes on. While Chrome still offers it, the Household screen shows **Install Speis** for someone who skipped this step.
+3. **One nudge a day.** An example notification, a choice of when it arrives (07:00, 08:00, 12:00, 17:00, or another time), **Allow notifications**, which asks the phone for permission, and **Not now**. The time is kept per person and can be changed under Household.
+
+Someone who follows an invite link joins first and starts at step 2. An iPhone asks steps 2 and 3 again once per device, because Safari and the Home Screen app keep separate storage and reminders only work from the Home Screen. People who used Speis before these steps existed skip them.
 
 A new household is empty. Eat soon and Inventory then explain the two ways in, scanning a package or tapping a food without a barcode, with one button, **Unpack shopping**, that opens the add screen. The add grid starts with a mixed starter set (milk, eggs, butter, bread, yogurt, cheese, tomatoes, cucumber, apples, bananas, onions, potatoes) until the household's own habits replace it. Screens that need stock, such as the fridge check, say so instead of showing zeros.
 
@@ -80,7 +91,7 @@ A new household is empty. Eat soon and Inventory then explain the two ways in, s
    - Or tap "Milch" in the grid, for loose vegetables, bread, and leftovers.
 
    Either way, the app preselects the usual location and predicts the expiry date. Tap once to confirm. Adding Milch again with the same expiry date adds one more unit to the same lot.
-2. **Look.** The home screen shows a "use soon" list sorted by expiry date, and a search field. The stock view groups lots by food: "Milch: 2, expires Fri and Tue".
+2. **Look.** The home screen shows a "use soon" list sorted by expiry date. The stock view groups lots by food: "Milch: 2, expires Fri and Tue". Its search field asks **Do I have …?** (see [Recipes and "Do I have?"](#recipes-and-do-i-have)).
 3. **Use up.** Swipe an item to reveal **Eaten**, **Thrown away**, **Freeze**, and **Opened**. The level bars on an item change it to full, half, or nearly empty.
 4. **Restock.** A food that runs out goes onto the household's shopping list automatically.
 
@@ -90,13 +101,43 @@ The app tracks generic foods, not branded products. "Weihenstephan H-Milch 1,5 %
 
 Search matches both languages and common spellings: "Joghurt", "Jogurt", and "yogurt" find the same food. A search with no match offers **Add "Hafermilch" as a new food**.
 
-Expiry entry uses chips (`+3 days`, `+1 week`, `+1 month`, `+6 months`, `none`) and a date picker as a fallback. The predicted chip is preselected.
+Adding has no date step. The app estimates the date from the household's history, the food, or its category, and shows it with "~": "~ 7 days". The estimate leans short. Only a date someone typed counts as exact. **Set real date** is always there and always optional; it opens a sheet with `Today`, `+2 days`, `+1 week`, a calendar, and the date kind. A corrected date is remembered for that food in that place, so the next estimate is right.
+
+**Past its date.** When Eat soon opens and something is past its date, a sheet asks "What happened to the Joghurt?", one item at a time and oldest first, with "1 of 2 to sort out". **Eaten** and **Thrown away** take the whole lot out. Only best before offers **Still fine**, which sets an estimated date two days out so the question comes back then. Use by offers **Frozen in time** instead, which moves the lot to the freezer, because past use by nobody should eat it. **Ask me later** hides the sheet for the rest of the day. A use by lot nobody answered for a week after its date is logged as gone: it leaves the stock and counts as unknown, never as waste.
+
+**Waste log.** The household screen links to **Waste log** (**Weggeworfen**). It shows this month so far, "18 eaten, 2 thrown away", with a bar for eaten, frozen, and thrown away, and a toggle for last month. A line compares with the month before: "3 fewer than November. Nice work.", and counts the months in a row that got better. **Thrown away most** names the three foods thrown away most in the last three months, each with what the throws had in common: "Opened, then forgotten" or "Usually 6 days after buying". Below it, every item thrown away this month, with the day and who did it. Food logged as gone does not appear: nobody knows what happened to it.
+
+**Undo and offline.** Every stock change shows a dark message at the bottom with a check mark, **Undo**, and a bar that runs down over the five seconds undo is possible. Without a connection, a strip on top says "Offline, 2 changes will sync"; changes wait in the outbox and go out on their own.
+
+The tab bar has **Eat soon**, **Inventory**, the round **+** in the middle, **Recipes**, and **Shopping**.
 
 ### Where expiry predictions come from
 
-1. The household's own history for this food and location, after at least one earlier add.
+1. The household's own typed dates for this food and location, after at least one.
 2. Otherwise, the default shelf life from the built-in food catalog.
-3. Otherwise, no expiry date. The app marks the lot for review.
+3. Otherwise, for a food the household made itself, the rough estimate of its category.
+4. Otherwise, no expiry date. The app marks the lot for review.
+
+## Recipes and "Do I have?"
+
+A recipe is a dish the household cooks again: a name, a number of portions, ingredients, and free-text steps. Each ingredient is a food from the catalog or a custom food, with a free-text amount ("500 g", "1 Dose", "4"). An ingredient can be marked **staple**: salt, oil, and spices count as always at home and are left out of "4 of 6 at home". A new household has no recipes; the Recipes tab says what recipes are for and offers **Write a recipe**. The app never seeds recipes.
+
+The phone matches every recipe against the stock, so matching also works offline:
+
+- An ingredient is **at home** when the food has a lot anywhere in the household. The first lot by expiry date is the one the recipe uses.
+- An ingredient is **soon** when that lot is overdue, expires today, or expires in the next three days.
+- **Uses what's expiring** lists the recipes with at least one soon ingredient: most soon ingredients first, then the earliest date, then fewer missing ingredients. The first one is the **Cook tonight** card on Eat soon, shown when something must be eaten today.
+- Missing ingredients go on the shopping list one at a time or all at once from the recipe page.
+
+**Cook this** opens a sheet with one row per ingredient at home, each with **Used up**, **Some left**, or **Not used**. An ingredient that expires soon and is still sealed starts as Used up; everything else starts as Some left. Used up eats as many units as a plain number in the amount says, otherwise one. Some left lowers the level by one step. **Save leftovers** is on by default with half the portions: it adds a custom food named after the recipe, category leftovers, to the first fridge with a use-by date three days out, or the household's own prediction for that food. Cooking the same recipe again reuses that food. **Done cooking** shows one toast with undo for the whole meal.
+
+**Do I have …?** is the search field of the Inventory tab. It answers each food in one of three ways:
+
+- **Yes:** how many and where, every lot with its date and when someone last saw it.
+- **Probably:** the food is in stock, but nobody has added or confirmed it for 21 days, the age at which Inventory marks a lot unsure. **Still there** confirms every lot, **Gone** uses them up with undo.
+- **No:** when it was last eaten or thrown away, a button that puts it on the shopping list, and the recipes that use it.
+
+Without a query the screen shows the last three foods asked about on this device and the kinds of food in stock, with a red dot when something of that kind expires today and an amber dot for the next three days. A kind opens every lot of it in every place, soonest first.
 
 ## Data model
 
@@ -391,7 +432,7 @@ These constraints come from the browsers, not from the stack.
 
 - Google sign-in, automatic main household, invite links, and the household switcher.
 - Locations, the built-in food catalog, custom foods, and lots.
-- Barcode scanning with aliases, the add grid with search, and expiry chips with predictions.
+- Barcode scanning with aliases, the add grid with search, and estimated dates with an optional real date.
 - Use up, throw away, freeze, open, set the level, and move to another location.
 - Shopping list that fills itself from used-up staples. Checking an item off puts it in the basket; unpacking it takes it off the list. The UI draft shows it in phase 1.
 - "Use soon" home screen and search.
@@ -400,15 +441,16 @@ These constraints come from the browsers, not from the stack.
 
 ### Phase 2: habits
 
-- Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item. **Less** and **Gone** show an undo message; undo puts the card back.
+- Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item. **Gone** logs the lot as gone, which counts as unknown, not as waste. **Less** and **Gone** show an undo message; undo puts the card back. At the end, "Fridge is up to date" says how long it took and counts what was confirmed, gone and added; for each lot that was gone, **Eaten** or **Thrown away** can be picked, and skipping that leaves it unknown.
+- Unsure items: a lot nobody confirmed for three weeks shows dashed in Inventory, "last confirmed 3 weeks ago", with **Still there?**. A card on top, "3 items we are not sure about", starts a check of just those lots, wherever they are.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
 - Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
 - Live updates when another household member changes the stock.
-- REWE eBon import: a PDF receipt fills the unpack session. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
+- REWE eBon import: a PDF receipt opens as a review list on the add screen. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
 
 ### Phase 3: maybe
 
-- "What can I cook with what expires soon?" through an LLM call with the expiring lots as input.
+- Recipe ideas the household has not written down, through an LLM call with the expiring lots as input. The household's own recipes already answer "what can I cook with what expires soon?".
 - Waste statistics from `discarded` events.
 
 ### Out of scope

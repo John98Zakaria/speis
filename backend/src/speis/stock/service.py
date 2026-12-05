@@ -21,18 +21,22 @@ from speis.db.models import (
     ReceiptAlias,
     ShoppingEntryRow,
 )
-from speis.foods.catalog import tile_label
+from speis.foods.catalog import catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
 from speis.receipts.rewe import receipt_text
+from speis.recipes.commands import DeleteRecipe, SaveRecipe
+from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
     Add,
     Discard,
     Freeze,
+    Gone,
     Lot,
     LotCommand,
     LotKey,
     Move,
+    SetExpiry,
     UseUp,
     apply,
     touched_keys,
@@ -44,7 +48,7 @@ from speis.stock.commands import (
     CreateFood,
     LinkBarcode,
     LinkReceiptText,
-    RejectReason,
+    Rejected,
     RenameFood,
     SetStaple,
     ShoppingAdd,
@@ -80,11 +84,6 @@ class ShoppingEntry(Struct, kw_only=True):
 
 
 SHOPPING_FIELDS = ShoppingEntry.__struct_fields__
-
-
-class Rejected(Exception):
-    def __init__(self, reason: RejectReason) -> None:
-        self.reason: RejectReason = reason
 
 
 class Record(Struct, kw_only=True):
@@ -192,6 +191,12 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record(food_id=command.food_id)
         case ShoppingAdd() | ShoppingCheck() | ShoppingSetQuantity() | ShoppingRemove():
             return await _shopping(db, ctx, command)
+        case SaveRecipe():
+            await save_recipe(db, ctx.household_id, command)
+            return Record()
+        case DeleteRecipe():
+            await delete_recipe(db, ctx.household_id, command)
+            return Record()
         case Undo():
             return await _undo(db, ctx, command)
         case _:
@@ -202,7 +207,7 @@ async def _require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
     food = await db.scalar(
         select(Food).where(
             Food.id == food_id,
-            or_(Food.household_id.is_(None), Food.household_id == ctx.household_id),
+            Food.visible_to(ctx.household_id),
         )
     )
     if food is None:
@@ -287,7 +292,9 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             if command.expires_on is None:
                 habit = await db.get(FoodHabit, (ctx.household_id, command.food_id))
                 recent = habit.recent_shelf_lives.get(str(location.id), []) if habit else []
-                catalog_days = food.shelf_life_days.get(location.kind)
+                catalog_days = catalog_shelf_life(
+                    food.shelf_life_days, food.category, location.kind
+                )
                 needs_review = predicted_shelf_life(recent, catalog_days) is None
         case Move() | Freeze():
             await _require_location(db, ctx, command.to_location_id)
@@ -305,10 +312,12 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         lot_expires_on=source.expires_on,
         lots=[(key, before.get(key)) for key in keys],
     )
+    if isinstance(command, SetExpiry) and (lot := before.get(command.lot)) is not None:
+        await _remember_correction(db, ctx, lot, command)
     if isinstance(command, Add):
         await _remember_add(db, ctx, command)
         record.shopping = await _fulfil_shopping(db, ctx, command.food_id, command.units)
-    elif isinstance(command, UseUp | Discard) and source in before and source not in after:
+    elif isinstance(command, UseUp | Discard | Gone) and source in before and source not in after:
         record.shopping = await _restock_if_out(db, ctx, source.food_id, command.occurred_at)
     return record
 
@@ -325,26 +334,50 @@ async def _upsert_habit(db: AsyncSession, ctx: Context, food_id: UUID, **values:
     )
 
 
-async def _remember_add(db: AsyncSession, ctx: Context, command: Add) -> None:
-    habit = await db.scalar(
+async def _locked_habit(db: AsyncSession, ctx: Context, food_id: UUID) -> FoodHabit | None:
+    return await db.scalar(
         select(FoodHabit)
-        .where(FoodHabit.household_id == ctx.household_id, FoodHabit.food_id == command.food_id)
+        .where(FoodHabit.household_id == ctx.household_id, FoodHabit.food_id == food_id)
         .with_for_update()
     )
+
+
+def _learned(habit: FoodHabit | None, location_id: UUID, days: int | None) -> dict[str, list[int]]:
     recent = dict(habit.recent_shelf_lives) if habit else {}
-    if command.expires_on is not None:
+    if days is not None and days >= 0:
+        location = str(location_id)
+        recent[location] = remember_shelf_life(recent.get(location, []), days)
+    return recent
+
+
+async def _remember_add(db: AsyncSession, ctx: Context, command: Add) -> None:
+    habit = await _locked_habit(db, ctx, command.food_id)
+    days = None
+    if command.expires_on is not None and not command.estimated:
         days = (command.expires_on - command.occurred_at.date()).days
-        if days >= 0:
-            location = str(command.location_id)
-            recent[location] = remember_shelf_life(recent.get(location, []), days)
     await _upsert_habit(
         db,
         ctx,
         command.food_id,
         default_location_id=command.location_id,
-        recent_shelf_lives=recent,
+        recent_shelf_lives=_learned(habit, command.location_id, days),
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
+    )
+
+
+async def _remember_correction(
+    db: AsyncSession, ctx: Context, lot: Lot, command: SetExpiry
+) -> None:
+    """A date typed for a sealed lot teaches the next estimate for this food in this place."""
+    if command.estimated or command.expires_on is None or lot.opened_on is not None:
+        return
+    days = (command.expires_on - lot.added_at.date()).days
+    if days < 0:
+        return
+    habit = await _locked_habit(db, ctx, lot.food_id)
+    await _upsert_habit(
+        db, ctx, lot.food_id, recent_shelf_lives=_learned(habit, lot.location_id, days)
     )
 
 

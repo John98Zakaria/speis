@@ -13,6 +13,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { toRecipes } from "../recipes/model";
 import type {
   FoodChoice,
   Household,
@@ -121,7 +122,20 @@ export function useFoods(householdId: string) {
   return { data };
 }
 
-function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
+export function useWaste(householdId: string, month: string) {
+  const { data } = useSpeis();
+  return useQuery({
+    queryKey: keys.waste(householdId, month),
+    queryFn: () => data.waste(householdId, month),
+  });
+}
+
+/** The catalog's categories with their rough estimates, for naming a new food. */
+export function useCategories(householdId: string) {
+  return useQuery(foodsQuery(useSpeis(), householdId)).data?.categories;
+}
+
+export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
   const foods = useFoods(householdId).data;
   return useMemo(() => (foods ? new Map(foods.map((f) => [f.id, f])) : undefined), [foods]);
 }
@@ -168,6 +182,22 @@ export function useShopping(householdId: string) {
         : undefined,
     [stock, foods, household, language],
   );
+  return { data, isPending: data === undefined };
+}
+
+/** The household's recipes with the outbox's saves and deletes applied. */
+export function useRecipes(householdId: string) {
+  const { data: api, sync } = useSpeis();
+  const server = useQuery({
+    queryKey: keys.recipes(householdId),
+    queryFn: async () => {
+      await sync.settled();
+      return api.recipes(householdId);
+    },
+    refetchOnMount: "always",
+  }).data;
+  const pending = usePending(householdId);
+  const data = useMemo(() => (server ? toRecipes(server, pending) : undefined), [server, pending]);
   return { data, isPending: data === undefined };
 }
 
@@ -375,6 +405,20 @@ export function useMyHouseholds() {
         await queryClient.invalidateQueries({ queryKey: keys.me });
       },
     }),
+    [data, queryClient],
+  );
+}
+
+/** Saves changes to your account, such as the reminder time, and keeps the cached account in step. */
+export function useUpdateMe() {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (changes: Parameters<SpeisData["updateMe"]>[0]) => {
+      const me = toMe(await data.updateMe(changes));
+      queryClient.setQueryData(keys.me, me);
+      return me;
+    },
     [data, queryClient],
   );
 }

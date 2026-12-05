@@ -157,6 +157,7 @@ describe("toStockItems", () => {
     date_kind: "best_before",
     opened_on: "2026-12-03",
     needs_review: false,
+    estimated: false,
     added_by: ANNA,
     added_at: "2026-12-01T10:00:00+01:00",
     last_confirmed_at: "2026-12-03T10:00:00+01:00",

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,9 +8,12 @@ import {
   useSignOut,
 } from "../../../../data/queries";
 import { Households, Leave } from "../../../../household/Households";
+import { InstallRow } from "../../../../household/InstallRow";
 import { Locations } from "../../../../household/Locations";
 import { Members } from "../../../../household/Members";
 import { useServerChange } from "../../../../household/parts";
+import { Reminder } from "../../../../household/Reminder";
+import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import type { Household, Language } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
@@ -44,7 +47,14 @@ function HouseholdSettings() {
 
   return (
     <div className="flex flex-col gap-3.5 px-4 pt-[max(24px,env(safe-area-inset-top))]">
-      {household ? <Title household={household} /> : <PageTitle>{t("household.title")}</PageTitle>}
+      <div className="flex items-center gap-2.5">
+        <BackHome householdId={householdId} />
+        {household ? (
+          <Title household={household} />
+        ) : (
+          <PageTitle>{t("household.title")}</PageTitle>
+        )}
+      </div>
 
       {stats && total > 0 && (
         <section className="flex flex-col gap-2.5 rounded-[20px] bg-[#1f4d36] p-4 text-white">
@@ -73,6 +83,18 @@ function HouseholdSettings() {
         </section>
       )}
 
+      <Link
+        to="/h/$householdId/waste"
+        params={{ householdId }}
+        className="pressable flex min-h-[56px] items-center gap-3 rounded-2xl bg-card px-4 text-base font-extrabold text-ink no-underline"
+      >
+        <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+          <Icon name="chart" />
+        </span>
+        <span className="flex-1">{t("flows.waste.title")}</span>
+        <Icon name="chevronRight" className="text-ink-2" />
+      </Link>
+
       {household && (
         <>
           <Members household={household} />
@@ -82,6 +104,10 @@ function HouseholdSettings() {
       )}
 
       <JoinWithCode />
+
+      <InstallRow />
+
+      <Reminder />
 
       <section className="flex flex-col gap-1.5">
         <SectionTitle>{t("household.language")}</SectionTitle>

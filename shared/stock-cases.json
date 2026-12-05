@@ -27,6 +27,7 @@
     "date_kind": "best_before",
     "opened_on": null,
     "needs_review": false,
+    "estimated": false,
     "added_by": "00000000-0000-4000-8000-00000000000a",
     "added_at": "2026-12-01T10:00:00+01:00",
     "last_confirmed_at": "2026-12-01T10:00:00+01:00",
@@ -130,14 +131,14 @@
       "name": "open with a shorter date splits the opened unit off",
       "stock": [{"units": 2}],
       "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0031", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "opened_expires_on": "2026-12-07"},
-      "expected": [{"units": 1}, {"expires_on": "2026-12-07", "opened_on": "2026-12-04"}],
+      "expected": [{"units": 1}, {"expires_on": "2026-12-07", "opened_on": "2026-12-04", "estimated": true}],
       "units": 1
     },
     {
       "name": "open with a shorter date moves a single unit to the new date",
       "stock": [{}],
       "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0032", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "opened_expires_on": "2026-12-07"},
-      "expected": [{"expires_on": "2026-12-07", "opened_on": "2026-12-04"}],
+      "expected": [{"expires_on": "2026-12-07", "opened_on": "2026-12-04", "estimated": true}],
       "units": 1
     },
     {
@@ -186,14 +187,14 @@
       "name": "freeze moves the lot to the freezer with a new best-before date",
       "stock": [{"food_id": "00000000-0000-4000-8000-000000000f02", "date_kind": "use_by", "expires_on": "2026-12-05"}],
       "command": {"type": "freeze", "id": "00000000-0000-4000-8000-0000000c0050", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f02", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-05"}, "to_location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04"},
-      "expected": [{"food_id": "00000000-0000-4000-8000-000000000f02", "location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "date_kind": "best_before"}],
+      "expected": [{"food_id": "00000000-0000-4000-8000-000000000f02", "location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "date_kind": "best_before", "estimated": true}],
       "units": 1
     },
     {
       "name": "freeze of one unit leaves the rest",
       "stock": [{"units": 3}],
       "command": {"type": "freeze", "id": "00000000-0000-4000-8000-0000000c0051", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "to_location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "units": 1},
-      "expected": [{"units": 2}, {"location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04"}],
+      "expected": [{"units": 2}, {"location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "estimated": true}],
       "units": 1
     },
     {
@@ -224,6 +225,55 @@
       "command": {"type": "confirm", "id": "00000000-0000-4000-8000-0000000c0071", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}},
       "expected": [],
       "units": 0
+    },
+    {
+      "name": "add with an estimated date marks the lot estimated",
+      "stock": [],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0006", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-11", "date_kind": "best_before", "estimated": true},
+      "expected": [{"expires_on": "2026-12-11", "estimated": true, "added_at": "2026-12-04T18:30:00+01:00", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "add of a typed date into an estimated lot makes the date exact",
+      "stock": [{"estimated": true}],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0007", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "date_kind": "best_before"},
+      "expected": [{"units": 2, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "add of an estimate into an estimated lot stays estimated",
+      "stock": [{"estimated": true}],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0008", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "date_kind": "best_before", "estimated": true},
+      "expected": [{"units": 2, "estimated": true, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "gone follows the use_up rules",
+      "stock": [{"units": 2, "level": "half", "opened_on": "2026-12-02"}],
+      "command": {"type": "gone", "id": "00000000-0000-4000-8000-0000000c0021", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}},
+      "expected": [{"units": 1}],
+      "units": 1
+    },
+    {
+      "name": "gone of more units than exist removes the lot",
+      "stock": [{"units": 2}],
+      "command": {"type": "gone", "id": "00000000-0000-4000-8000-0000000c0022", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "units": 5},
+      "expected": [],
+      "units": 2
+    },
+    {
+      "name": "set_expiry with a typed date makes an estimated lot exact",
+      "stock": [{"expires_on": "2026-12-08", "estimated": true}],
+      "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0062", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-08"}, "expires_on": "2026-12-12", "date_kind": "best_before"},
+      "expected": [{"expires_on": "2026-12-12"}],
+      "units": 1
+    },
+    {
+      "name": "set_expiry with an estimate keeps the date estimated",
+      "stock": [{"expires_on": "2026-12-03"}],
+      "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0063", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-03"}, "expires_on": "2026-12-06", "date_kind": "best_before", "estimated": true},
+      "expected": [{"expires_on": "2026-12-06", "estimated": true}],
+      "units": 1
     }
   ]
 }

@@ -1416,6 +1416,9 @@
                                             "$ref": "#/components/schemas/Discard"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/Gone"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/SetLevel"
                                         },
                                         {
@@ -1459,6 +1462,12 @@
                                         },
                                         {
                                             "$ref": "#/components/schemas/ShoppingRemove"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/SaveRecipe"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/DeleteRecipe"
                                         },
                                         {
                                             "$ref": "#/components/schemas/Undo"
@@ -1790,6 +1799,95 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/waste": {
+            "get": {
+                "summary": "Waste",
+                "operationId": "ApiHouseholdsHouseholdIdWasteWaste",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "month",
+                        "in": "query",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "string",
+                                    "format": "date"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        },
+                        "required": false,
+                        "deprecated": false,
+                        "allowEmptyValue": false,
+                        "allowReserved": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WasteLog"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/barcodes": {
             "get": {
                 "summary": "Aliases",
@@ -2034,6 +2132,79 @@
                 },
                 "deprecated": false
             }
+        },
+        "/api/households/{household_id}/recipes": {
+            "get": {
+                "summary": "Recipes",
+                "operationId": "ApiHouseholdsHouseholdIdRecipesRecipes",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/RecipeOut"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
         }
     },
     "components": {
@@ -2079,6 +2250,10 @@
                         "maximum": 999.0,
                         "minimum": 1.0,
                         "default": 1
+                    },
+                    "estimated": {
+                        "type": "boolean",
+                        "default": false
                     },
                     "type": {
                         "type": "string",
@@ -2143,12 +2318,24 @@
                     },
                     "tile_fg": {
                         "type": "string"
+                    },
+                    "shelf_life_days": {
+                        "$ref": "#/components/schemas/ShelfLife"
+                    },
+                    "date_kind": {
+                        "type": "string",
+                        "enum": [
+                            "use_by",
+                            "best_before"
+                        ]
                     }
                 },
                 "type": "object",
                 "required": [
+                    "date_kind",
                     "key",
                     "name",
+                    "shelf_life_days",
                     "tile_bg",
                     "tile_fg"
                 ],
@@ -2180,6 +2367,7 @@
                             "event_not_found",
                             "cannot_undo",
                             "invalid_barcode",
+                            "recipe_not_found",
                             null
                         ]
                     }
@@ -2285,6 +2473,34 @@
                 ],
                 "title": "CreateFood"
             },
+            "DeleteRecipe": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "recipe_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "delete_recipe"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "occurred_at",
+                    "recipe_id",
+                    "type"
+                ],
+                "title": "DeleteRecipe"
+            },
             "Discard": {
                 "properties": {
                     "id": {
@@ -2330,6 +2546,7 @@
                             "add",
                             "use_up",
                             "discard",
+                            "gone",
                             "set_level",
                             "open",
                             "freeze",
@@ -2345,6 +2562,8 @@
                             "shopping_check",
                             "shopping_set_quantity",
                             "shopping_remove",
+                            "save_recipe",
+                            "delete_recipe",
                             "undo"
                         ]
                     },
@@ -2396,6 +2615,9 @@
                                 "$ref": "#/components/schemas/Discard"
                             },
                             {
+                                "$ref": "#/components/schemas/Gone"
+                            },
+                            {
                                 "$ref": "#/components/schemas/SetLevel"
                             },
                             {
@@ -2439,6 +2661,12 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingRemove"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SaveRecipe"
+                            },
+                            {
+                                "$ref": "#/components/schemas/DeleteRecipe"
                             },
                             {
                                 "$ref": "#/components/schemas/Undo"
@@ -2696,6 +2924,39 @@
                 ],
                 "title": "Freeze"
             },
+            "Gone": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "lot": {
+                        "$ref": "#/components/schemas/LotKey"
+                    },
+                    "units": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0,
+                        "default": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "gone"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "lot",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "Gone"
+            },
             "Health": {
                 "properties": {
                     "status": {
@@ -2797,6 +3058,28 @@
                     "name"
                 ],
                 "title": "HouseholdUpdate"
+            },
+            "Ingredient": {
+                "properties": {
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "amount": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "default": ""
+                    },
+                    "staple": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id"
+                ],
+                "title": "Ingredient"
             },
             "InviteOut": {
                 "properties": {
@@ -3072,6 +3355,9 @@
                     "needs_review": {
                         "type": "boolean"
                     },
+                    "estimated": {
+                        "type": "boolean"
+                    },
                     "added_by": {
                         "oneOf": [
                             {
@@ -3108,6 +3394,7 @@
                     "added_at",
                     "added_by",
                     "date_kind",
+                    "estimated",
                     "expires_on",
                     "food_id",
                     "last_confirmed_at",
@@ -3188,17 +3475,29 @@
                             "$ref": "#/components/schemas/HouseholdSummary"
                         },
                         "type": "array"
+                    },
+                    "onboarded": {
+                        "type": "boolean"
+                    },
+                    "digest_time": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "examples": [
+                            "08:00"
+                        ]
                     }
                 },
                 "type": "object",
                 "required": [
                     "avatar_url",
+                    "digest_time",
                     "display_name",
                     "email",
                     "households",
                     "id",
                     "locale",
-                    "main_household_id"
+                    "main_household_id",
+                    "onboarded"
                 ],
                 "title": "Me"
             },
@@ -3220,6 +3519,30 @@
                             {
                                 "type": "string",
                                 "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "digest_time": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "examples": [
+                            "08:00"
+                        ]
+                    },
+                    "onboarded": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
                             },
                             {
                                 "type": "null"
@@ -3514,6 +3837,43 @@
                 ],
                 "title": "ReceiptUpload"
             },
+            "RecipeOut": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "servings": {
+                        "type": "integer"
+                    },
+                    "steps": {
+                        "type": "string"
+                    },
+                    "ingredients": {
+                        "items": {
+                            "$ref": "#/components/schemas/Ingredient"
+                        },
+                        "type": "array"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "ingredients",
+                    "name",
+                    "servings",
+                    "steps",
+                    "updated_at"
+                ],
+                "title": "RecipeOut"
+            },
             "RenameFood": {
                 "properties": {
                     "id": {
@@ -3548,6 +3908,59 @@
                 ],
                 "title": "RenameFood"
             },
+            "SaveRecipe": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "recipe_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "servings": {
+                        "type": "integer",
+                        "maximum": 99.0,
+                        "minimum": 1.0
+                    },
+                    "steps": {
+                        "type": "string",
+                        "maxLength": 4000,
+                        "default": ""
+                    },
+                    "ingredients": {
+                        "items": {
+                            "$ref": "#/components/schemas/Ingredient"
+                        },
+                        "type": "array",
+                        "maxItems": 60
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "save_recipe"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "ingredients",
+                    "name",
+                    "occurred_at",
+                    "recipe_id",
+                    "servings",
+                    "type"
+                ],
+                "title": "SaveRecipe"
+            },
             "SetExpiry": {
                 "properties": {
                     "id": {
@@ -3578,6 +3991,10 @@
                             "use_by",
                             "best_before"
                         ]
+                    },
+                    "estimated": {
+                        "type": "boolean",
+                        "default": false
                     },
                     "type": {
                         "type": "string",
@@ -4163,6 +4580,132 @@
                     "type"
                 ],
                 "title": "UseUp"
+            },
+            "WasteEntry": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "user_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "units": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "units",
+                    "user_id"
+                ],
+                "title": "WasteEntry"
+            },
+            "WasteFood": {
+                "properties": {
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "times": {
+                        "type": "integer"
+                    },
+                    "tip": {
+                        "type": "string",
+                        "enum": [
+                            "opened",
+                            "days"
+                        ]
+                    },
+                    "days": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "days",
+                    "food_id",
+                    "times",
+                    "tip"
+                ],
+                "title": "WasteFood"
+            },
+            "WasteLog": {
+                "properties": {
+                    "month": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "months": {
+                        "items": {
+                            "$ref": "#/components/schemas/WasteMonthTally"
+                        },
+                        "type": "array"
+                    },
+                    "top": {
+                        "items": {
+                            "$ref": "#/components/schemas/WasteFood"
+                        },
+                        "type": "array"
+                    },
+                    "entries": {
+                        "items": {
+                            "$ref": "#/components/schemas/WasteEntry"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "entries",
+                    "month",
+                    "months",
+                    "top"
+                ],
+                "title": "WasteLog"
+            },
+            "WasteMonthTally": {
+                "properties": {
+                    "month": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "tally": {
+                        "$ref": "#/components/schemas/Tally"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "month",
+                    "tally"
+                ],
+                "title": "WasteMonthTally"
             }
         }
     }

@@ -42,6 +42,9 @@ export type Me = {
   language: Language;
   mainHouseholdId: string;
   households: HouseholdRef[];
+  onboarded: boolean;
+  /** "08:00": when the daily reminder arrives. */
+  digestTime: string;
 };
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };
@@ -67,12 +70,16 @@ export type FoodChoice = {
   defaultLocationId: string | null;
   /** Expected shelf life in days, by location id. */
   predictedDays: Record<string, number>;
+  /** The category's rough estimate by kind of location, for a food the server has not seen yet. */
+  kindDays: Partial<Record<LocationKind, number | null>>;
   openedDays: number | null;
   dateKind: DateKind;
   addCount: number;
   staple: boolean;
   /** The household made this food, so it may rename it. */
   custom: boolean;
+  /** A dish the household cooked: a custom food among the leftovers. */
+  homemade: boolean;
 };
 
 /** One lot: all units of one food in one location with one expiry date. */
@@ -90,6 +97,9 @@ export type StockItem = {
   dateKind: DateKind;
   openedOn: IsoDate | null;
   needsReview: boolean;
+  /** Nobody typed the date: it is a prediction, shown with "~". */
+  estimated: boolean;
+  homemade: boolean;
   /** From the food: expected shelf life by location id, and after opening. */
   predictedDays: Record<string, number>;
   openedDays: number | null;
@@ -129,6 +139,7 @@ export type HistoryKind =
   | "level_set"
   | "used_up"
   | "discarded"
+  | "gone"
   | "frozen"
   | "expiry_set"
   | "confirmed"
@@ -146,6 +157,9 @@ export type HistoryEntry = {
 export type Invite = { code: string; url: string; expiresOn: IsoDate };
 
 const DAY_MS = 86_400_000;
+
+/** A lot nobody has added or confirmed for longer than this is unsure. */
+export const UNSURE_AFTER_DAYS = 21;
 
 function dayNumber(date: IsoDate): number {
   const [y, m, d] = date.split("-").map(Number);
@@ -205,6 +219,14 @@ export function relativeDay(
   return formatDayMonth(date, language);
 }
 
+/** "3 weeks ago", "2 months ago": how long ago, rounded the way people say it. */
+export function agoLabel(date: IsoDate, today: IsoDate, t: TFunction, language: Language): string {
+  const days = daysBetween(date, today);
+  if (days < 14) return relativeDay(date, today, t, language);
+  if (days < 60) return t("relative.weeksAgo", { count: Math.round(days / 7) });
+  return t("relative.monthsAgo", { count: Math.round(days / 30) });
+}
+
 export function shortLabel(name: string): string {
   const letters = [...name.replace(/[^\p{L}]/gu, "")];
   return (letters[0] ?? "?").toUpperCase() + (letters[1] ?? "").toLowerCase();
@@ -236,8 +258,10 @@ export function durationLabel(days: number, t: TFunction): string {
   return t("badge.months", { count: Math.round(days / 30) });
 }
 
+export type DatedItem = Pick<StockItem, "expiresOn" | "dateKind"> & { estimated?: boolean };
+
 export function expiryBadge(
-  item: Pick<StockItem, "expiresOn" | "dateKind">,
+  item: DatedItem,
   today: IsoDate,
   t: TFunction,
   language: Language,
@@ -248,7 +272,10 @@ export function expiryBadge(
     return { tone: "none", filled: false, check: false, label: t("badge.noDate"), caption: "" };
   }
   const days = daysBetween(today, item.expiresOn);
-  const when = `${kind} ${relativeDay(item.expiresOn, today, t, language)}`;
+  const guess = item.estimated ? "~" : "";
+  const relative = relativeDay(item.expiresOn, today, t, language);
+  const when = item.estimated ? `~ ${relative}` : `${kind} ${relative}`;
+  const caption = item.estimated && !filled ? t("flows.estimated") : kind;
   if (days < 0 && !filled) {
     return { tone: "amber", filled: false, check: true, label: t("badge.check"), caption: when };
   }
@@ -256,16 +283,16 @@ export function expiryBadge(
     return { tone: "red", filled, check: false, label: t("badge.overdue"), caption: when };
   }
   if (days === 0)
-    return { tone: "red", filled, check: false, label: t("badge.today"), caption: kind };
+    return { tone: "red", filled, check: false, label: guess + t("badge.today"), caption };
   if (days === 1) {
-    return { tone: "amber", filled, check: false, label: t("badge.tomorrow"), caption: kind };
+    return { tone: "amber", filled, check: false, label: guess + t("badge.tomorrow"), caption };
   }
   return {
     tone: expiryTone(days),
     filled,
     check: false,
-    label: durationLabel(days, t),
-    caption: kind,
+    label: guess + durationLabel(days, t),
+    caption,
   };
 }
 
@@ -303,29 +330,47 @@ export function groupByUrgency(
   return groups;
 }
 
-export type ExpiryChip = { days: number | null; label: string };
-
-const CHIP_DAYS = [3, 7, 30, 180] as const;
-
-function chipLabel(days: number, t: TFunction): string {
-  if (days === 7) return t("chips.week");
-  if (days === 30) return t("chips.month");
-  if (days === 180) return t("chips.months6");
-  return t("chips.days", { count: days });
+/** Every day of the weeks that cover `month`, Monday first, for a calendar grid. */
+export function monthGrid(month: IsoDate): IsoDate[] {
+  const first = `${month.slice(0, 7)}-01`;
+  const weekday = (utc(first).getUTCDay() + 6) % 7;
+  const start = addDays(first, -weekday);
+  const next = addDays(first, 32).slice(0, 7);
+  const days: IsoDate[] = [];
+  for (let day = start; day.slice(0, 7) !== next || days.length % 7 !== 0; day = addDays(day, 1)) {
+    days.push(day);
+  }
+  return days;
 }
 
-/** The expiry chips for a predicted shelf life. A prediction between chips gets its own chip first. */
-export function expiryChips(predictedDays: number | null, t: TFunction): ExpiryChip[] {
-  const chips: ExpiryChip[] = CHIP_DAYS.map((days) => ({ days, label: chipLabel(days, t) }));
-  if (predictedDays !== null && !chips.some((chip) => chip.days === predictedDays)) {
-    chips.unshift({ days: predictedDays, label: chipLabel(predictedDays, t) });
-  }
-  chips.push({ days: null, label: t("chips.none") });
-  return chips;
+/** Where a new food of this category usually goes. */
+export const CATEGORY_KIND: Record<Category, LocationKind> = {
+  dairy: "fridge",
+  cheese: "fridge",
+  meat: "fridge",
+  fish: "fridge",
+  vegetables: "fridge",
+  fruit: "pantry",
+  bread: "pantry",
+  frozen: "freezer",
+  leftovers: "fridge",
+  pantry: "pantry",
+  spreads: "fridge",
+  sauces: "pantry",
+  snacks: "pantry",
+  drinks: "pantry",
+};
+
+/** A category's rough shelf life in this kind of place, if it has one. */
+export function kindDays(
+  days: FoodChoice["kindDays"] | undefined,
+  kind: LocationKind,
+): number | null {
+  return days?.[kind] ?? null;
 }
 
 export function predictedShelfLife(food: FoodChoice, location: Location): number | null {
-  return food.predictedDays[location.id] ?? null;
+  return food.predictedDays[location.id] ?? food.kindDays[location.kind] ?? null;
 }
 
 export function defaultLocation(food: FoodChoice, locations: readonly Location[]): Location {
@@ -335,6 +380,12 @@ export function defaultLocation(food: FoodChoice, locations: readonly Location[]
     locations[0];
   if (!location) throw new Error("a household always has at least one location");
   return location;
+}
+
+/** A name equal to the text, ignoring case and surrounding spaces. */
+export function namedExactly(names: Names, text: string): boolean {
+  const wanted = text.trim().toLocaleLowerCase();
+  return Object.values(names).some((name) => name.trim().toLocaleLowerCase() === wanted);
 }
 
 function fold(text: string): string {
@@ -372,4 +423,27 @@ export function matchesQuery(names: Names, query: string): boolean {
   const q = fold(query.trim());
   if (q === "") return true;
   return Object.values(names).some((name) => fold(name).includes(q));
+}
+
+/** A use by item nobody answered for this long is logged as gone: unknown, not waste. */
+export const GONE_AFTER_DAYS = 7;
+
+/** Lots past their date, oldest first. */
+export function expiredItems(items: readonly StockItem[], today: IsoDate): StockItem[] {
+  return items
+    .filter((item) => item.expiresOn !== null && item.expiresOn < today)
+    .sort((a, b) => (a.expiresOn ?? "").localeCompare(b.expiresOn ?? ""));
+}
+
+/** Nobody answered for a use by lot this long after its date: it is logged as gone. */
+export function abandoned(item: StockItem, today: IsoDate): boolean {
+  return (
+    item.dateKind === "use_by" &&
+    item.expiresOn !== null &&
+    daysBetween(item.expiresOn, today) >= GONE_AFTER_DAYS
+  );
+}
+
+export function isUnsure(item: StockItem, today: IsoDate): boolean {
+  return daysBetween(item.confirmedOn, today) > UNSURE_AFTER_DAYS;
 }

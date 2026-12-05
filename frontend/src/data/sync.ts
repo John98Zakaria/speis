@@ -17,7 +17,9 @@ export const keys = {
   stock: (h: string) => ["stock", h] as const,
   foods: (h: string) => ["foods", h] as const,
   barcodes: (h: string) => ["barcodes", h] as const,
+  recipes: (h: string) => ["recipes", h] as const,
   history: (h: string, foodId: string) => ["history", h, foodId] as const,
+  waste: (h: string, month: string) => ["waste", h, month] as const,
 };
 
 /** A batch the server will never take: drop it instead of retrying forever. */
@@ -75,6 +77,9 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
         ["history", householdId],
       ]) {
         void queryClient.invalidateQueries({ queryKey: key });
+      }
+      if (batch.some((entry) => entry.command.type.endsWith("_recipe"))) {
+        void queryClient.invalidateQueries({ queryKey: keys.recipes(householdId) });
       }
       if (!fresh) void queryClient.invalidateQueries({ queryKey: keys.stock(householdId) });
       return true;

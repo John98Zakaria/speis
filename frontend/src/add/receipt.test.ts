@@ -16,11 +16,13 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     locationKind,
     defaultLocationId: null,
     predictedDays: { fridge: 7 },
+    kindDays: {},
     openedDays: null,
     dateKind: "best_before",
     addCount: 0,
     staple: false,
     custom: false,
+    homemade: false,
   };
 }
 

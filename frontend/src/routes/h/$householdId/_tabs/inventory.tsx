@@ -1,18 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { shoppingAddCommand, shoppingTarget } from "../../../../data/commands";
-import { useCommands, useFoods, useHousehold, useStock } from "../../../../data/queries";
+import { useHousehold, useStock } from "../../../../data/queries";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
-import {
-  byExpiry,
-  daysBetween,
-  matchesQuery,
-  relativeDay,
-  type StockItem,
-} from "../../../../ui/model";
+import { agoLabel, byExpiry, isUnsure, relativeDay, type StockItem } from "../../../../ui/model";
 import {
   Avatar,
   LevelBars,
@@ -26,13 +19,10 @@ import {
   useName,
   useToday,
 } from "../../../../ui/parts";
-import { useToast } from "../../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
   component: Inventory,
 });
-
-const UNSURE_AFTER_DAYS = 21;
 
 type FoodGroup = { foodId: string; lots: StockItem[] };
 
@@ -50,27 +40,21 @@ function Inventory() {
   const name = useName();
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
-  const [query, setQuery] = useState("");
   const [locationId, setLocationId] = useState<string | null>(null);
 
   const items = stock.data ?? [];
-  const searching = query.trim() !== "";
-  const matching = items.filter((item) => matchesQuery(item.names, query));
-  const shown = searching
-    ? matching
-    : matching.filter((i) => !locationId || i.location.id === locationId);
-  const sections =
-    searching || !locationId
-      ? (household?.locations ?? []).map((l) => ({
-          key: l.id,
-          title: l.name,
-          items: shown.filter((i) => i.location.id === l.id),
-        }))
-      : [...new Set(shown.map((i) => i.category))].sort().map((category) => ({
-          key: category,
-          title: t(`category.${category}`),
-          items: shown.filter((i) => i.category === category),
-        }));
+  const shown = items.filter((i) => !locationId || i.location.id === locationId);
+  const sections = !locationId
+    ? (household?.locations ?? []).map((l) => ({
+        key: l.id,
+        title: l.name,
+        items: shown.filter((i) => i.location.id === l.id),
+      }))
+    : [...new Set(shown.map((i) => i.category))].sort().map((category) => ({
+        key: category,
+        title: t(`category.${category}`),
+        items: shown.filter((i) => i.category === category),
+      }));
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-[max(24px,env(safe-area-inset-top))]">
@@ -82,27 +66,14 @@ function Inventory() {
         <FirstRun householdId={householdId} title={t("firstRun.title")} />
       ) : (
         <>
-          <label className="flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
+          <Link
+            to="/h/$householdId/inventory/have"
+            params={{ householdId }}
+            className="pressable flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-base font-semibold text-ink-2 no-underline"
+          >
             <Icon name="search" />
-            <span className="sr-only">{t("inventory.searchLabel")}</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("inventory.searchPlaceholder")}
-              className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
-            />
-            {searching && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label={t("common.clear")}
-                className="-mr-2 flex size-11 items-center justify-center"
-              >
-                <Icon name="close" size={18} />
-              </button>
-            )}
-          </label>
+            {t("recipes.have.placeholder")}
+          </Link>
           <fieldset
             aria-label={t("inventory.filterLabel")}
             className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
@@ -121,10 +92,13 @@ function Inventory() {
             ))}
           </fieldset>
 
+          <UnsureCard householdId={householdId} items={items} />
           {stock.isPending ? (
             <SkeletonList count={6} />
           ) : shown.length === 0 ? (
-            <NoMatch householdId={householdId} query={query} />
+            <p className="m-0 mt-2 text-center text-base font-semibold text-ink-2">
+              {t("inventory.emptyLocation")}
+            </p>
           ) : (
             sections.map(
               (section) =>
@@ -154,6 +128,36 @@ function Inventory() {
   );
 }
 
+function UnsureCard({ householdId, items }: { householdId: string; items: readonly StockItem[] }) {
+  const { t } = useTranslation();
+  const today = useToday();
+  const count = byFood(items).filter(
+    (group) => group.lots.length === 1 && group.lots[0] && isUnsure(group.lots[0], today),
+  ).length;
+  if (count === 0) return null;
+  return (
+    <Link
+      to="/h/$householdId/check"
+      params={{ householdId }}
+      search={{ unsure: true }}
+      className="pressable flex items-center gap-3 rounded-2xl bg-brand-soft px-3.5 py-3 text-ink no-underline"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-brand-ink">
+        <Icon name="fridgeCheck" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-extrabold">
+          {t("flows.unsure.title", { count })}
+        </span>
+        <span className="block text-[13px] font-semibold text-ink-3">{t("flows.unsure.body")}</span>
+      </span>
+      <span className="inline-flex min-h-10 items-center rounded-xl bg-brand px-3.5 text-sm font-extrabold text-white">
+        {t("flows.unsure.start")}
+      </span>
+    </Link>
+  );
+}
+
 function FilterChip({
   on,
   onClick,
@@ -177,6 +181,7 @@ function FilterChip({
 
 function FoodCard({ group, householdId }: { group: FoodGroup; householdId: string }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const name = useName();
   const badge = useBadge();
   const today = useToday();
@@ -184,8 +189,7 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
   const first = group.lots[0];
   if (!first) return null;
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
-  const unsure =
-    daysBetween(first.confirmedOn, today) > UNSURE_AFTER_DAYS && group.lots.length === 1;
+  const unsure = isUnsure(first, today) && group.lots.length === 1;
   const label = name(first.names);
   const link = {
     to: "/h/$householdId/food/$foodId",
@@ -195,7 +199,9 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
   if (unsure) {
     return (
       <Link
-        {...link}
+        to="/h/$householdId/check"
+        params={{ householdId }}
+        search={{ unsure: true }}
         className="pressable flex min-h-[54px] items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-bar-off px-3 py-2 text-ink no-underline"
       >
         <Tile name={label} tile="grey" size="md" />
@@ -208,8 +214,8 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
               <Icon name="question" size={13} />
               {t("inventory.unsure")}
             </span>
-            {t("inventory.notConfirmed", {
-              count: Math.round(daysBetween(first.confirmedOn, today) / 7),
+            {t("flows.unsure.lastConfirmed", {
+              when: agoLabel(first.confirmedOn, today, t, language),
             })}
           </span>
         </span>
@@ -298,34 +304,6 @@ function BatchRow({ lot }: { lot: StockItem }) {
       </span>
       {lot.addedBy && <Avatar member={lot.addedBy} />}
       <Pill badge={badge(lot)} />
-    </div>
-  );
-}
-
-function NoMatch({ householdId, query }: { householdId: string; query: string }) {
-  const { t } = useTranslation();
-  const { send } = useCommands(householdId);
-  const foods = useFoods(householdId).data;
-  const toast = useToast();
-  const text = query.trim();
-  return (
-    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-      <p className="m-0 text-base font-semibold text-ink-2">
-        {text ? t("inventory.noMatch", { query: text }) : t("inventory.emptyLocation")}
-      </p>
-      {text && (
-        <button
-          type="button"
-          onClick={() => {
-            send(shoppingAddCommand(shoppingTarget(text, foods ?? [])));
-            toast({ message: t("shopping.added", { name: text }) });
-          }}
-          className="pressable inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-soft px-4 font-extrabold text-brand-ink"
-        >
-          <Icon name="basket" size={18} />
-          {t("inventory.addToList", { name: text })}
-        </button>
-      )}
     </div>
   );
 }
