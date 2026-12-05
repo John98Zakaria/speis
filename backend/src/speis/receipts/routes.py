@@ -2,6 +2,7 @@ from io import BytesIO
 from typing import Annotated
 from uuid import UUID
 
+import anyio
 from litestar import Controller, post
 from litestar.datastructures import UploadFile
 from litestar.di import NamedDependency
@@ -10,7 +11,6 @@ from litestar.exceptions import ClientException
 from litestar.params import Body, FromPath
 from msgspec import Struct
 from pypdf import PdfReader
-from pypdf.errors import PyPdfError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,13 +30,15 @@ class ReceiptItem(Struct):
 
 
 def pdf_text(content: bytes) -> str:
+    """The text of every page. pypdf raises many kinds of errors on a damaged file, not only
+    its own, so any error here means the upload is not a PDF we can read."""
     if len(content) > MAX_BYTES:
         raise ClientException("receipt_too_large", status_code=422)
     if not content.startswith(b"%PDF-"):
         raise ClientException("not_a_pdf", status_code=422)
     try:
         return "\n".join(page.extract_text() for page in PdfReader(BytesIO(content)).pages)
-    except PyPdfError as error:
+    except Exception as error:
         raise ClientException("not_a_pdf", status_code=422) from error
 
 
@@ -51,8 +53,9 @@ class ReceiptsController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> list[ReceiptItem]:
         """The receipt's items, each with the food it most likely is. Stores nothing."""
+        content = await data.read()
         try:
-            lines = parse_rewe(pdf_text(await data.read()))
+            lines = parse_rewe(await anyio.to_thread.run_sync(pdf_text, content))
         except NotAReweReceipt as error:
             raise ClientException("not_a_rewe_receipt", status_code=422) from error
         rows = await db_session.execute(

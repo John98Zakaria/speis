@@ -1,8 +1,11 @@
+import asyncio
+import random
 from pathlib import Path
 
 import pytest
 
 from speis.foods.catalog import built_in_food_id
+from speis.receipts import routes
 from speis.receipts.rewe import NotAReweReceipt, ReceiptLine, parse_rewe, receipt_text
 from speis.receipts.routes import MAX_BYTES
 from tests.conftest import MakeUser
@@ -185,6 +188,64 @@ async def test_linking_a_receipt_line_needs_text_and_a_food(anna: Home) -> None:
 
     assert blank[0]["reason"] == "invalid_entry"
     assert missing[0]["reason"] == "food_not_found"
+
+
+def damaged(seed: int) -> bytes:
+    """A small receipt with a few bytes changed. These seeds make pypdf raise errors that are
+    not its own: AttributeError, TypeError and ValueError."""
+    rng = random.Random(seed)
+    pdf = bytearray(receipt_pdf("MILCH  1,19 B"))
+    for _ in range(rng.randint(1, 5)):
+        at = rng.randrange(5, len(pdf))
+        pdf[at] = rng.randrange(256)
+    return bytes(pdf)
+
+
+@pytest.mark.parametrize("seed", [346, 448, 16046])
+async def test_a_damaged_pdf_is_not_a_pdf(anna: Home, seed: int) -> None:
+    response = await anna.read_receipt(damaged(seed))
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "not_a_pdf"
+
+
+@pytest.mark.parametrize(
+    "error", [KeyError, IndexError, NotImplementedError, TypeError, AttributeError, ValueError]
+)
+async def test_any_error_while_reading_a_pdf_is_not_a_pdf(
+    anna: Home, monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    def broken(_: object) -> None:
+        raise error
+
+    monkeypatch.setattr(routes, "PdfReader", broken)
+
+    response = await anna.read_receipt(receipt_pdf())
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "not_a_pdf"
+
+
+async def test_a_receipt_is_read_off_the_event_loop(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read = routes.pdf_text
+    loops: list[bool] = []
+
+    def watched(content: bytes) -> str:
+        try:
+            asyncio.get_running_loop()
+            loops.append(True)
+        except RuntimeError:
+            loops.append(False)
+        return read(content)
+
+    monkeypatch.setattr(routes, "pdf_text", watched)
+
+    response = await anna.read_receipt(receipt_pdf("MILCH  1,19 B"))
+
+    assert response.status_code == 200
+    assert loops == [False]
 
 
 async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> None:
