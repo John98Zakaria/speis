@@ -1,10 +1,22 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { confirmCommand, setLevelCommand, takeOutCommand } from "../../../data/commands";
+import {
+  confirmCommand,
+  goneCommand,
+  setLevelCommand,
+  takeOutCommand,
+  undoCommand,
+} from "../../../data/commands";
 import { useCommands, useStock } from "../../../data/queries";
 import { Icon, type IconName } from "../../../ui/Icon";
-import { formatDayMonth, type Level, relativeDay, type StockItem } from "../../../ui/model";
+import {
+  formatDayMonth,
+  isUnsure,
+  type Level,
+  relativeDay,
+  type StockItem,
+} from "../../../ui/model";
 import {
   Avatar,
   LevelBars,
@@ -15,44 +27,118 @@ import {
   useToday,
 } from "../../../ui/parts";
 
+type CheckSearch = { unsure?: boolean };
+
 export const Route = createFileRoute("/h/$householdId/check")({
+  validateSearch: (search: Record<string, unknown>): CheckSearch =>
+    search.unsure === true || search.unsure === "true" ? { unsure: true } : {},
   component: FridgeCheck,
 });
 
 const LOWER: Record<Level, Level | null> = { full: "half", half: "low", low: null };
 
+type Outcome = "gone" | "eaten" | "discarded";
+type GoneLot = { item: StockItem; commandId: string; outcome: Outcome };
+
+/** One run through the fridge. It survives a detour to the add screen for something missing. */
+type CheckSession = {
+  queue: StockItem[];
+  before: ReadonlySet<string>;
+  done: number;
+  confirmed: number;
+  gone: GoneLot[];
+  startedAt: number;
+  finishedAt: number | null;
+};
+
+const sessions = new Map<string, CheckSession>();
+
 function FridgeCheck() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
+  const { unsure = false } = Route.useSearch();
   const router = useRouter();
   const canGoBack = useCanGoBack();
+  const today = useToday();
   const stock = useStock(householdId);
   const { send } = useCommands(householdId);
-  const [queue, setQueue] = useState<StockItem[] | null>(null);
-  const [done, setDone] = useState(0);
+  const sessionKey = `${householdId}:${unsure ? "unsure" : "fridge"}`;
+  const [session, setSession] = useState<CheckSession | null>(
+    () => sessions.get(sessionKey) ?? null,
+  );
 
-  const lots =
-    queue ??
-    (stock.data
-      ? stock.data
-          .filter((item) => item.location.kind === "fridge")
-          .sort((a, b) =>
-            a.confirmedOn < b.confirmedOn ? -1 : a.confirmedOn > b.confirmedOn ? 1 : 0,
-          )
-      : null);
-  if (lots && !queue) setQueue(lots);
-  const current = lots?.[done];
+  const update = (next: CheckSession | null) => {
+    if (next) sessions.set(sessionKey, next);
+    else sessions.delete(sessionKey);
+    setSession(next);
+  };
+
+  if (!session && stock.data) {
+    const queue = stock.data
+      .filter((item) => (unsure ? isUnsure(item, today) : item.location.kind === "fridge"))
+      .sort((a, b) => (a.confirmedOn < b.confirmedOn ? -1 : a.confirmedOn > b.confirmedOn ? 1 : 0));
+    update({
+      queue,
+      before: new Set(stock.data.map((item) => item.id)),
+      done: 0,
+      confirmed: 0,
+      gone: [],
+      startedAt: Date.now(),
+      finishedAt: queue.length === 0 ? Date.now() : null,
+    });
+  }
+
+  const lots = session?.queue ?? null;
+  const current = session ? lots?.[session.done] : undefined;
   const total = lots?.length ?? 0;
+  const done = session?.done ?? 0;
+
+  const close = () => {
+    update(null);
+    if (canGoBack) router.history.back();
+    else void router.navigate({ to: "/h/$householdId/inventory", params: { householdId } });
+  };
 
   const answer = (kind: "still" | "less" | "gone") => {
-    if (!current) return;
+    if (!current || !session) return;
     const lower = LOWER[current.level];
-    if (kind === "still") send(confirmCommand(current));
-    else if (kind === "less" && lower)
+    const next = { ...session, done: session.done + 1 };
+    if (kind === "still") {
+      send(confirmCommand(current));
+      next.confirmed += 1;
+    } else if (kind === "less" && lower) {
       send(setLevelCommand(current, lower), confirmCommand(current));
-    else send(takeOutCommand(current, "eaten", kind === "gone" ? current.units : 1));
-    setDone(done + 1);
+      next.confirmed += 1;
+    } else if (kind === "less") {
+      send(takeOutCommand(current, "eaten", 1));
+    } else {
+      const command = goneCommand(current);
+      send(command);
+      next.gone = [...session.gone, { item: current, commandId: command.id, outcome: "gone" }];
+    }
+    if (next.done >= next.queue.length) next.finishedAt = Date.now();
+    update(next);
   };
+
+  const reclassify = (lot: GoneLot, outcome: "eaten" | "discarded") => {
+    if (!session || lot.outcome === outcome) return;
+    const command = takeOutCommand(lot.item, outcome, lot.item.units);
+    send(undoCommand(lot.commandId), command);
+    update({
+      ...session,
+      gone: session.gone.map((g) =>
+        g.item.id === lot.item.id ? { ...g, commandId: command.id, outcome } : g,
+      ),
+    });
+  };
+
+  const added = (stock.data ?? []).filter(
+    (item) =>
+      session !== null &&
+      !session.before.has(item.id) &&
+      item.addedOn === today &&
+      item.openedOn === null,
+  ).length;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
@@ -60,18 +146,14 @@ function FridgeCheck() {
         <button
           type="button"
           aria-label={t("check.close")}
-          onClick={() =>
-            canGoBack
-              ? router.history.back()
-              : void router.navigate({ to: "/h/$householdId/inventory", params: { householdId } })
-          }
+          onClick={close}
           className="pressable flex size-11 items-center justify-center rounded-full bg-track text-ink-3"
         >
           <Icon name="close" size={22} />
         </button>
         <h1 className="m-0 text-lg font-extrabold">{t("check.title")}</h1>
         <span className="min-w-11 text-right text-[15px] font-extrabold text-brand-ink">
-          {lots && current ? `${done + 1}/${total}` : ""}
+          {lots && current ? `${done + 1}/${total}` : total > 0 ? t("common.done") : ""}
         </span>
       </div>
       <div
@@ -124,41 +206,146 @@ function FridgeCheck() {
             />
           </div>
         </>
+      ) : total > 0 && session ? (
+        <CheckDone
+          householdId={householdId}
+          session={session}
+          added={added}
+          onReclassify={reclassify}
+          onFinish={() => update(null)}
+        />
       ) : (
         <div className="flex h-[min(440px,52dvh)] flex-col items-center justify-center gap-3 rounded-[28px] bg-card p-6 text-center">
           <span className="flex size-[88px] items-center justify-center rounded-full bg-brand-soft text-brand-ink">
             <Icon name="check" size={44} />
           </span>
-          <h2 className="m-0 text-[26px] font-extrabold">
-            {total > 0 ? t("check.doneTitle") : t("check.nothingTitle")}
-          </h2>
-          <p className="m-0 text-[15px] text-ink-2">
-            {total > 0 ? t("check.doneBody", { count: total }) : t("check.nothingBody")}
-          </p>
-          {total > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setQueue(null);
-                setDone(0);
-              }}
-              className="pressable min-h-11 rounded-xl bg-brand-soft px-4.5 font-extrabold text-brand-ink"
-            >
-              {t("check.again")}
-            </button>
-          )}
+          <h2 className="m-0 text-[26px] font-extrabold">{t("check.nothingTitle")}</h2>
+          <p className="m-0 text-[15px] text-ink-2">{t("check.nothingBody")}</p>
         </div>
       )}
 
-      <Link
-        to="/h/$householdId/add"
-        params={{ householdId }}
-        className="inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 text-[15px] font-extrabold text-brand-ink no-underline"
-      >
-        <Icon name="plus" size={18} />
-        {t("check.addMissing")}
-      </Link>
+      {current && (
+        <Link
+          to="/h/$householdId/add"
+          params={{ householdId }}
+          className="inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 text-[15px] font-extrabold text-brand-ink no-underline"
+        >
+          <Icon name="plus" size={18} />
+          {t("check.addMissing")}
+        </Link>
+      )}
     </div>
+  );
+}
+
+function CheckDone({
+  householdId,
+  session,
+  added,
+  onReclassify,
+  onFinish,
+}: {
+  householdId: string;
+  session: CheckSession;
+  added: number;
+  onReclassify: (lot: GoneLot, outcome: "eaten" | "discarded") => void;
+  onFinish: () => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const seconds = Math.max(
+    1,
+    Math.round(((session.finishedAt ?? Date.now()) - session.startedAt) / 1000),
+  );
+  const took =
+    seconds < 90
+      ? t("flows.check.tookSeconds", { count: seconds })
+      : t("flows.check.tookMinutes", { count: Math.round(seconds / 60) });
+  const stats = [
+    {
+      label: t("flows.check.confirmed"),
+      count: session.confirmed,
+      className: "bg-brand-soft text-brand-ink",
+    },
+    { label: t("flows.check.gone"), count: session.gone.length, className: "bg-track text-ink-3" },
+    { label: t("flows.check.added"), count: added, className: "bg-[var(--tb)] text-[var(--tf)]" },
+  ];
+
+  return (
+    <>
+      <div className="flex flex-col items-center gap-2.5 px-3 pt-3.5 text-center">
+        <span
+          aria-hidden="true"
+          className="flex size-24 items-center justify-center rounded-full bg-brand-soft text-brand"
+        >
+          <Icon name="check" size={48} />
+        </span>
+        <h2 className="m-0 text-[28px] font-extrabold leading-tight">{t("check.doneTitle")}</h2>
+        <p className="m-0 max-w-[300px] text-[15px] text-ink-2">{took}</p>
+      </div>
+      <div className="flex gap-2">
+        {stats.map((stat) => (
+          <div
+            key={stat.label}
+            data-tile="blue"
+            className={`flex flex-1 flex-col items-center gap-0.5 rounded-2xl px-1.5 py-3 ${stat.className}`}
+          >
+            <span className="text-[28px] font-extrabold leading-tight">{stat.count}</span>
+            <span className="text-[13px] font-extrabold">{stat.label}</span>
+          </div>
+        ))}
+      </div>
+      {session.gone.length > 0 && (
+        <section className="flex flex-col gap-1.5">
+          <h3 className="mx-1 my-0 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+            {t("flows.check.goneTitle", { count: session.gone.length })}
+          </h3>
+          <div className="overflow-hidden rounded-2xl bg-card">
+            {session.gone.map((lot) => {
+              const label = name(lot.item.names);
+              return (
+                <div
+                  key={lot.item.id}
+                  className="flex min-h-16 items-center gap-3 border-divider border-t px-3.5 first:border-t-0"
+                >
+                  <Tile name={label} tile={lot.item.tile} size="md" homemade={lot.item.homemade} />
+                  <span className="min-w-0 flex-1 line-clamp-2 break-words font-bold leading-snug hyphens-auto">
+                    {label}
+                  </span>
+                  <fieldset
+                    aria-label={t("flows.check.whatHappened", { name: label })}
+                    className="m-0 flex shrink-0 gap-[3px] rounded-xl border-0 bg-track p-[3px]"
+                  >
+                    {(["eaten", "discarded"] as const).map((outcome) => (
+                      <button
+                        key={outcome}
+                        type="button"
+                        aria-pressed={lot.outcome === outcome}
+                        onClick={() => onReclassify(lot, outcome)}
+                        className={`min-h-9 rounded-[9px] px-2.5 text-[13px] font-extrabold ${lot.outcome === outcome ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
+                      >
+                        {t(`actions.${outcome}`)}
+                      </button>
+                    ))}
+                  </fieldset>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mx-1 my-0 text-[13px] font-semibold text-ink-2">
+            {t("flows.check.optional")}
+          </p>
+        </section>
+      )}
+      <Link
+        to="/h/$householdId"
+        params={{ householdId }}
+        onClick={onFinish}
+        className="pressable mt-auto flex min-h-14 items-center justify-center rounded-[18px] bg-brand text-[17px] font-extrabold text-white no-underline"
+      >
+        {t("flows.check.back")}
+      </Link>
+    </>
   );
 }
 

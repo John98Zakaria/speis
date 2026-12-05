@@ -94,8 +94,6 @@
     "filterLabel": "Ort",
     "all": "Alle",
     "unsure": "Unsicher",
-    "notConfirmed_one": "seit {{count}} Woche nicht nachgesehen",
-    "notConfirmed_other": "seit {{count}} Wochen nicht nachgesehen",
     "stillThere": "Noch da?",
     "batches_one": "an {{count}} Stelle",
     "batches_other": "in {{count}} Teilen",
@@ -113,9 +111,6 @@
     "less": "Weniger",
     "gone": "Weg",
     "doneTitle": "Kühlschrank ist aktuell",
-    "doneBody_one": "{{count}} Sache nachgesehen. Bis nächste Woche.",
-    "doneBody_other": "{{count}} Sachen nachgesehen. Bis nächste Woche.",
-    "again": "Noch einmal",
     "addMissing": "Etwas Fehlendes hinzufügen",
     "addedBy": "hinzugefügt von",
     "nothingTitle": "Noch nichts zu prüfen",
@@ -327,7 +322,11 @@
     "daysAgo_one": "vor {{count}} Tag",
     "daysAgo_other": "vor {{count}} Tagen",
     "inDays_one": "in {{count}} Tag",
-    "inDays_other": "in {{count}} Tagen"
+    "inDays_other": "in {{count}} Tagen",
+    "weeksAgo_one": "vor {{count}} Woche",
+    "weeksAgo_other": "vor {{count}} Wochen",
+    "monthsAgo_one": "vor {{count}} Monat",
+    "monthsAgo_other": "vor {{count}} Monaten"
   },
   "badge": {
     "days_one": "{{count}} Tag",
@@ -489,6 +488,27 @@
       "pending_one": "Offline, {{count}} Änderung wird synchronisiert",
       "pending_other": "Offline, {{count}} Änderungen werden synchronisiert",
       "none": "Offline. Änderungen gehen später raus."
+    },
+    "unsure": {
+      "title_one": "{{count}} Sache, bei der wir unsicher sind",
+      "title_other": "{{count}} Sachen, bei denen wir unsicher sind",
+      "body": "Ein Kühlschrank-Check von 30 Sekunden klärt das.",
+      "start": "Los",
+      "lastConfirmed": "zuletzt bestätigt {{when}}"
+    },
+    "check": {
+      "tookSeconds_one": "Das hat {{count}} Sekunde gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
+      "tookSeconds_other": "Das hat {{count}} Sekunden gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
+      "tookMinutes_one": "Das hat {{count}} Minute gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
+      "tookMinutes_other": "Das hat {{count}} Minuten gedauert. Auf Bald essen ist für diese Woche wieder Verlass.",
+      "confirmed": "bestätigt",
+      "gone": "weg",
+      "added": "dazu",
+      "goneTitle_one": "Das eine, das weg war",
+      "goneTitle_other": "Die {{count}}, die weg waren",
+      "whatHappened": "Was ist mit {{name}} passiert",
+      "optional": "Freiwillig. Lässt du es aus, zählt es als unbekannt, nicht als weggeworfen.",
+      "back": "Zurück zu Bald essen"
     }
   }
 }

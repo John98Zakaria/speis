@@ -7,8 +7,9 @@ import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import {
+  agoLabel,
   byExpiry,
-  daysBetween,
+  isUnsure,
   matchesQuery,
   relativeDay,
   type StockItem,
@@ -31,8 +32,6 @@ import { useToast } from "../../../../ui/toast";
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
   component: Inventory,
 });
-
-const UNSURE_AFTER_DAYS = 21;
 
 type FoodGroup = { foodId: string; lots: StockItem[] };
 
@@ -121,6 +120,7 @@ function Inventory() {
             ))}
           </fieldset>
 
+          <UnsureCard householdId={householdId} items={items} />
           {stock.isPending ? (
             <SkeletonList count={6} />
           ) : shown.length === 0 ? (
@@ -154,6 +154,36 @@ function Inventory() {
   );
 }
 
+function UnsureCard({ householdId, items }: { householdId: string; items: readonly StockItem[] }) {
+  const { t } = useTranslation();
+  const today = useToday();
+  const count = byFood(items).filter(
+    (group) => group.lots.length === 1 && group.lots[0] && isUnsure(group.lots[0], today),
+  ).length;
+  if (count === 0) return null;
+  return (
+    <Link
+      to="/h/$householdId/check"
+      params={{ householdId }}
+      search={{ unsure: true }}
+      className="pressable flex items-center gap-3 rounded-2xl bg-brand-soft px-3.5 py-3 text-ink no-underline"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-brand-ink">
+        <Icon name="fridgeCheck" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-extrabold">
+          {t("flows.unsure.title", { count })}
+        </span>
+        <span className="block text-[13px] font-semibold text-ink-3">{t("flows.unsure.body")}</span>
+      </span>
+      <span className="inline-flex min-h-10 items-center rounded-xl bg-brand px-3.5 text-sm font-extrabold text-white">
+        {t("flows.unsure.start")}
+      </span>
+    </Link>
+  );
+}
+
 function FilterChip({
   on,
   onClick,
@@ -177,6 +207,7 @@ function FilterChip({
 
 function FoodCard({ group, householdId }: { group: FoodGroup; householdId: string }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const name = useName();
   const badge = useBadge();
   const today = useToday();
@@ -184,8 +215,7 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
   const first = group.lots[0];
   if (!first) return null;
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
-  const unsure =
-    daysBetween(first.confirmedOn, today) > UNSURE_AFTER_DAYS && group.lots.length === 1;
+  const unsure = isUnsure(first, today) && group.lots.length === 1;
   const label = name(first.names);
   const link = {
     to: "/h/$householdId/food/$foodId",
@@ -195,7 +225,9 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
   if (unsure) {
     return (
       <Link
-        {...link}
+        to="/h/$householdId/check"
+        params={{ householdId }}
+        search={{ unsure: true }}
         className="pressable flex min-h-[54px] items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-bar-off px-3 py-2 text-ink no-underline"
       >
         <Tile name={label} tile="grey" size="md" />
@@ -208,8 +240,8 @@ function FoodCard({ group, householdId }: { group: FoodGroup; householdId: strin
               <Icon name="question" size={13} />
               {t("inventory.unsure")}
             </span>
-            {t("inventory.notConfirmed", {
-              count: Math.round(daysBetween(first.confirmedOn, today) / 7),
+            {t("flows.unsure.lastConfirmed", {
+              when: agoLabel(first.confirmedOn, today, t, language),
             })}
           </span>
         </span>

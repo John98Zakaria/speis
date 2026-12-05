@@ -94,8 +94,6 @@
     "filterLabel": "Location",
     "all": "All",
     "unsure": "Unsure",
-    "notConfirmed_one": "not checked for {{count}} week",
-    "notConfirmed_other": "not checked for {{count}} weeks",
     "stillThere": "Still there?",
     "batches_one": "in {{count}} place",
     "batches_other": "in {{count}} parts",
@@ -113,9 +111,6 @@
     "less": "Less",
     "gone": "Gone",
     "doneTitle": "Fridge is up to date",
-    "doneBody_one": "{{count}} item checked. See you next week.",
-    "doneBody_other": "{{count}} items checked. See you next week.",
-    "again": "Start again",
     "addMissing": "Add something not listed",
     "addedBy": "added by",
     "nothingTitle": "Nothing to check yet",
@@ -327,7 +322,11 @@
     "daysAgo_one": "{{count}} day ago",
     "daysAgo_other": "{{count}} days ago",
     "inDays_one": "in {{count}} day",
-    "inDays_other": "in {{count}} days"
+    "inDays_other": "in {{count}} days",
+    "weeksAgo_one": "{{count}} week ago",
+    "weeksAgo_other": "{{count}} weeks ago",
+    "monthsAgo_one": "{{count}} month ago",
+    "monthsAgo_other": "{{count}} months ago"
   },
   "badge": {
     "days_one": "{{count}} day",
@@ -489,6 +488,27 @@
       "pending_one": "Offline, {{count}} change will sync",
       "pending_other": "Offline, {{count}} changes will sync",
       "none": "Offline. Changes sync later."
+    },
+    "unsure": {
+      "title_one": "{{count}} item we are not sure about",
+      "title_other": "{{count}} items we are not sure about",
+      "body": "A 30-second fridge check sorts them out.",
+      "start": "Start",
+      "lastConfirmed": "last confirmed {{when}}"
+    },
+    "check": {
+      "tookSeconds_one": "That took {{count}} second. Eat soon is trustworthy again for the week.",
+      "tookSeconds_other": "That took {{count}} seconds. Eat soon is trustworthy again for the week.",
+      "tookMinutes_one": "That took {{count}} minute. Eat soon is trustworthy again for the week.",
+      "tookMinutes_other": "That took {{count}} minutes. Eat soon is trustworthy again for the week.",
+      "confirmed": "confirmed",
+      "gone": "gone",
+      "added": "added",
+      "goneTitle_one": "The one that was gone",
+      "goneTitle_other": "The {{count}} that were gone",
+      "whatHappened": "What happened to {{name}}",
+      "optional": "Optional. Skip it and they are logged as unknown, not as waste.",
+      "back": "Back to Eat soon"
     }
   }
 }

@@ -5,6 +5,7 @@ import en from "../i18n/en.json";
 import {
   abandoned,
   addDays,
+  agoLabel,
   daysBetween,
   expiredItems,
   expiryBadge,
@@ -213,5 +214,12 @@ describe("expired items", () => {
     expect(abandoned(item("2026-11-29"), today)).toBe(false);
     expect(abandoned(item("2026-11-28"), today)).toBe(true);
     expect(abandoned(item("2026-10-01", "best_before"), today)).toBe(false);
+  });
+});
+
+describe("agoLabel", () => {
+  it("says weeks after two weeks and months after two months", () => {
+    expect(agoLabel("2026-11-12", "2026-12-05", tEn, "en")).toBe("3 weeks ago");
+    expect(agoLabel("2026-09-01", "2026-12-05", tDe, "de")).toBe("vor 3 Monaten");
   });
 });

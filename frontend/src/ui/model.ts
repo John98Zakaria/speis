@@ -204,6 +204,14 @@ export function relativeDay(
   return formatDayMonth(date, language);
 }
 
+/** "3 weeks ago", "2 months ago": how long ago, rounded the way people say it. */
+export function agoLabel(date: IsoDate, today: IsoDate, t: TFunction, language: Language): string {
+  const days = daysBetween(date, today);
+  if (days < 14) return relativeDay(date, today, t, language);
+  if (days < 60) return t("relative.weeksAgo", { count: Math.round(days / 7) });
+  return t("relative.monthsAgo", { count: Math.round(days / 30) });
+}
+
 export function shortLabel(name: string): string {
   const letters = [...name.replace(/[^\p{L}]/gu, "")];
   return (letters[0] ?? "?").toUpperCase() + (letters[1] ?? "").toLowerCase();
@@ -413,4 +421,11 @@ export function abandoned(item: StockItem, today: IsoDate): boolean {
     item.expiresOn !== null &&
     daysBetween(item.expiresOn, today) >= GONE_AFTER_DAYS
   );
+}
+
+/** Nobody confirmed this lot for three weeks: the inventory shows it as unsure. */
+export const UNSURE_AFTER_DAYS = 21;
+
+export function isUnsure(item: StockItem, today: IsoDate): boolean {
+  return daysBetween(item.confirmedOn, today) > UNSURE_AFTER_DAYS;
 }
