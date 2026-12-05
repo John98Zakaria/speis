@@ -760,6 +760,11 @@ export interface components {
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"];
         };
+        /** ReceiptUpload */
+        ReceiptUpload: {
+            /** Format: binary */
+            file: string;
+        };
         /** RenameFood */
         RenameFood: {
             /** Format: uuid */
@@ -1902,10 +1907,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file?: string;
-                };
+                "multipart/form-data": components["schemas"]["ReceiptUpload"];
             };
         };
         responses: {

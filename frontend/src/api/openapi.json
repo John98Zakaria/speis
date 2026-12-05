@@ -1972,14 +1972,7 @@
                     "content": {
                         "multipart/form-data": {
                             "schema": {
-                                "properties": {
-                                    "file": {
-                                        "type": "string",
-                                        "format": "binary",
-                                        "contentMediaType": "application/octet-stream"
-                                    }
-                                },
-                                "type": "object"
+                                "$ref": "#/components/schemas/ReceiptUpload"
                             }
                         }
                     },
@@ -3483,6 +3476,20 @@
                     "units"
                 ],
                 "title": "ReceiptItem"
+            },
+            "ReceiptUpload": {
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "file"
+                ],
+                "title": "ReceiptUpload"
             },
             "RenameFood": {
                 "properties": {

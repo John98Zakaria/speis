@@ -56,7 +56,7 @@ export function createApiData(baseUrl = ""): SpeisData {
       ok(
         api.POST("/api/households/{household_id}/receipts", {
           ...household(id),
-          body: {},
+          body: { file: pdf.name },
           bodySerializer: () => {
             const form = new FormData();
             form.append("file", pdf);
