@@ -91,6 +91,8 @@ Adding has no date step. The app estimates the date from the household's history
 
 **Past its date.** When Eat soon opens and something is past its date, a sheet asks "What happened to the Joghurt?", one item at a time and oldest first, with "1 of 2 to sort out". **Eaten** and **Thrown away** take the whole lot out. Only best before offers **Still fine**, which sets an estimated date two days out so the question comes back then. Use by offers **Frozen in time** instead, which moves the lot to the freezer, because past use by nobody should eat it. **Ask me later** hides the sheet for the rest of the day. A use by lot nobody answered for a week after its date is logged as gone: it leaves the stock and counts as unknown, never as waste.
 
+**Waste log.** The household screen links to **Waste log** (**Weggeworfen**). It shows this month so far, "18 eaten, 2 thrown away", with a bar for eaten, frozen, and thrown away, and a toggle for last month. A line compares with the month before: "3 fewer than November. Nice work.", and counts the months in a row that got better. **Thrown away most** names the three foods thrown away most in the last three months, each with what the throws had in common: "Opened, then forgotten" or "Usually 6 days after buying". Below it, every item thrown away this month, with the day and who did it. Food logged as gone does not appear: nobody knows what happened to it.
+
 **Undo and offline.** Every stock change shows a dark message at the bottom with a check mark, **Undo**, and a bar that runs down over the five seconds undo is possible. Without a connection, a strip on top says "Offline, 2 changes will sync"; changes wait in the outbox and go out on their own.
 
 ### Where expiry predictions come from

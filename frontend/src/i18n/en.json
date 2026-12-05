@@ -509,6 +509,39 @@
       "whatHappened": "What happened to {{name}}",
       "optional": "Optional. Skip it and they are logged as unknown, not as waste.",
       "back": "Back to Eat soon"
+    },
+    "waste": {
+      "title": "Waste log",
+      "back": "Back to Household",
+      "month": "Month",
+      "soFar": "This month so far",
+      "headline": "{{eaten}} eaten, {{thrown}} thrown away",
+      "bar": "{{eaten}} eaten, {{frozen}} frozen, {{thrown}} thrown away",
+      "legend": {
+        "eaten_one": "{{count}} eaten",
+        "eaten_other": "{{count}} eaten",
+        "frozen_one": "{{count}} frozen",
+        "frozen_other": "{{count}} frozen",
+        "thrown_one": "{{count}} thrown away",
+        "thrown_other": "{{count}} thrown away"
+      },
+      "fewer_one": "{{count}} fewer than {{month}}.",
+      "fewer_other": "{{count}} fewer than {{month}}.",
+      "streak_one": "{{count}} month in a row going down.",
+      "streak_other": "{{count}} months in a row going down.",
+      "niceWork": "Nice work.",
+      "same": "As many as in {{month}}.",
+      "more_one": "{{count}} more than {{month}}. The list below shows what went.",
+      "more_other": "{{count}} more than {{month}}. The list below shows what went.",
+      "top": "Thrown away most · last 3 months",
+      "tipOpened": "Opened, then forgotten",
+      "tipDays_one": "Usually {{count}} day after buying",
+      "tipDays_other": "Usually {{count}} days after buying",
+      "times_one": "{{count}} time",
+      "times_other": "{{count}} times",
+      "thisMonth": "This month",
+      "nothing": "Nothing thrown away.",
+      "thrownAway": "thrown away"
     }
   }
 }

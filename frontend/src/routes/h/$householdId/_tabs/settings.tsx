@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -72,6 +72,18 @@ function HouseholdSettings() {
           )}
         </section>
       )}
+
+      <Link
+        to="/h/$householdId/waste"
+        params={{ householdId }}
+        className="pressable flex min-h-[56px] items-center gap-3 rounded-2xl bg-card px-4 text-base font-extrabold text-ink no-underline"
+      >
+        <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+          <Icon name="chart" />
+        </span>
+        <span className="flex-1">{t("flows.waste.title")}</span>
+        <Icon name="chevronRight" className="text-ink-2" />
+      </Link>
 
       {household && (
         <>

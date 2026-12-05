@@ -474,6 +474,7 @@ GET  /api/households/{id}/barcodes                   all aliases, for the offlin
 GET  /api/households/{id}/barcodes/{code}/resolve    alias, suggestion, or nothing, with the Open Food Facts product as a hint
 GET  /api/households/{id}/events?food_id=&before=&limit=   history, newest first, paged by event id
 GET  /api/households/{id}/stats                      rescued this week, this and last month's tallies
+GET  /api/households/{id}/waste?month=               the waste log for one month, the current one by default
 POST /api/households                                 create a household
 POST /api/households/{id}/invites                    owner only, returns the code and the link
 GET  /api/invites/{code}                             household name and inviter, before joining
@@ -497,6 +498,8 @@ GET  /api/health
 - `this_month` and `last_month`: units `eaten` (`use_up`), `frozen` (`freeze`), and `thrown_away` (`discard`).
 
 Undone events do not count.
+
+`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count.
 
 Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
 
@@ -613,6 +616,7 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 /h/$householdId/food/$foodId     lots of one food, history
 /h/$householdId/shopping         shopping list
 /h/$householdId/settings         members and invites, places, your households, language, leave
+/h/$householdId/waste            waste log: this or last month, what gets thrown away most
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
 ```

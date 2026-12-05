@@ -509,6 +509,39 @@
       "whatHappened": "Was ist mit {{name}} passiert",
       "optional": "Freiwillig. Lässt du es aus, zählt es als unbekannt, nicht als weggeworfen.",
       "back": "Zurück zu Bald essen"
+    },
+    "waste": {
+      "title": "Weggeworfen",
+      "back": "Zurück zum Haushalt",
+      "month": "Monat",
+      "soFar": "Dieser Monat bisher",
+      "headline": "{{eaten}} gegessen, {{thrown}} weggeworfen",
+      "bar": "{{eaten}} gegessen, {{frozen}} eingefroren, {{thrown}} weggeworfen",
+      "legend": {
+        "eaten_one": "{{count}} gegessen",
+        "eaten_other": "{{count}} gegessen",
+        "frozen_one": "{{count}} eingefroren",
+        "frozen_other": "{{count}} eingefroren",
+        "thrown_one": "{{count}} weggeworfen",
+        "thrown_other": "{{count}} weggeworfen"
+      },
+      "fewer_one": "{{count}} weniger als im {{month}}.",
+      "fewer_other": "{{count}} weniger als im {{month}}.",
+      "streak_one": "Seit {{count}} Monat geht es runter.",
+      "streak_other": "Seit {{count}} Monaten geht es runter.",
+      "niceWork": "Gut gemacht.",
+      "same": "Genauso viel wie im {{month}}.",
+      "more_one": "{{count}} mehr als im {{month}}. Unten steht, was es war.",
+      "more_other": "{{count}} mehr als im {{month}}. Unten steht, was es war.",
+      "top": "Am häufigsten weggeworfen · letzte 3 Monate",
+      "tipOpened": "Geöffnet, dann vergessen",
+      "tipDays_one": "Meist {{count}} Tag nach dem Einkauf",
+      "tipDays_other": "Meist {{count}} Tage nach dem Einkauf",
+      "times_one": "{{count}}-mal",
+      "times_other": "{{count}}-mal",
+      "thisMonth": "Dieser Monat",
+      "nothing": "Nichts weggeworfen.",
+      "thrownAway": "weggeworfen"
     }
   }
 }

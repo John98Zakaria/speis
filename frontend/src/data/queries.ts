@@ -113,6 +113,14 @@ export function useFoods(householdId: string) {
 }
 
 /** The catalog's categories with their rough estimates, for naming a new food. */
+export function useWaste(householdId: string, month: string) {
+  const { data } = useSpeis();
+  return useQuery({
+    queryKey: keys.waste(householdId, month),
+    queryFn: () => data.waste(householdId, month),
+  });
+}
+
 export function useCategories(householdId: string) {
   return useQuery(foodsQuery(useSpeis(), householdId)).data?.categories;
 }

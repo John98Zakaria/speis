@@ -1,6 +1,8 @@
 import hashlib
+from collections import defaultdict
 from datetime import date, datetime, time, timedelta
-from typing import Annotated, Any, cast
+from statistics import median_low
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -17,10 +19,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.db.models import EventRow, Household, LotRow, ShoppingEntryRow, User
 from speis.stock.apply import Lot
 from speis.stock.commands import Command, CommandKind, CommandResult
-from speis.stock.service import LOT_FIELDS, SHOPPING_FIELDS, ShoppingEntry, run_commands
+from speis.stock.service import (
+    LOT_FIELDS,
+    SHOPPING_FIELDS,
+    ShoppingEntry,
+    StoredState,
+    run_commands,
+)
 
 MAX_COMMANDS = 500
 RESCUE_WINDOW_DAYS = 3
+WASTE_TREND_MONTHS = 6
+WASTE_TOP_MONTHS = 3
+WASTE_TOP_FOODS = 3
 
 
 class Stock(Struct):
@@ -55,6 +66,39 @@ class Stats(Struct):
     rescued_this_week: int
     this_month: Tally
     last_month: Tally
+
+
+class WasteEntry(Struct):
+    id: UUID
+    food_id: UUID | None
+    user_id: UUID | None
+    occurred_at: datetime
+    units: int
+
+
+class WasteFood(Struct):
+    """A food the household threw away often. `tip` says what the throws had in common:
+    `opened` when most were opened lots, otherwise `days` is the usual age when thrown."""
+
+    food_id: UUID
+    times: int
+    tip: Literal["opened", "days"]
+    days: int
+
+
+class WasteMonthTally(Struct):
+    month: date
+    tally: Tally
+
+
+class WasteLog(Struct):
+    """One month of what left the kitchen. `months` runs oldest first and ends with `month`;
+    gone lots are left out, because nobody said they were wasted."""
+
+    month: date
+    months: list[WasteMonthTally]
+    top: list[WasteFood]
+    entries: list[WasteEntry]
 
 
 async def load_stock(db: AsyncSession, household_id: UUID) -> Stock:
@@ -96,6 +140,20 @@ async def _tally(db: AsyncSession, household_id: UUID, start: datetime, end: dat
 
 def _month_start(day: date) -> date:
     return day.replace(day=1)
+
+
+def _add_months(month: date, months: int) -> date:
+    index = month.year * 12 + month.month - 1 + months
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def _waste_tip(rows: list[tuple[datetime, StoredState]]) -> tuple[Literal["opened", "days"], int]:
+    before = [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+    opened = sum(1 for _, lot in before if lot.opened_on is not None)
+    ages = [max(0, (at - lot.added_at).days) for at, lot in before]
+    if before and opened * 2 >= len(before):
+        return "opened", median_low(ages)
+    return "days", median_low(ages) if ages else 0
 
 
 class StockController(Controller):
@@ -162,6 +220,72 @@ class StockController(Controller):
                 for row in rows
             ],
             next_before=rows[-1].id if len(rows) == limit else None,
+        )
+
+    @get("/waste")
+    async def waste(
+        self,
+        household_id: FromPath[UUID],
+        db_session: NamedDependency[AsyncSession],
+        month: Annotated[date | None, QueryParameter()] = None,
+    ) -> WasteLog:
+        """What was eaten, frozen and thrown away in a month, and what is thrown away most."""
+        household = await db_session.get_one(Household, household_id)
+        zone = ZoneInfo(household.timezone)
+        shown = _month_start(month or datetime.now(zone).date())
+
+        def at(day: date) -> datetime:
+            return datetime.combine(day, time(), zone)
+
+        months = [_add_months(shown, offset) for offset in range(1 - WASTE_TREND_MONTHS, 1)]
+        tallies = [
+            WasteMonthTally(
+                month=start,
+                tally=await _tally(db_session, household_id, at(start), at(_add_months(start, 1))),
+            )
+            for start in months
+        ]
+        discards = (
+            select(EventRow)
+            .where(
+                EventRow.household_id == household_id,
+                EventRow.kind == "discard",
+                EventRow.undone_by.is_(None),
+                EventRow.occurred_at < at(_add_months(shown, 1)),
+            )
+            .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
+        )
+        recent = list(
+            await db_session.scalars(
+                discards.where(EventRow.occurred_at >= at(_add_months(shown, 1 - WASTE_TOP_MONTHS)))
+            )
+        )
+        by_food: dict[UUID, list[tuple[datetime, StoredState]]] = defaultdict(list)
+        for row in recent:
+            if row.food_id is not None:
+                by_food[row.food_id].append(
+                    (row.occurred_at, msgspec.convert(row.payload, StoredState))
+                )
+        ranked = sorted(by_food.items(), key=lambda item: (-len(item[1]), str(item[0])))
+        top: list[WasteFood] = []
+        for food_id, rows in ranked[:WASTE_TOP_FOODS]:
+            tip, days = _waste_tip(rows)
+            top.append(WasteFood(food_id=food_id, times=len(rows), tip=tip, days=days))
+        return WasteLog(
+            month=shown,
+            months=tallies,
+            top=top,
+            entries=[
+                WasteEntry(
+                    id=row.id,
+                    food_id=row.food_id,
+                    user_id=row.user_id,
+                    occurred_at=row.occurred_at,
+                    units=row.units,
+                )
+                for row in recent
+                if row.occurred_at >= at(shown)
+            ],
         )
 
     @get("/stats")

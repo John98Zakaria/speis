@@ -18,6 +18,7 @@ export const keys = {
   foods: (h: string) => ["foods", h] as const,
   barcodes: (h: string) => ["barcodes", h] as const,
   history: (h: string, foodId: string) => ["history", h, foodId] as const,
+  waste: (h: string, month: string) => ["waste", h, month] as const,
 };
 
 /** A batch the server will never take: drop it instead of retrying forever. */

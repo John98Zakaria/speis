@@ -348,6 +348,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/waste": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Waste */
+        get: operations["ApiHouseholdsHouseholdIdWasteWaste"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/barcodes": {
         parameters: {
             query?: never;
@@ -915,6 +932,39 @@ export interface components {
             units?: number;
             /** @constant */
             type: "use_up";
+        };
+        /** WasteEntry */
+        WasteEntry: {
+            /** Format: uuid */
+            id: string;
+            food_id: string | null;
+            user_id: string | null;
+            /** Format: date-time */
+            occurred_at: string;
+            units: number;
+        };
+        /** WasteFood */
+        WasteFood: {
+            /** Format: uuid */
+            food_id: string;
+            times: number;
+            /** @enum {string} */
+            tip: "opened" | "days";
+            days: number;
+        };
+        /** WasteLog */
+        WasteLog: {
+            /** Format: date */
+            month: string;
+            months: components["schemas"]["WasteMonthTally"][];
+            top: components["schemas"]["WasteFood"][];
+            entries: components["schemas"]["WasteEntry"][];
+        };
+        /** WasteMonthTally */
+        WasteMonthTally: {
+            /** Format: date */
+            month: string;
+            tally: components["schemas"]["Tally"];
         };
     };
     responses: never;
@@ -1782,6 +1832,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Stock"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdWasteWaste: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WasteLog"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

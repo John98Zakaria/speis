@@ -20,6 +20,7 @@ import { Route as HHouseholdIdTabsIndexRouteImport } from './routes/h/$household
 import { Route as HHouseholdIdTabsInventoryRouteImport } from './routes/h/$householdId/_tabs/inventory'
 import { Route as HHouseholdIdTabsSettingsRouteImport } from './routes/h/$householdId/_tabs/settings'
 import { Route as HHouseholdIdTabsShoppingRouteImport } from './routes/h/$householdId/_tabs/shopping'
+import { Route as HHouseholdIdTabsWasteRouteImport } from './routes/h/$householdId/_tabs/waste'
 import { Route as HHouseholdIdFoodFoodIdRouteImport } from './routes/h/$householdId/food.$foodId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -79,6 +80,11 @@ const HHouseholdIdTabsShoppingRoute =
     path: '/shopping',
     getParentRoute: () => HHouseholdIdTabsRouteRoute,
   } as any)
+const HHouseholdIdTabsWasteRoute = HHouseholdIdTabsWasteRouteImport.update({
+  id: '/waste',
+  path: '/waste',
+  getParentRoute: () => HHouseholdIdTabsRouteRoute,
+} as any)
 const HHouseholdIdFoodFoodIdRoute = HHouseholdIdFoodFoodIdRouteImport.update({
   id: '/food/$foodId',
   path: '/food/$foodId',
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
   '/h/$householdId/settings': typeof HHouseholdIdTabsSettingsRoute
   '/h/$householdId/shopping': typeof HHouseholdIdTabsShoppingRoute
+  '/h/$householdId/waste': typeof HHouseholdIdTabsWasteRoute
   '/h/$householdId/food/$foodId': typeof HHouseholdIdFoodFoodIdRoute
   '/h/$householdId/': typeof HHouseholdIdTabsIndexRoute
 }
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
   '/h/$householdId/settings': typeof HHouseholdIdTabsSettingsRoute
   '/h/$householdId/shopping': typeof HHouseholdIdTabsShoppingRoute
+  '/h/$householdId/waste': typeof HHouseholdIdTabsWasteRoute
   '/h/$householdId/food/$foodId': typeof HHouseholdIdFoodFoodIdRoute
 }
 export interface FileRoutesById {
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/h/$householdId/_tabs/inventory': typeof HHouseholdIdTabsInventoryRoute
   '/h/$householdId/_tabs/settings': typeof HHouseholdIdTabsSettingsRoute
   '/h/$householdId/_tabs/shopping': typeof HHouseholdIdTabsShoppingRoute
+  '/h/$householdId/_tabs/waste': typeof HHouseholdIdTabsWasteRoute
   '/h/$householdId/food/$foodId': typeof HHouseholdIdFoodFoodIdRoute
   '/h/$householdId/_tabs/': typeof HHouseholdIdTabsIndexRoute
 }
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/h/$householdId/inventory'
     | '/h/$householdId/settings'
     | '/h/$householdId/shopping'
+    | '/h/$householdId/waste'
     | '/h/$householdId/food/$foodId'
     | '/h/$householdId/'
   fileRoutesByTo: FileRoutesByTo
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/h/$householdId/inventory'
     | '/h/$householdId/settings'
     | '/h/$householdId/shopping'
+    | '/h/$householdId/waste'
     | '/h/$householdId/food/$foodId'
   id:
     | '__root__'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/h/$householdId/_tabs/inventory'
     | '/h/$householdId/_tabs/settings'
     | '/h/$householdId/_tabs/shopping'
+    | '/h/$householdId/_tabs/waste'
     | '/h/$householdId/food/$foodId'
     | '/h/$householdId/_tabs/'
   fileRoutesById: FileRoutesById
@@ -253,6 +265,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HHouseholdIdTabsShoppingRouteImport
       parentRoute: typeof HHouseholdIdTabsRouteRoute
     }
+    '/h/$householdId/_tabs/waste': {
+      id: '/h/$householdId/_tabs/waste'
+      path: '/waste'
+      fullPath: '/h/$householdId/waste'
+      preLoaderRoute: typeof HHouseholdIdTabsWasteRouteImport
+      parentRoute: typeof HHouseholdIdTabsRouteRoute
+    }
     '/h/$householdId/food/$foodId': {
       id: '/h/$householdId/food/$foodId'
       path: '/food/$foodId'
@@ -267,6 +286,7 @@ interface HHouseholdIdTabsRouteRouteChildren {
   HHouseholdIdTabsInventoryRoute: typeof HHouseholdIdTabsInventoryRoute
   HHouseholdIdTabsSettingsRoute: typeof HHouseholdIdTabsSettingsRoute
   HHouseholdIdTabsShoppingRoute: typeof HHouseholdIdTabsShoppingRoute
+  HHouseholdIdTabsWasteRoute: typeof HHouseholdIdTabsWasteRoute
   HHouseholdIdTabsIndexRoute: typeof HHouseholdIdTabsIndexRoute
 }
 
@@ -274,6 +294,7 @@ const HHouseholdIdTabsRouteRouteChildren: HHouseholdIdTabsRouteRouteChildren = {
   HHouseholdIdTabsInventoryRoute: HHouseholdIdTabsInventoryRoute,
   HHouseholdIdTabsSettingsRoute: HHouseholdIdTabsSettingsRoute,
   HHouseholdIdTabsShoppingRoute: HHouseholdIdTabsShoppingRoute,
+  HHouseholdIdTabsWasteRoute: HHouseholdIdTabsWasteRoute,
   HHouseholdIdTabsIndexRoute: HHouseholdIdTabsIndexRoute,
 }
 
