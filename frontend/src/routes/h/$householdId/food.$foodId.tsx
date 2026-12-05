@@ -5,10 +5,12 @@ import {
   renameFoodCommand,
   setExpiryCommand,
   setLevelCommand,
+  setPackSizeCommand,
   setStapleCommand,
   shoppingAddCommand,
 } from "../../../data/commands";
 import { useCommands, useFoods, useHistory, useShopping, useStock } from "../../../data/queries";
+import { Stepper } from "../../../recipes/CookSheet";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { MoveSheet, useCanMove } from "../../../ui/MoveSheet";
 import {
@@ -35,7 +37,8 @@ import {
   useToday,
 } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
-import { type StockAction, useStockAction } from "../../../ui/StockCard";
+import { canOpen, countLabel, type StockAction, showsTimes } from "../../../ui/StockCard";
+import { useTakeOut } from "../../../ui/TakeOutSheet";
 import { useUndoable } from "../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/food/$foodId")({
@@ -87,6 +90,9 @@ function FoodDetail() {
             }`}
           />
           {food && <StapleSwitch householdId={householdId} food={food} />}
+          {food?.custom && !food.homemade && (
+            <CountedSwitch householdId={householdId} food={food} />
+          )}
           <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
 
           {lots.length > 0 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
@@ -154,34 +160,83 @@ function FoodHeader({
   );
 }
 
-function StapleSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
-  const { t } = useTranslation();
-  const { send } = useCommands(householdId);
+function SwitchRow({
+  title,
+  line,
+  checked,
+  onChange,
+}: {
+  title: string;
+  line: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
   return (
     <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73]">
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-extrabold">{t("detail.staple")}</span>
-        <span className="block text-[13px] font-semibold text-ink-2">
-          {food.staple ? t("detail.stapleOn") : t("detail.stapleOff")}
-        </span>
+        <span className="block text-base font-extrabold">{title}</span>
+        <span className="block text-[13px] font-semibold text-ink-2">{line}</span>
       </span>
       <input
         type="checkbox"
         role="switch"
-        aria-checked={food.staple}
-        checked={food.staple}
-        onChange={(event) => send(setStapleCommand(food.id, event.target.checked))}
+        aria-checked={checked}
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
         className="sr-only"
       />
       <span
         aria-hidden="true"
-        className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${food.staple ? "bg-brand" : "bg-bar-off"}`}
+        className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-brand" : "bg-bar-off"}`}
       >
         <span
-          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm transition-[left] duration-150 ${food.staple ? "left-[23px]" : "left-[3px]"}`}
+          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm transition-[left] duration-150 ${checked ? "left-[23px]" : "left-[3px]"}`}
         />
       </span>
     </label>
+  );
+}
+
+function StapleSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
+  const { t } = useTranslation();
+  const { send } = useCommands(householdId);
+  return (
+    <SwitchRow
+      title={t("detail.staple")}
+      line={food.staple ? t("detail.stapleOn") : t("detail.stapleOff")}
+      checked={food.staple}
+      onChange={(staple) => send(setStapleCommand(food.id, staple))}
+    />
+  );
+}
+
+/** A custom food counts by the piece, like eggs, or by its fill level. */
+function CountedSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
+  const { t } = useTranslation();
+  const { send } = useCommands(householdId);
+  const { packSize } = food;
+  return (
+    <>
+      <SwitchRow
+        title={t("detail.counted")}
+        line={
+          packSize === null ? t("detail.countedOff") : t("detail.countedOn", { count: packSize })
+        }
+        checked={packSize !== null}
+        onChange={(counted) => send(setPackSizeCommand(food.id, counted ? 1 : null))}
+      />
+      {packSize !== null && (
+        <div className="-mt-2 flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
+          <span className="text-base font-extrabold">{t("detail.packSize")}</span>
+          <Stepper
+            value={packSize}
+            onChange={(next) => send(setPackSizeCommand(food.id, next))}
+            fewer={t("detail.packFewer")}
+            more={t("detail.packMore")}
+          />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -246,8 +301,8 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const [moving, setMoving] = useState(false);
   const canMove = useCanMove(householdId);
 
-  const stockAction = useStockAction(householdId);
-  const act = (action: StockAction) => stockAction(lot, action);
+  const takeOut = useTakeOut(householdId);
+  const act = (action: StockAction) => takeOut.act(lot, action);
 
   return (
     <article className="flex flex-col gap-3 rounded-[18px] bg-card p-3.5">
@@ -261,7 +316,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
             className="pressable -my-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-left"
           >
             <span className="break-words">{lot.location.name}</span>
-            {lot.units > 1 && <span className="font-semibold text-ink-2">×{lot.units}</span>}
+            {showsTimes(lot) && <span className="font-semibold text-ink-2">×{lot.units}</span>}
             {canMove && <Icon name="chevronDown" size={16} className="text-ink-2" />}
           </button>
         </h2>
@@ -280,27 +335,32 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
       {moving && (
         <MoveSheet householdId={householdId} item={lot} onClose={() => setMoving(false)} />
       )}
+      {takeOut.sheet}
 
-      <fieldset
-        aria-label={t("detail.levelLabel")}
-        className="m-0 min-w-0 border-0 flex gap-1 rounded-[14px] bg-track p-1"
-      >
-        {LEVELS.map((level) => {
-          const on = lot.level === level;
-          return (
-            <button
-              key={level}
-              type="button"
-              aria-pressed={on}
-              onClick={() => send(setLevelCommand(lot, level))}
-              className={`pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] text-sm font-bold ${on ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
-            >
-              <LevelBars level={level} />
-              {t(`levelShort.${level}`)}
-            </button>
-          );
-        })}
-      </fieldset>
+      {lot.counted ? (
+        <div className="text-base font-extrabold">{countLabel(t, lot)}</div>
+      ) : (
+        <fieldset
+          aria-label={t("detail.levelLabel")}
+          className="m-0 min-w-0 border-0 flex gap-1 rounded-[14px] bg-track p-1"
+        >
+          {LEVELS.map((level) => {
+            const on = lot.level === level;
+            return (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={on}
+                onClick={() => send(setLevelCommand(lot, level))}
+                className={`pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] text-sm font-bold ${on ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
+              >
+                <LevelBars level={level} />
+                {t(`levelShort.${level}`)}
+              </button>
+            );
+          })}
+        </fieldset>
+      )}
 
       {editing && (
         <SetDateSheet
@@ -319,7 +379,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
       )}
 
       <div className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-3">
-        {lot.openedOn ? (
+        {lot.counted ? null : lot.openedOn ? (
           <span className="flex items-center gap-2">
             <Icon name="opened" size={15} />
             {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
@@ -370,7 +430,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
         <ActionButton
           icon="opened"
           label={lot.openedOn ? t("actions.isOpen") : t("actions.open")}
-          disabled={lot.openedOn !== null}
+          disabled={!canOpen(lot)}
           onClick={() => act("open")}
         />
       </div>

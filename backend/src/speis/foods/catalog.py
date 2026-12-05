@@ -41,6 +41,7 @@ class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     opened_days: int | None = None
     date_kind: DateKind = "best_before"
     short: Names | None = None
+    pack_size: int | None = None
 
     @property
     def id(self) -> UUID:

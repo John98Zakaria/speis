@@ -81,6 +81,11 @@ export type FoodChoice = {
   custom: boolean;
   /** A dish the household cooked: a custom food among the leftovers. */
   homemade: boolean;
+  /**
+   * Set for a food counted by the piece, such as eggs: the pieces in the pack the household
+   * adds. Its lots count pieces, and have no fill level.
+   */
+  packSize: number | null;
 };
 
 /** One lot: all units of one food in one location with one expiry date. */
@@ -101,6 +106,8 @@ export type StockItem = {
   /** Nobody typed the date: it is a prediction, shown with "~". */
   estimated: boolean;
   homemade: boolean;
+  /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
+  counted: boolean;
   /** From the food: expected shelf life by location id, and after opening. */
   predictedDays: Record<string, number>;
   openedDays: number | null;
@@ -120,9 +127,15 @@ export type ShoppingItem = {
   checked: boolean;
 };
 
+/** `packSize` is what the code's package holds, when the link or the product says so. */
 export type ScanResult =
-  | { kind: "known"; barcode: string; food: FoodChoice; productName: string | null }
-  | { kind: "suggested"; barcode: string; food: FoodChoice; productName: string | null }
+  | {
+      kind: "known" | "suggested";
+      barcode: string;
+      food: FoodChoice;
+      productName: string | null;
+      packSize: number | null;
+    }
   | { kind: "unknown"; barcode: string; productName: string | null };
 
 export type ReceiptItem = {

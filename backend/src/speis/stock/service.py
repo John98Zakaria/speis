@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from datetime import date, datetime
+from math import ceil
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -50,6 +51,7 @@ from speis.stock.commands import (
     LinkReceiptText,
     Rejected,
     RenameFood,
+    SetPackSize,
     SetStaple,
     ShoppingAdd,
     ShoppingCheck,
@@ -160,12 +162,18 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
                 raise Rejected("invalid_barcode")
             await _require_food(db, ctx, command.food_id)
             statement = pg_insert(BarcodeAlias).values(
-                household_id=ctx.household_id, barcode=command.barcode, food_id=command.food_id
+                household_id=ctx.household_id,
+                barcode=command.barcode,
+                food_id=command.food_id,
+                pack_size=command.pack_size,
             )
             await db.execute(
                 statement.on_conflict_do_update(
                     index_elements=[BarcodeAlias.household_id, BarcodeAlias.barcode],
-                    set_={"food_id": statement.excluded.food_id},
+                    set_={
+                        "food_id": statement.excluded.food_id,
+                        "pack_size": statement.excluded.pack_size,
+                    },
                 )
             )
             return Record(food_id=command.food_id)
@@ -185,6 +193,11 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
                 )
             )
             return Record(food_id=command.food_id)
+        case SetPackSize():
+            food = await _require_own_food(db, ctx, command.food_id)
+            food.pack_size = command.pack_size
+            await _upsert_habit(db, ctx, food.id, pack_size=command.pack_size)
+            return Record(food_id=food.id)
         case SetStaple():
             await _require_food(db, ctx, command.food_id)
             await _upsert_habit(db, ctx, command.food_id, staple=command.staple)
@@ -201,6 +214,16 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return await _undo(db, ctx, command)
         case _:
             return await _lot_command(db, ctx, command)
+
+
+async def _require_own_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
+    """A custom food of this household: catalog foods cannot be changed."""
+    food = await db.scalar(
+        select(Food).where(Food.id == food_id, Food.household_id == ctx.household_id)
+    )
+    if food is None:
+        raise Rejected("food_not_found")
+    return food
 
 
 async def _require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
@@ -316,7 +339,10 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         await _remember_correction(db, ctx, lot, command)
     if isinstance(command, Add):
         await _remember_add(db, ctx, command)
-        record.shopping = await _fulfil_shopping(db, ctx, command.food_id, command.units)
+        packs = (
+            command.units if command.pack_size is None else ceil(command.units / command.pack_size)
+        )
+        record.shopping = await _fulfil_shopping(db, ctx, command.food_id, packs)
     elif isinstance(command, UseUp | Discard | Gone) and source in before and source not in after:
         record.shopping = await _restock_if_out(db, ctx, source.food_id, command.occurred_at)
     return record
@@ -363,6 +389,7 @@ async def _remember_add(db: AsyncSession, ctx: Context, command: Add) -> None:
         recent_shelf_lives=_learned(habit, command.location_id, days),
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
+        pack_size=command.pack_size or (habit.pack_size if habit else None),
     )
 
 
@@ -421,7 +448,8 @@ async def _replace_entry(
 async def _fulfil_shopping(
     db: AsyncSession, ctx: Context, food_id: UUID, units: int
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
-    """Unpacking a food that is on the list takes it off, or lowers its quantity."""
+    """Unpacking a food that is on the list takes it off, or lowers its quantity. `units` counts
+    packs: the list counts the boxes of eggs, not the eggs."""
     key = ShoppingKey(food_id, None)
     entry = await _find_entry(db, ctx, key)
     if entry is None:
@@ -534,11 +562,7 @@ async def _rename_food(db: AsyncSession, ctx: Context, command: RenameFood) -> R
     name = command.name.strip()
     if not name:
         raise Rejected("invalid_entry")
-    food = await db.scalar(
-        select(Food).where(Food.id == command.food_id, Food.household_id == ctx.household_id)
-    )
-    if food is None:
-        raise Rejected("food_not_found")
+    food = await _require_own_food(db, ctx, command.food_id)
     food.name_de = food.name_en = name
     food.short_de = food.short_en = tile_label(name)
     await db.execute(delete(FoodTerm).where(FoodTerm.food_id == food.id))

@@ -24,7 +24,12 @@ export type Draft = {
   dateKind: DateKind;
   /** Someone set a real date; until then the date is the estimate. */
   expiryTouched: boolean;
+  /** Packs. For a food counted by the piece, each holds `packSize` pieces. */
   units: number;
+  /** Pieces in one pack, for a food counted by the piece; `null` for any other food. */
+  packSize: number | null;
+  /** What the scanned code's package holds, from its link or the product: the default pack. */
+  scannedPackSize: number | null;
   shoppingItem: ShoppingItem | null;
 };
 
@@ -45,7 +50,9 @@ export type SessionEntry = {
   expiresOn: IsoDate | null;
   dateKind: DateKind;
   estimated: boolean;
+  /** Packs, like a draft's. */
   units: number;
+  packSize: number | null;
   /** The food was on the shopping list when it was added. */
   fromList: boolean;
   undone: boolean;
@@ -59,7 +66,8 @@ export type Expiry = { expiresOn: IsoDate | null; dateKind: DateKind; estimated:
 export type DraftEdit =
   | { type: "set_location"; location: Location }
   | { type: "set_expiry"; expiresOn: IsoDate | null; dateKind: DateKind }
-  | { type: "set_units"; units: number };
+  | { type: "set_units"; units: number }
+  | { type: "set_pack_size"; packSize: number };
 
 export type UnpackEvent =
   | DraftEdit
@@ -107,10 +115,20 @@ export function draftFor(
   food: FoodChoice,
   context: UnpackContext,
   extra: Partial<
-    Pick<Draft, "barcode" | "linkedFoodId" | "productName" | "units" | "shoppingItem" | "location">
+    Pick<
+      Draft,
+      | "barcode"
+      | "linkedFoodId"
+      | "productName"
+      | "units"
+      | "shoppingItem"
+      | "location"
+      | "scannedPackSize"
+    >
   > = {},
 ): Draft {
   const location = extra.location ?? defaultLocation(food, context.locations);
+  const scannedPackSize = extra.scannedPackSize ?? null;
   return {
     food,
     barcode: null,
@@ -119,6 +137,8 @@ export function draftFor(
     units: 1,
     shoppingItem: null,
     ...extra,
+    scannedPackSize,
+    packSize: food.packSize === null ? null : (scannedPackSize ?? food.packSize),
     location,
     expiresOn: predicted(food, location, context.today),
     dateKind: food.dateKind,
@@ -143,9 +163,13 @@ function stamp(context: UnpackContext) {
   return { id: context.newId(), occurred_at: context.now() };
 }
 
+/** `lot.units` counts packs; the add counts pieces for a food counted by the piece. */
 function addCommand(
   context: UnpackContext,
-  lot: Pick<SessionEntry, "food" | "location" | "expiresOn" | "dateKind" | "units" | "estimated">,
+  lot: Pick<
+    SessionEntry,
+    "food" | "location" | "expiresOn" | "dateKind" | "units" | "estimated" | "packSize"
+  >,
 ): AddCommand {
   return {
     type: "add",
@@ -154,8 +178,9 @@ function addCommand(
     location_id: lot.location.id,
     expires_on: lot.expiresOn,
     date_kind: lot.dateKind,
-    units: lot.units,
+    units: lot.units * (lot.packSize ?? 1),
     estimated: lot.estimated,
+    ...(lot.packSize === null ? {} : { pack_size: lot.packSize }),
   };
 }
 
@@ -173,7 +198,19 @@ export function editDraft(draft: Draft, edit: DraftEdit, context: UnpackContext)
       return { ...draft, expiresOn: edit.expiresOn, dateKind: edit.dateKind, expiryTouched: true };
     case "set_units":
       return { ...draft, units: Math.max(1, edit.units) };
+    case "set_pack_size":
+      return draft.packSize === null
+        ? draft
+        : { ...draft, packSize: Math.min(MAX_PACK_SIZE, Math.max(1, edit.packSize)) };
   }
+}
+
+const MAX_PACK_SIZE = 99;
+
+/** The scanned code should remember this food, or a pack size other than the one it has. */
+function relinks(draft: Draft): boolean {
+  if (draft.linkedFoodId !== draft.food.id) return true;
+  return draft.packSize !== null && draft.packSize !== draft.scannedPackSize;
 }
 
 /**
@@ -188,12 +225,13 @@ export function commit(
   const estimated = !draft.expiryTouched && draft.expiresOn !== null;
   const command = addCommand(context, { ...draft, estimated });
   const send: Command[] = [...before, command];
-  if (draft.barcode && draft.linkedFoodId !== draft.food.id) {
+  if (draft.barcode && relinks(draft)) {
     send.push({
       type: "link_barcode",
       ...stamp(context),
       barcode: draft.barcode,
       food_id: draft.food.id,
+      ...(draft.packSize === null ? {} : { pack_size: draft.packSize }),
     });
   }
   const commands = [command.id];
@@ -217,6 +255,7 @@ export function commit(
       dateKind: draft.dateKind,
       estimated,
       units: draft.units,
+      packSize: draft.packSize,
       fromList: context.listedFoodIds?.has(draft.food.id) ?? false,
       undone: false,
     },
@@ -297,6 +336,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         barcode: result.barcode,
         linkedFoodId: result.kind === "known" ? result.food.id : null,
         productName: result.productName,
+        scannedPackSize: result.packSize,
       });
       if (result.kind === "known") {
         const { entry, send } = commit(draft, context);
@@ -311,6 +351,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
               barcode: sheet.draft.barcode,
               linkedFoodId: sheet.draft.linkedFoodId,
               productName: sheet.draft.productName,
+              scannedPackSize: sheet.draft.scannedPackSize,
               units: sheet.draft.units,
               shoppingItem: sheet.draft.shoppingItem,
             }
@@ -332,6 +373,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
     case "set_location":
     case "set_expiry":
     case "set_units":
+    case "set_pack_size":
       return done(withDraft(state, (d) => editDraft(d, event, context)));
     case "commit": {
       const { session, send } = commitOpen();

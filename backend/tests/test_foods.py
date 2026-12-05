@@ -46,6 +46,7 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "staple": True,
         "default_location_id": locations["fridge"],
         "predicted_days": {locations["fridge"]: 8, locations["freezer"]: 90},
+        "pack_size": None,
     }
     assert len(body["foods"]) == len(load_catalog().foods)
     assert body["categories"][0] == {

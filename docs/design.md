@@ -93,6 +93,8 @@ A new household is empty. Eat soon and Inventory then explain the two ways in, s
    Either way, the app preselects the usual location and predicts the expiry date. Tap once to confirm. Adding Milch again with the same expiry date adds one more unit to the same lot.
 2. **Look.** The home screen shows a "use soon" list sorted by expiry date. The stock view groups lots by food: "Milch: 2, expires Fri and Tue". Its search field asks **Do I have …?** (see [Recipes and "Do I have?"](#recipes-and-do-i-have)).
 3. **Use up.** Swipe an item to reveal **Eaten**, **Thrown away**, **Freeze**, and **Opened**. The level bars on an item change it to full, half, or nearly empty.
+
+**Counted by the piece.** Some foods go one at a time: eggs, bread rolls, sausages, lemons. The catalog marks them with a pack size (eggs: 10), and a custom food gets the same with **Count by the piece** on its page. Their lots count pieces and have no level: the card reads "7 pieces", **Opened** is off, and **Eaten** or **Thrown away** asks "How many did you eat?" with a stepper that starts at one and an **All** button. Adding a pack adds its pieces. The scan sheet shows **Per pack** with the usual size, or what Open Food Facts says the package holds ("6 Stück"), and a changed size is remembered for that barcode, so the next scan of the 6-pack adds 6 at once. Adds without a code use the size the household added last. The shopping list still counts packs: unpacking one box of eggs takes one off the list. In the fridge check, **Less** takes one piece. When cooking, **Some left** takes the recipe's number of pieces and leaves at least one. A homemade dish counts its portions the same way.
 4. **Restock.** A food that runs out goes onto the household's shopping list automatically.
 
 The item page shows every lot of one food. **Move** on a lot, or a tap on its place, asks where it goes and lists every other place of the household; for a lot of more than one it also asks how many, all by default. Moving into a freezer freezes it with a freezer date. The same sheet opens from **Move** in a card's swipe actions on Eat soon, and from a long press (or a right click) on a card on Eat soon, on a single-lot card in Stock, or on a batch row of an expanded card there. A switch, **Always keep in stock**, decides whether the food goes on the shopping list when the last one is gone; it is on for every food until someone turns it off. When the last one of such a food is eaten or thrown away, the undo message says that it is now on the shopping list. A food the household made itself can be renamed there. One tap on **Put on the shopping list** lists the food; when it is already listed, the row says so and opens the list.
@@ -189,6 +191,7 @@ class Food:
 	icon: str                    # emoji or icon key for the add grid
 	default_location_kind: Literal["fridge", "freezer", "pantry", "other"]
 	default_shelf_life_days: dict[LocationKind, int]   # built-in guesses: fridge 7, freezer 90
+	pack_size: int | None        # set for a food counted by the piece: pieces in a usual pack
 
 # How one household uses one food. Created on first add.
 class FoodHabit:
@@ -198,6 +201,7 @@ class FoodHabit:
 	learned_shelf_life_days: dict[LocationId, int]   # median of the household's recent adds
 	add_count: int               # sorts the add grid
 	last_added_at: datetime
+	pack_size: int | None        # the pack this household added last, for a counted food
 
 # --- Stock ---
 
@@ -215,7 +219,7 @@ class Lot:
 	location_id: UUID
 	expires_on: date | None
 	opened_on: date | None
-	units: int                   # >= 1, derived from events. Usually 1.
+	units: int                   # >= 1, derived from events. Usually 1. Pieces for a counted food.
 	level: Literal["full", "half", "low"]   # level of the opened unit, derived from events
 	date_kind: Literal["use_by", "best_before"]
 	last_confirmed_at: datetime  # set by add and by the fridge check
