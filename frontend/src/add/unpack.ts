@@ -1,3 +1,4 @@
+import { normalizeVariant } from "../data/apply";
 import type { AddCommand } from "../data/commands";
 import type { Command } from "../data/speis";
 import {
@@ -18,6 +19,10 @@ export type Draft = {
   barcode: string | null;
   /** The food the code is already linked to on the server, if any. */
   linkedFoodId: string | null;
+  /** The variety the code is linked with, so a changed one is linked again. */
+  linkedVariant: string | null;
+  /** The variety as typed, such as "Schoko". Tidied when it is added. */
+  variant: string;
   productName: string | null;
   location: Location;
   expiresOn: IsoDate | null;
@@ -40,6 +45,7 @@ export type SessionEntry = {
   /** Every command undo takes back, in the order they were sent. */
   commands: string[];
   food: FoodChoice;
+  variant: string | null;
   location: Location;
   barcode: string | null;
   expiresOn: IsoDate | null;
@@ -59,7 +65,8 @@ export type Expiry = { expiresOn: IsoDate | null; dateKind: DateKind; estimated:
 export type DraftEdit =
   | { type: "set_location"; location: Location }
   | { type: "set_expiry"; expiresOn: IsoDate | null; dateKind: DateKind }
-  | { type: "set_units"; units: number };
+  | { type: "set_units"; units: number }
+  | { type: "set_variant"; variant: string };
 
 export type UnpackEvent =
   | DraftEdit
@@ -76,6 +83,7 @@ export type UnpackEvent =
       location?: Location;
       /** The scanned code to link the food to. */
       barcode?: string;
+      variant?: string | null;
       expiry?: Expiry;
       /** Commands the add depends on, such as creating the food. They go first. */
       before?: Command[];
@@ -107,7 +115,17 @@ export function draftFor(
   food: FoodChoice,
   context: UnpackContext,
   extra: Partial<
-    Pick<Draft, "barcode" | "linkedFoodId" | "productName" | "units" | "shoppingItem" | "location">
+    Pick<
+      Draft,
+      | "barcode"
+      | "linkedFoodId"
+      | "linkedVariant"
+      | "variant"
+      | "productName"
+      | "units"
+      | "shoppingItem"
+      | "location"
+    >
   > = {},
 ): Draft {
   const location = extra.location ?? defaultLocation(food, context.locations);
@@ -115,6 +133,8 @@ export function draftFor(
     food,
     barcode: null,
     linkedFoodId: null,
+    linkedVariant: null,
+    variant: "",
     productName: null,
     units: 1,
     shoppingItem: null,
@@ -145,7 +165,10 @@ function stamp(context: UnpackContext) {
 
 function addCommand(
   context: UnpackContext,
-  lot: Pick<SessionEntry, "food" | "location" | "expiresOn" | "dateKind" | "units" | "estimated">,
+  lot: Pick<
+    SessionEntry,
+    "food" | "variant" | "location" | "expiresOn" | "dateKind" | "units" | "estimated"
+  >,
 ): AddCommand {
   return {
     type: "add",
@@ -156,6 +179,7 @@ function addCommand(
     date_kind: lot.dateKind,
     units: lot.units,
     estimated: lot.estimated,
+    variant: lot.variant,
   };
 }
 
@@ -173,6 +197,8 @@ export function editDraft(draft: Draft, edit: DraftEdit, context: UnpackContext)
       return { ...draft, expiresOn: edit.expiresOn, dateKind: edit.dateKind, expiryTouched: true };
     case "set_units":
       return { ...draft, units: Math.max(1, edit.units) };
+    case "set_variant":
+      return { ...draft, variant: edit.variant };
   }
 }
 
@@ -186,14 +212,17 @@ export function commit(
   before: Command[] = [],
 ): { entry: SessionEntry; send: Command[] } {
   const estimated = !draft.expiryTouched && draft.expiresOn !== null;
-  const command = addCommand(context, { ...draft, estimated });
+  const variant = normalizeVariant(draft.variant);
+  const command = addCommand(context, { ...draft, variant, estimated });
   const send: Command[] = [...before, command];
-  if (draft.barcode && draft.linkedFoodId !== draft.food.id) {
+  const linked = draft.linkedFoodId === draft.food.id && draft.linkedVariant === variant;
+  if (draft.barcode && !linked) {
     send.push({
       type: "link_barcode",
       ...stamp(context),
       barcode: draft.barcode,
       food_id: draft.food.id,
+      variant,
     });
   }
   const commands = [command.id];
@@ -211,6 +240,7 @@ export function commit(
       id: command.id,
       commands,
       food: draft.food,
+      variant,
       location: draft.location,
       barcode: draft.barcode,
       expiresOn: draft.expiresOn,
@@ -296,6 +326,8 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       const draft = draftFor(result.food, context, {
         barcode: result.barcode,
         linkedFoodId: result.kind === "known" ? result.food.id : null,
+        linkedVariant: result.variant,
+        variant: result.variant ?? "",
         productName: result.productName,
       });
       if (result.kind === "known") {
@@ -310,6 +342,9 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
           ? {
               barcode: sheet.draft.barcode,
               linkedFoodId: sheet.draft.linkedFoodId,
+              linkedVariant: sheet.draft.linkedVariant,
+              // A variety belongs to its food: picking another food starts without one.
+              variant: sheet.draft.food.id === event.food.id ? sheet.draft.variant : "",
               productName: sheet.draft.productName,
               units: sheet.draft.units,
               shoppingItem: sheet.draft.shoppingItem,
@@ -332,6 +367,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
     case "set_location":
     case "set_expiry":
     case "set_units":
+    case "set_variant":
       return done(withDraft(state, (d) => editDraft(d, event, context)));
     case "commit": {
       const { session, send } = commitOpen();
@@ -353,6 +389,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       const draft = draftFor(event.food, context, {
         units: event.units,
         barcode: event.barcode ?? null,
+        variant: event.variant ?? "",
         ...(event.location ? { location: event.location } : {}),
       });
       const dated = event.expiry
@@ -378,6 +415,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
           food_id: entry.food.id,
           location_id: entry.location.id,
           expires_on: entry.expiresOn,
+          variant: entry.variant,
         },
         expires_on: event.expiresOn,
         date_kind: event.dateKind,

@@ -37,6 +37,7 @@ function food(
     staple: true,
     custom: false,
     homemade: false,
+    variants: [],
   };
 }
 
@@ -71,8 +72,8 @@ function run(
     sent.push(
       ...step.send.map((c) =>
         c.type === "add"
-          ? `${c.food_id}×${c.units}`
-          : `${c.type}:${"food_id" in c && c.food_id ? c.food_id : "text" in c ? c.text : ""}`,
+          ? `${c.food_id}×${c.units}${c.variant ? ` ${c.variant}` : ""}`
+          : `${c.type}:${"food_id" in c && c.food_id ? c.food_id : "text" in c ? c.text : ""}${"variant" in c && c.variant ? ` ${c.variant}` : ""}`,
       ),
     );
   }
@@ -88,7 +89,13 @@ describe("unpack session", () => {
       { type: "read", barcode: "1" },
       {
         type: "resolved",
-        result: { kind: "suggested", barcode: "1", food: cream, productName: "Schlagsahne 30 %" },
+        result: {
+          kind: "suggested",
+          barcode: "1",
+          food: cream,
+          variant: null,
+          productName: "Schlagsahne 30 %",
+        },
       },
     ]);
     expect(state.sheet).toMatchObject({
@@ -109,7 +116,7 @@ describe("unpack session", () => {
       { type: "read", barcode: "1" },
       {
         type: "resolved",
-        result: { kind: "suggested", barcode: "1", food: cream, productName: null },
+        result: { kind: "suggested", barcode: "1", food: cream, variant: null, productName: null },
       },
       { type: "read", barcode: "1" },
       { type: "read", barcode: "1" },
@@ -122,7 +129,10 @@ describe("unpack session", () => {
   it("adds a known package at once with an estimated date, and counts its repeats", () => {
     const step = run([
       { type: "read", barcode: "1" },
-      { type: "resolved", result: { kind: "known", barcode: "1", food: cream, productName: null } },
+      {
+        type: "resolved",
+        result: { kind: "known", barcode: "1", food: cream, variant: null, productName: null },
+      },
       { type: "read", barcode: "1" },
     ]);
     expect(step.state.sheet).toEqual({ kind: "empty" });
@@ -189,7 +199,7 @@ describe("unpack session", () => {
     expect(step.send).toEqual([
       expect.objectContaining({
         type: "set_expiry",
-        lot: { food_id: "milk", location_id: "fridge", expires_on: "2026-12-11" },
+        lot: { food_id: "milk", location_id: "fridge", expires_on: "2026-12-11", variant: null },
         expires_on: "2026-12-09",
         date_kind: "use_by",
       }),
@@ -230,7 +240,7 @@ describe("unpack session", () => {
       { type: "read", barcode: "1" },
       {
         type: "resolved",
-        result: { kind: "suggested", barcode: "1", food: cream, productName: null },
+        result: { kind: "suggested", barcode: "1", food: cream, variant: null, productName: null },
       },
       { type: "read", barcode: "2" },
     ]);
@@ -302,16 +312,47 @@ describe("unpack session", () => {
       { type: "read", barcode: "1" },
       {
         type: "resolved",
-        result: { kind: "suggested", barcode: "1", food: cream, productName: null },
+        result: { kind: "suggested", barcode: "1", food: cream, variant: null, productName: null },
       },
       { type: "commit" },
     ]);
     expect(suggested.sent).toEqual(["cream×1", "link_barcode:cream"]);
     const known = run([
       { type: "read", barcode: "1" },
-      { type: "resolved", result: { kind: "known", barcode: "1", food: cream, productName: null } },
+      {
+        type: "resolved",
+        result: { kind: "known", barcode: "1", food: cream, variant: null, productName: null },
+      },
     ]);
     expect(known.sent).toEqual(["cream×1"]);
+  });
+
+  it("adds a known code with its remembered variety, and links a changed one again", () => {
+    const pudding = food("pudding", "Proteinpudding", "best_before", { fridge: 14 });
+    const known = { kind: "known", barcode: "1", food: pudding, productName: null } as const;
+    const remembered = run([
+      { type: "read", barcode: "1" },
+      { type: "resolved", result: { ...known, variant: "Schoko" } },
+      { type: "read", barcode: "1" },
+    ]);
+    const changed = run([
+      { type: "read", barcode: "2" },
+      { type: "resolved", result: { ...known, barcode: "2", kind: "suggested", variant: null } },
+      { type: "set_variant", variant: "  Vanille " },
+      { type: "commit" },
+    ]);
+    const unchanged = run([
+      { type: "read", barcode: "2" },
+      { type: "resolved", result: { ...known, barcode: "2", kind: "suggested", variant: null } },
+      { type: "set_variant", variant: "Vanille" },
+      { type: "pick", food: milk },
+      { type: "commit" },
+    ]);
+
+    expect(remembered.sent).toEqual(["pudding×1 Schoko", "pudding×1 Schoko"]);
+    expect(remembered.state.session[0]).toMatchObject({ variant: "Schoko", units: 2 });
+    expect(changed.sent).toEqual(["pudding×1 Vanille", "link_barcode:pudding Vanille"]);
+    expect(unchanged.sent).toEqual(["milk×1", "link_barcode:milk"]);
   });
 
   it("counts a receipt's adds with the session's and undoes them one at a time", () => {
@@ -334,7 +375,10 @@ describe("unpack session", () => {
     const { state } = run([
       { type: "read", barcode: "1" },
       { type: "pick", food: milk },
-      { type: "resolved", result: { kind: "known", barcode: "1", food: cream, productName: null } },
+      {
+        type: "resolved",
+        result: { kind: "known", barcode: "1", food: cream, variant: null, productName: null },
+      },
     ]);
     expect(state.sheet).toMatchObject({ draft: { food: { id: "milk" } } });
   });

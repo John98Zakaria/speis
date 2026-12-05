@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
+import { normalizeVariant, VARIANT_LENGTH } from "../data/apply";
 import { Icon } from "../ui/Icon";
 import {
   type DateKind,
@@ -9,8 +10,9 @@ import {
   type IsoDate,
   type Location,
 } from "../ui/model";
-import { Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
+import { Choice, SectionLabel, Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
 import type { Draft, DraftEdit } from "./unpack";
+import { useVariantChips } from "./variants";
 
 /** "~ 7 days · use by" for an estimate, "Fri 11 Dec" for a typed date. */
 export function useExpiryLine() {
@@ -40,7 +42,7 @@ function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => voi
   const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-card">
+    <div className="shrink-0 overflow-hidden rounded-2xl bg-card">
       <div className="flex items-center gap-3 p-3.5">
         <span className="min-w-0 flex-1">
           <span className="block text-[22px] font-extrabold leading-tight">
@@ -82,8 +84,59 @@ function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => voi
   );
 }
 
+/**
+ * The optional variety, such as "Schoko": typed, or picked from the household's varieties and
+ * the catalog's suggestions. Tapping the chosen chip again clears it.
+ */
+export function VariantField({
+  value,
+  chips,
+  onChange,
+}: {
+  value: string;
+  chips: readonly string[];
+  onChange: (variant: string) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const chosen = normalizeVariant(value);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <SectionLabel htmlFor={id}>{t("variant.label")}</SectionLabel>
+      {chips.length > 0 && (
+        <fieldset
+          aria-label={t("variant.chips")}
+          className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0"
+        >
+          {chips.map((chip) => (
+            <Choice
+              key={chip}
+              on={chip === chosen}
+              onClick={() => onChange(chip === chosen ? "" : chip)}
+            >
+              {chip}
+            </Choice>
+          ))}
+        </fieldset>
+      )}
+      <input
+        id={id}
+        type="text"
+        value={value}
+        maxLength={VARIANT_LENGTH}
+        autoComplete="off"
+        enterKeyHint="done"
+        placeholder={t("variant.placeholder")}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-11 w-full rounded-xl border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-3 focus:border-brand"
+      />
+    </div>
+  );
+}
+
 /** The form for one item, from a scan or a receipt line. `actions` is its bottom bar. */
 export function DraftForm({
+  householdId,
   draft,
   locations,
   hint,
@@ -94,6 +147,7 @@ export function DraftForm({
   onSetDate,
   actions,
 }: {
+  householdId: string;
   draft: Draft;
   locations: readonly Location[];
   /** What the item was read as, when not a product name: a receipt line. */
@@ -109,6 +163,7 @@ export function DraftForm({
   const name = useName();
   const language = useLanguage();
   const foodName = name(draft.food.names);
+  const chips = useVariantChips(householdId, draft.food.id);
   const meta = [draft.productName ?? hint ?? t(`category.${draft.food.category}`)];
   if (onList) meta.push(t("flows.add.onYourList"));
 
@@ -167,6 +222,12 @@ export function DraftForm({
           </button>
         </fieldset>
       </div>
+
+      <VariantField
+        value={draft.variant}
+        chips={chips}
+        onChange={(variant) => onEdit({ type: "set_variant", variant })}
+      />
 
       <EstimateCard draft={draft} onSetDate={onSetDate} />
 

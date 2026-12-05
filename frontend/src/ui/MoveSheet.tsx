@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 import type { Location, StockItem } from "./model";
 import { useName, useToday } from "./parts";
 import { useUndoable } from "./toast";
+import { VariantSheet } from "./VariantSheet";
 
 /** Whether there is anywhere to move to: a household with one place has nowhere. */
 export function useCanMove(householdId: string): boolean {
@@ -28,13 +29,16 @@ export function MoveSheet({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName()(item.names);
+  const name = useName()(item.names, item.variant);
   const today = useToday();
   const undoable = useUndoable(householdId);
   const targets = (useHousehold(householdId).data?.locations ?? []).filter(
     (l) => l.id !== item.location.id,
   );
   const [units, setUnits] = useState(item.units);
+  const [naming, setNaming] = useState(false);
+
+  if (naming) return <VariantSheet householdId={householdId} item={item} onClose={onClose} />;
 
   const moveTo = (to: Location) => {
     onClose();
@@ -87,6 +91,16 @@ export function MoveSheet({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          onClick={() => setNaming(true)}
+          className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold"
+        >
+          <Icon name="pencil" className="text-ink-3" />
+          <span className="min-w-0 flex-1 break-words">{t("variant.change")}</span>
+          <span className="truncate text-sm font-semibold text-ink-2">{item.variant}</span>
+          <Icon name="chevronRight" className="text-ink-2" />
+        </button>
         <button
           type="button"
           onClick={onClose}

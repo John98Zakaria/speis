@@ -61,7 +61,7 @@ export function useStockAction(householdId: string) {
   return (item: StockItem, action: StockAction, units = 1) => {
     const command = commandFor(action, item, freezer, today, units);
     if (!command) return;
-    const done = t(`actions.done.${action}`, { name: name(item.names) });
+    const done = t(`actions.done.${action}`, { name: name(item.names, item.variant) });
     const left = (stock ?? [])
       .filter((other) => other.foodId === item.foodId)
       .reduce((sum, other) => sum + other.units, 0);
@@ -117,7 +117,7 @@ export function SwipeCard({
   onMove: (() => void) | null;
 }) {
   const { t } = useTranslation();
-  const name = useName()(item.names);
+  const name = useName()(item.names, item.variant);
   const hold = useLongPress(onMove);
   const [dragX, setDragX] = useState<number | null>(null);
   const gesture = useRef<{ x: number; y: number; base: number; dragging: boolean } | null>(null);

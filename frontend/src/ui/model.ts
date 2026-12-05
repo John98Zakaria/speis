@@ -80,6 +80,8 @@ export type FoodChoice = {
   custom: boolean;
   /** A dish the household cooked: a custom food among the leftovers. */
   homemade: boolean;
+  /** Varieties the catalog suggests, such as the types of flour. Never chosen on their own. */
+  variants: string[];
 };
 
 /** One lot: all units of one food in one location with one expiry date. */
@@ -88,6 +90,8 @@ export type StockItem = {
   key: LotKey;
   foodId: string;
   names: Names;
+  /** The flavor or variety, such as "Schoko": part of the lot's key. */
+  variant: string | null;
   category: Category;
   tile: TileHue;
   location: Location;
@@ -119,19 +123,28 @@ export type ShoppingItem = {
   checked: boolean;
 };
 
+/** A food a code or receipt line stands for, with the variety it was linked with. */
+export type FoodMatch = {
+  kind: "known" | "suggested";
+  food: FoodChoice;
+  /** Only a known code or line remembers a variety. */
+  variant: string | null;
+};
+
 export type ScanResult =
-  | { kind: "known"; barcode: string; food: FoodChoice; productName: string | null }
-  | { kind: "suggested"; barcode: string; food: FoodChoice; productName: string | null }
+  | (FoodMatch & { barcode: string; productName: string | null })
   | { kind: "unknown"; barcode: string; productName: string | null };
 
 export type ReceiptItem = {
   text: string;
   units: number;
-  match:
-    | { kind: "known" | "suggested"; food: FoodChoice }
-    | { kind: "unknown" }
-    | { kind: "not_food" };
+  match: FoodMatch | { kind: "unknown" } | { kind: "not_food" };
 };
+
+/** "Proteinpudding · Schoko": how every screen names a lot. */
+export function withVariant(name: string, variant: string | null | undefined): string {
+  return variant ? `${name} · ${variant}` : name;
+}
 
 export type HistoryKind =
   | "added"

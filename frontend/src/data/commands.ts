@@ -10,6 +10,7 @@ import {
   type StockItem,
   toIsoDate,
 } from "../ui/model";
+import { normalizeVariant } from "./apply";
 import type { Command } from "./speis";
 
 export type AddCommand = Extract<Command, { type: "add" }>;
@@ -40,6 +41,7 @@ export function addCommand(input: {
   expiresOn: IsoDate | null;
   dateKind: DateKind;
   units: number;
+  variant?: string | null;
 }): AddCommand {
   return {
     type: "add",
@@ -49,6 +51,7 @@ export function addCommand(input: {
     expires_on: input.expiresOn,
     date_kind: input.dateKind,
     units: input.units,
+    variant: normalizeVariant(input.variant),
   };
 }
 
@@ -108,6 +111,11 @@ export function goneCommand(item: StockItem): Command {
   return { type: "gone", ...stamp(), lot: item.key, units: item.units };
 }
 
+/** Re-keys the lot, so it merges with a lot of that variety in the same place and date. */
+export function setVariantCommand(item: StockItem, variant: string | null): Command {
+  return { type: "set_variant", ...stamp(), lot: item.key, variant: normalizeVariant(variant) };
+}
+
 export function confirmCommand(item: StockItem): Command {
   return { type: "confirm", ...stamp(), lot: item.key };
 }
@@ -159,8 +167,18 @@ function partOf(item: StockItem, units: number | undefined): { units?: number } 
   return units === undefined || units >= item.units ? {} : { units };
 }
 
-export function linkBarcodeCommand(barcode: string, foodId: string): Command {
-  return { type: "link_barcode", ...stamp(), barcode, food_id: foodId };
+export function linkBarcodeCommand(
+  barcode: string,
+  foodId: string,
+  variant: string | null = null,
+): Command {
+  return {
+    type: "link_barcode",
+    ...stamp(),
+    barcode,
+    food_id: foodId,
+    variant: normalizeVariant(variant),
+  };
 }
 
 type ShoppingTarget = { food_id: string } | { text: string };

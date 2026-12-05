@@ -125,7 +125,7 @@ function FridgeCheck() {
     send(...commands);
     update(next);
     if (kind === "still") return;
-    const label = name(current.names);
+    const label = name(current.names, current.variant);
     toast({
       message:
         kind === "gone"
@@ -322,7 +322,7 @@ function CheckDone({
           </h3>
           <div className="overflow-hidden rounded-2xl bg-card">
             {session.gone.map((lot) => {
-              const label = name(lot.item.names);
+              const label = name(lot.item.names, lot.item.variant);
               return (
                 <div
                   key={lot.item.id}
@@ -371,7 +371,7 @@ function CheckDone({
 
 function CheckCard({ item }: { item: StockItem }) {
   const { t } = useTranslation();
-  const name = useName()(item.names);
+  const name = useName()(item.names, item.variant);
   const badge = useBadge()(item);
   const language = useLanguage();
   const today = useToday();

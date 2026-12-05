@@ -1,6 +1,7 @@
 import {
   type Category,
   type FoodChoice,
+  type FoodMatch,
   type HistoryEntry,
   type HistoryKind,
   type Household,
@@ -16,7 +17,7 @@ import {
   type TileHue,
   toIsoDate,
 } from "../ui/model";
-import { type Lot, lotId } from "./apply";
+import { keyOf, type Lot, lotId } from "./apply";
 import type {
   ApiCatalog,
   ApiEvent,
@@ -125,6 +126,7 @@ export function toFood(food: ApiFood): FoodChoice {
     staple: food.staple,
     custom: food.custom,
     homemade: food.custom && food.category === "leftovers",
+    variants: food.variants,
   };
 }
 
@@ -151,6 +153,7 @@ export function toPendingFood(
     staple: true,
     custom: true,
     homemade: command.category === "leftovers",
+    variants: [],
   };
 }
 
@@ -200,9 +203,10 @@ export function toStockItems(
     return [
       {
         id: lotId(lot),
-        key: { food_id: lot.food_id, location_id: lot.location_id, expires_on: lot.expires_on },
+        key: keyOf(lot),
         foodId: lot.food_id,
         names: food.names,
+        variant: lot.variant ?? null,
         category: food.category,
         tile: food.tile,
         location,
@@ -289,7 +293,7 @@ export function toHistory(events: readonly ApiEvent[], household: Household): Hi
 function matchedFood(
   resolution: Resolution,
   foods: ReadonlyMap<string, FoodChoice>,
-): { kind: "known" | "suggested"; food: FoodChoice } | null {
+): FoodMatch | null {
   const foodId =
     resolution.type === "known"
       ? resolution.food_id
@@ -298,7 +302,9 @@ function matchedFood(
         : undefined;
   const food = foodId ? foods.get(foodId) : undefined;
   if (!food) return null;
-  return { kind: resolution.type === "known" ? "known" : "suggested", food };
+  return resolution.type === "known"
+    ? { kind: "known", food, variant: resolution.variant }
+    : { kind: "suggested", food, variant: null };
 }
 
 export function toScanResult(

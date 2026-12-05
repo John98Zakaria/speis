@@ -1,3 +1,4 @@
+import { normalizeVariant } from "../data/apply";
 import type { Command } from "../data/speis";
 import type { FoodChoice, ReceiptItem } from "../ui/model";
 import {
@@ -10,7 +11,14 @@ import {
   type UnpackContext,
 } from "./unpack";
 
-type Choice = FoodChoice["id"] | "not_food";
+/** What a receipt text stands for: a food with its variety, or not food (`foodId` null). */
+type Choice = { foodId: FoodChoice["id"] | null; variant: string | null };
+
+const NOT_FOOD: Choice = { foodId: null, variant: null };
+
+function sameChoice(a: Choice | undefined, b: Choice): boolean {
+  return a?.foodId === b.foodId && a.variant === b.variant;
+}
 
 /** One line of the receipt in the review list. Only a row with a food can be checked. */
 export type ReceiptRow = {
@@ -45,11 +53,11 @@ export function receiptReview(
   const rows = items.map(({ text, units, match }): ReceiptRow => {
     if (match.kind === "unknown") return { text, units, line: { kind: "needs_food" } };
     if (match.kind === "not_food") {
-      linked.set(text, "not_food");
+      linked.set(text, NOT_FOOD);
       return { text, units, line: { kind: "not_food" } };
     }
-    if (match.kind === "known") linked.set(text, match.food.id);
-    const draft = draftFor(match.food, context, { units });
+    if (match.kind === "known") linked.set(text, { foodId: match.food.id, variant: match.variant });
+    const draft = draftFor(match.food, context, { units, variant: match.variant ?? "" });
     return {
       text,
       units,
@@ -86,7 +94,14 @@ export function receipt(
       return withRows(
         sameText((row) => ({
           kind: "food",
-          draft: draftFor(event.food, context, { units: row.units }),
+          draft: draftFor(event.food, context, {
+            units: row.units,
+            // A variety belongs to its food: picking another food starts without one.
+            variant:
+              row.line.kind === "food" && row.line.draft.food.id === event.food.id
+                ? row.line.draft.variant
+                : "",
+          }),
           checked: true,
           suggested: false,
         })),
@@ -98,6 +113,7 @@ export function receipt(
     case "set_location":
     case "set_expiry":
     case "set_units":
+    case "set_variant":
       return withRows(
         onTarget((row) => {
           if (row.line.kind !== "food") return row;
@@ -127,17 +143,25 @@ export function commitReceipt(
       entries.push(added.entry);
       adds.push(...added.send);
     }
-    if (!chosen.has(text)) chosen.set(text, line.kind === "food" ? line.draft.food.id : "not_food");
+    if (!chosen.has(text)) {
+      chosen.set(
+        text,
+        line.kind === "food"
+          ? { foodId: line.draft.food.id, variant: normalizeVariant(line.draft.variant) }
+          : NOT_FOOD,
+      );
+    }
   }
   const links = [...chosen]
-    .filter(([text, choice]) => choice !== linked.get(text))
+    .filter(([text, choice]) => !sameChoice(linked.get(text), choice))
     .map(
       ([text, choice]): Command => ({
         type: "link_receipt_text",
         id: context.newId(),
         occurred_at: context.now(),
         text,
-        food_id: choice === "not_food" ? null : choice,
+        food_id: choice.foodId,
+        variant: choice.variant,
       }),
     );
   return { entries, send: [...adds, ...links] };

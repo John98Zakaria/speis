@@ -35,7 +35,7 @@ import {
   toStockItems,
 } from "./map";
 import { applyAll, type FoodFacts, snapshot } from "./optimistic";
-import type { ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
+import type { Alias, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
 import { keys, type Sync } from "./sync";
 
 export { keys };
@@ -242,8 +242,8 @@ export function useCommands(householdId: string) {
   return { send, undo };
 }
 
-/** Known barcodes answer offline. Others ask the server, and count as unknown when it is away. */
-export function useResolveBarcode(householdId: string) {
+/** The household's linked barcodes, the ones still in the outbox last. */
+export function useBarcodeLinks(householdId: string): Alias[] {
   const speis = useSpeis();
   const aliases = useQuery({
     queryKey: keys.barcodes(householdId),
@@ -251,17 +251,33 @@ export function useResolveBarcode(householdId: string) {
     staleTime: 5 * 60_000,
   }).data;
   const pending = usePending(householdId);
+  return useMemo(
+    () => [
+      ...(aliases ?? []),
+      ...pending.flatMap((c) =>
+        c.type === "link_barcode"
+          ? [{ barcode: c.barcode, food_id: c.food_id, variant: c.variant ?? null }]
+          : [],
+      ),
+    ],
+    [aliases, pending],
+  );
+}
+
+/** Known barcodes answer offline. Others ask the server, and count as unknown when it is away. */
+export function useResolveBarcode(householdId: string) {
+  const speis = useSpeis();
+  const links = useBarcodeLinks(householdId);
   const foods = useFoodMap(householdId);
   return useCallback(
     async (barcode: string): Promise<ScanResult> => {
       const map = foods ?? new Map<string, FoodChoice>();
-      const links = [
-        ...(aliases ?? []),
-        ...pending.flatMap((c) => (c.type === "link_barcode" ? [c] : [])),
-      ];
       const linked = links.findLast((link) => link.barcode === barcode);
       const linkedFood = linked ? map.get(linked.food_id) : undefined;
-      if (linkedFood) return { kind: "known", barcode, food: linkedFood, productName: null };
+      if (linked && linkedFood) {
+        const variant = linked.variant ?? null;
+        return { kind: "known", barcode, food: linkedFood, variant, productName: null };
+      }
       try {
         const resolution = await speis.data.resolveBarcode(householdId, barcode);
         return toScanResult(resolution, barcode, map);
@@ -269,7 +285,7 @@ export function useResolveBarcode(householdId: string) {
         return { kind: "unknown", barcode, productName: null };
       }
     },
-    [speis, householdId, aliases, pending, foods],
+    [speis, householdId, links, foods],
   );
 }
 
@@ -297,7 +313,8 @@ export function useReadReceipt(householdId: string) {
         if (!linked) return item;
         if (linked.food_id === null) return { ...item, match: { kind: "not_food" } };
         const food = map.get(linked.food_id);
-        return food ? { ...item, match: { kind: "known", food } } : item;
+        const variant = linked.variant ?? null;
+        return food ? { ...item, match: { kind: "known", food, variant } } : item;
       });
     },
     [speis, queryClient, householdId],

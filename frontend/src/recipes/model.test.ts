@@ -33,6 +33,7 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     staple: true,
     custom: false,
     homemade: false,
+    variants: [],
     ...more,
   };
 }
@@ -54,6 +55,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     needsReview: false,
     estimated: false,
     homemade: false,
+    variant: null,
     predictedDays: {},
     openedDays: null,
     addedOn: today,

@@ -198,6 +198,7 @@ function WasteLog() {
                     <FoodRow
                       key={entry.id}
                       food={food(entry.food_id)}
+                      variant={entry.variant}
                       units={entry.units}
                       detail={`${formatDate(localDate(entry.occurred_at), language, "short")} · ${t("flows.waste.thrownAway")}`}
                       aside={member && <Avatar member={member} />}
@@ -215,17 +216,19 @@ function WasteLog() {
 
 function FoodRow({
   food,
+  variant = null,
   units = 1,
   detail,
   aside,
 }: {
   food: FoodChoice | undefined;
+  variant?: string | null;
   units?: number;
   detail: string;
   aside: ReactNode;
 }) {
   const name = useName();
-  const label = food ? name(food.names) : "?";
+  const label = food ? name(food.names, variant) : "?";
   return (
     <div className={`${ROW} py-2`}>
       <Tile name={label} tile={food?.tile ?? "grey"} size="md" homemade={food?.homemade} />

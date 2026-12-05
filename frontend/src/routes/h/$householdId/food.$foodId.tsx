@@ -37,6 +37,7 @@ import {
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { type StockAction, useStockAction } from "../../../ui/StockCard";
 import { useUndoable } from "../../../ui/toast";
+import { VariantSheet } from "../../../ui/VariantSheet";
 
 export const Route = createFileRoute("/h/$householdId/food/$foodId")({
   component: FoodDetail,
@@ -244,6 +245,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const undoable = useUndoable(householdId);
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [naming, setNaming] = useState(false);
   const canMove = useCanMove(householdId);
 
   const stockAction = useStockAction(householdId);
@@ -280,6 +282,9 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
       {moving && (
         <MoveSheet householdId={householdId} item={lot} onClose={() => setMoving(false)} />
       )}
+      {naming && (
+        <VariantSheet householdId={householdId} item={lot} onClose={() => setNaming(false)} />
+      )}
 
       <fieldset
         aria-label={t("detail.levelLabel")}
@@ -304,7 +309,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
 
       {editing && (
         <SetDateSheet
-          name={`${name(lot.names)} · ${lot.location.name}`}
+          name={`${name(lot.names, lot.variant)} · ${lot.location.name}`}
           current={lot}
           estimated={lot.estimated}
           onClose={() => setEditing(false)}
@@ -312,13 +317,25 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
             setEditing(false);
             undoable(
               setExpiryCommand(lot, choice.expiresOn, choice.dateKind),
-              t("flows.setDate.saved", { name: name(lot.names) }),
+              t("flows.setDate.saved", { name: name(lot.names, lot.variant) }),
             );
           }}
         />
       )}
 
       <div className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-3">
+        <button
+          type="button"
+          onClick={() => setNaming(true)}
+          aria-label={t("variant.change")}
+          className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left"
+        >
+          <Icon name="pencil" size={15} />
+          <span className={lot.variant ? "font-extrabold text-ink" : ""}>
+            {lot.variant ?? t("variant.none")}
+          </span>
+          <span className="font-extrabold text-brand-ink">{t("variant.change")}</span>
+        </button>
         {lot.openedOn ? (
           <span className="flex items-center gap-2">
             <Icon name="opened" size={15} />

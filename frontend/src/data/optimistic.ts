@@ -27,6 +27,7 @@ const LOT_COMMANDS = new Set<Command["type"]>([
   "move",
   "set_expiry",
   "confirm",
+  "set_variant",
 ]);
 
 function isLotCommand(command: Command): command is LotCommand {

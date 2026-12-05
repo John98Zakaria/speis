@@ -69,6 +69,17 @@
     "fewer": "Weniger umräumen",
     "more": "Mehr umräumen"
   },
+  "variant": {
+    "label": "Sorte",
+    "chips": "Sorten",
+    "placeholder": "z. B. Schoko (optional)",
+    "change": "Sorte ändern",
+    "title": "Welche Sorte ist {{name}}?",
+    "save": "Sorte speichern",
+    "changed": "Jetzt {{name}}",
+    "none": "Ohne Sorte",
+    "now": "Jetzt: {{variant}}"
+  },
   "home": {
     "headline_one": "{{count}} Sache heute aufbrauchen",
     "headline_other": "{{count}} Sachen heute aufbrauchen",

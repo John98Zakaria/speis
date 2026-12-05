@@ -13,6 +13,7 @@ import {
   shortLabel,
   type TileHue,
   todayIso,
+  withVariant,
 } from "./model";
 
 export function useLanguage(): Language {
@@ -20,9 +21,10 @@ export function useLanguage(): Language {
   return i18n.language === "en" ? "en" : "de";
 }
 
-export function useName(): (names: Names) => string {
+/** A food's name in the user's language, as "Proteinpudding · Schoko" when a variety is given. */
+export function useName(): (names: Names, variant?: string | null) => string {
   const language = useLanguage();
-  return (names) => names[language] || names.de;
+  return (names, variant) => withVariant(names[language] || names.de, variant);
 }
 
 const TILE_SIZE = {

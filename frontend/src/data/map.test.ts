@@ -289,7 +289,9 @@ describe("toHistory", () => {
 
 describe("toScanResult", () => {
   it("turns known and suggested codes into foods, and anything else into unknown", () => {
-    expect(toScanResult({ type: "known", food_id: "milk", variant: null }, "1", foods)).toMatchObject({
+    expect(
+      toScanResult({ type: "known", food_id: "milk", variant: null }, "1", foods),
+    ).toMatchObject({
       kind: "known",
       food: { id: "milk" },
     });

@@ -102,7 +102,7 @@ function ExpiredSheet({
   const household = useHousehold(householdId).data;
   const stockAction = useStockAction(householdId);
   const undoable = useUndoable(householdId);
-  const foodName = name(item.names);
+  const foodName = name(item.names, item.variant);
   const useBy = item.dateKind === "use_by";
   const freezer = household?.locations.find((l) => l.kind === "freezer");
   const when = item.expiresOn ? relativeDay(item.expiresOn, today, t, language) : "";

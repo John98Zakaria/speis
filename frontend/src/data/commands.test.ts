@@ -10,9 +10,10 @@ const today = "2026-12-05";
 function lot(location: Location, units: number): StockItem {
   return {
     id: "lot",
-    key: { food_id: "butter", location_id: location.id, expires_on: "2026-12-20" },
+    key: { food_id: "butter", location_id: location.id, expires_on: "2026-12-20", variant: null },
     foodId: "butter",
     names: { de: "Butter", en: "Butter" },
+    variant: null,
     category: "dairy",
     tile: "cream",
     location,
