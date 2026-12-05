@@ -8,7 +8,8 @@
 #   location (fridge, freezer or pantry), shelf_life_days per location kind,
 #   opened_days (shelf life once opened, optional), date_kind (use_by or best_before, default
 #   best_before), off_categories (Open Food Facts category tags), short {de, en} (optional
-#   two-letter tile label; defaults to the first two letters of the name).
+#   two-letter tile label; defaults to the first two letters of the name), pack_size (optional:
+#   the food is counted by the piece, and this many pieces come in a usual pack).
 # starter: what the add grid shows a household that has not added anything yet.
 
 categories:
@@ -46,7 +47,7 @@ foods:
   - {key: pudding, name: {de: Pudding, en: Pudding}, aliases: [Grießpudding, Milchreis, Dessert, Schokopudding], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, off_categories: ["en:dairy-desserts", "en:puddings"]}
   - {key: butter, name: {de: Butter, en: Butter}, aliases: [Süßrahmbutter, Sauerrahmbutter, Kräuterbutter], category: dairy, location: fridge, shelf_life_days: {fridge: 42, freezer: 180}, off_categories: ["en:butters"]}
   - {key: margarine, name: {de: Margarine, en: Margarine}, aliases: [Pflanzenmargarine, Halbfettmargarine], category: dairy, location: fridge, shelf_life_days: {fridge: 60}, off_categories: ["en:margarines"]}
-  - {key: eggs, name: {de: Eier, en: Eggs}, aliases: [Ei, Freilandeier, Bioeier, egg], category: dairy, location: fridge, shelf_life_days: {fridge: 21, pantry: 14}, off_categories: ["en:eggs", "en:chicken-eggs"]}
+  - {key: eggs, name: {de: Eier, en: Eggs}, aliases: [Ei, Freilandeier, Bioeier, egg], category: dairy, location: fridge, shelf_life_days: {fridge: 21, pantry: 14}, off_categories: ["en:eggs", "en:chicken-eggs"], pack_size: 10}
   # Cheese
   - {key: cheese_sliced, name: {de: Käse in Scheiben, en: Sliced cheese}, aliases: [Käsescheiben, Scheibenkäse, Aufschnittkäse, Butterkäse, cheese slices], category: cheese, location: fridge, shelf_life_days: {fridge: 21, freezer: 90}, opened_days: 7, off_categories: ["en:sliced-cheeses"]}
   - {key: gouda, name: {de: Gouda, en: Gouda}, aliases: [Gouda jung, Gouda mittelalt, Hartkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 30, freezer: 90}, opened_days: 14, off_categories: ["en:goudas"]}
@@ -65,7 +66,7 @@ foods:
   - {key: minced_meat, name: {de: Hackfleisch, en: Minced meat}, aliases: [Hack, Rinderhack, gemischtes Hack, Gehacktes, ground beef, mince], category: meat, location: fridge, shelf_life_days: {fridge: 1, freezer: 90}, date_kind: use_by, off_categories: ["en:minced-meats", "en:ground-beef"]}
   - {key: beef, name: {de: Rindfleisch, en: Beef}, aliases: [Steak, Rindersteak, Gulasch, Rinderbraten, steak], category: meat, location: fridge, shelf_life_days: {fridge: 4, freezer: 180}, date_kind: use_by, off_categories: ["en:beef"]}
   - {key: pork, name: {de: Schweinefleisch, en: Pork}, aliases: [Schnitzel, Schweinefilet, Kotelett, Schweinebraten, pork chops], category: meat, location: fridge, shelf_life_days: {fridge: 3, freezer: 180}, date_kind: use_by, off_categories: ["en:pork"]}
-  - {key: sausages, name: {de: Würstchen, en: Sausages}, aliases: [Wiener, Wienerle, Frankfurter, Bockwurst, Wurst, hot dogs], category: meat, location: fridge, shelf_life_days: {fridge: 14, freezer: 90}, opened_days: 4, off_categories: ["en:sausages", "en:frankfurter-sausages"]}
+  - {key: sausages, name: {de: Würstchen, en: Sausages}, aliases: [Wiener, Wienerle, Frankfurter, Bockwurst, Wurst, hot dogs], category: meat, location: fridge, shelf_life_days: {fridge: 14, freezer: 90}, opened_days: 4, off_categories: ["en:sausages", "en:frankfurter-sausages"], pack_size: 6}
   - {key: bratwurst, name: {de: Bratwurst, en: Bratwurst}, aliases: [Rostbratwurst, Grillwurst, Nürnberger], category: meat, location: fridge, shelf_life_days: {fridge: 7, freezer: 90}, date_kind: use_by, off_categories: ["en:bratwurst"]}
   - {key: ham, name: {de: Schinken, en: Ham}, aliases: [Kochschinken, Schinken in Scheiben, Hinterschinken, cooked ham], category: meat, location: fridge, shelf_life_days: {fridge: 10, freezer: 60}, opened_days: 3, off_categories: ["en:hams", "en:cooked-hams"]}
   - {key: cured_ham, name: {de: Rohschinken, en: Cured ham}, aliases: [Schwarzwälder Schinken, Serrano, Prosciutto, Parmaschinken], category: meat, location: fridge, shelf_life_days: {fridge: 30}, opened_days: 5, off_categories: ["en:dry-hams", "en:prosciutto"]}
@@ -104,7 +105,7 @@ foods:
   - {key: kohlrabi, name: {de: Kohlrabi, en: Kohlrabi}, aliases: [], category: vegetables, location: fridge, shelf_life_days: {fridge: 14}, off_categories: ["en:kohlrabi"]}
   - {key: green_beans, name: {de: Grüne Bohnen, en: Green beans}, aliases: [Bohnen, Brechbohnen, Buschbohnen, Prinzessbohnen], category: vegetables, location: fridge, shelf_life_days: {fridge: 5, freezer: 240}, off_categories: ["en:green-beans"]}
   - {key: corn_can, name: {de: Mais (Dose), en: Sweetcorn}, aliases: [Mais, Maiskolben, corn, sweet corn], category: vegetables, location: pantry, shelf_life_days: {pantry: 730}, opened_days: 3, off_categories: ["en:sweet-corns", "en:canned-corn"]}
-  - {key: avocado, name: {de: Avocado, en: Avocado}, aliases: [Avocados, Avokado], category: vegetables, location: pantry, shelf_life_days: {pantry: 4, fridge: 7}, off_categories: ["en:avocados"]}
+  - {key: avocado, name: {de: Avocado, en: Avocado}, aliases: [Avocados, Avokado], category: vegetables, location: pantry, shelf_life_days: {pantry: 4, fridge: 7}, off_categories: ["en:avocados"], pack_size: 1}
   - {key: radishes, name: {de: Radieschen, en: Radishes}, aliases: [Rettich, radish], category: vegetables, location: fridge, shelf_life_days: {fridge: 7}, off_categories: ["en:radishes"]}
   - {key: asparagus, name: {de: Spargel, en: Asparagus}, aliases: [weißer Spargel, grüner Spargel], category: vegetables, location: fridge, shelf_life_days: {fridge: 4}, off_categories: ["en:asparagus"]}
   - {key: pumpkin, name: {de: Kürbis, en: Pumpkin}, aliases: [Hokkaido, Butternut, squash], category: vegetables, location: pantry, shelf_life_days: {pantry: 60}, off_categories: ["en:pumpkins", "en:squashes"]}
@@ -117,7 +118,7 @@ foods:
   - {key: pears, name: {de: Birnen, en: Pears}, aliases: [Birne, pear], category: fruit, location: pantry, shelf_life_days: {pantry: 7, fridge: 14}, off_categories: ["en:pears"]}
   - {key: oranges, name: {de: Orangen, en: Oranges}, aliases: [Orange, Apfelsinen, Blutorangen, orange], category: fruit, location: pantry, shelf_life_days: {pantry: 14, fridge: 21}, off_categories: ["en:oranges"]}
   - {key: mandarins, name: {de: Mandarinen, en: Mandarins}, aliases: [Clementinen, Klementinen, clementines, tangerines], category: fruit, location: pantry, shelf_life_days: {pantry: 10}, off_categories: ["en:mandarins", "en:clementines"]}
-  - {key: lemons, name: {de: Zitronen, en: Lemons}, aliases: [Zitrone, Limetten, Limette, lemon, limes], category: fruit, location: pantry, shelf_life_days: {pantry: 14, fridge: 28}, off_categories: ["en:lemons", "en:limes"]}
+  - {key: lemons, name: {de: Zitronen, en: Lemons}, aliases: [Zitrone, Limetten, Limette, lemon, limes], category: fruit, location: pantry, shelf_life_days: {pantry: 14, fridge: 28}, off_categories: ["en:lemons", "en:limes"], pack_size: 1}
   - {key: grapes, name: {de: Weintrauben, en: Grapes}, aliases: [Trauben, Weintraube], category: fruit, location: fridge, shelf_life_days: {fridge: 7}, off_categories: ["en:grapes"]}
   - {key: strawberries, name: {de: Erdbeeren, en: Strawberries}, aliases: [Erdbeere, strawberry], category: fruit, location: fridge, shelf_life_days: {fridge: 3, freezer: 240}, off_categories: ["en:strawberries"]}
   - {key: berries, name: {de: Beeren, en: Berries}, aliases: [Himbeeren, Heidelbeeren, Blaubeeren, Brombeeren, Johannisbeeren, raspberries, blueberries], category: fruit, location: fridge, shelf_life_days: {fridge: 4, freezer: 240}, off_categories: ["en:berries", "en:blueberries", "en:raspberries"]}
@@ -130,9 +131,9 @@ foods:
   # Bread & bakery
   - {key: bread, name: {de: Brot, en: Bread}, aliases: [Vollkornbrot, Mischbrot, Roggenbrot, Sauerteigbrot, Bauernbrot, Dinkelbrot, loaf], category: bread, location: pantry, shelf_life_days: {pantry: 5, freezer: 90}, off_categories: ["en:breads"]}
   - {key: toast, name: {de: Toastbrot, en: Toast}, aliases: [Toast, Sandwichbrot, Buttertoast, sliced bread], category: bread, location: pantry, shelf_life_days: {pantry: 7, freezer: 90}, off_categories: ["en:sliced-breads", "en:sandwich-breads"]}
-  - {key: rolls, name: {de: Brötchen, en: Bread rolls}, aliases: [Semmeln, Wecken, Schrippen, Laugenbrötchen, Aufbackbrötchen, rolls, buns], category: bread, location: pantry, shelf_life_days: {pantry: 2, freezer: 60}, off_categories: ["en:bread-rolls", "en:buns"]}
-  - {key: pretzels, name: {de: Brezeln, en: Pretzels}, aliases: [Brezel, Breze, Laugenstange, pretzel], category: bread, location: pantry, shelf_life_days: {pantry: 1, freezer: 60}, off_categories: ["en:pretzels"]}
-  - {key: croissants, name: {de: Croissants, en: Croissants}, aliases: [Croissant, Hörnchen, Gebäck, pastries], category: bread, location: pantry, shelf_life_days: {pantry: 2, freezer: 60}, off_categories: ["en:croissants", "en:viennoiseries"]}
+  - {key: rolls, name: {de: Brötchen, en: Bread rolls}, aliases: [Semmeln, Wecken, Schrippen, Laugenbrötchen, Aufbackbrötchen, rolls, buns], category: bread, location: pantry, shelf_life_days: {pantry: 2, freezer: 60}, off_categories: ["en:bread-rolls", "en:buns"], pack_size: 1}
+  - {key: pretzels, name: {de: Brezeln, en: Pretzels}, aliases: [Brezel, Breze, Laugenstange, pretzel], category: bread, location: pantry, shelf_life_days: {pantry: 1, freezer: 60}, off_categories: ["en:pretzels"], pack_size: 1}
+  - {key: croissants, name: {de: Croissants, en: Croissants}, aliases: [Croissant, Hörnchen, Gebäck, pastries], category: bread, location: pantry, shelf_life_days: {pantry: 2, freezer: 60}, off_categories: ["en:croissants", "en:viennoiseries"], pack_size: 1}
   - {key: wraps, name: {de: Wraps, en: Tortilla wraps}, aliases: [Tortillas, Tortilla, Fladenbrot, Pita, flatbread], category: bread, location: pantry, shelf_life_days: {pantry: 30}, opened_days: 7, off_categories: ["en:tortillas", "en:flatbreads"]}
   - {key: crispbread, name: {de: Knäckebrot, en: Crispbread}, aliases: [Knäcke, Zwieback, Reiswaffeln, rice cakes], category: bread, location: pantry, shelf_life_days: {pantry: 180}, off_categories: ["en:crispbreads", "en:rusks"]}
   - {key: cake, name: {de: Kuchen, en: Cake}, aliases: [Torte, Muffins, Rührkuchen, Käsekuchen, cheesecake], category: bread, location: pantry, shelf_life_days: {pantry: 3, fridge: 4, freezer: 90}, off_categories: ["en:cakes"]}

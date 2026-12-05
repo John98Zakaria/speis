@@ -43,7 +43,9 @@
   "stock": {
     "openedWhen": "opened {{when}}",
     "openedWhenCap": "Opened {{when}}",
-    "sealed": "Sealed"
+    "sealed": "Sealed",
+    "pieceCount_one": "{{count}} piece",
+    "pieceCount_other": "{{count}} pieces"
   },
   "actions": {
     "eaten": "Eaten",
@@ -139,7 +141,14 @@
     "batches": "What you have",
     "onList": "On the shopping list",
     "addToList": "Put on the shopping list",
-    "putOnList": "{{name}} is on the shopping list"
+    "putOnList": "{{name}} is on the shopping list",
+    "counted": "Count by the piece",
+    "countedOn_one": "{{count}} piece to a pack. Eaten asks how many.",
+    "countedOn_other": "{{count}} pieces to a pack. Eaten asks how many.",
+    "countedOff": "Has a fill level instead.",
+    "packSize": "Pieces per pack",
+    "packFewer": "One fewer per pack",
+    "packMore": "One more per pack"
   },
   "history": {
     "added": "Added",
@@ -334,7 +343,8 @@
         "offline": "Reading a receipt needs internet.",
         "failed": "That did not work. Try again."
       }
-    }
+    },
+    "perPack": "Per pack"
   },
   "login": {
     "tagline": "Your household's pantry, fridge, and freezer.",
@@ -769,5 +779,11 @@
       "backToHave": "Back to Do I have",
       "nothing": "None of this at home."
     }
+  },
+  "takeOut": {
+    "eaten": "How many did you eat?",
+    "discarded": "How many went in the bin?",
+    "left": "{{count}} at home",
+    "all": "All {{count}}"
   }
 }

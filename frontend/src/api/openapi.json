@@ -1443,6 +1443,9 @@
                                             "$ref": "#/components/schemas/RenameFood"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/SetPackSize"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/SetStaple"
                                         },
                                         {
@@ -2255,6 +2258,18 @@
                         "type": "boolean",
                         "default": false
                     },
+                    "pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 999,
+                        "minimum": 1
+                    },
                     "type": {
                         "type": "string",
                         "const": "add"
@@ -2280,12 +2295,23 @@
                     "food_id": {
                         "type": "string",
                         "format": "uuid"
+                    },
+                    "pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
                 "required": [
                     "barcode",
-                    "food_id"
+                    "food_id",
+                    "pack_size"
                 ],
                 "title": "Alias"
             },
@@ -2555,6 +2581,7 @@
                             "confirm",
                             "create_food",
                             "rename_food",
+                            "set_pack_size",
                             "set_staple",
                             "link_barcode",
                             "link_receipt_text",
@@ -2640,6 +2667,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/RenameFood"
+                            },
+                            {
+                                "$ref": "#/components/schemas/SetPackSize"
                             },
                             {
                                 "$ref": "#/components/schemas/SetStaple"
@@ -2846,6 +2876,16 @@
                             "type": "integer"
                         },
                         "type": "object"
+                    },
+                    "pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -2861,6 +2901,7 @@
                     "location_kind",
                     "name",
                     "opened_days",
+                    "pack_size",
                     "predicted_days",
                     "shelf_life_days",
                     "short",
@@ -3138,6 +3179,16 @@
                         "type": "string",
                         "format": "uuid"
                     },
+                    "pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "known"
@@ -3166,6 +3217,18 @@
                     "food_id": {
                         "type": "string",
                         "format": "uuid"
+                    },
+                    "pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 999,
+                        "minimum": 1
                     },
                     "type": {
                         "type": "string",
@@ -4047,6 +4110,47 @@
                     "type"
                 ],
                 "title": "SetLevel"
+            },
+            "SetPackSize": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 999,
+                        "minimum": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_pack_size"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "pack_size",
+                    "type"
+                ],
+                "title": "SetPackSize"
             },
             "SetStaple": {
                 "properties": {

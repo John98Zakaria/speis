@@ -19,6 +19,7 @@ from speis.db.models import BarcodeAlias, Food, User
 class Alias(Struct):
     barcode: str
     food_id: UUID
+    pack_size: int | None
 
 
 class Product(Struct):
@@ -28,8 +29,10 @@ class Product(Struct):
     quantity: str | None
 
 
-class Known(Struct, tag="known"):
+class Known(Struct, tag="known", omit_defaults=True):
     food_id: UUID
+    pack_size: int | None = None
+    """The pieces in this package, remembered for a food counted by the piece."""
 
 
 class Suggested(Struct, tag="suggested"):
@@ -52,7 +55,7 @@ class BarcodesController(Controller):
         self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
     ) -> list[Alias]:
         rows = await db_session.execute(
-            select(BarcodeAlias.barcode, BarcodeAlias.food_id)
+            select(BarcodeAlias.barcode, BarcodeAlias.food_id, BarcodeAlias.pack_size)
             .where(BarcodeAlias.household_id == household_id)
             .order_by(BarcodeAlias.barcode)
         )
@@ -69,13 +72,15 @@ class BarcodesController(Controller):
     ) -> Resolution:
         if not is_valid_barcode(code):
             raise ClientException("invalid_barcode", status_code=422)
-        known = await db_session.scalar(
-            select(BarcodeAlias.food_id).where(
-                BarcodeAlias.household_id == household_id, BarcodeAlias.barcode == code
+        known = (
+            await db_session.execute(
+                select(BarcodeAlias.food_id, BarcodeAlias.pack_size).where(
+                    BarcodeAlias.household_id == household_id, BarcodeAlias.barcode == code
+                )
             )
-        )
+        ).one_or_none()
         if known is not None:
-            return Known(food_id=known)
+            return Known(food_id=known.food_id, pack_size=known.pack_size)
         off = await fetch_product(code, settings.public_url, settings.off_url)
         if off is None:
             return Unknown(product=None)

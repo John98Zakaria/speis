@@ -261,7 +261,10 @@ export function useResolveBarcode(householdId: string) {
       ];
       const linked = links.findLast((link) => link.barcode === barcode);
       const linkedFood = linked ? map.get(linked.food_id) : undefined;
-      if (linkedFood) return { kind: "known", barcode, food: linkedFood, productName: null };
+      if (linkedFood) {
+        const packSize = linked?.pack_size ?? null;
+        return { kind: "known", barcode, food: linkedFood, productName: null, packSize };
+      }
       try {
         const resolution = await speis.data.resolveBarcode(householdId, barcode);
         return toScanResult(resolution, barcode, map);

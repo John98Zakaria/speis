@@ -47,7 +47,9 @@ class Lot(Struct, frozen=True, kw_only=True):
 
 
 class Add(Struct, tag="add", kw_only=True):
-    """`estimated` says the phone predicted `expires_on` instead of someone typing it."""
+    """`estimated` says the phone predicted `expires_on` instead of someone typing it.
+    `pack_size` is set for a food counted by the piece: `units` counts pieces, and this many
+    come in one pack."""
 
     id: UUID
     occurred_at: datetime
@@ -57,6 +59,7 @@ class Add(Struct, tag="add", kw_only=True):
     date_kind: DateKind
     units: Units = 1
     estimated: bool = False
+    pack_size: Units | None = None
 
 
 class UseUp(Struct, tag="use_up", kw_only=True):
