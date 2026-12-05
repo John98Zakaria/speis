@@ -474,7 +474,12 @@ POST /api/households                                 create a household
 POST /api/households/{id}/invites                    owner only, returns the code and the link
 GET  /api/invites/{code}                             household name and inviter, before joining
 POST /api/invites/{code}/accept
+PATCH /api/households/{id}/members/{user_id}         role, owner only
 DELETE /api/households/{id}/members/{user_id}        owner only, or the member themselves
+POST /api/households/{id}/locations                  add a location: name and kind
+PATCH /api/households/{id}/locations/{location_id}   rename a location or change its kind
+PUT  /api/households/{id}/locations/order            all location ids in the new order
+DELETE /api/households/{id}/locations/{location_id}  only an empty location, never the last one
 GET  /api/health
 ```
 
@@ -502,6 +507,10 @@ Leaving or removing a member follows three rules:
 - An owner can remove anybody. A member can remove only themselves.
 - The last owner cannot leave while other members remain (`409`, `last_owner`).
 - Nobody can leave their only household (`409`, `only_household`). Leaving the main household makes the oldest remaining membership the main household. A household without members is deleted.
+
+An owner hands the household over by making another member an owner (`PATCH .../members/{user_id}` with `role: owner`), and can then step down or leave. The last owner cannot become a member (`409`, `last_owner`).
+
+Every member can manage locations, because where food goes is part of keeping the stock. A location is deleted only when no lot is in it (`409`, `location_not_empty`), and the last location stays (`409`, `last_location`). Habits that pointed at a deleted location fall back to the first location of the food's kind. The location endpoints answer with the whole household, so the phone replaces its copy in one step.
 
 ## Authorization
 

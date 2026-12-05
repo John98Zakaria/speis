@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
 from tests.conftest import FakeGoogle, MakeUser, main_household, sign_in
+from tests.stock_helpers import Home, command
 
 
 async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> None:
@@ -230,3 +231,81 @@ async def test_a_new_household_belongs_to_its_creator(make_user: MakeUser) -> No
     assert len(created.json()["locations"]) == 3
     me = (await anna.get("/api/me")).json()
     assert [h["name"] for h in me["households"]] == ["Haushalt von Anna", "Ferienhaus"]
+
+
+async def test_members_add_rename_and_reorder_locations(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    household_id = await main_household(anna)
+    await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    base = f"/api/households/{household_id}/locations"
+
+    added = await ben.post(base, json={"name": " Keller ", "kind": "pantry"})
+    cellar = added.json()["locations"][-1]
+    renamed = await ben.patch(f"{base}/{cellar['id']}", json={"name": "Vorratskeller"})
+    ids = [loc["id"] for loc in renamed.json()["locations"]]
+    reordered = await ben.put(f"{base}/order", json={"location_ids": [ids[-1], *ids[:-1]]})
+
+    assert added.status_code == 201
+    assert (cellar["name"], cellar["kind"], cellar["sort_order"]) == ("Keller", "pantry", 3)
+    assert [loc["name"] for loc in reordered.json()["locations"]] == [
+        "Vorratskeller",
+        "Kühlschrank",
+        "Gefrierfach",
+        "Vorratskammer",
+    ]
+    partial = await ben.put(f"{base}/order", json={"location_ids": ids[:2]})
+    assert partial.status_code == 400
+
+
+async def test_only_an_empty_location_can_be_deleted(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    home = await Home.of(anna)
+    base = f"/api/households/{home.id}/locations"
+    await home.send(home.add(location_id=home.pantry))
+
+    full = await anna.delete(f"{base}/{home.pantry}")
+    deleted = await anna.delete(f"{base}/{home.freezer}")
+
+    assert (full.status_code, full.json()["detail"]) == (409, "location_not_empty")
+    assert deleted.status_code == 200
+    assert [loc["kind"] for loc in deleted.json()["locations"]] == ["fridge", "pantry"]
+    await anna.delete(f"{base}/{home.fridge}")
+    await home.send(command("use_up", lot=home.key(location_id=home.pantry)))
+    last = await anna.delete(f"{base}/{home.pantry}")
+    assert (last.status_code, last.json()["detail"]) == (409, "last_location")
+
+
+async def test_another_households_location_is_not_found(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    mallory = await make_user("Mallory")
+    annas = await Home.of(anna)
+    mallory_household = await main_household(mallory)
+    base = f"/api/households/{mallory_household}/locations/{annas.fridge}"
+
+    assert (await mallory.patch(base, json={"name": "Meins"})).status_code == 404
+    assert (await mallory.delete(base)).status_code == 404
+
+
+async def test_an_owner_hands_over_the_household_and_then_can_leave(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    household_id = await main_household(anna)
+    anna_id = (await anna.get("/api/me")).json()["id"]
+    ben_id = (await ben.get("/api/me")).json()["id"]
+    await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    members = f"/api/households/{household_id}/members"
+
+    assert (await ben.patch(f"{members}/{anna_id}", json={"role": "member"})).status_code == 403
+    demote_self = await anna.patch(f"{members}/{anna_id}", json={"role": "member"})
+    promoted = await anna.patch(f"{members}/{ben_id}", json={"role": "owner"})
+    stepped_down = await anna.patch(f"{members}/{anna_id}", json={"role": "member"})
+
+    assert (demote_self.status_code, demote_self.json()["detail"]) == (409, "last_owner")
+    assert {m["display_name"]: m["role"] for m in promoted.json()["members"]} == {
+        "Anna": "owner",
+        "Ben": "owner",
+    }
+    assert stepped_down.json()["role"] == "member"
+    await anna.post("/api/households", json={"name": "Wohnung"})
+    assert (await anna.delete(f"{members}/{anna_id}")).status_code == 204

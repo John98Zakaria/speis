@@ -141,6 +141,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AddLocation */
+        post: operations["ApiHouseholdsHouseholdIdLocationsAddLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/locations/{location_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** DeleteLocation */
+        delete: operations["ApiHouseholdsHouseholdIdLocationsLocationIdDeleteLocation"];
+        options?: never;
+        head?: never;
+        /** UpdateLocation */
+        patch: operations["ApiHouseholdsHouseholdIdLocationsLocationIdUpdateLocation"];
+        trace?: never;
+    };
     "/api/households/{household_id}/invites": {
         parameters: {
             query?: never;
@@ -152,6 +187,23 @@ export interface paths {
         put?: never;
         /** Invite */
         post: operations["ApiHouseholdsHouseholdIdInvitesInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/locations/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** OrderLocations */
+        put: operations["ApiHouseholdsHouseholdIdLocationsOrderOrderLocations"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -172,7 +224,8 @@ export interface paths {
         delete: operations["ApiHouseholdsHouseholdIdMembersUserIdRemoveMember"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** UpdateMember */
+        patch: operations["ApiHouseholdsHouseholdIdMembersUserIdUpdateMember"];
         trace?: never;
     };
     "/api/households/{household_id}": {
@@ -545,6 +598,10 @@ export interface components {
             /** @constant */
             type: "link_barcode";
         };
+        /** LocationOrder */
+        LocationOrder: {
+            location_ids: string[];
+        };
         /** LocationOut */
         LocationOut: {
             /** Format: uuid */
@@ -553,6 +610,12 @@ export interface components {
             /** @enum {string} */
             kind: "fridge" | "freezer" | "pantry" | "other";
             sort_order: number;
+        };
+        /** LocationUpdate */
+        LocationUpdate: {
+            name?: string | null;
+            /** @enum {null|string} */
+            kind?: "fridge" | "freezer" | "pantry" | "other" | null;
         };
         /** Lot */
         Lot: {
@@ -613,6 +676,11 @@ export interface components {
             /** Format: date-time */
             joined_at: string;
         };
+        /** MemberUpdate */
+        MemberUpdate: {
+            /** @enum {string} */
+            role: "owner" | "member";
+        };
         /** Move */
         Move: {
             /** Format: uuid */
@@ -634,6 +702,12 @@ export interface components {
         /** NewHousehold */
         NewHousehold: {
             name: string;
+        };
+        /** NewLocation */
+        NewLocation: {
+            name: string;
+            /** @enum {string} */
+            kind: "fridge" | "freezer" | "pantry" | "other";
         };
         /** Open */
         Open: {
@@ -1094,6 +1168,127 @@ export interface operations {
             };
         };
     };
+    ApiHouseholdsHouseholdIdLocationsAddLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLocation"];
+            };
+        };
+        responses: {
+            /** @description Document created, URL follows */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdDetail"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdLocationsLocationIdDeleteLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdDetail"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdLocationsLocationIdUpdateLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdDetail"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
     ApiHouseholdsHouseholdIdInvitesInvite: {
         parameters: {
             query?: never;
@@ -1112,6 +1307,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InviteOut"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdLocationsOrderOrderLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationOrder"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdDetail"];
                 };
             };
             /** @description Bad request syntax or unsupported method */
@@ -1150,6 +1386,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": null;
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdMembersUserIdUpdateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberUpdate"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdDetail"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

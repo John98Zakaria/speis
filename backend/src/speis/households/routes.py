@@ -13,7 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.config import Settings
-from speis.db.models import Household, Invite, Location, Membership, User
+from speis.db.models import Household, Invite, Location, LotRow, Membership, User
 from speis.domain import Locale, LocationKind, Role
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, new_code, normalize_code
@@ -77,6 +77,27 @@ class NewHousehold(Struct):
 
 class HouseholdUpdate(Struct):
     name: HouseholdName
+
+
+LocationName = Annotated[str, Meta(min_length=1, max_length=40)]
+
+
+class NewLocation(Struct):
+    name: LocationName
+    kind: LocationKind
+
+
+class LocationUpdate(Struct):
+    name: LocationName | None = None
+    kind: LocationKind | None = None
+
+
+class LocationOrder(Struct):
+    location_ids: list[UUID]
+
+
+class MemberUpdate(Struct):
+    role: Role
 
 
 class InviteOut(Struct):
@@ -237,6 +258,15 @@ async def accept_invite(
     return next(s for s in summaries if s.id == invite.household_id)
 
 
+async def _household_location(db: AsyncSession, household_id: UUID, location_id: UUID) -> Location:
+    location = await db.scalar(
+        select(Location).where(Location.id == location_id, Location.household_id == household_id)
+    )
+    if location is None:
+        raise NotFoundException()
+    return location
+
+
 class HouseholdController(Controller):
     path = ""
 
@@ -283,6 +313,111 @@ class HouseholdController(Controller):
         return InviteOut(
             code=code, url=f"{settings.public_url}/invite/{code}", expires_at=expires_at
         )
+
+    @post("/locations")
+    async def add_location(
+        self,
+        household_id: FromPath[UUID],
+        data: JSONBody[NewLocation],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> HouseholdDetail:
+        last = await db_session.scalar(
+            select(func.max(Location.sort_order)).where(Location.household_id == household_id)
+        )
+        db_session.add(
+            Location(
+                household_id=household_id,
+                name=data.name.strip(),
+                kind=data.kind,
+                sort_order=(last if last is not None else -1) + 1,
+            )
+        )
+        await db_session.flush()
+        return await household_detail(db_session, household_id, membership.role)
+
+    @patch("/locations/{location_id:uuid}")
+    async def update_location(
+        self,
+        household_id: FromPath[UUID],
+        location_id: FromPath[UUID],
+        data: JSONBody[LocationUpdate],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> HouseholdDetail:
+        location = await _household_location(db_session, household_id, location_id)
+        if data.name is not None:
+            location.name = data.name.strip()
+        if data.kind is not None:
+            location.kind = data.kind
+        await db_session.flush()
+        return await household_detail(db_session, household_id, membership.role)
+
+    @put("/locations/order")
+    async def order_locations(
+        self,
+        household_id: FromPath[UUID],
+        data: JSONBody[LocationOrder],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> HouseholdDetail:
+        locations = {
+            loc.id: loc
+            for loc in await db_session.scalars(
+                select(Location).where(Location.household_id == household_id)
+            )
+        }
+        if sorted(data.location_ids) != sorted(locations):
+            raise ClientException("location_order_mismatch")
+        for index, location_id in enumerate(data.location_ids):
+            locations[location_id].sort_order = index
+        await db_session.flush()
+        return await household_detail(db_session, household_id, membership.role)
+
+    @delete("/locations/{location_id:uuid}", status_code=200)
+    async def delete_location(
+        self,
+        household_id: FromPath[UUID],
+        location_id: FromPath[UUID],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> HouseholdDetail:
+        location = await _household_location(db_session, household_id, location_id)
+        if await db_session.scalar(select(LotRow.id).where(LotRow.location_id == location_id)):
+            raise ClientException("location_not_empty", status_code=409)
+        count = await db_session.scalar(
+            select(func.count()).where(Location.household_id == household_id)
+        )
+        if count == 1:
+            raise ClientException("last_location", status_code=409)
+        await db_session.delete(location)
+        await db_session.flush()
+        return await household_detail(db_session, household_id, membership.role)
+
+    @patch("/members/{user_id:uuid}", guards=[require_owner])
+    async def update_member(
+        self,
+        household_id: FromPath[UUID],
+        user_id: FromPath[UUID],
+        data: JSONBody[MemberUpdate],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> HouseholdDetail:
+        members = list(
+            await db_session.scalars(
+                select(Membership).where(Membership.household_id == household_id)
+            )
+        )
+        target = next((m for m in members if m.user_id == user_id), None)
+        if target is None:
+            raise NotFoundException()
+        owners = [m for m in members if m.role == "owner"]
+        if data.role == "member" and owners == [target]:
+            raise ClientException("last_owner", status_code=409)
+        target.role = data.role
+        await db_session.flush()
+        role = target.role if user_id == membership.user_id else membership.role
+        return await household_detail(db_session, household_id, role)
 
     @delete("/members/{user_id:uuid}", status_code=204)
     async def remove_member(
