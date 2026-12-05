@@ -166,10 +166,9 @@ async def test_a_linked_line_is_known_and_a_new_link_replaces_it(
     [
         (b"Hello", "not_a_pdf"),
         (b"%PDF-1.4 broken", "not_a_pdf"),
-        (b"%PDF-" + b"0" * MAX_BYTES, "receipt_too_large"),
         (receipt_pdf().replace(b"(EUR)", b"(USD)"), "not_a_rewe_receipt"),
     ],
-    ids=["text", "broken", "large", "other-shop"],
+    ids=["text", "broken", "other-shop"],
 )
 async def test_an_upload_that_is_not_a_rewe_receipt(
     anna: Home, content: bytes, detail: str
@@ -246,6 +245,23 @@ async def test_a_receipt_is_read_off_the_event_loop(
 
     assert response.status_code == 200
     assert loops == [False]
+
+
+async def test_an_upload_over_the_limit_is_refused_as_too_large(anna: Home) -> None:
+    response = await anna.read_receipt(b"%PDF-" + b"0" * MAX_BYTES)
+
+    assert response.status_code == 413
+
+
+async def test_a_form_without_a_file_is_a_bad_request(anna: Home) -> None:
+    body = b'--b\r\nContent-Disposition: form-data; name="data"\r\n\r\nhello\r\n--b--\r\n'
+    response = await anna.client.post(
+        f"/api/households/{anna.id}/receipts",
+        content=body,
+        headers={"content-type": "multipart/form-data; boundary=b"},
+    )
+
+    assert response.status_code == 400
 
 
 async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> None:

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from io import BytesIO
 from typing import Annotated
 from uuid import UUID
@@ -23,6 +24,11 @@ from speis.receipts.rewe import NotAReweReceipt, parse_rewe
 MAX_BYTES = 2 * 1024 * 1024
 
 
+@dataclass
+class ReceiptUpload:
+    file: UploadFile
+
+
 class ReceiptItem(Struct):
     text: str
     units: int
@@ -32,8 +38,6 @@ class ReceiptItem(Struct):
 def pdf_text(content: bytes) -> str:
     """The text of every page. pypdf raises many kinds of errors on a damaged file, not only
     its own, so any error here means the upload is not a PDF we can read."""
-    if len(content) > MAX_BYTES:
-        raise ClientException("receipt_too_large", status_code=422)
     if not content.startswith(b"%PDF-"):
         raise ClientException("not_a_pdf", status_code=422)
     try:
@@ -45,15 +49,16 @@ def pdf_text(content: bytes) -> str:
 class ReceiptsController(Controller):
     path = "/receipts"
 
-    @post("", status_code=200)
+    @post("", status_code=200, request_max_body_size=MAX_BYTES)
     async def read(
         self,
         household_id: FromPath[UUID],
-        data: Annotated[UploadFile, Body(media_type=RequestEncodingType.MULTI_PART)],
+        data: Annotated[ReceiptUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
         db_session: NamedDependency[AsyncSession],
     ) -> list[ReceiptItem]:
-        """The receipt's items, each with the food it most likely is. Stores nothing."""
-        content = await data.read()
+        """The receipt's items, each with the food it most likely is. Stores nothing. A body over
+        2 MB answers 413 before it is read."""
+        content = await data.file.read()
         try:
             lines = parse_rewe(await anyio.to_thread.run_sync(pdf_text, content))
         except NotAReweReceipt as error:

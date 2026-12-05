@@ -41,7 +41,13 @@ export const Route = createFileRoute("/h/$householdId/add")({
   component: Unpack,
 });
 
-const RECEIPT_ERRORS = ["not_a_rewe_receipt", "not_a_pdf", "receipt_too_large"] as const;
+const RECEIPT_ERRORS = ["not_a_rewe_receipt", "not_a_pdf"] as const;
+
+function receiptError(error: unknown) {
+  if (!(error instanceof ApiError)) return "offline";
+  if (error.status === 413) return "receipt_too_large";
+  return RECEIPT_ERRORS.find((known) => known === error.detail) ?? "failed";
+}
 
 type Search = {
   query: string;
@@ -163,11 +169,7 @@ function Unpack() {
       if (items.length === 0) toast({ message: t("add.receipt.empty") });
       else step({ type: "receipt", items });
     } catch (error) {
-      const detail = error instanceof ApiError ? error.detail : null;
-      const code =
-        RECEIPT_ERRORS.find((known) => known === detail) ??
-        (error instanceof ApiError ? "failed" : "offline");
-      toast({ message: t(`add.receipt.errors.${code}`) });
+      toast({ message: t(`add.receipt.errors.${receiptError(error)}`) });
     }
   };
 

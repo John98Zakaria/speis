@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { signIn } from "./support";
 
 /** A one-page PDF whose text is a REWE receipt with these item lines. */
@@ -54,4 +54,25 @@ test("a REWE receipt fills the sheet one line after the other", async ({ page })
 
   await expect(page.getByRole("button", { name: "3 hinzugefügt" })).toBeVisible();
   await expect(sheet.getByText("Halte einen Barcode vor die Kamera")).toBeVisible();
+});
+
+function upload(page: Page, name: string, buffer: Buffer) {
+  return page.getByLabel("Kassenbon einlesen").setInputFiles({
+    name,
+    mimeType: "application/pdf",
+    buffer,
+  });
+}
+
+test("a file over 2 MB is too large for a receipt", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+
+  await upload(
+    page,
+    "big.pdf",
+    Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(2 * 1024 * 1024)]),
+  );
+
+  await expect(page.getByText("Die Datei ist zu groß für einen Kassenbon.")).toBeVisible();
 });
