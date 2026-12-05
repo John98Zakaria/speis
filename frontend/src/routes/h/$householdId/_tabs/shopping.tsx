@@ -1,7 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { newId, useShopping, useShoppingCommands } from "../../../../data/queries";
+import {
+  shoppingAddCommand,
+  shoppingCheckCommand,
+  shoppingTarget,
+} from "../../../../data/commands";
+import { useCommands, useFoods, useShopping } from "../../../../data/queries";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import type { ShoppingItem } from "../../../../ui/model";
@@ -15,20 +20,21 @@ function Shopping() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const shopping = useShopping(householdId);
-  const { add, check } = useShoppingCommands(householdId);
+  const { send } = useCommands(householdId);
+  const foods = useFoods(householdId).data;
   const [text, setText] = useState("");
   const items = shopping.data ?? [];
   const open = items.filter((item) => !item.checked);
   const auto = open.filter((item) => item.source === "auto");
   const manual = open.filter((item) => item.source === "manual");
   const basket = items.filter((item) => item.checked);
-  const toggle = (item: ShoppingItem) => check.mutate({ id: item.id, checked: !item.checked });
+  const toggle = (item: ShoppingItem) => send(shoppingCheckCommand(item, !item.checked));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const name = text.trim();
     if (!name) return;
-    add.mutate({ id: newId(), name });
+    send(shoppingAddCommand(shoppingTarget(name, foods ?? [])));
     setText("");
   };
 

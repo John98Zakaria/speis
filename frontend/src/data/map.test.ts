@@ -1,0 +1,289 @@
+import { describe, expect, it } from "vitest";
+import type { Lot } from "./apply";
+import {
+  shoppingId,
+  toFoods,
+  toHistory,
+  toHousehold,
+  toScanResult,
+  toShopping,
+  toStockItems,
+} from "./map";
+import type { ApiCatalog, ApiEvent, ApiFood, ApiHousehold } from "./speis";
+
+const ANNA = "00000000-0000-4000-8000-00000000000a";
+const BEN = "00000000-0000-4000-8000-00000000000b";
+const FRIDGE = "loc-fridge";
+const FREEZER = "loc-freezer";
+
+function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
+  return {
+    id,
+    key: id,
+    custom: false,
+    name: { de, en: `${de} (en)` },
+    short: { de: de.slice(0, 2), en: de.slice(0, 2) },
+    aliases: [],
+    category: "dairy",
+    location_kind: "fridge",
+    shelf_life_days: { fridge: 7 },
+    opened_days: 3,
+    date_kind: "best_before",
+    add_count: 0,
+    staple: true,
+    default_location_id: null,
+    predicted_days: { [FRIDGE]: 7, [FREEZER]: 90 },
+    ...extra,
+  };
+}
+
+const catalog: ApiCatalog = {
+  categories: [],
+  foods: [
+    food("cream", "Sahne", { add_count: 9 }),
+    food("milk", "Milch", { add_count: 3 }),
+    food("butter", "Butter", { add_count: 20, category: "spreads" }),
+  ],
+  frequent: ["milk"],
+};
+
+const detail: ApiHousehold = {
+  id: "h1",
+  name: "Zuhause",
+  timezone: "Europe/Berlin",
+  role: "owner",
+  locations: [
+    { id: FREEZER, name: "Gefrierschrank", kind: "freezer", sort_order: 1 },
+    { id: FRIDGE, name: "Kühlschrank", kind: "fridge", sort_order: 0 },
+  ],
+  members: [
+    {
+      user_id: BEN,
+      display_name: "ben",
+      avatar_url: null,
+      role: "member",
+      joined_at: "2026-11-02T10:00:00Z",
+    },
+    {
+      user_id: ANNA,
+      display_name: "Anna",
+      avatar_url: null,
+      role: "owner",
+      joined_at: "2026-11-01T10:00:00Z",
+    },
+  ],
+};
+
+const household = toHousehold(
+  detail,
+  {
+    rescued_this_week: 2,
+    this_month: { eaten: 4, frozen: 1, thrown_away: 1 },
+    last_month: { eaten: 0, frozen: 0, thrown_away: 3 },
+  },
+  BEN,
+);
+const foods = new Map(toFoods(catalog).map((f) => [f.id, f]));
+
+describe("toHousehold", () => {
+  it("orders members by joining and locations by sort order, and marks you", () => {
+    expect(household.members.map((m) => [m.name, m.initial, m.hue, m.isYou])).toEqual([
+      ["Anna", "A", "blue", false],
+      ["ben", "B", "peach", true],
+    ]);
+    expect(household.locations.map((l) => l.kind)).toEqual(["fridge", "freezer"]);
+    expect(household.thisMonth).toEqual({ eaten: 4, frozen: 1, discarded: 1 });
+    expect(household.lastMonthDiscarded).toBe(3);
+  });
+});
+
+describe("toFoods", () => {
+  it("puts the household's frequent foods first, then the most added", () => {
+    expect(toFoods(catalog).map((f) => f.id)).toEqual(["milk", "butter", "cream"]);
+  });
+
+  it("includes a custom food that only exists in the outbox", () => {
+    const pending = toFoods(catalog, [
+      {
+        type: "create_food",
+        id: "new",
+        occurred_at: "2026-12-04T18:00:00+01:00",
+        name: "Hummus",
+        category: "pantry",
+        location_kind: "fridge",
+      },
+    ]);
+    expect(pending[0]).toMatchObject({ id: "new", names: { de: "Hummus", en: "Hummus" } });
+  });
+
+  it("keys predictions by location id and picks a tile colour per category", () => {
+    expect(foods.get("butter")).toMatchObject({
+      predictedDays: { [FRIDGE]: 7, [FREEZER]: 90 },
+      openedDays: 3,
+      tile: "red",
+    });
+  });
+});
+
+describe("toStockItems", () => {
+  const lot: Lot = {
+    food_id: "milk",
+    location_id: FRIDGE,
+    expires_on: "2026-12-08",
+    units: 2,
+    level: "half",
+    date_kind: "best_before",
+    opened_on: "2026-12-03",
+    needs_review: false,
+    added_by: ANNA,
+    added_at: "2026-12-01T10:00:00+01:00",
+    last_confirmed_at: "2026-12-03T10:00:00+01:00",
+    last_confirmed_by: BEN,
+  };
+
+  it("joins a lot with its food, location and member", () => {
+    const [item] = toStockItems([lot], foods, household);
+    expect(item).toMatchObject({
+      key: { food_id: "milk", location_id: FRIDGE, expires_on: "2026-12-08" },
+      names: { de: "Milch" },
+      location: { name: "Kühlschrank", kind: "fridge" },
+      units: 2,
+      level: "half",
+      openedOn: "2026-12-03",
+      addedOn: "2026-12-01",
+      confirmedOn: "2026-12-03",
+      addedBy: { name: "Anna", initial: "A" },
+    });
+  });
+
+  it("gives two lots of one food in two places different ids", () => {
+    const items = toStockItems([lot, { ...lot, location_id: FREEZER }], foods, household);
+    expect(new Set(items.map((i) => i.id)).size).toBe(2);
+  });
+
+  it("leaves out a lot whose food is not known yet", () => {
+    expect(toStockItems([{ ...lot, food_id: "gone" }], foods, household)).toEqual([]);
+  });
+});
+
+describe("toShopping", () => {
+  it("names food entries in the language and keys entries by food or text", () => {
+    const items = toShopping(
+      [
+        {
+          id: "1",
+          food_id: "milk",
+          text: null,
+          quantity: 2,
+          auto: true,
+          added_by: null,
+          added_at: "2026-12-04T10:00:00Z",
+          checked_at: null,
+          checked_by: null,
+        },
+        {
+          id: "2",
+          food_id: null,
+          text: "Kerzen",
+          quantity: 1,
+          auto: false,
+          added_by: ANNA,
+          added_at: "2026-12-04T10:00:00Z",
+          checked_at: "2026-12-04T11:00:00Z",
+          checked_by: ANNA,
+        },
+      ],
+      foods,
+      household,
+      "en",
+    );
+    expect(items).toMatchObject([
+      { id: "food:milk", name: "Milch (en)", units: 2, source: "auto", checked: false },
+      {
+        id: "text:kerzen",
+        name: "Kerzen",
+        text: "Kerzen",
+        source: "manual",
+        checked: true,
+        addedBy: { name: "Anna" },
+      },
+    ]);
+    expect(shoppingId({ text: "KERZEN" })).toBe("text:kerzen");
+  });
+});
+
+describe("toHistory", () => {
+  const event = (
+    kind: ApiEvent["kind"],
+    command: ApiEvent["command"],
+    undone = false,
+  ): ApiEvent => ({
+    id: command.id,
+    kind,
+    user_id: ANNA,
+    occurred_at: command.occurred_at,
+    recorded_at: command.occurred_at,
+    food_id: "milk",
+    units: 1,
+    undone,
+    command,
+  });
+  const lot = { food_id: "milk", location_id: FRIDGE, expires_on: "2026-12-08" };
+
+  it("shows stock events with where they happened and skips undone ones", () => {
+    const entries = toHistory(
+      [
+        event("freeze", {
+          type: "freeze",
+          id: "e3",
+          occurred_at: "2026-12-04T09:00:00+01:00",
+          lot,
+          to_location_id: FREEZER,
+          expires_on: null,
+        }),
+        event("set_level", {
+          type: "set_level",
+          id: "e2",
+          occurred_at: "2026-12-03T09:00:00+01:00",
+          lot,
+          level: "low",
+        }),
+        event(
+          "use_up",
+          { type: "use_up", id: "e1", occurred_at: "2026-12-02T09:00:00+01:00", lot },
+          true,
+        ),
+      ],
+      household,
+    );
+    expect(entries).toMatchObject([
+      { kind: "frozen", location: "Gefrierschrank", by: { name: "Anna" } },
+      { kind: "level_set", location: "Kühlschrank", level: "low" },
+    ]);
+  });
+});
+
+describe("toScanResult", () => {
+  it("turns known and suggested codes into foods, and anything else into unknown", () => {
+    expect(toScanResult({ type: "known", food_id: "milk" }, "1", foods)).toMatchObject({
+      kind: "known",
+      food: { id: "milk" },
+    });
+    expect(
+      toScanResult(
+        {
+          type: "suggested",
+          food_ids: ["cream"],
+          product: { name: "Schlagsahne", quantity: null },
+        },
+        "2",
+        foods,
+      ),
+    ).toMatchObject({ kind: "suggested", food: { id: "cream" }, productName: "Schlagsahne" });
+    expect(toScanResult({ type: "unknown", product: null }, "3", foods)).toEqual({
+      kind: "unknown",
+      barcode: "3",
+      productName: null,
+    });
+  });
+});

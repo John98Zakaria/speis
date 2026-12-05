@@ -1,16 +1,15 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { localDate } from "../../../../data/map";
 import {
-  keys,
-  useData,
+  useCreateInvite,
   useHousehold,
-  useInvite,
   useMe,
   useSetLanguage,
+  useSignOut,
 } from "../../../../data/queries";
 import { Icon } from "../../../../ui/Icon";
-import type { Language } from "../../../../ui/model";
+import { formatDayMonth, type Language } from "../../../../ui/model";
 import { Avatar, PageTitle, SectionTitle, Segmented, useLanguage } from "../../../../ui/parts";
 import { useToast } from "../../../../ui/toast";
 
@@ -25,8 +24,7 @@ function HouseholdSettings() {
   const household = useHousehold(householdId).data;
   const language = useLanguage();
   const setLanguage = useSetLanguage();
-  const data = useData();
-  const queryClient = useQueryClient();
+  const signOutAndForget = useSignOut();
   const navigate = useNavigate();
 
   const changeLanguage = (next: Language) => {
@@ -35,8 +33,7 @@ function HouseholdSettings() {
   };
 
   const signOut = async () => {
-    await data.signOut();
-    queryClient.setQueryData(keys.me, null);
+    await signOutAndForget();
     await navigate({ to: "/login" });
   };
 
@@ -98,7 +95,7 @@ function HouseholdSettings() {
               </span>
             </div>
           ))}
-          <InviteRow householdId={householdId} />
+          {household?.role === "owner" && <InviteRow householdId={householdId} />}
         </div>
       </section>
 
@@ -160,7 +157,9 @@ function HouseholdSettings() {
 
 function InviteRow({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
-  const invite = useInvite(householdId).data;
+  const language = useLanguage();
+  const create = useCreateInvite(householdId);
+  const invite = create.data;
   const toast = useToast();
 
   const copy = async (text: string) => {
@@ -183,26 +182,43 @@ function InviteRow({ householdId }: { householdId: string }) {
   const button =
     "pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink";
 
+  if (!invite) {
+    return (
+      <div className="flex flex-col gap-1.5 border-divider border-t px-3.5 py-3">
+        <button
+          type="button"
+          disabled={create.isPending}
+          onClick={() => create.mutate()}
+          className={`${button} self-start`}
+        >
+          <Icon name="plus" size={16} />
+          {t("household.invite")}
+        </button>
+        {create.isError && (
+          <span className="text-[13px] font-semibold text-danger-ink">
+            {t("household.inviteFailed")}
+          </span>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2.5 border-divider border-t px-3.5 py-3">
       <span className="min-w-[140px] flex-1">
         <span className="block text-[13px] font-bold text-ink-2">{t("household.inviteCode")}</span>
-        {invite ? (
-          <span className="block text-xl font-extrabold tracking-[0.08em]">{invite.code}</span>
-        ) : (
-          <span className="mt-1 block h-6 w-32 animate-skeleton rounded bg-chip" />
-        )}
+        <span className="block text-xl font-extrabold tracking-[0.08em]">{invite.code}</span>
+        <span className="block text-xs font-semibold text-ink-2">
+          {t("household.inviteValid", {
+            date: formatDayMonth(localDate(invite.expires_at), language),
+          })}
+        </span>
       </span>
-      <button
-        type="button"
-        disabled={!invite}
-        onClick={() => invite && void copy(invite.url)}
-        className={button}
-      >
+      <button type="button" onClick={() => void copy(invite.url)} className={button}>
         <Icon name="copy" size={16} />
         {t("household.copy")}
       </button>
-      <button type="button" disabled={!invite} onClick={() => void share()} className={button}>
+      <button type="button" onClick={() => void share()} className={button}>
         <Icon name="share" size={16} />
         {t("household.share")}
       </button>

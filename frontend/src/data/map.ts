@@ -1,0 +1,268 @@
+import {
+  type Category,
+  type FoodChoice,
+  type HistoryEntry,
+  type HistoryKind,
+  type Household,
+  type Language,
+  type Me,
+  type Member,
+  type MemberHue,
+  type MemberRef,
+  type ScanResult,
+  type ShoppingItem,
+  type StockItem,
+  type TileHue,
+  toIsoDate,
+} from "../ui/model";
+import { type Lot, lotId } from "./apply";
+import type {
+  ApiCatalog,
+  ApiEvent,
+  ApiFood,
+  ApiHousehold,
+  ApiMe,
+  ApiShoppingEntry,
+  ApiStats,
+  Command,
+  Resolution,
+} from "./speis";
+
+const CATEGORY_TILE: Record<Category, TileHue> = {
+  dairy: "blue",
+  cheese: "amber",
+  meat: "peach",
+  fish: "blue",
+  vegetables: "green",
+  fruit: "red",
+  bread: "cream",
+  frozen: "blue",
+  leftovers: "grey",
+  pantry: "cream",
+  spreads: "red",
+  sauces: "butter",
+  snacks: "lilac",
+  drinks: "grey",
+};
+
+const MEMBER_HUES: readonly MemberHue[] = ["blue", "peach", "green", "lilac"];
+
+/** The local calendar date of a timestamp. */
+export function localDate(timestamp: string): string {
+  return toIsoDate(new Date(timestamp));
+}
+
+export function toMe(me: ApiMe): Me {
+  return {
+    id: me.id,
+    name: me.display_name,
+    language: me.locale,
+    mainHouseholdId: me.main_household_id,
+    households: me.households.map((h) => ({
+      id: h.id,
+      name: h.name,
+      isMain: h.id === me.main_household_id,
+    })),
+  };
+}
+
+export function toHousehold(
+  detail: ApiHousehold,
+  stats: ApiStats | undefined,
+  meId: string,
+): Household {
+  const members: Member[] = [...detail.members]
+    .sort((a, b) => a.joined_at.localeCompare(b.joined_at))
+    .map((member, index) => ({
+      id: member.user_id,
+      name: member.display_name,
+      initial: [...member.display_name.trim()][0]?.toUpperCase() ?? "?",
+      hue: MEMBER_HUES[index % MEMBER_HUES.length] as MemberHue,
+      role: member.role,
+      isYou: member.user_id === meId,
+    }));
+  return {
+    id: detail.id,
+    name: detail.name,
+    role: detail.role,
+    members,
+    locations: [...detail.locations]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map(({ id, name, kind }) => ({ id, name, kind })),
+    thisMonth: {
+      eaten: stats?.this_month.eaten ?? 0,
+      frozen: stats?.this_month.frozen ?? 0,
+      discarded: stats?.this_month.thrown_away ?? 0,
+    },
+    lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
+    rescuedThisWeek: stats?.rescued_this_week ?? 0,
+  };
+}
+
+function memberRef(household: Household, userId: string | null): MemberRef | null {
+  const member = household.members.find((m) => m.id === userId);
+  return member ? { name: member.name, initial: member.initial, hue: member.hue } : null;
+}
+
+export function toFood(food: ApiFood): FoodChoice {
+  return {
+    id: food.id,
+    names: food.name,
+    category: food.category,
+    tile: CATEGORY_TILE[food.category],
+    locationKind: food.location_kind,
+    defaultLocationId: food.default_location_id,
+    predictedDays: food.predicted_days,
+    openedDays: food.opened_days,
+    dateKind: food.date_kind,
+    addCount: food.add_count,
+    staple: food.staple,
+  };
+}
+
+/** A custom food that only exists in the outbox so far. */
+export function toPendingFood(command: Extract<Command, { type: "create_food" }>): FoodChoice {
+  return {
+    id: command.id,
+    names: { de: command.name, en: command.name },
+    category: command.category,
+    tile: CATEGORY_TILE[command.category],
+    locationKind: command.location_kind,
+    defaultLocationId: null,
+    predictedDays: {},
+    openedDays: null,
+    dateKind: command.date_kind ?? "best_before",
+    addCount: 0,
+    staple: true,
+  };
+}
+
+/** The household's frequent foods first, then the rest by how often they were added. */
+export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): FoodChoice[] {
+  const rank = new Map(catalog.frequent.map((id, index) => [id, index]));
+  const created = pending.flatMap((c) => (c.type === "create_food" ? [toPendingFood(c)] : []));
+  const known = new Set(catalog.foods.map((f) => f.id));
+  return [
+    ...created.filter((f) => !known.has(f.id)),
+    ...[...catalog.foods]
+      .sort(
+        (a, b) =>
+          (rank.get(a.id) ?? Number.POSITIVE_INFINITY) -
+            (rank.get(b.id) ?? Number.POSITIVE_INFINITY) ||
+          b.add_count - a.add_count ||
+          a.name.de.localeCompare(b.name.de),
+      )
+      .map(toFood),
+  ];
+}
+
+export function toStockItems(
+  lots: readonly Lot[],
+  foods: ReadonlyMap<string, FoodChoice>,
+  household: Household,
+): StockItem[] {
+  return lots.flatMap((lot) => {
+    const food = foods.get(lot.food_id);
+    const location = household.locations.find((l) => l.id === lot.location_id);
+    if (!food || !location) return [];
+    return [
+      {
+        id: lotId(lot),
+        key: { food_id: lot.food_id, location_id: lot.location_id, expires_on: lot.expires_on },
+        foodId: lot.food_id,
+        names: food.names,
+        category: food.category,
+        tile: food.tile,
+        location,
+        level: lot.level,
+        units: lot.units,
+        expiresOn: lot.expires_on,
+        dateKind: lot.date_kind,
+        openedOn: lot.opened_on,
+        needsReview: lot.needs_review,
+        predictedDays: food.predictedDays,
+        openedDays: food.openedDays,
+        addedOn: localDate(lot.added_at),
+        addedBy: memberRef(household, lot.added_by),
+        confirmedOn: localDate(lot.last_confirmed_at),
+      },
+    ];
+  });
+}
+
+export function shoppingId(key: { food_id?: string | null; text?: string | null }): string {
+  return key.food_id ? `food:${key.food_id}` : `text:${(key.text ?? "").toLowerCase()}`;
+}
+
+export function toShopping(
+  entries: readonly ApiShoppingEntry[],
+  foods: ReadonlyMap<string, FoodChoice>,
+  household: Household,
+  language: Language,
+): ShoppingItem[] {
+  return entries.map((entry) => {
+    const food = entry.food_id ? foods.get(entry.food_id) : undefined;
+    return {
+      id: shoppingId(entry),
+      name: food ? food.names[language] || food.names.de : (entry.text ?? ""),
+      foodId: entry.food_id,
+      text: entry.text,
+      units: entry.quantity,
+      source: entry.auto ? "auto" : "manual",
+      addedBy: memberRef(household, entry.added_by),
+      checked: entry.checked_at !== null,
+    };
+  });
+}
+
+const HISTORY_KIND: Partial<Record<ApiEvent["kind"], HistoryKind>> = {
+  add: "added",
+  open: "opened",
+  set_level: "level_set",
+  use_up: "used_up",
+  discard: "discarded",
+  freeze: "frozen",
+  set_expiry: "expiry_set",
+  confirm: "confirmed",
+};
+
+function eventLocation(command: Command): string | null {
+  if (command.type === "add") return command.location_id;
+  if (command.type === "freeze" || command.type === "move") return command.to_location_id;
+  return "lot" in command ? command.lot.location_id : null;
+}
+
+export function toHistory(events: readonly ApiEvent[], household: Household): HistoryEntry[] {
+  return events.flatMap((event) => {
+    const kind = HISTORY_KIND[event.kind];
+    if (!kind || event.undone) return [];
+    const locationId = eventLocation(event.command);
+    return [
+      {
+        id: event.id,
+        kind,
+        on: localDate(event.occurred_at),
+        by: memberRef(household, event.user_id),
+        location: household.locations.find((l) => l.id === locationId)?.name ?? "",
+        level: event.command.type === "set_level" ? event.command.level : null,
+      },
+    ];
+  });
+}
+
+export function toScanResult(
+  resolution: Resolution,
+  barcode: string,
+  foods: ReadonlyMap<string, FoodChoice>,
+): ScanResult {
+  const productName = resolution.type === "known" ? null : (resolution.product?.name ?? null);
+  const foodId =
+    resolution.type === "known"
+      ? resolution.food_id
+      : resolution.type === "suggested"
+        ? resolution.food_ids[0]
+        : undefined;
+  const food = foodId ? foods.get(foodId) : undefined;
+  if (!food) return { kind: "unknown", barcode, productName };
+  return { kind: resolution.type === "known" ? "known" : "suggested", barcode, food, productName };
+}

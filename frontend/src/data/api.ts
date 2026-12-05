@@ -1,0 +1,68 @@
+import createClient from "openapi-fetch";
+import type { paths } from "../api/schema";
+import type { Language } from "../ui/model";
+import type { Command, SpeisData } from "./speis";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: string | null,
+  ) {
+    super(`API answered ${status}${detail ? `: ${detail}` : ""}`);
+  }
+}
+
+function detailOf(error: unknown): string | null {
+  if (error && typeof error === "object" && "detail" in error) return String(error.detail);
+  return null;
+}
+
+async function ok<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+  const { data, error, response } = await call;
+  if (!response.ok) throw new ApiError(response.status, detailOf(error));
+  return data as T;
+}
+
+/** The Speis API on openapi-fetch. Answers come back in the API's own shapes. */
+export function createApiData(baseUrl = ""): SpeisData {
+  const api = createClient<paths>({ baseUrl });
+  const household = (id: string) => ({ params: { path: { household_id: id } } });
+
+  return {
+    async me() {
+      const { data, response } = await api.GET("/api/me");
+      if (response.status === 401) return null;
+      if (!data) throw new ApiError(response.status, null);
+      return data;
+    },
+    household: (id) => ok(api.GET("/api/households/{household_id}", household(id))),
+    stats: (id) => ok(api.GET("/api/households/{household_id}/stats", household(id))),
+    stock: (id) => ok(api.GET("/api/households/{household_id}/stock", household(id))),
+    foods: (id) => ok(api.GET("/api/households/{household_id}/foods", household(id))),
+    barcodes: (id) => ok(api.GET("/api/households/{household_id}/barcodes", household(id))),
+    events: (id, foodId) =>
+      ok(
+        api.GET("/api/households/{household_id}/events", {
+          params: { path: { household_id: id }, query: { food_id: foodId, limit: 50 } },
+        }),
+      ),
+    resolveBarcode: (id, code) =>
+      ok(
+        api.GET("/api/households/{household_id}/barcodes/{code}/resolve", {
+          params: { path: { household_id: id, code } },
+        }),
+      ),
+    send: (id, commands: Command[]) =>
+      ok(api.POST("/api/households/{household_id}/commands", { ...household(id), body: commands })),
+    createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),
+    previewInvite: (code) => ok(api.GET("/api/invites/{code}", { params: { path: { code } } })),
+    acceptInvite: (code) =>
+      ok(api.POST("/api/invites/{code}/accept", { params: { path: { code } } })),
+    setLanguage: async (language: Language) => {
+      await ok(api.PUT("/api/me", { body: { locale: language } }));
+    },
+    signOut: async () => {
+      await ok(api.POST("/api/auth/logout"));
+    },
+  };
+}

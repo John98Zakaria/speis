@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import type { components } from "../api/schema";
 
 export type Language = "de" | "en";
 
@@ -20,17 +21,8 @@ export type TileHue =
   | "amber"
   | "grey";
 export type MemberHue = "blue" | "peach" | "green" | "lilac";
-export type Category =
-  | "dairy"
-  | "vegetables"
-  | "fruit"
-  | "meat"
-  | "bakery"
-  | "frozen"
-  | "jars"
-  | "drinks"
-  | "staples"
-  | "other";
+export type Category = components["schemas"]["FoodOut"]["category"];
+export type LotKey = components["schemas"]["LotKey"];
 
 export type MemberRef = { name: string; initial: string; hue: MemberHue };
 
@@ -57,6 +49,7 @@ export type MonthStats = { eaten: number; frozen: number; discarded: number };
 export type Household = {
   id: string;
   name: string;
+  role: "owner" | "member";
   members: Member[];
   locations: Location[];
   thisMonth: MonthStats;
@@ -71,14 +64,19 @@ export type FoodChoice = {
   category: Category;
   tile: TileHue;
   locationKind: LocationKind;
-  shelfLifeDays: Partial<Record<LocationKind, number>>;
+  defaultLocationId: string | null;
+  /** Expected shelf life in days, by location id. */
+  predictedDays: Record<string, number>;
+  openedDays: number | null;
   dateKind: DateKind;
   addCount: number;
+  staple: boolean;
 };
 
 /** One lot: all units of one food in one location with one expiry date. */
 export type StockItem = {
   id: string;
+  key: LotKey;
   foodId: string;
   names: Names;
   category: Category;
@@ -89,6 +87,10 @@ export type StockItem = {
   expiresOn: IsoDate | null;
   dateKind: DateKind;
   openedOn: IsoDate | null;
+  needsReview: boolean;
+  /** From the food: expected shelf life by location id, and after opening. */
+  predictedDays: Record<string, number>;
+  openedDays: number | null;
   addedOn: IsoDate;
   addedBy: MemberRef | null;
   confirmedOn: IsoDate;
@@ -98,6 +100,7 @@ export type ShoppingItem = {
   id: string;
   name: string;
   foodId: string | null;
+  text: string | null;
   units: number;
   source: "auto" | "manual";
   addedBy: MemberRef | null;
@@ -310,11 +313,14 @@ export function expiryChips(predictedDays: number | null, t: TFunction): ExpiryC
 }
 
 export function predictedShelfLife(food: FoodChoice, location: Location): number | null {
-  return food.shelfLifeDays[location.kind] ?? null;
+  return food.predictedDays[location.id] ?? null;
 }
 
 export function defaultLocation(food: FoodChoice, locations: readonly Location[]): Location {
-  const location = locations.find((l) => l.kind === food.locationKind) ?? locations[0];
+  const location =
+    locations.find((l) => l.id === food.defaultLocationId) ??
+    locations.find((l) => l.kind === food.locationKind) ??
+    locations[0];
   if (!location) throw new Error("a household always has at least one location");
   return location;
 }

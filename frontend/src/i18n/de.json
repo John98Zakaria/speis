@@ -25,16 +25,20 @@
     "low": "Wenig"
   },
   "category": {
-    "dairy": "Milchprodukte",
+    "dairy": "Milchprodukte & Eier",
+    "cheese": "Käse",
+    "meat": "Fleisch & Wurst",
+    "fish": "Fisch",
     "vegetables": "Gemüse",
     "fruit": "Obst",
-    "meat": "Fleisch",
-    "bakery": "Brot & Backwaren",
+    "bread": "Brot & Backwaren",
     "frozen": "Tiefkühl",
-    "jars": "Gläser & Soßen",
-    "drinks": "Getränke",
-    "staples": "Grundvorrat",
-    "other": "Sonstiges"
+    "leftovers": "Reste & Fertiggerichte",
+    "pantry": "Vorrat",
+    "spreads": "Aufstriche",
+    "sauces": "Gläser & Saucen",
+    "snacks": "Snacks & Süßes",
+    "drinks": "Getränke"
   },
   "stock": {
     "openedWhen": "geöffnet {{when}}",
@@ -179,7 +183,10 @@
     "switch": "Haushalt wechseln",
     "main": "Haupthaushalt",
     "language": "Sprache",
-    "signOut": "Abmelden"
+    "signOut": "Abmelden",
+    "invite": "Jemanden einladen",
+    "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
+    "inviteValid": "gilt bis {{date}}, einmal nutzbar"
   },
   "add": {
     "close": "Auspacken beenden",
@@ -274,5 +281,9 @@
     "month": "+1 Monat",
     "months6": "+6 Monate",
     "none": "Kein Datum"
+  },
+  "sync": {
+    "waiting_one": "{{count}} Änderung wartet",
+    "waiting_other": "{{count}} Änderungen warten"
   }
 }

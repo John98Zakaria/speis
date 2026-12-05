@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { newId } from "../data/queries";
-import type { StockCommand } from "../data/stock";
+import { freezeCommand, openCommand, takeOutCommand } from "../data/commands";
+import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
-import { addDays, type Location, relativeDay, type StockItem } from "./model";
+import { type Location, relativeDay, type StockItem } from "./model";
 import { Avatar, ExpiryStack, LevelBars, Tile, useLanguage, useName, useToday } from "./parts";
 
 export type StockAction = "eaten" | "discarded" | "freeze" | "open";
@@ -24,17 +24,16 @@ export function commandFor(
   item: StockItem,
   freezer: Location | undefined,
   today: string,
-): StockCommand | null {
-  const id = newId();
+): Command | null {
   switch (action) {
     case "eaten":
     case "discarded":
-      return { type: "use_up", id, item, how: action, units: 1 };
+      return takeOutCommand(item, action);
     case "freeze":
       if (!freezer || item.location.kind === "freezer") return null;
-      return { type: "freeze", id, item, to: freezer, expiresOn: addDays(today, 90) };
+      return freezeCommand(item, freezer, today);
     case "open":
-      return item.openedOn ? null : { type: "open", id, item };
+      return item.openedOn ? null : openCommand(item, today);
   }
 }
 

@@ -10,7 +10,7 @@ export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch =>
     search.error === "sign_in_failed" ? { error: "sign_in_failed" } : {},
   beforeLoad: async ({ context }) => {
-    const me = await context.queryClient.ensureQueryData(meQuery(context.data));
+    const me = await context.queryClient.ensureQueryData(meQuery(context.speis.data));
     if (me) throw redirect({ to: "/" });
   },
   component: Login,

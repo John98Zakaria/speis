@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { newId, useCreateFood, useFoods } from "../data/queries";
+import { createFoodCommand } from "../data/commands";
+import { toPendingFood } from "../data/map";
+import { useCommands, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, matchesQuery } from "../ui/model";
 import { SKELETON_KEYS, Tile, useName } from "../ui/parts";
@@ -97,7 +99,7 @@ export function FoodSearch({
   const { t } = useTranslation();
   const name = useName();
   const foods = useFoods(householdId).data;
-  const createFood = useCreateFood(householdId);
+  const { send } = useCommands(householdId);
   const [query, setQuery] = useState(initialQuery);
   const input = useRef<HTMLInputElement>(null);
   const text = query.trim();
@@ -108,14 +110,10 @@ export function FoodSearch({
 
   useEffect(() => input.current?.focus(), []);
 
-  const create = async () => {
-    const food = await createFood.mutateAsync({
-      id: newId(),
-      name: text,
-      category: "other",
-      locationKind: "fridge",
-    });
-    onPick(food);
+  const create = () => {
+    const command = createFoodCommand(text);
+    send(command);
+    onPick(toPendingFood(command));
   };
 
   return (
@@ -133,7 +131,7 @@ export function FoodSearch({
               if (event.key !== "Enter") return;
               const first = matches[0];
               if (first) onPick(first);
-              else if (text) void create();
+              else if (text) create();
             }}
             placeholder={t("add.searchPlaceholder")}
             enterKeyHint="go"
@@ -182,8 +180,7 @@ export function FoodSearch({
               <li className="border-divider border-t first:border-t-0">
                 <button
                   type="button"
-                  disabled={createFood.isPending}
-                  onClick={() => void create()}
+                  onClick={create}
                   className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-extrabold text-brand-ink"
                 >
                   <span className="flex size-[38px] items-center justify-center rounded-[11px] bg-brand-soft">

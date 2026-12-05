@@ -36,8 +36,7 @@ speis/
 │       ├── routes/                  # TanStack Router, file-based
 │       ├── api/openapi.json         # generated, committed
 │       ├── api/schema.d.ts          # generated, committed
-│       ├── stock/apply.ts           # pure apply logic, mirrors backend
-│       ├── offline/                 # outbox, persisted query cache
+│       ├── data/                    # API client, mapping to view models, apply.ts, outbox
 │       ├── scanner/                 # camera and barcode detection
 │       ├── i18n/{de,en}.json
 │       └── components/
@@ -604,11 +603,14 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 ### Offline
 
 - The service worker precaches the built app shell. It does not cache API responses.
-- TanStack Query persists its cache to IndexedDB. A cold start offline renders the last known stock, foods, and aliases.
-- The outbox is a list of commands in IndexedDB. A user action does three things: it appends the command to the outbox, applies it to the cached stock with `apply.ts`, and starts a flush.
-- A flush sends the whole outbox to `/commands`. It runs after each action, on the `online` event, when the app becomes visible, and every 30 seconds while the outbox has commands. iOS has no Background Sync API, so the app cannot flush while closed.
-- After a flush, the app removes the commands with results from the outbox and refetches `/stock`. The server state then replaces the optimistic state.
-- The header shows a small marker while the outbox has commands, for example "2 changes waiting".
+- TanStack Query persists its cache to IndexedDB (`speis.cache`). A cold start offline renders the last known stock, foods, and aliases.
+- The outbox is a list of commands in IndexedDB (`speis.outbox`). A user action appends its command to the outbox and starts a flush. The cache keeps the server's `/stock` untouched. The screens show the server stock with every outbox command applied on top by `optimistic.ts`, which runs `apply.ts` and the server's shopping effects: an add takes the food off the list, the last unit of a staple puts it on the list.
+- A flush sends the outbox to `/commands`, one batch per household. It runs after each action, on the `online` event, when the app becomes visible, and every 30 seconds while the outbox has commands. iOS has no Background Sync API, so the app cannot flush while closed.
+- After a batch, the app fetches `/stock` and, in one step, stores it and removes the batch from the outbox. The optimistic state therefore never shows a command twice or not at all. A `/stock` refetch waits for a running flush for the same reason.
+- A network error or a 5xx, 401, 403 or 429 keeps the batch for the next flush. Any other 4xx means the server will never take it, so the app drops it.
+- Undo of a command still in the outbox removes it. Undo of a command the server has sends `undo`. The phone shows it at once by restoring the lots and shopping entries the command touched, from a snapshot taken when the user acted.
+- The tab bar shows a small marker while the outbox has commands, for example "2 Änderungen warten".
+- Barcode aliases are cached, and pending `link_barcode` commands count, so a known package resolves offline. An unknown code offline shows the search.
 
 A command id is generated once, when the user acts. A retry sends the same id, and the server answers `duplicate`. A crash at any point in a flush is safe for this reason.
 
@@ -702,7 +704,7 @@ GitHub Actions runs on every pull request:
 - The command tests cover every convergence rule. Each test sends commands in two different orders and checks that the stock ends the same.
 - Every command is tested twice in a row, and the second call must return `duplicate` and change nothing.
 - A migration test downgrades to the first migration, inserts a user, and upgrades, to prove the chain runs on an existing database.
-- Frontend unit tests cover `apply.ts` through the shared cases, the outbox, and the expiry chips.
+- Frontend unit tests cover `apply.ts` through the shared cases, the optimistic shopping effects and undo, the mapping from API shapes to view models, the unpack session, and the expiry chips.
 - One Playwright test runs the core loop in a browser: sign in with a test session, add Milch from the grid, use it up, and check the stock. The test enters barcodes by text, because Playwright has no real camera.
 
 ## Delivery order

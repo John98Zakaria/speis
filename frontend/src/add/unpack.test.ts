@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SEED_FOODS } from "../data/seed";
-import type { FoodChoice, Location } from "../ui/model";
+import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
 import {
   addedCount,
   initialUnpack,
@@ -16,10 +15,38 @@ const locations: Location[] = [
   { id: "pantry", name: "Vorrat", kind: "pantry" },
 ];
 
-function food(id: string): FoodChoice {
-  const found = SEED_FOODS.find((f) => f.id === id);
-  if (!found) throw new Error(id);
-  return found;
+function food(
+  id: string,
+  de: string,
+  dateKind: FoodChoice["dateKind"],
+  predictedDays: Record<string, number>,
+): FoodChoice {
+  return {
+    id,
+    names: { de, en: de },
+    category: "dairy",
+    tile: "blue",
+    locationKind: "fridge",
+    defaultLocationId: null,
+    predictedDays,
+    openedDays: null,
+    dateKind,
+    addCount: 0,
+    staple: true,
+  };
+}
+
+function listed(name: string, foodId: string | null, units = 1): ShoppingItem {
+  return {
+    id: foodId ? `food:${foodId}` : `text:${name.toLowerCase()}`,
+    name,
+    foodId,
+    text: foodId ? null : name,
+    units,
+    source: "manual",
+    addedBy: null,
+    checked: false,
+  };
 }
 
 function run(
@@ -27,18 +54,29 @@ function run(
   from: UnpackState = initialUnpack,
 ): UnpackStep & { sent: string[] } {
   let counter = 0;
-  const context = { locations, today: "2026-12-04", newId: () => `cmd-${++counter}` };
+  const context = {
+    locations,
+    today: "2026-12-04",
+    newId: () => `cmd-${++counter}`,
+    now: () => "2026-12-04T18:00:00+01:00",
+  };
   let step: UnpackStep = { state: from, send: [], bumped: false };
   const sent: string[] = [];
   for (const event of events) {
     step = unpack(step.state, event, context);
-    sent.push(...step.send.map((c) => `${c.food.id}×${c.units}`));
+    sent.push(
+      ...step.send.map((c) =>
+        c.type === "add"
+          ? `${c.food_id}×${c.units}`
+          : `${c.type}:${"food_id" in c && c.food_id ? c.food_id : "text" in c ? c.text : ""}`,
+      ),
+    );
   }
   return { ...step, sent };
 }
 
-const cream = food("cream");
-const milk = food("milk");
+const cream = food("cream", "Sahne", "use_by", { fridge: 7, freezer: 90 });
+const milk = food("milk", "Milch", "best_before", { fridge: 7, freezer: 90 });
 
 describe("unpack session", () => {
   it("fills the sheet from a scan with the usual location, predicted date and date kind", () => {
@@ -127,11 +165,37 @@ describe("unpack session", () => {
   it("adds a shopping list food in one tap without touching the open sheet", () => {
     const { state, sent } = run([
       { type: "pick", food: cream },
-      { type: "quick_add", food: milk, units: 2, shoppingItemId: "s-1" },
+      { type: "quick_add", food: milk, shoppingItem: listed("Milch", "milk", 2) },
     ]);
     expect(sent).toEqual(["milk×2"]);
-    expect(state.session[0]?.command.shoppingItemId).toBe("s-1");
+    expect(state.session[0]?.food.id).toBe("milk");
     expect(state.sheet).toMatchObject({ draft: { food: { id: "cream" } } });
+  });
+
+  it("takes a typed list entry off the list when its food is added", () => {
+    const { sent } = run([
+      { type: "pick", food: milk, shoppingItem: listed("Milch vom Bauern", null) },
+      { type: "commit" },
+    ]);
+    expect(sent).toEqual(["milk×1", "shopping_remove:Milch vom Bauern"]);
+  });
+
+  it("links a scanned code to the chosen food unless the server already knows it", () => {
+    const suggested = run([
+      { type: "read", barcode: "1" },
+      {
+        type: "resolved",
+        result: { kind: "suggested", barcode: "1", food: cream, productName: null },
+      },
+      { type: "commit" },
+    ]);
+    expect(suggested.sent).toEqual(["cream×1", "link_barcode:cream"]);
+    const known = run([
+      { type: "read", barcode: "1" },
+      { type: "resolved", result: { kind: "known", barcode: "1", food: cream, productName: null } },
+      { type: "commit" },
+    ]);
+    expect(known.sent).toEqual(["cream×1"]);
   });
 
   it("ignores a late lookup for a code that is no longer on the sheet", () => {

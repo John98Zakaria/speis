@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { newId, useStockCommand } from "../data/queries";
-import type { StockCommand } from "../data/stock";
+import { useCommands } from "../data/queries";
+import type { Command } from "../data/speis";
 import { Icon } from "./Icon";
 
 type Toast = { id: number; message: string; undo?: () => void };
@@ -59,16 +59,13 @@ export function useToast() {
 
 /** Sends a stock command and offers to undo it for five seconds. */
 export function useUndoable(householdId: string) {
-  const { mutate } = useStockCommand(householdId);
+  const { send, undo } = useCommands(householdId);
   const toast = useToast();
   return useCallback(
-    (next: StockCommand, message: string) => {
-      mutate(next);
-      toast({
-        message,
-        undo: () => mutate({ type: "undo", id: newId(), commandId: next.id }),
-      });
+    (next: Command, message: string) => {
+      send(next);
+      toast({ message, undo: () => undo(next.id) });
     },
-    [mutate, toast],
+    [send, undo, toast],
   );
 }

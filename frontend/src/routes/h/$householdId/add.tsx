@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,13 +12,13 @@ import {
   unpack,
 } from "../../../add/unpack";
 import { type CameraStatus, useCamera } from "../../../add/useCamera";
+import { newId, nowIso } from "../../../data/commands";
 import {
-  newId,
-  useData,
+  useCommands,
   useFoods,
   useHousehold,
+  useResolveBarcode,
   useShopping,
-  useStockCommand,
 } from "../../../data/queries";
 import { ExpiryEditor } from "../../../ui/ExpiryEditor";
 import { Icon } from "../../../ui/Icon";
@@ -28,7 +27,6 @@ import {
   type FoodChoice,
   formatDate,
   predictedShelfLife,
-  type ScanResult,
   type ShoppingItem,
 } from "../../../ui/model";
 import { Segmented, Tile, useLanguage, useName, useToday } from "../../../ui/parts";
@@ -38,22 +36,25 @@ export const Route = createFileRoute("/h/$householdId/add")({
   component: Unpack,
 });
 
-type Search = { query: string; shoppingItemId?: string; title: "type" | "notThis" | "unknown" };
+type Search = {
+  query: string;
+  shoppingItem?: ShoppingItem;
+  title: "type" | "notThis" | "unknown";
+};
 
 function Unpack() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const router = useRouter();
   const canGoBack = useCanGoBack();
-  const data = useData();
-  const queryClient = useQueryClient();
   const toast = useToast();
   const name = useName();
   const today = useToday();
   const household = useHousehold(householdId).data;
   const foods = useFoods(householdId).data;
   const shopping = useShopping(householdId).data;
-  const { mutate } = useStockCommand(householdId);
+  const { send, undo: undoCommand } = useCommands(householdId);
+  const resolve = useResolveBarcode(householdId);
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
@@ -73,13 +74,14 @@ function Unpack() {
         locations: household.locations,
         today,
         newId,
+        now: nowIso,
       });
       stateRef.current = result.state;
       setState(result.state);
-      for (const command of result.send) mutate(command);
+      if (result.send.length > 0) send(...result.send);
       if (result.bumped) setBump((n) => n + 1);
     },
-    [household, today, mutate],
+    [household, today, send],
   );
 
   const onRead = useCallback(
@@ -91,18 +93,9 @@ function Unpack() {
       const repeat = sheet.kind === "draft" && sheet.draft.barcode === barcode;
       step({ type: "read", barcode });
       if (repeat) return;
-      void queryClient
-        .fetchQuery({
-          queryKey: ["barcode", householdId, barcode],
-          queryFn: () => data.resolveBarcode(householdId, barcode),
-          staleTime: Number.POSITIVE_INFINITY,
-        })
-        .then((result: ScanResult) => step({ type: "resolved", result }))
-        .catch(() =>
-          step({ type: "resolved", result: { kind: "unknown", barcode, productName: null } }),
-        );
+      void resolve(barcode).then((result) => step({ type: "resolved", result }));
     },
-    [household, step, queryClient, householdId, data],
+    [household, step, resolve],
   );
 
   const camera = useCamera(video, {
@@ -126,17 +119,17 @@ function Unpack() {
       : void router.navigate({ to: "/h/$householdId", params: { householdId } });
 
   const pick = (food: FoodChoice) => {
-    step({ type: "pick", food, shoppingItemId: search?.shoppingItemId });
+    step({ type: "pick", food, shoppingItem: search?.shoppingItem });
     setSearch(null);
   };
 
   const fromList = (item: ShoppingItem) => {
     const food = item.foodId ? foods?.find((f) => f.id === item.foodId) : undefined;
     if (!food) {
-      setSearch({ query: item.name, shoppingItemId: item.id, title: "type" });
+      setSearch({ query: item.name, shoppingItem: item, title: "type" });
       return;
     }
-    step({ type: "quick_add", food, units: item.units, shoppingItemId: item.id });
+    step({ type: "quick_add", food, shoppingItem: item });
     const added = stateRef.current.session.at(-1);
     toast({
       message: t("add.addedFromList", { name: name(food.names) }),
@@ -145,7 +138,7 @@ function Unpack() {
   };
 
   const undo = (commandId: string) => {
-    mutate({ type: "undo", id: newId(), commandId });
+    undoCommand(commandId);
     step({ type: "undo", commandId });
   };
 
@@ -203,7 +196,10 @@ function Unpack() {
           )}
         </p>
 
-        <div className="no-scrollbar absolute inset-x-0 bottom-3 flex items-center gap-1.5 overflow-x-auto px-4">
+        <fieldset
+          aria-label={t("add.fromList")}
+          className="no-scrollbar absolute inset-x-0 bottom-3 m-0 flex min-w-0 items-center gap-1.5 overflow-x-auto border-0 px-4 py-0"
+        >
           <span className="shrink-0 text-xs font-extrabold uppercase tracking-[0.04em] text-[#c9d1ca]">
             {t("add.fromList")}
           </span>
@@ -224,7 +220,7 @@ function Unpack() {
               {item.units > 1 && ` ×${item.units}`}
             </button>
           ))}
-        </div>
+        </fieldset>
       </div>
 
       <section
@@ -272,7 +268,7 @@ function Unpack() {
                 <Icon name="search" />
                 {t("add.searchPlaceholder")}
               </button>
-              <div>
+              <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
                 <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
                   {t("add.frequent")}
                 </h2>
@@ -281,7 +277,7 @@ function Unpack() {
                 ) : (
                   <FoodGridSkeleton />
                 )}
-              </div>
+              </fieldset>
             </>
           )}
         </div>
@@ -572,20 +568,20 @@ function SessionList({
         </button>
       </div>
       <ul className="m-0 flex list-none flex-col overflow-y-auto rounded-2xl bg-card p-0">
-        {[...entries].reverse().map(({ command, undone }) => (
+        {[...entries].reverse().map(({ command, food, location, undone }) => (
           <li
             key={command.id}
             className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0"
           >
-            <Tile name={name(command.food.names)} tile={command.food.tile} size="md" />
+            <Tile name={name(food.names)} tile={food.tile} size="md" />
             <span className={`min-w-0 flex-1 ${undone ? "text-ink-2 line-through" : ""}`}>
               <span className="block truncate font-bold">
-                {name(command.food.names)}
-                {command.units > 1 && ` ×${command.units}`}
+                {name(food.names)}
+                {(command.units ?? 1) > 1 && ` ×${command.units}`}
               </span>
               <span className="block truncate text-xs font-semibold text-ink-2">
-                {command.location.name}
-                {command.expiresOn && ` · ${formatDate(command.expiresOn, language, "short")}`}
+                {location.name}
+                {command.expires_on && ` · ${formatDate(command.expires_on, language, "short")}`}
               </span>
             </span>
             {undone ? (

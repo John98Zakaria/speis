@@ -39,6 +39,8 @@ const PATHS = {
   globe: "M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
   logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4",
   pencil: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+  cloudUp:
+    "M7 19a4 4 0 0 1-.6-8A6 6 0 0 1 18 10a4.5 4.5 0 0 1-.5 9zM12 16v-5M9.5 13.5L12 11l2.5 2.5",
 } as const;
 
 export type IconName = keyof typeof PATHS;

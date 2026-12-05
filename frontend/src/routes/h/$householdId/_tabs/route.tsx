@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Icon, type IconName } from "../../../../ui/Icon";
+import { PendingMarker } from "../../../../ui/PendingMarker";
 
 export const Route = createFileRoute("/h/$householdId/_tabs")({
   component: TabsLayout,
@@ -52,6 +53,7 @@ function TabsLayout() {
         aria-label={t("tabs.label")}
         className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-md items-start justify-around border-line border-t bg-card px-1.5 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]"
       >
+        <PendingMarker className="absolute -top-10 right-3" />
         {LEFT.map((tab) => (
           <TabLink key={tab.to} tab={tab} householdId={householdId} />
         ))}

@@ -1,14 +1,8 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  newId,
-  useFoods,
-  useHistory,
-  useHousehold,
-  useStock,
-  useStockCommand,
-} from "../../../data/queries";
+import { setExpiryCommand, setLevelCommand } from "../../../data/commands";
+import { useCommands, useFoods, useHistory, useHousehold, useStock } from "../../../data/queries";
 import { ExpiryEditor } from "../../../ui/ExpiryEditor";
 import { Icon, type IconName } from "../../../ui/Icon";
 import {
@@ -77,7 +71,7 @@ function FoodDetail() {
             <div>
               <h1 className="m-0 text-[26px] font-extrabold leading-[1.15]">{name(names)}</h1>
               <div className="text-sm font-semibold text-ink-2">
-                {t(`category.${food?.category ?? first?.category ?? "other"}`)} ·{" "}
+                {t(`category.${food?.category ?? first?.category ?? "pantry"}`)} ·{" "}
                 {units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")}
               </div>
             </div>
@@ -91,7 +85,7 @@ function FoodDetail() {
               key={lot.id}
               lot={lot}
               householdId={householdId}
-              predictedDays={food?.shelfLifeDays[lot.location.kind] ?? null}
+              predictedDays={food?.predictedDays[lot.location.id] ?? null}
             />
           ))}
           <History householdId={householdId} foodId={foodId} />
@@ -117,7 +111,7 @@ function Batch({
   const today = useToday();
   const name = useName();
   const household = useHousehold(householdId).data;
-  const command = useStockCommand(householdId);
+  const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
   const [editing, setEditing] = useState(false);
 
@@ -161,7 +155,7 @@ function Batch({
               key={level}
               type="button"
               aria-pressed={on}
-              onClick={() => command.mutate({ type: "set_level", id: newId(), item: lot, level })}
+              onClick={() => send(setLevelCommand(lot, level))}
               className={`pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] text-sm font-bold ${on ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
             >
               <LevelBars level={level} />
@@ -177,9 +171,7 @@ function Batch({
             idPrefix={`expiry-${lot.id}`}
             value={{ expiresOn: lot.expiresOn, dateKind: lot.dateKind }}
             predictedDays={predictedDays}
-            onChange={(next) =>
-              command.mutate({ type: "set_expiry", id: newId(), item: lot, ...next })
-            }
+            onChange={(next) => send(setExpiryCommand(lot, next.expiresOn, next.dateKind))}
           />
         </div>
       )}

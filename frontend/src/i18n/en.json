@@ -25,16 +25,20 @@
     "low": "Low"
   },
   "category": {
-    "dairy": "Dairy",
+    "dairy": "Dairy & eggs",
+    "cheese": "Cheese",
+    "meat": "Meat & cold cuts",
+    "fish": "Fish",
     "vegetables": "Vegetables",
     "fruit": "Fruit",
-    "meat": "Meat",
-    "bakery": "Bread & bakery",
+    "bread": "Bread & bakery",
     "frozen": "Frozen",
-    "jars": "Jars & sauces",
-    "drinks": "Drinks",
-    "staples": "Staples",
-    "other": "Other"
+    "leftovers": "Leftovers & ready meals",
+    "pantry": "Pantry staples",
+    "spreads": "Spreads",
+    "sauces": "Jars & sauces",
+    "snacks": "Snacks & sweets",
+    "drinks": "Drinks"
   },
   "stock": {
     "openedWhen": "opened {{when}}",
@@ -179,7 +183,10 @@
     "switch": "Switch household",
     "main": "Main household",
     "language": "Language",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "invite": "Invite someone",
+    "inviteFailed": "Couldn't create a code. Are you online?",
+    "inviteValid": "valid until {{date}}, single use"
   },
   "add": {
     "close": "Close unpack mode",
@@ -274,5 +281,9 @@
     "month": "+1 month",
     "months6": "+6 months",
     "none": "None"
+  },
+  "sync": {
+    "waiting_one": "{{count}} change waiting",
+    "waiting_other": "{{count}} changes waiting"
   }
 }

@@ -1,20 +1,27 @@
 import "./index.css";
 import "./i18n";
+import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { persistQueryClient } from "@tanstack/react-query-persist-client";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
+import { del, get, set } from "idb-keyval";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createMemoryData } from "./data/memory";
-import { DataContext } from "./data/queries";
+import { createApiData } from "./data/api";
+import { type Speis, SpeisContext } from "./data/queries";
+import { createSync } from "./data/sync";
 import { routeTree } from "./routeTree.gen";
 
-const data = createMemoryData();
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 10_000, refetchOnWindowFocus: true } },
+  defaultOptions: { queries: { staleTime: 10_000, gcTime: WEEK_MS, refetchOnWindowFocus: true } },
 });
+const data = createApiData();
+const speis: Speis = { data, sync: createSync(data, queryClient) };
 const router = createRouter({
   routeTree,
-  context: { queryClient, data },
+  context: { queryClient, speis },
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
@@ -26,15 +33,30 @@ declare module "@tanstack/react-router" {
   }
 }
 
-const root = document.getElementById("root");
-if (!root) throw new Error("index.html has no #root element");
+async function main() {
+  const root = document.getElementById("root");
+  if (!root) throw new Error("index.html has no #root element");
+  const [, restored] = persistQueryClient({
+    queryClient,
+    persister: createAsyncStoragePersister({
+      storage: { getItem: get, setItem: set, removeItem: del },
+      key: "speis.cache",
+    }),
+    maxAge: WEEK_MS,
+    buster: "1",
+  });
+  await Promise.all([restored.catch(() => undefined), speis.sync.load()]);
+  speis.sync.start();
 
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <DataContext.Provider value={data}>
-        <RouterProvider router={router} />
-      </DataContext.Provider>
-    </QueryClientProvider>
-  </StrictMode>,
-);
+  createRoot(root).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <SpeisContext.Provider value={speis}>
+          <RouterProvider router={router} />
+        </SpeisContext.Provider>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}
+
+void main();

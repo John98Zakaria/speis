@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { newId, useStock, useStockCommand } from "../../../data/queries";
-import type { StockCommand } from "../../../data/stock";
+import { confirmCommand, setLevelCommand, takeOutCommand } from "../../../data/commands";
+import { useCommands, useStock } from "../../../data/queries";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { type Level, relativeDay, type StockItem } from "../../../ui/model";
 import {
@@ -27,7 +27,7 @@ function FridgeCheck() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const stock = useStock(householdId);
-  const { mutate } = useStockCommand(householdId);
+  const { send } = useCommands(householdId);
   const [queue, setQueue] = useState<StockItem[] | null>(null);
   const [done, setDone] = useState(0);
 
@@ -46,22 +46,11 @@ function FridgeCheck() {
 
   const answer = (kind: "still" | "less" | "gone") => {
     if (!current) return;
-    const id = newId();
     const lower = LOWER[current.level];
-    const command: StockCommand =
-      kind === "still"
-        ? { type: "confirm", id, item: current }
-        : kind === "less" && lower
-          ? { type: "set_level", id, item: current, level: lower }
-          : {
-              type: "use_up",
-              id,
-              item: current,
-              how: "eaten",
-              units: kind === "gone" ? current.units : 1,
-            };
-    mutate(command);
-    if (command.type === "set_level") mutate({ type: "confirm", id: newId(), item: current });
+    if (kind === "still") send(confirmCommand(current));
+    else if (kind === "less" && lower)
+      send(setLevelCommand(current, lower), confirmCommand(current));
+    else send(takeOutCommand(current, "eaten", kind === "gone" ? current.units : 1));
     setDone(done + 1);
   };
 

@@ -33,6 +33,7 @@ const today = "2026-12-04";
 function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_by"): StockItem {
   return {
     id: `lot-${expiresOn}-${dateKind}`,
+    key: { food_id: "milk", location_id: "fridge", expires_on: expiresOn },
     foodId: "milk",
     names: { de: "Milch", en: "Milk" },
     category: "dairy",
@@ -43,6 +44,9 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     expiresOn,
     dateKind,
     openedOn: null,
+    needsReview: false,
+    predictedDays: {},
+    openedDays: null,
     addedOn: today,
     addedBy: null,
     confirmedOn: today,

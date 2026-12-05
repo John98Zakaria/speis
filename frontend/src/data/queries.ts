@@ -1,44 +1,85 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext } from "react";
-import type { Household, Language, ShoppingItem, StockItem } from "../ui/model";
-import { todayIso } from "../ui/model";
-import type { NewFood, SpeisData } from "./speis";
-import { applyStock, type StockCommand } from "./stock";
+import {
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+import type { FoodChoice, Language, ScanResult } from "../ui/model";
+import { useLanguage } from "../ui/parts";
+import {
+  toFoods,
+  toHistory,
+  toHousehold,
+  toMe,
+  toScanResult,
+  toShopping,
+  toStockItems,
+} from "./map";
+import { applyAll, type FoodFacts, snapshot } from "./optimistic";
+import type { ApiStock, Command, SpeisData } from "./speis";
+import { keys, type Sync } from "./sync";
 
-export const DataContext = createContext<SpeisData | null>(null);
+export { keys };
+
+export type Speis = { data: SpeisData; sync: Sync };
+
+export const SpeisContext = createContext<Speis | null>(null);
+
+function useSpeis(): Speis {
+  const speis = useContext(SpeisContext);
+  if (!speis) throw new Error("useSpeis needs a SpeisContext provider");
+  return speis;
+}
 
 export function useData(): SpeisData {
-  const data = useContext(DataContext);
-  if (!data) throw new Error("useData needs a DataContext provider");
-  return data;
+  return useSpeis().data;
 }
-
-/** A UUID that also works outside a secure context, where `crypto.randomUUID` is missing. */
-export function newId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-export const keys = {
-  me: ["me"] as const,
-  household: (h: string) => ["household", h] as const,
-  stock: (h: string) => ["stock", h] as const,
-  foods: (h: string) => ["foods", h] as const,
-  history: (h: string, foodId: string) => ["history", h, foodId] as const,
-  shopping: (h: string) => ["shopping", h] as const,
-  invite: (h: string) => ["invite", h] as const,
-};
 
 export const meQuery = (data: SpeisData) =>
-  queryOptions({ queryKey: keys.me, queryFn: () => data.me() });
+  queryOptions({
+    queryKey: keys.me,
+    queryFn: async () => {
+      const me = await data.me();
+      return me ? toMe(me) : null;
+    },
+  });
 
-export const householdQuery = (data: SpeisData, householdId: string) =>
+export const householdQuery = (speis: Speis, queryClient: QueryClient, householdId: string) =>
   queryOptions({
     queryKey: keys.household(householdId),
-    queryFn: () => data.household(householdId),
+    queryFn: async () => {
+      const [detail, stats, me] = await Promise.all([
+        speis.data.household(householdId),
+        speis.data.stats(householdId).catch(() => undefined),
+        queryClient.ensureQueryData(meQuery(speis.data)),
+      ]);
+      return toHousehold(detail, stats, me?.id ?? "");
+    },
+  });
+
+const stockQuery = ({ data, sync }: Speis, householdId: string) =>
+  queryOptions({
+    queryKey: keys.stock(householdId),
+    queryFn: async () => {
+      await sync.settled();
+      return data.stock(householdId);
+    },
+  });
+
+const foodsQuery = ({ data }: Speis, householdId: string) =>
+  queryOptions({
+    queryKey: keys.foods(householdId),
+    queryFn: () => data.foods(householdId),
+    staleTime: 60_000,
   });
 
 export function useMe() {
@@ -46,144 +87,158 @@ export function useMe() {
 }
 
 export function useHousehold(householdId: string) {
-  return useQuery(householdQuery(useData(), householdId));
+  return useQuery(householdQuery(useSpeis(), useQueryClient(), householdId));
 }
 
-export function useStock(householdId: string) {
-  const data = useData();
-  return useQuery({ queryKey: keys.stock(householdId), queryFn: () => data.stock(householdId) });
+function usePending(householdId: string): Command[] {
+  const { sync } = useSpeis();
+  const entries = useSyncExternalStore(sync.subscribe, sync.entries);
+  return useMemo(
+    () => entries.filter((e) => e.householdId === householdId).map((e) => e.command),
+    [entries, householdId],
+  );
+}
+
+export function usePendingCount(): number {
+  const { sync } = useSpeis();
+  return useSyncExternalStore(sync.subscribe, sync.entries).length;
 }
 
 export function useFoods(householdId: string) {
-  const data = useData();
-  return useQuery({
-    queryKey: keys.foods(householdId),
-    queryFn: () => data.foods(householdId),
-    staleTime: 60_000,
-  });
+  const catalog = useQuery(foodsQuery(useSpeis(), householdId)).data;
+  const pending = usePending(householdId);
+  const data = useMemo(() => (catalog ? toFoods(catalog, pending) : undefined), [catalog, pending]);
+  return { data };
 }
 
-export function useHistory(householdId: string, foodId: string) {
-  const data = useData();
-  return useQuery({
-    queryKey: keys.history(householdId, foodId),
-    queryFn: () => data.history(householdId, foodId),
-  });
+function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
+  const foods = useFoods(householdId).data;
+  return useMemo(() => (foods ? new Map(foods.map((f) => [f.id, f])) : undefined), [foods]);
+}
+
+/** The server's stock with every command still in the outbox applied on top. */
+function useOptimisticStock(householdId: string): ApiStock | undefined {
+  const speis = useSpeis();
+  const server = useQuery(stockQuery(speis, householdId)).data;
+  const pending = usePending(householdId);
+  const foods = useFoodMap(householdId);
+  const actor = useMe().data?.id ?? "";
+  return useMemo(() => {
+    if (!server) return undefined;
+    const facts = new Map<string, FoodFacts>(
+      [...(foods?.values() ?? [])].map((f) => [
+        f.id,
+        { staple: f.staple, predictedDays: f.predictedDays },
+      ]),
+    );
+    return applyAll(server, pending, { actor, foods: facts, snapshots: speis.sync.snapshots });
+  }, [server, pending, foods, actor, speis.sync.snapshots]);
+}
+
+export function useStock(householdId: string) {
+  const stock = useOptimisticStock(householdId);
+  const foods = useFoodMap(householdId);
+  const household = useHousehold(householdId).data;
+  const data = useMemo(
+    () => (stock && foods && household ? toStockItems(stock.lots, foods, household) : undefined),
+    [stock, foods, household],
+  );
+  return { data, isPending: data === undefined };
 }
 
 export function useShopping(householdId: string) {
-  const data = useData();
+  const stock = useOptimisticStock(householdId);
+  const foods = useFoodMap(householdId);
+  const household = useHousehold(householdId).data;
+  const language = useLanguage();
+  const data = useMemo(
+    () =>
+      stock && foods && household
+        ? toShopping(stock.shopping, foods, household, language)
+        : undefined,
+    [stock, foods, household, language],
+  );
+  return { data, isPending: data === undefined };
+}
+
+export function useHistory(householdId: string, foodId: string) {
+  const speis = useSpeis();
+  const queryClient = useQueryClient();
   return useQuery({
-    queryKey: keys.shopping(householdId),
-    queryFn: () => data.shopping(householdId),
-  });
-}
-
-export function useInvite(householdId: string) {
-  const data = useData();
-  return useQuery({
-    queryKey: keys.invite(householdId),
-    queryFn: () => data.invite(householdId),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-}
-
-/** Sends a stock command and shows its effect at once. The server state replaces it afterwards. */
-export function useStockCommand(householdId: string) {
-  const data = useData();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (command: StockCommand) => data.send(householdId, command),
-    onMutate: async (command) => {
-      await queryClient.cancelQueries({ queryKey: keys.stock(householdId) });
-      const stock = queryClient.getQueryData<StockItem[]>(keys.stock(householdId));
-      const shopping = queryClient.getQueryData<ShoppingItem[]>(keys.shopping(householdId));
-      const by =
-        queryClient
-          .getQueryData<Household>(keys.household(householdId))
-          ?.members.find((member) => member.isYou) ?? null;
-      if (stock) {
-        queryClient.setQueryData(
-          keys.stock(householdId),
-          applyStock(stock, command, { today: todayIso(), by }),
-        );
-      }
-      if (shopping && command.type === "add" && command.shoppingItemId) {
-        queryClient.setQueryData(
-          keys.shopping(householdId),
-          shopping.filter((item) => item.id !== command.shoppingItemId),
-        );
-      }
-      return { stock, shopping };
+    queryKey: keys.history(householdId, foodId),
+    queryFn: async () => {
+      const [page, household] = await Promise.all([
+        speis.data.events(householdId, foodId),
+        queryClient.ensureQueryData(householdQuery(speis, queryClient, householdId)),
+      ]);
+      return toHistory(page.events, household);
     },
-    onError: (_error, _command, context) => {
-      if (context?.stock) queryClient.setQueryData(keys.stock(householdId), context.stock);
-      if (context?.shopping) queryClient.setQueryData(keys.shopping(householdId), context.shopping);
+  });
+}
+
+/**
+ * Sends commands through the outbox. Each one shows at once; `undo` takes one back, before or
+ * after the server has it.
+ */
+export function useCommands(householdId: string) {
+  const { sync } = useSpeis();
+  const stock = useOptimisticStock(householdId);
+  const latest = useRef(stock);
+  latest.current = stock;
+  const send = useCallback(
+    (...commands: Command[]) => {
+      const current = latest.current;
+      sync.enqueue(
+        householdId,
+        commands.map((command) => ({
+          command,
+          before: current ? snapshot(current, command) : undefined,
+        })),
+      );
     },
-    onSettled: () =>
-      Promise.all(
-        [
-          keys.stock(householdId),
-          keys.shopping(householdId),
-          keys.household(householdId),
-          keys.foods(householdId),
-          ["history", householdId],
-        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      ),
-  });
+    [sync, householdId],
+  );
+  const undo = useCallback(
+    (commandId: string) => sync.undo(householdId, commandId),
+    [sync, householdId],
+  );
+  return { send, undo };
 }
 
-export function useCreateFood(householdId: string) {
-  const data = useData();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (food: NewFood) => data.createFood(householdId, food),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.foods(householdId) }),
-  });
+/** Known barcodes answer offline. Others ask the server, and count as unknown when it is away. */
+export function useResolveBarcode(householdId: string) {
+  const speis = useSpeis();
+  const aliases = useQuery({
+    queryKey: keys.barcodes(householdId),
+    queryFn: () => speis.data.barcodes(householdId),
+    staleTime: 5 * 60_000,
+  }).data;
+  const pending = usePending(householdId);
+  const foods = useFoodMap(householdId);
+  return useCallback(
+    async (barcode: string): Promise<ScanResult> => {
+      const map = foods ?? new Map<string, FoodChoice>();
+      const links = [
+        ...(aliases ?? []),
+        ...pending.flatMap((c) => (c.type === "link_barcode" ? [c] : [])),
+      ];
+      const linked = links.findLast((link) => link.barcode === barcode);
+      const linkedFood = linked ? map.get(linked.food_id) : undefined;
+      if (linkedFood) return { kind: "known", barcode, food: linkedFood, productName: null };
+      try {
+        const resolution = await speis.data.resolveBarcode(householdId, barcode);
+        return toScanResult(resolution, barcode, map);
+      } catch {
+        return { kind: "unknown", barcode, productName: null };
+      }
+    },
+    [speis, householdId, aliases, pending, foods],
+  );
 }
 
-export function useShoppingCommands(householdId: string) {
+export function useCreateInvite(householdId: string) {
   const data = useData();
-  const queryClient = useQueryClient();
-  const key = keys.shopping(householdId);
-  const optimistic = async (change: (items: ShoppingItem[]) => ShoppingItem[]) => {
-    await queryClient.cancelQueries({ queryKey: key });
-    const previous = queryClient.getQueryData<ShoppingItem[]>(key);
-    if (previous) queryClient.setQueryData(key, change(previous));
-    return { previous };
-  };
-  const rollback = (_e: unknown, _v: unknown, context?: { previous?: ShoppingItem[] }) => {
-    if (context?.previous) queryClient.setQueryData(key, context.previous);
-  };
-  const settle = () => queryClient.invalidateQueries({ queryKey: key });
-
-  const add = useMutation({
-    mutationFn: (item: { id: string; name: string }) => data.addShoppingItem(householdId, item),
-    onMutate: (item) =>
-      optimistic((items) => [
-        ...items,
-        {
-          id: item.id,
-          name: item.name,
-          foodId: null,
-          units: 1,
-          source: "manual",
-          addedBy: null,
-          checked: false,
-        },
-      ]),
-    onError: rollback,
-    onSettled: settle,
-  });
-  const check = useMutation({
-    mutationFn: ({ id, checked }: { id: string; checked: boolean }) =>
-      data.setShoppingChecked(householdId, id, checked),
-    onMutate: ({ id, checked }) =>
-      optimistic((items) => items.map((item) => (item.id === id ? { ...item, checked } : item))),
-    onError: rollback,
-    onSettled: settle,
-  });
-  return { add, check };
+  return useMutation({ mutationFn: () => data.createInvite(householdId) });
 }
 
 export function useSetLanguage() {
@@ -193,4 +248,15 @@ export function useSetLanguage() {
     mutationFn: (language: Language) => data.setLanguage(language),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.me }),
   });
+}
+
+export function useSignOut() {
+  const { data, sync } = useSpeis();
+  const queryClient = useQueryClient();
+  return async () => {
+    await data.signOut();
+    await sync.clear();
+    queryClient.clear();
+    queryClient.setQueryData(keys.me, null);
+  };
 }

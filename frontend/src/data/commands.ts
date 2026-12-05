@@ -1,0 +1,144 @@
+import {
+  addDays,
+  type DateKind,
+  type FoodChoice,
+  type IsoDate,
+  type Level,
+  type Location,
+  type ShoppingItem,
+  type StockItem,
+  toIsoDate,
+} from "../ui/model";
+import type { Command } from "./speis";
+
+export type AddCommand = Extract<Command, { type: "add" }>;
+
+/** A UUID that also works outside a secure context, where `crypto.randomUUID` is missing. */
+export function newId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** Now as an ISO timestamp in the phone's own offset, so the server sees the phone's date. */
+export function nowIso(date = new Date()): string {
+  const pad = (n: number, width = 2) => String(Math.trunc(Math.abs(n))).padStart(width, "0");
+  const offset = -date.getTimezoneOffset();
+  const sign = offset < 0 ? "-" : "+";
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+  return `${toIsoDate(date)}T${time}${sign}${pad(offset / 60)}:${pad(offset % 60)}`;
+}
+
+const stamp = () => ({ id: newId(), occurred_at: nowIso() });
+
+export function addCommand(input: {
+  food: FoodChoice;
+  location: Location;
+  expiresOn: IsoDate | null;
+  dateKind: DateKind;
+  units: number;
+}): AddCommand {
+  return {
+    type: "add",
+    ...stamp(),
+    food_id: input.food.id,
+    location_id: input.location.id,
+    expires_on: input.expiresOn,
+    date_kind: input.dateKind,
+    units: input.units,
+  };
+}
+
+export function takeOutCommand(item: StockItem, how: "eaten" | "discarded", units = 1): Command {
+  return { type: how === "eaten" ? "use_up" : "discard", ...stamp(), lot: item.key, units };
+}
+
+/** The freezer date comes from the food's expected shelf life there, so a replay gives the same lot. */
+export function freezeCommand(item: StockItem, freezer: Location, today: IsoDate): Command {
+  const days = item.predictedDays[freezer.id];
+  return {
+    type: "freeze",
+    ...stamp(),
+    lot: item.key,
+    to_location_id: freezer.id,
+    expires_on: days === undefined ? null : addDays(today, days),
+  };
+}
+
+export function openCommand(item: StockItem, today: IsoDate): Command {
+  return {
+    type: "open",
+    ...stamp(),
+    lot: item.key,
+    opened_expires_on: item.openedDays === null ? null : addDays(today, item.openedDays),
+  };
+}
+
+export function setLevelCommand(item: StockItem, level: Level): Command {
+  return { type: "set_level", ...stamp(), lot: item.key, level };
+}
+
+export function setExpiryCommand(
+  item: StockItem,
+  expiresOn: IsoDate | null,
+  dateKind: DateKind,
+): Command {
+  return {
+    type: "set_expiry",
+    ...stamp(),
+    lot: item.key,
+    expires_on: expiresOn,
+    date_kind: dateKind,
+  };
+}
+
+export function confirmCommand(item: StockItem): Command {
+  return { type: "confirm", ...stamp(), lot: item.key };
+}
+
+export function undoCommand(commandId: string): Command {
+  return { type: "undo", ...stamp(), event_id: commandId };
+}
+
+export function createFoodCommand(name: string): Extract<Command, { type: "create_food" }> {
+  return {
+    type: "create_food",
+    ...stamp(),
+    name,
+    category: "pantry",
+    location_kind: "fridge",
+    date_kind: "best_before",
+  };
+}
+
+export function linkBarcodeCommand(barcode: string, foodId: string): Command {
+  return { type: "link_barcode", ...stamp(), barcode, food_id: foodId };
+}
+
+type ShoppingTarget = { food_id: string } | { text: string };
+
+/** A typed name that matches a food exactly goes on the list as that food. */
+export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {
+  const text = name.trim();
+  const lower = text.toLowerCase();
+  const food = foods.find((f) => Object.values(f.names).some((n) => n.toLowerCase() === lower));
+  return food ? { food_id: food.id } : { text };
+}
+
+function targetOf(item: ShoppingItem): ShoppingTarget {
+  return item.foodId ? { food_id: item.foodId } : { text: item.text ?? item.name };
+}
+
+export function shoppingAddCommand(target: ShoppingTarget): Command {
+  return { type: "shopping_add", ...stamp(), ...target };
+}
+
+export function shoppingCheckCommand(item: ShoppingItem, checked: boolean): Command {
+  return { type: "shopping_check", ...stamp(), ...targetOf(item), checked };
+}
+
+export function shoppingRemoveCommand(item: ShoppingItem): Command {
+  return { type: "shopping_remove", ...stamp(), ...targetOf(item) };
+}

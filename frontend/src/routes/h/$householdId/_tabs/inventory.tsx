@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { newId, useHousehold, useShoppingCommands, useStock } from "../../../../data/queries";
+import { shoppingAddCommand, shoppingTarget } from "../../../../data/commands";
+import { useCommands, useFoods, useHousehold, useStock } from "../../../../data/queries";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import {
@@ -294,7 +295,8 @@ function BatchRow({ lot }: { lot: StockItem }) {
 
 function NoMatch({ householdId, query }: { householdId: string; query: string }) {
   const { t } = useTranslation();
-  const { add } = useShoppingCommands(householdId);
+  const { send } = useCommands(householdId);
+  const foods = useFoods(householdId).data;
   const toast = useToast();
   const text = query.trim();
   return (
@@ -306,7 +308,7 @@ function NoMatch({ householdId, query }: { householdId: string; query: string })
         <button
           type="button"
           onClick={() => {
-            add.mutate({ id: newId(), name: text });
+            send(shoppingAddCommand(shoppingTarget(text, foods ?? [])));
             toast({ message: t("shopping.added", { name: text }) });
           }}
           className="pressable inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-soft px-4 font-extrabold text-brand-ink"

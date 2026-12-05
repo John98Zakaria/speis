@@ -4,7 +4,7 @@ import { meQuery } from "../data/queries";
 
 export const Route = createFileRoute("/")({
   beforeLoad: async ({ context }) => {
-    const me = await context.queryClient.ensureQueryData(meQuery(context.data));
+    const me = await context.queryClient.ensureQueryData(meQuery(context.speis.data));
     if (!me) throw redirect({ to: "/login" });
     const last = lastHousehold();
     const householdId =
