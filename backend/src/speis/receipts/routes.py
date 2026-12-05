@@ -65,14 +65,15 @@ class ReceiptsController(Controller):
             )
         )
         aliases = {text: food_id for text, food_id in rows}
-        items: list[ReceiptItem] = []
-        for line in lines:
-            match: Resolution
-            if (known := aliases.get(line.text)) is not None:
-                match = Known(food_id=known)
-            elif found := await search_foods(db_session, household_id, line.text, SUGGESTIONS):
-                match = Suggested(food_ids=found, product=None)
+        matches: dict[str, Resolution] = {}
+        for text in dict.fromkeys(line.text for line in lines):
+            if (known := aliases.get(text)) is not None:
+                matches[text] = Known(food_id=known)
+            elif found := await search_foods(db_session, household_id, text, SUGGESTIONS):
+                matches[text] = Suggested(food_ids=found, product=None)
             else:
-                match = Unknown(product=None)
-            items.append(ReceiptItem(text=line.text, units=line.units, match=match))
-        return items
+                matches[text] = Unknown(product=None)
+        return [
+            ReceiptItem(text=line.text, units=line.units, match=matches[line.text])
+            for line in lines
+        ]

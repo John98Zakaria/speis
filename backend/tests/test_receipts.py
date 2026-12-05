@@ -256,3 +256,24 @@ async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> N
 
     assert result["status"] == "applied"
     assert (await anna.read_receipt(pdf)).json()[0]["match"] == {"type": "known", "food_id": MILK}
+
+
+async def test_a_text_printed_twice_is_searched_once(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    searched: list[str] = []
+    search = routes.search_foods
+
+    async def counted(session: object, household_id: object, text: str, limit: int) -> object:
+        searched.append(text)
+        return await search(session, household_id, text, limit)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(routes, "search_foods", counted)
+
+    response = await anna.read_receipt(
+        receipt_pdf("MILCH  1,19 B", "BROT  2,49 B", "MILCH  1,19 B")
+    )
+
+    assert [item["text"] for item in response.json()] == ["MILCH", "BROT", "MILCH"]
+    assert response.json()[0]["match"] == response.json()[2]["match"]
+    assert searched == ["MILCH", "BROT"]
