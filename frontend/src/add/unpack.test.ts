@@ -136,6 +136,20 @@ describe("unpack session", () => {
     });
   });
 
+  it("remembers which adds were on the shopping list", () => {
+    let counter = 0;
+    const context = {
+      locations,
+      today: "2026-12-04",
+      newId: () => `cmd-${++counter}`,
+      now: () => "2026-12-04T18:00:00+01:00",
+      listedFoodIds: new Set([milk.id]),
+    };
+    const listed = unpack(initialUnpack, { type: "add_now", food: milk, units: 1 }, context);
+    const other = unpack(listed.state, { type: "add_now", food: cream, units: 1 }, context);
+    expect(other.state.session.map((e) => e.fromList)).toEqual([true, false]);
+  });
+
   it("marks an add estimated until someone sets a real date", () => {
     let counter = 0;
     const context = {

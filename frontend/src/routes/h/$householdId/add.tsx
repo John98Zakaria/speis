@@ -1,5 +1,5 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
@@ -74,9 +74,10 @@ function Unpack() {
   const [page, setPage] = useState<Page | null>(null);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
-  const [fromListIds, setFromListIds] = useState<ReadonlySet<string>>(new Set());
-  const shoppingRef = useRef(shopping);
-  shoppingRef.current = shopping;
+  const listedFoodIds = useMemo(
+    () => new Set((shopping ?? []).flatMap((item) => (item.foodId ? [item.foodId] : []))),
+    [shopping],
+  );
   const video = useRef<HTMLVideoElement>(null);
   const modalOpen =
     search !== null ||
@@ -84,6 +85,12 @@ function Unpack() {
     dating !== null ||
     page !== null ||
     state.sheet.kind === "unknown";
+  const newProduct =
+    state.sheet.kind === "unknown"
+      ? { barcode: state.sheet.barcode, name: state.sheet.productName ?? "" }
+      : page?.kind === "new"
+        ? { barcode: page.barcode, name: page.name }
+        : null;
   const modalRef = useRef(modalOpen);
   modalRef.current = modalOpen;
 
@@ -95,21 +102,14 @@ function Unpack() {
         today,
         newId,
         now: nowIso,
+        listedFoodIds,
       });
-      const before = new Set(stateRef.current.session.map((e) => e.id));
-      const listedFoods = new Set((shoppingRef.current ?? []).map((item) => item.foodId));
-      const offList = result.state.session.filter(
-        (e) => !before.has(e.id) && listedFoods.has(e.food.id),
-      );
-      if (offList.length > 0) {
-        setFromListIds((ids) => new Set([...ids, ...offList.map((e) => e.id)]));
-      }
       stateRef.current = result.state;
       setState(result.state);
       if (result.send.length > 0) send(...result.send);
       if (result.bumped) setBump((n) => n + 1);
     },
-    [household, today, send],
+    [household, today, send, listedFoodIds],
   );
 
   const onRead = useCallback(
@@ -140,8 +140,12 @@ function Unpack() {
     };
   }, []);
 
-  const undoEntry = (entry: SessionEntry) => {
+  const undoCommands = (entry: SessionEntry) => {
     for (const id of [...entry.commands].reverse()) undoCommand(id);
+  };
+
+  const undoEntry = (entry: SessionEntry) => {
+    undoCommands(entry);
     step({ type: "undo", entryId: entry.id });
   };
 
@@ -153,9 +157,7 @@ function Unpack() {
       if (added) {
         toast({
           message: t("add.addedOnClose", { name: name(open.draft.food.names) }),
-          undo: () => {
-            for (const id of [...added.commands].reverse()) undoCommand(id);
-          },
+          undo: () => undoCommands(added),
         });
       }
     }
@@ -194,12 +196,7 @@ function Unpack() {
   };
 
   const addNewProduct = ({ food, create, location, expiry }: NewProductAdd) => {
-    const barcode =
-      stateRef.current.sheet.kind === "unknown"
-        ? stateRef.current.sheet.barcode
-        : page?.kind === "new"
-          ? page.barcode
-          : null;
+    const barcode = newProduct?.barcode;
     if (stateRef.current.sheet.kind === "draft") step({ type: "discard" });
     step({
       type: "add_now",
@@ -256,7 +253,7 @@ function Unpack() {
 
   const live = state.session.filter((e) => !e.undone);
   const count = addedCount(state.session);
-  const fromYourList = live.filter((e) => fromListIds.has(e.id)).length;
+  const fromYourList = live.filter((e) => e.fromList).length;
   const stillOnList = (shopping ?? []).filter(
     (item) => !live.some((e) => item.foodId !== null && e.food.id === item.foodId),
   );
@@ -268,8 +265,10 @@ function Unpack() {
         })
       : t("add.added", { count });
   const draft = state.sheet.kind === "draft" ? state.sheet.draft : null;
-  const datingEntry =
-    dating?.kind === "entry" ? state.session.find((e) => e.id === dating.id) : undefined;
+  const dated =
+    dating?.kind === "entry"
+      ? state.session.find((e) => e.id === dating.id)
+      : draft && { ...draft, estimated: !draft.expiryTouched };
   const onList = (food: FoodChoice) =>
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id);
@@ -339,32 +338,24 @@ function Unpack() {
           aria-label={t("flows.add.modeLabel")}
           className="absolute inset-x-4 bottom-[18px] m-0 flex min-w-0 gap-1 rounded-2xl border-0 bg-black/40 p-1"
         >
-          <button
-            type="button"
-            aria-pressed="true"
-            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white text-sm font-extrabold text-[#1f4d36]"
-          >
-            <Icon name="scan" size={18} />
-            {t("flows.add.scan")}
-          </button>
-          <button
-            type="button"
-            aria-pressed="false"
-            onClick={() => setPage({ kind: "quick" })}
-            className="pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold"
-          >
-            <Icon name="leaf" size={18} />
-            {t("flows.add.noBarcode")}
-          </button>
-          <button
-            type="button"
-            aria-pressed="false"
-            onClick={() => setPage({ kind: "cooked" })}
-            className="pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold"
-          >
-            <Icon name="pot" size={18} />
-            {t("flows.add.cooked")}
-          </button>
+          {(
+            [
+              { icon: "scan", label: t("flows.add.scan"), page: null },
+              { icon: "leaf", label: t("flows.add.noBarcode"), page: { kind: "quick" } },
+              { icon: "pot", label: t("flows.add.cooked"), page: { kind: "cooked" } },
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.icon}
+              type="button"
+              aria-pressed={mode.page === null}
+              onClick={mode.page ? () => setPage(mode.page) : undefined}
+              className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold ${mode.page ? "pressable" : "bg-white text-[#1f4d36]"}`}
+            >
+              <Icon name={mode.icon} size={18} />
+              {mode.label}
+            </button>
+          ))}
         </fieldset>
       </div>
 
@@ -445,24 +436,12 @@ function Unpack() {
           onClose={() => setSearch(null)}
         />
       )}
-      {household && (state.sheet.kind === "unknown" || page?.kind === "new") && (
+      {household && newProduct && (
         <NewProduct
-          key={state.sheet.kind === "unknown" ? state.sheet.barcode : "typed"}
+          key={newProduct.barcode ?? "typed"}
           householdId={householdId}
-          barcode={
-            state.sheet.kind === "unknown"
-              ? state.sheet.barcode
-              : page?.kind === "new"
-                ? page.barcode
-                : null
-          }
-          initialName={
-            state.sheet.kind === "unknown"
-              ? (state.sheet.productName ?? "")
-              : page?.kind === "new"
-                ? page.name
-                : ""
-          }
+          barcode={newProduct.barcode}
+          initialName={newProduct.name}
           locations={household.locations}
           onBack={() => {
             if (stateRef.current.sheet.kind === "unknown") step({ type: "discard" });
@@ -495,20 +474,11 @@ function Unpack() {
           onClose={() => setSessionOpen(false)}
         />
       )}
-      {dating?.kind === "draft" && draft && (
+      {dating && dated && (
         <SetDateSheet
-          name={name(draft.food.names)}
-          current={{ expiresOn: draft.expiresOn, dateKind: draft.dateKind }}
-          estimated={!draft.expiryTouched}
-          onSave={(choice) => saveDate(dating, choice.expiresOn, choice.dateKind)}
-          onClose={() => setDating(null)}
-        />
-      )}
-      {dating?.kind === "entry" && datingEntry && (
-        <SetDateSheet
-          name={name(datingEntry.food.names)}
-          current={{ expiresOn: datingEntry.expiresOn, dateKind: datingEntry.dateKind }}
-          estimated={datingEntry.estimated}
+          name={name(dated.food.names)}
+          current={{ expiresOn: dated.expiresOn, dateKind: dated.dateKind }}
+          estimated={dated.estimated}
           onSave={(choice) => saveDate(dating, choice.expiresOn, choice.dateKind)}
           onClose={() => setDating(null)}
         />

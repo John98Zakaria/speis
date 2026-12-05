@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { WelcomeStep } from "../data/device";
-import { meQuery, useMe, useUpdateMe } from "../data/queries";
+import { meQuery, useMe } from "../data/queries";
 import { currentDevice, homeScreenMode, useInstall } from "../pwa/install";
 import { CreateOrJoin, HomeScreen, Reminder } from "../welcome/steps";
 
@@ -24,27 +24,15 @@ export const Route = createFileRoute("/welcome")({
 function Welcome() {
   const me = useMe().data;
   const navigate = useNavigate();
-  const updateMe = useUpdateMe();
   const search = Route.useSearch();
   const mode = homeScreenMode(currentDevice(), useInstall().canPrompt);
-  const [first] = useState<WelcomeStep>(() => {
-    const start = search.step ?? "household";
-    return start === "home" && mode === "skip" ? "notify" : start;
-  });
-  const [step, setStep] = useState<WelcomeStep>(first);
-  const steps: WelcomeStep[] = [
-    ...(first === "household" ? (["household"] as const) : []),
-    ...(first !== "notify" && (mode !== "skip" || step === "home") ? (["home"] as const) : []),
-    "notify",
-  ];
+  const offered = (step: WelcomeStep) => step !== "home" || mode !== "skip";
+  const [from] = useState(() => STEPS.indexOf(search.step ?? "household"));
+  const [step, setStep] = useState(() => STEPS.slice(from).find(offered) ?? "notify");
+  const steps = STEPS.slice(from).filter((s) => s === step || offered(s));
   const index = steps.indexOf(step);
   const next = () => setStep(steps[index + 1] ?? "notify");
   const progress = { step: index + 1, of: steps.length };
-
-  const onboarded = me?.onboarded;
-  useEffect(() => {
-    if (step !== "household" && onboarded === false) void updateMe({ onboarded: true });
-  }, [step, onboarded, updateMe]);
 
   if (!me) return null;
   if (step === "household") return <CreateOrJoin me={me} progress={progress} onDone={next} />;

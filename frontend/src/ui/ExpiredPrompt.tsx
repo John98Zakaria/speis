@@ -12,7 +12,7 @@ import {
   relativeDay,
   type StockItem,
 } from "./model";
-import { Tile, useLanguage, useName, useToday } from "./parts";
+import { PrimaryButton, Tile, useLanguage, useName, useToday } from "./parts";
 import { useStockAction } from "./StockCard";
 import { useUndoable } from "./toast";
 
@@ -134,14 +134,9 @@ function ExpiredSheet({
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => answer("eaten")}
-          className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
-        >
-          <Icon name="check" size={20} />
+        <PrimaryButton icon="check" onClick={() => answer("eaten")}>
           {t("actions.eaten")}
-        </button>
+        </PrimaryButton>
         <button
           type="button"
           onClick={() => answer("discarded")}

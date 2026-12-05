@@ -1,24 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { foodId, sendCommands, signIn } from "./support";
-
-const dateIn = (days: number) =>
-  new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE");
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 test("the waste log counts this month against the last and names what gets thrown away", async ({
   page,
 }) => {
   const householdId = await signIn(page);
-  const fridge = await page.evaluate(async (id) => {
-    const detail = await (await fetch(`/api/households/${id}`)).json();
-    return detail.locations.find((l: { kind: string }) => l.kind === "fridge").id;
-  }, householdId);
+  const location = await fridge(page, householdId);
   const now = new Date();
   const lastMonth = new Date(now.getFullYear(), now.getMonth(), 1, 12);
   lastMonth.setDate(lastMonth.getDate() - 3);
   const bought = new Date(lastMonth.getTime() - 4 * 86_400_000).toISOString();
   const milk = await foodId(page, householdId, "Milch");
   const yogurt = await foodId(page, householdId, "Joghurt");
-  const lot = (food_id: string) => ({ food_id, location_id: fridge, expires_on: dateIn(30) });
+  const lot = (food_id: string) => ({ food_id, location_id: location, expires_on: day(30) });
   const add = (food_id: string, units: number) => ({
     type: "add",
     occurred_at: bought,

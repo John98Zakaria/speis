@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import {
   type DatedItem,
   type ExpiryBadge,
@@ -235,5 +235,67 @@ export function SkeletonList({ count = 4 }: { count?: number }) {
 export function PageTitle({ children }: { children: ReactNode }) {
   return (
     <h1 className="m-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.01em]">{children}</h1>
+  );
+}
+
+export function SectionLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+  const className = "mx-1 block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3";
+  return htmlFor ? (
+    <label htmlFor={htmlFor} className={className}>
+      {children}
+    </label>
+  ) : (
+    <div className={className}>{children}</div>
+  );
+}
+
+/** "~ 4 days, check it" with a line on what the date means and a badge. */
+
+export function Choice({
+  on,
+  onClick,
+  large = false,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  large?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold ${large ? "min-h-11 px-[11px]" : "min-h-10 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function PrimaryButton({
+  onClick,
+  disabled = false,
+  type = "button",
+  icon,
+  children,
+}: {
+  onClick?: () => void;
+  disabled?: boolean;
+  type?: "button" | "submit";
+  icon?: IconName;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className="pressable flex min-h-14 w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 text-[17px] font-extrabold text-white disabled:opacity-50"
+    >
+      {icon && <Icon name={icon} size={20} />}
+      {children}
+    </button>
   );
 }

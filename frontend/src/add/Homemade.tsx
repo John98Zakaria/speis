@@ -3,18 +3,20 @@ import { useTranslation } from "react-i18next";
 import { type CreateFoodCommand, createFoodCommand } from "../data/commands";
 import { toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
+import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "../ui/Icon";
 import {
   addDays,
   durationLabel,
   type FoodChoice,
+  findByExactName,
   type IsoDate,
   kindDays,
   type Location,
   predictedShelfLife,
 } from "../ui/model";
-import { Segmented, Tile, useToday } from "../ui/parts";
-import { AddPage, Choice, EstimateBox, PrimaryButton, SectionLabel } from "./AddPage";
+import { Choice, PrimaryButton, SectionLabel, Segmented, Tile, useToday } from "../ui/parts";
+import { AddPage, EstimateBox } from "./AddPage";
 
 export type HomemadeAdd = {
   food: FoodChoice;
@@ -55,9 +57,7 @@ export function Homemade({
   const location = locations.find((l) => l.id === locationId) ?? locations[0];
 
   const typed = text.trim();
-  const existing = dishes.find((f) =>
-    Object.values(f.names).some((n) => n.toLowerCase() === typed.toLowerCase()),
-  );
+  const existing = findByExactName(dishes, typed);
   const draft = (): { food: FoodChoice; create: CreateFoodCommand | null } | null => {
     if (!typed || !location) return null;
     if (existing) return { food: existing, create: null };
@@ -159,26 +159,12 @@ export function Homemade({
               {t("flows.homemade.portionsHint")}
             </span>
           </span>
-          <button
-            type="button"
-            aria-label={t("flows.homemade.fewer")}
-            disabled={portions <= 1}
-            onClick={() => setPortions((n) => Math.max(1, n - 1))}
-            className="pressable flex size-11 items-center justify-center rounded-full border-[1.5px] border-line bg-card text-brand-ink disabled:opacity-40"
-          >
-            <Icon name="minus" size={18} />
-          </button>
-          <output aria-live="polite" className="w-8 text-center text-[22px] font-extrabold">
-            {portions}
-          </output>
-          <button
-            type="button"
-            aria-label={t("flows.homemade.more")}
-            onClick={() => setPortions((n) => n + 1)}
-            className="pressable flex size-11 items-center justify-center rounded-full border-[1.5px] border-line bg-card text-brand-ink"
-          >
-            <Icon name="plus" size={18} />
-          </button>
+          <Stepper
+            value={portions}
+            onChange={setPortions}
+            fewer={t("flows.homemade.fewer")}
+            more={t("flows.homemade.more")}
+          />
         </div>
         <div className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5">
           <span className="flex-1 text-base font-extrabold">

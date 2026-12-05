@@ -324,24 +324,33 @@ async def _upsert_habit(db: AsyncSession, ctx: Context, food_id: UUID, **values:
     )
 
 
-async def _remember_add(db: AsyncSession, ctx: Context, command: Add) -> None:
-    habit = await db.scalar(
+async def _locked_habit(db: AsyncSession, ctx: Context, food_id: UUID) -> FoodHabit | None:
+    return await db.scalar(
         select(FoodHabit)
-        .where(FoodHabit.household_id == ctx.household_id, FoodHabit.food_id == command.food_id)
+        .where(FoodHabit.household_id == ctx.household_id, FoodHabit.food_id == food_id)
         .with_for_update()
     )
+
+
+def _learned(habit: FoodHabit | None, location_id: UUID, days: int | None) -> dict[str, list[int]]:
     recent = dict(habit.recent_shelf_lives) if habit else {}
+    if days is not None and days >= 0:
+        location = str(location_id)
+        recent[location] = remember_shelf_life(recent.get(location, []), days)
+    return recent
+
+
+async def _remember_add(db: AsyncSession, ctx: Context, command: Add) -> None:
+    habit = await _locked_habit(db, ctx, command.food_id)
+    days = None
     if command.expires_on is not None and not command.estimated:
         days = (command.expires_on - command.occurred_at.date()).days
-        if days >= 0:
-            location = str(command.location_id)
-            recent[location] = remember_shelf_life(recent.get(location, []), days)
     await _upsert_habit(
         db,
         ctx,
         command.food_id,
         default_location_id=command.location_id,
-        recent_shelf_lives=recent,
+        recent_shelf_lives=_learned(habit, command.location_id, days),
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
     )
@@ -356,15 +365,10 @@ async def _remember_correction(
     days = (command.expires_on - lot.added_at.date()).days
     if days < 0:
         return
-    habit = await db.scalar(
-        select(FoodHabit)
-        .where(FoodHabit.household_id == ctx.household_id, FoodHabit.food_id == lot.food_id)
-        .with_for_update()
+    habit = await _locked_habit(db, ctx, lot.food_id)
+    await _upsert_habit(
+        db, ctx, lot.food_id, recent_shelf_lives=_learned(habit, lot.location_id, days)
     )
-    recent = dict(habit.recent_shelf_lives) if habit else {}
-    location = str(lot.location_id)
-    recent[location] = remember_shelf_life(recent.get(location, []), days)
-    await _upsert_habit(db, ctx, lot.food_id, recent_shelf_lives=recent)
 
 
 def _shopping_clause(key: ShoppingKey) -> Any:

@@ -45,6 +45,8 @@ export type SessionEntry = {
   dateKind: DateKind;
   estimated: boolean;
   units: number;
+  /** The food was on the shopping list when it was added. */
+  fromList: boolean;
   undone: boolean;
 };
 
@@ -80,6 +82,8 @@ export type UnpackContext = {
   today: IsoDate;
   newId: () => string;
   now: () => string;
+  /** Foods on the shopping list, so the session can say how many came off it. */
+  listedFoodIds?: ReadonlySet<string>;
 };
 
 /** What the screen does after a step: send these commands, and give feedback for a bump. */
@@ -128,6 +132,26 @@ export function isRepeat(state: UnpackState, barcode: string): boolean {
   return sheet.kind === "empty" && lastEntry(state)?.barcode === barcode;
 }
 
+function stamp(context: UnpackContext) {
+  return { id: context.newId(), occurred_at: context.now() };
+}
+
+function addCommand(
+  context: UnpackContext,
+  lot: Pick<SessionEntry, "food" | "location" | "expiresOn" | "dateKind" | "units" | "estimated">,
+): AddCommand {
+  return {
+    type: "add",
+    ...stamp(context),
+    food_id: lot.food.id,
+    location_id: lot.location.id,
+    expires_on: lot.expiresOn,
+    date_kind: lot.dateKind,
+    units: lot.units,
+    estimated: lot.estimated,
+  };
+}
+
 /**
  * The add, plus what the server cannot infer: linking a scanned code to the chosen food, and
  * taking a typed shopping list entry off the list. Food entries leave the list with the add.
@@ -137,21 +161,16 @@ function commit(
   context: UnpackContext,
   before: Command[] = [],
 ): { entry: SessionEntry; send: Command[] } {
-  const stamp = () => ({ id: context.newId(), occurred_at: context.now() });
   const estimated = !draft.expiryTouched && draft.expiresOn !== null;
-  const command: AddCommand = {
-    type: "add",
-    ...stamp(),
-    food_id: draft.food.id,
-    location_id: draft.location.id,
-    expires_on: draft.expiresOn,
-    date_kind: draft.dateKind,
-    units: draft.units,
-    estimated,
-  };
+  const command = addCommand(context, { ...draft, estimated });
   const send: Command[] = [...before, command];
   if (draft.barcode && draft.linkedFoodId !== draft.food.id) {
-    send.push({ type: "link_barcode", ...stamp(), barcode: draft.barcode, food_id: draft.food.id });
+    send.push({
+      type: "link_barcode",
+      ...stamp(context),
+      barcode: draft.barcode,
+      food_id: draft.food.id,
+    });
   }
   const commands = [command.id];
   const listed = draft.shoppingItem;
@@ -159,7 +178,7 @@ function commit(
     const target = listed.foodId
       ? { food_id: listed.foodId }
       : { text: listed.text ?? listed.name };
-    const remove: Command = { type: "shopping_remove", ...stamp(), ...target };
+    const remove: Command = { type: "shopping_remove", ...stamp(context), ...target };
     send.push(remove);
     commands.push(remove.id);
   }
@@ -174,6 +193,7 @@ function commit(
       dateKind: draft.dateKind,
       estimated,
       units: draft.units,
+      fromList: context.listedFoodIds?.has(draft.food.id) ?? false,
       undone: false,
     },
     send,
@@ -199,7 +219,6 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
     send,
     bumped,
   });
-  const stamp = () => ({ id: context.newId(), occurred_at: context.now() });
   const commitOpen = (): { session: SessionEntry[]; send: Command[] } => {
     if (state.sheet.kind !== "draft") return { session: state.session, send: [] };
     const { entry, send } = commit(state.sheet.draft, context);
@@ -218,16 +237,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       }
       const last = lastEntry(state);
       if (sheet.kind === "empty" && last && last.barcode === event.barcode) {
-        const more: AddCommand = {
-          type: "add",
-          ...stamp(),
-          food_id: last.food.id,
-          location_id: last.location.id,
-          expires_on: last.expiresOn,
-          date_kind: last.dateKind,
-          units: 1,
-          estimated: last.estimated,
-        };
+        const more = addCommand(context, { ...last, units: 1 });
         return done(
           withEntry(state, last.id, (e) => ({
             ...e,
@@ -350,7 +360,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       if (!entry || entry.undone) return done(state);
       const command: Command = {
         type: "set_expiry",
-        ...stamp(),
+        ...stamp(context),
         lot: {
           food_id: entry.food.id,
           location_id: entry.location.id,

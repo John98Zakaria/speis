@@ -1,22 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { foodId, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
-const dateIn = (days: number) =>
-  new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE");
 
 test("items nobody confirmed for weeks are unsure; a check sorts them out", async ({ page }) => {
   const householdId = await signIn(page);
-  const fridge = await page.evaluate(async (id) => {
-    const detail = await (await fetch(`/api/households/${id}`)).json();
-    return detail.locations.find((l: { kind: string }) => l.kind === "fridge").id;
-  }, householdId);
+  const location = await fridge(page, householdId);
   const add = async (name: string, ago: number) => ({
     type: "add",
     occurred_at: daysAgo(ago),
     food_id: await foodId(page, householdId, name),
-    location_id: fridge,
-    expires_on: dateIn(20),
+    location_id: location,
+    expires_on: day(20),
     date_kind: "best_before",
     units: 1,
   });

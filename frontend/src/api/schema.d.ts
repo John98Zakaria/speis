@@ -731,7 +731,7 @@ export interface components {
             main_household_id: string;
             households: components["schemas"]["HouseholdSummary"][];
             onboarded: boolean;
-            /** Format: duration */
+            /** @example 08:00 */
             digest_time: string;
         };
         /** MeUpdate */
@@ -739,6 +739,7 @@ export interface components {
             /** @enum {null|string} */
             locale?: "de" | "en" | null;
             main_household_id?: string | null;
+            /** @example 08:00 */
             digest_time?: string | null;
             onboarded?: boolean | null;
         };

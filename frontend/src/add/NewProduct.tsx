@@ -15,9 +15,17 @@ import {
   type Location,
   searchFoods,
 } from "../ui/model";
-import { Segmented, useLanguage, useName, useToday } from "../ui/parts";
+import {
+  Choice,
+  PrimaryButton,
+  SectionLabel,
+  Segmented,
+  useLanguage,
+  useName,
+  useToday,
+} from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
-import { AddPage, Choice, EstimateBox, PrimaryButton, SectionLabel } from "./AddPage";
+import { AddPage, EstimateBox } from "./AddPage";
 
 export type NewProductAdd = {
   food: FoodChoice;

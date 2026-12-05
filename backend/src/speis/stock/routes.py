@@ -12,7 +12,7 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.params import FromPath, JSONBody, QueryParameter
 from msgspec import Meta, Struct
-from sqlalchemy import Date, and_, func, select
+from sqlalchemy import Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -118,8 +118,8 @@ async def load_stock(db: AsyncSession, household_id: UUID) -> Stock:
     )
 
 
-async def _tally(db: AsyncSession, household_id: UUID, start: datetime, end: datetime) -> Tally:
-    rows = await db.execute(
+def _outcomes(household_id: UUID, start: datetime, end: datetime) -> Select[str, int]:
+    return (
         select(EventRow.kind, func.coalesce(func.sum(EventRow.units), 0))
         .where(
             EventRow.household_id == household_id,
@@ -130,12 +130,19 @@ async def _tally(db: AsyncSession, household_id: UUID, start: datetime, end: dat
         )
         .group_by(EventRow.kind)
     )
-    totals: dict[str, int] = {kind: int(total) for kind, total in rows.all()}
+
+
+def _as_tally(totals: dict[str, int]) -> Tally:
     return Tally(
         eaten=totals.get("use_up", 0),
         frozen=totals.get("freeze", 0),
         thrown_away=totals.get("discard", 0),
     )
+
+
+async def _tally(db: AsyncSession, household_id: UUID, start: datetime, end: datetime) -> Tally:
+    rows = await db.execute(_outcomes(household_id, start, end))
+    return _as_tally({kind: int(total) for kind, total in rows.all()})
 
 
 def _month_start(day: date) -> date:
@@ -151,9 +158,8 @@ def _waste_tip(rows: list[tuple[datetime, StoredState]]) -> tuple[Literal["opene
     before = [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
     opened = sum(1 for _, lot in before if lot.opened_on is not None)
     ages = [max(0, (at - lot.added_at).days) for at, lot in before]
-    if before and opened * 2 >= len(before):
-        return "opened", median_low(ages)
-    return "days", median_low(ages) if ages else 0
+    usual = median_low(ages) if ages else 0
+    return ("opened" if before and opened * 2 >= len(before) else "days"), usual
 
 
 class StockController(Controller):
@@ -238,13 +244,18 @@ class StockController(Controller):
             return datetime.combine(day, time(), zone)
 
         months = [_add_months(shown, offset) for offset in range(1 - WASTE_TREND_MONTHS, 1)]
-        tallies = [
-            WasteMonthTally(
-                month=start,
-                tally=await _tally(db_session, household_id, at(start), at(_add_months(start, 1))),
-            )
-            for start in months
-        ]
+        local_month = sql_cast(
+            func.date_trunc("month", func.timezone(household.timezone, EventRow.occurred_at)), Date
+        )
+        per_month = await db_session.execute(
+            _outcomes(household_id, at(months[0]), at(_add_months(shown, 1)))
+            .add_columns(local_month)
+            .group_by(local_month)
+        )
+        totals: dict[date, dict[str, int]] = defaultdict(dict)
+        for kind, total, start in per_month.all():
+            totals[start][kind] = int(total)
+        tallies = [WasteMonthTally(month=start, tally=_as_tally(totals[start])) for start in months]
         discards = (
             select(EventRow)
             .where(

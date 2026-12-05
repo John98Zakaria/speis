@@ -7,6 +7,7 @@ import { keys, useData, useUpdateMe } from "../data/queries";
 import { type HomeScreenMode, useInstall } from "../pwa/install";
 import { Icon } from "../ui/Icon";
 import type { Me } from "../ui/model";
+import { Choice, PrimaryButton, SectionLabel } from "../ui/parts";
 import { useSettleNewcomer } from "./join";
 
 type Progress = { step: number; of: number };
@@ -54,29 +55,6 @@ function Heading({ title, body }: { title: string; body: string }) {
       <h1 className="m-0 text-[28px] font-extrabold leading-[1.15]">{title}</h1>
       <p className="mt-2 mb-0 text-[15px] text-ink-2">{body}</p>
     </div>
-  );
-}
-
-function Primary({
-  children,
-  onClick,
-  disabled = false,
-  type = "button",
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-  disabled?: boolean;
-  type?: "button" | "submit";
-}) {
-  return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      className="pressable flex min-h-14 w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 text-[17px] font-extrabold text-white disabled:opacity-50"
-    >
-      {children}
-    </button>
   );
 }
 
@@ -176,9 +154,9 @@ export function CreateOrJoin({
           onChange={(event) => setName(event.target.value)}
           className={fieldClass}
         />
-        <Primary type="submit" disabled={busy || !name.trim()}>
+        <PrimaryButton type="submit" disabled={busy || !name.trim()}>
           {t("flows.welcome.create")}
-        </Primary>
+        </PrimaryButton>
       </form>
       <div
         aria-hidden="true"
@@ -279,79 +257,20 @@ export function HomeScreen({
 
   const later = <Quiet onClick={onDone}>{t("flows.welcome.home.later")}</Quiet>;
 
-  if (mode === "ios") {
-    return (
-      <Page
-        progress={progress}
-        footer={
-          <>
-            <Primary onClick={onDone}>{t("flows.welcome.home.done")}</Primary>
-            {later}
-          </>
-        }
-      >
-        <Heading title={t("flows.welcome.home.title")} body={t("flows.welcome.home.body")} />
-        <ol className="m-0 flex list-none flex-col gap-4 p-0">
-          <HomeStep
-            n={1}
-            title={t("flows.welcome.home.share")}
-            hint={t("flows.welcome.home.shareHint")}
-            picture={
-              <span className="flex w-full items-center justify-around px-1.5">
-                <Icon name="back" size={16} />
-                <span className="flex size-[34px] items-center justify-center rounded-[10px] bg-card text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
-                  <Icon name="share" size={20} />
-                </span>
-                <Icon name="copy" size={16} />
-              </span>
-            }
-          />
-          <HomeStep
-            n={2}
-            title={t("flows.welcome.home.add")}
-            hint={t("flows.welcome.home.addHint")}
-            picture={
-              <span className="flex w-full flex-col gap-1 px-1.5">
-                <span className="h-2 rounded bg-line" />
-                <span className="flex h-6 items-center justify-between rounded-[7px] bg-card px-1.5 text-ink shadow-[0_0_0_2px_#1b6fe0]">
-                  <span className="h-1.5 w-11 rounded-sm bg-ink-2" />
-                  <Icon name="plus" size={14} />
-                </span>
-                <span className="h-2 rounded bg-line" />
-              </span>
-            }
-          />
-          <HomeStep
-            n={3}
-            title={t("flows.welcome.home.open")}
-            hint={t("flows.welcome.home.openHint")}
-            picture={<AppIcon />}
-          />
-        </ol>
-        <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
-          <Icon name="question" size={18} className="shrink-0" />
-          <span>{t("flows.welcome.home.tip")}</span>
-        </p>
-      </Page>
-    );
-  }
-
   if (mode === "prompt") {
     const prompt = async () => {
       setBusy(true);
-      const outcome = await install();
+      await install();
       setBusy(false);
-      if (outcome === "accepted") onDone();
     };
     return (
       <Page
         progress={progress}
         footer={
           <>
-            <Primary onClick={() => void prompt()} disabled={busy}>
-              <Icon name="down" size={20} />
+            <PrimaryButton icon="down" onClick={() => void prompt()} disabled={busy}>
               {t("flows.welcome.home.install")}
-            </Primary>
+            </PrimaryButton>
             {later}
           </>
         }
@@ -378,59 +297,90 @@ export function HomeScreen({
     );
   }
 
+  const steps = mode === "ios" ? IOS_STEPS : MENU_STEPS;
   return (
     <Page
       progress={progress}
       footer={
         <>
-          <Primary onClick={onDone}>{t("flows.welcome.home.done")}</Primary>
+          <PrimaryButton onClick={onDone}>{t("flows.welcome.home.done")}</PrimaryButton>
           {later}
         </>
       }
     >
       <Heading
-        title={t("flows.welcome.home.installTitle")}
-        body={t("flows.welcome.home.menuBody")}
+        title={t(mode === "ios" ? "flows.welcome.home.title" : "flows.welcome.home.installTitle")}
+        body={t(mode === "ios" ? "flows.welcome.home.body" : "flows.welcome.home.menuBody")}
       />
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
-        <HomeStep
-          n={1}
-          title={t("flows.welcome.home.menu")}
-          hint={t("flows.welcome.home.menuHint")}
-          picture={
-            <span className="flex w-full items-center justify-end gap-2 px-2">
-              <span className="h-2 flex-1 rounded bg-line" />
-              <span className="flex h-[34px] w-6 items-center justify-center rounded-[10px] bg-card text-xl font-extrabold leading-none text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
-                ⋮
-              </span>
-            </span>
-          }
-        />
-        <HomeStep
-          n={2}
-          title={t("flows.welcome.home.choose")}
-          hint={t("flows.welcome.home.chooseHint")}
-          picture={
-            <span className="flex w-full flex-col gap-1 px-1.5">
-              <span className="h-2 rounded bg-line" />
-              <span className="flex h-6 items-center gap-1.5 rounded-[7px] bg-card px-1.5 text-ink shadow-[0_0_0_2px_#1b6fe0]">
-                <Icon name="down" size={14} />
-                <span className="h-1.5 w-10 rounded-sm bg-ink-2" />
-              </span>
-              <span className="h-2 rounded bg-line" />
-            </span>
-          }
-        />
-        <HomeStep
-          n={3}
-          title={t("flows.welcome.home.openApp")}
-          hint={t("flows.welcome.home.openAppHint")}
-          picture={<AppIcon />}
-        />
+        {steps.map((step, i) => (
+          <HomeStep
+            key={step.title}
+            n={i + 1}
+            title={t(`flows.welcome.home.${step.title}`)}
+            hint={t(`flows.welcome.home.${step.title}Hint`)}
+            picture={step.picture}
+          />
+        ))}
       </ol>
+      {mode === "ios" && (
+        <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
+          <Icon name="question" size={18} className="shrink-0" />
+          <span>{t("flows.welcome.home.tip")}</span>
+        </p>
+      )}
     </Page>
   );
 }
+
+function MenuRow({ icon }: { icon: "plus" | "down" }) {
+  return (
+    <span className="flex w-full flex-col gap-1 px-1.5">
+      <span className="h-2 rounded bg-line" />
+      <span className="flex h-6 items-center gap-1.5 rounded-[7px] bg-card px-1.5 text-ink shadow-[0_0_0_2px_#1b6fe0]">
+        {icon === "down" && <Icon name="down" size={14} />}
+        <span className={`h-1.5 rounded-sm bg-ink-2 ${icon === "plus" ? "w-11" : "w-10"}`} />
+        {icon === "plus" && <Icon name="plus" size={14} className="ml-auto" />}
+      </span>
+      <span className="h-2 rounded bg-line" />
+    </span>
+  );
+}
+
+type HomeStepText = "share" | "add" | "open" | "menu" | "choose" | "openApp";
+
+const IOS_STEPS: readonly { title: HomeStepText; picture: ReactNode }[] = [
+  {
+    title: "share",
+    picture: (
+      <span className="flex w-full items-center justify-around px-1.5">
+        <Icon name="back" size={16} />
+        <span className="flex size-[34px] items-center justify-center rounded-[10px] bg-card text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
+          <Icon name="share" size={20} />
+        </span>
+        <Icon name="copy" size={16} />
+      </span>
+    ),
+  },
+  { title: "add", picture: <MenuRow icon="plus" /> },
+  { title: "open", picture: <AppIcon /> },
+];
+
+const MENU_STEPS: readonly { title: HomeStepText; picture: ReactNode }[] = [
+  {
+    title: "menu",
+    picture: (
+      <span className="flex w-full items-center justify-end gap-2 px-2">
+        <span className="h-2 flex-1 rounded bg-line" />
+        <span className="flex h-[34px] w-6 items-center justify-center rounded-[10px] bg-card text-xl font-extrabold leading-none text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
+          ⋮
+        </span>
+      </span>
+    ),
+  },
+  { title: "choose", picture: <MenuRow icon="down" /> },
+  { title: "openApp", picture: <AppIcon /> },
+];
 
 function AppIcon() {
   return (
@@ -538,15 +488,14 @@ export function Reminder({
         </span>
       </div>
       <div className="flex flex-col gap-2">
-        <div className="mx-1 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-          {t("flows.welcome.notify.when")}
-        </div>
+        <SectionLabel>{t("flows.welcome.notify.when")}</SectionLabel>
         <fieldset
           aria-label={t("flows.welcome.notify.time")}
           className="m-0 flex flex-wrap gap-1.5 border-0 p-0"
         >
           {REMINDER_TIMES.map((option) => (
-            <TimeChip
+            <Choice
+              large
               key={option}
               on={!other && time === option}
               onClick={() => {
@@ -555,11 +504,11 @@ export function Reminder({
               }}
             >
               {option}
-            </TimeChip>
+            </Choice>
           ))}
-          <TimeChip on={other} onClick={() => setOther(true)}>
+          <Choice large on={other} onClick={() => setOther(true)}>
             {t("flows.welcome.notify.other")}
-          </TimeChip>
+          </Choice>
         </fieldset>
         {other && (
           <input
@@ -575,26 +524,5 @@ export function Reminder({
         </span>
       </div>
     </Page>
-  );
-}
-
-function TimeChip({
-  on,
-  onClick,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`pressable inline-flex min-h-11 items-center rounded-full border-[1.5px] px-[11px] text-sm font-bold ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
-    >
-      {children}
-    </button>
   );
 }

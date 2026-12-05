@@ -32,6 +32,9 @@ class HouseholdSummary(Struct):
     member_count: int
 
 
+ClockTime = Annotated[str, Meta(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", examples=["08:00"])]
+
+
 class Me(Struct):
     id: UUID
     email: str
@@ -41,7 +44,7 @@ class Me(Struct):
     main_household_id: UUID
     households: list[HouseholdSummary]
     onboarded: bool
-    digest_time: time
+    digest_time: ClockTime
 
 
 class MeUpdate(Struct):
@@ -49,7 +52,7 @@ class MeUpdate(Struct):
 
     locale: Locale | None = None
     main_household_id: UUID | None = None
-    digest_time: time | None = None
+    digest_time: ClockTime | None = None
     onboarded: bool | None = None
 
 
@@ -148,7 +151,7 @@ async def build_me(db: AsyncSession, user: User) -> Me:
         main_household_id=user.main_household_id,
         households=await household_summaries(db, user.id),
         onboarded=user.onboarded_at is not None,
-        digest_time=user.digest_time,
+        digest_time=user.digest_time.strftime("%H:%M"),
     )
 
 
@@ -192,7 +195,7 @@ async def update_me(
     if data.locale is not None:
         user.locale = data.locale
     if data.digest_time is not None:
-        user.digest_time = data.digest_time.replace(second=0, microsecond=0, tzinfo=None)
+        user.digest_time = time.fromisoformat(data.digest_time)
     if data.onboarded and user.onboarded_at is None:
         user.onboarded_at = datetime.now().astimezone()
     await db_session.flush()

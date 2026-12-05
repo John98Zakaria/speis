@@ -1,17 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { foodId, sendCommands, signIn } from "./support";
-
-const day = (offset: number) => {
-  const d = new Date(Date.now() + offset * 86_400_000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
-async function fridge(page: Page, householdId: string): Promise<string> {
-  return page.evaluate(async (householdId) => {
-    const detail = await (await fetch(`/api/households/${householdId}`)).json();
-    return detail.locations.find((l: { kind: string }) => l.kind === "fridge").id;
-  }, householdId);
-}
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 async function addIngredient(page: Page, food: string, amount = "", staple = false) {
   await page.getByLabel("Neue Zutat").fill(food);

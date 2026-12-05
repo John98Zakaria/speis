@@ -1,9 +1,11 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { localDate } from "../../../../data/map";
 import { useFoods, useHousehold, useWaste } from "../../../../data/queries";
+import { ROW } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
-import { formatDate, type IsoDate, toIsoDate } from "../../../../ui/model";
+import { type FoodChoice, formatDate, type IsoDate, toIsoDate } from "../../../../ui/model";
 import {
   Avatar,
   SectionTitle,
@@ -41,7 +43,6 @@ function WasteLog() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const language = useLanguage();
-  const name = useName();
   const today = useToday();
   const current = monthStart(today);
   const [month, setMonth] = useState(current);
@@ -57,6 +58,13 @@ function WasteLog() {
   const before = waste?.months.at(-2);
   const thrown = waste?.months.map((m) => m.tally.thrown_away) ?? [];
   const months = [monthStart(today, -1), current];
+  const segments = tally
+    ? ([
+        ["eaten", tally.eaten, COLORS.eaten],
+        ["frozen", tally.frozen, COLORS.frozen],
+        ["thrown", tally.thrown_away, COLORS.thrownAway],
+      ] as const)
+    : [];
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))]">
@@ -118,30 +126,17 @@ function WasteLog() {
               {tally.eaten + tally.frozen + tally.thrown_away === 0 ? (
                 <span className="flex-1 rounded-[7px] bg-track" />
               ) : (
-                <>
+                segments.map(([key, count, color]) => (
                   <span
+                    key={key}
                     className="rounded-[7px]"
-                    style={{ flex: tally.eaten, background: COLORS.eaten }}
+                    style={{ flex: count, background: color }}
                   />
-                  <span
-                    className="rounded-[7px]"
-                    style={{ flex: tally.frozen, background: COLORS.frozen }}
-                  />
-                  <span
-                    className="rounded-[7px]"
-                    style={{ flex: tally.thrown_away, background: COLORS.thrownAway }}
-                  />
-                </>
+                ))
               )}
             </div>
             <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[13px] font-bold text-ink-3">
-              {(
-                [
-                  ["eaten", tally.eaten, COLORS.eaten],
-                  ["frozen", tally.frozen, COLORS.frozen],
-                  ["thrown", tally.thrown_away, COLORS.thrownAway],
-                ] as const
-              ).map(([key, count, color]) => (
+              {segments.map(([key, count, color]) => (
                 <span key={key} className="inline-flex items-center gap-1.5">
                   <span
                     aria-hidden="true"
@@ -167,34 +162,22 @@ function WasteLog() {
             <section className="flex flex-col gap-1.5">
               <SectionTitle>{t("flows.waste.top")}</SectionTitle>
               <div className="overflow-hidden rounded-2xl bg-card">
-                {waste.top.map((top) => {
-                  const f = food(top.food_id);
-                  const label = f ? name(f.names) : "?";
-                  return (
-                    <div
-                      key={top.food_id}
-                      className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 py-2 first:border-t-0"
-                    >
-                      <Tile
-                        name={label}
-                        tile={f?.tile ?? "grey"}
-                        size="md"
-                        homemade={f?.homemade}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-bold">{label}</span>
-                        <span className="block truncate text-xs font-semibold text-ink-2">
-                          {top.tip === "opened"
-                            ? t("flows.waste.tipOpened")
-                            : t("flows.waste.tipDays", { count: top.days })}
-                        </span>
-                      </span>
+                {waste.top.map((top) => (
+                  <FoodRow
+                    key={top.food_id}
+                    food={food(top.food_id)}
+                    detail={
+                      top.tip === "opened"
+                        ? t("flows.waste.tipOpened")
+                        : t("flows.waste.tipDays", { count: top.days })
+                    }
+                    aside={
                       <span className="whitespace-nowrap text-sm font-extrabold text-ink-3">
                         {t("flows.waste.times", { count: top.times })}
                       </span>
-                    </div>
-                  );
-                })}
+                    }
+                  />
+                ))}
               </div>
             </section>
           )}
@@ -210,34 +193,15 @@ function WasteLog() {
             ) : (
               <div className="overflow-hidden rounded-2xl bg-card">
                 {waste.entries.map((entry) => {
-                  const f = food(entry.food_id);
-                  const label = f ? name(f.names) : "?";
                   const member = members.find((m) => m.id === entry.user_id);
-                  const day = toIsoDate(new Date(entry.occurred_at));
                   return (
-                    <div
+                    <FoodRow
                       key={entry.id}
-                      className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 py-2 first:border-t-0"
-                    >
-                      <Tile
-                        name={label}
-                        tile={f?.tile ?? "grey"}
-                        size="md"
-                        homemade={f?.homemade}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-bold">
-                          {label}
-                          {entry.units > 1 && (
-                            <span className="font-semibold text-ink-2"> ×{entry.units}</span>
-                          )}
-                        </span>
-                        <span className="block truncate text-xs font-semibold text-ink-2">
-                          {formatDate(day, language, "short")} · {t("flows.waste.thrownAway")}
-                        </span>
-                      </span>
-                      {member && <Avatar member={member} />}
-                    </div>
+                      food={food(entry.food_id)}
+                      units={entry.units}
+                      detail={`${formatDate(localDate(entry.occurred_at), language, "short")} · ${t("flows.waste.thrownAway")}`}
+                      aside={member && <Avatar member={member} />}
+                    />
                   );
                 })}
               </div>
@@ -245,6 +209,34 @@ function WasteLog() {
           </section>
         </>
       )}
+    </div>
+  );
+}
+
+function FoodRow({
+  food,
+  units = 1,
+  detail,
+  aside,
+}: {
+  food: FoodChoice | undefined;
+  units?: number;
+  detail: string;
+  aside: ReactNode;
+}) {
+  const name = useName();
+  const label = food ? name(food.names) : "?";
+  return (
+    <div className={`${ROW} py-2`}>
+      <Tile name={label} tile={food?.tile ?? "grey"} size="md" homemade={food?.homemade} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold">
+          {label}
+          {units > 1 && <span className="font-semibold text-ink-2"> ×{units}</span>}
+        </span>
+        <span className="block truncate text-xs font-semibold text-ink-2">{detail}</span>
+      </span>
+      {aside}
     </div>
   );
 }

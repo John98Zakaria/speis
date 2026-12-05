@@ -48,3 +48,16 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
     { householdId, name },
   );
 }
+
+/** The local date `offset` days from today, as YYYY-MM-DD. */
+export function day(offset: number): string {
+  const d = new Date(Date.now() + offset * 86_400_000);
+  return d.toLocaleDateString("sv-SE");
+}
+
+export async function fridge(page: Page, householdId: string): Promise<string> {
+  return page.evaluate(async (householdId) => {
+    const detail = await (await fetch(`/api/households/${householdId}`)).json();
+    return detail.locations.find((l: { kind: string }) => l.kind === "fridge").id;
+  }, householdId);
+}

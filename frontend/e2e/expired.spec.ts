@@ -1,24 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { foodId, sendCommands, signIn } from "./support";
-
-const daysFromNow = (days: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toLocaleDateString("sv-SE");
-};
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 test("food past its date asks what happened, one item at a time", async ({ page }) => {
   const householdId = await signIn(page);
-  const locations = await page.evaluate(async (id) => {
-    const detail = await (await fetch(`/api/households/${id}`)).json();
-    return detail.locations as { id: string; kind: string }[];
-  }, householdId);
-  const fridge = locations.find((l) => l.kind === "fridge")?.id;
+  const location = await fridge(page, householdId);
   const add = async (name: string, days: number, dateKind: string) => ({
     type: "add",
     food_id: await foodId(page, householdId, name),
-    location_id: fridge,
-    expires_on: daysFromNow(days),
+    location_id: location,
+    expires_on: day(days),
     date_kind: dateKind,
     units: 1,
   });
@@ -53,16 +43,13 @@ test("food past its date asks what happened, one item at a time", async ({ page 
 
 test("ask me later keeps the prompt away for the rest of the day", async ({ page }) => {
   const householdId = await signIn(page);
-  const fridge = await page.evaluate(async (id) => {
-    const detail = await (await fetch(`/api/households/${id}`)).json();
-    return detail.locations.find((l: { kind: string }) => l.kind === "fridge").id;
-  }, householdId);
+  const location = await fridge(page, householdId);
   await sendCommands(page, householdId, [
     {
       type: "add",
       food_id: await foodId(page, householdId, "Joghurt"),
-      location_id: fridge,
-      expires_on: daysFromNow(-1),
+      location_id: location,
+      expires_on: day(-1),
       date_kind: "best_before",
       units: 1,
     },

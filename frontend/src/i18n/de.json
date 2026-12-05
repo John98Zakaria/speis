@@ -413,8 +413,7 @@
       "exactLine": "Dein Datum · {{kind}}",
       "noEstimate": "Keine Schätzung",
       "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
-      "onYourList": "auf deiner Liste",
-      "units": "×{{count}}"
+      "onYourList": "auf deiner Liste"
     },
     "manual": {
       "title": "Neues Produkt",

@@ -386,6 +386,15 @@ function fold(text: string): string {
  * Foods whose name contains the query. When none does, foods whose name is inside the query,
  * longest first, so a typed "Milch vom Bauern" or "Bio-Eier" still offers Milch or Eier.
  */
+/** The food with exactly this name in any language, ignoring case. */
+export function findByExactName<T extends { names: Names }>(
+  foods: readonly T[],
+  name: string,
+): T | undefined {
+  const lower = name.toLowerCase();
+  return foods.find((f) => Object.values(f.names).some((n) => n.toLowerCase() === lower));
+}
+
 export function searchFoods<T extends { names: Names }>(foods: readonly T[], query: string): T[] {
   const direct = foods.filter((food) => matchesQuery(food.names, query));
   if (direct.length > 0) return direct;

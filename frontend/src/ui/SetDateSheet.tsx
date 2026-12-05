@@ -11,7 +11,7 @@ import {
   type IsoDate,
   monthGrid,
 } from "./model";
-import { Segmented, useLanguage, useToday } from "./parts";
+import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
 
 export type DateChoice = { expiresOn: IsoDate; dateKind: DateKind };
 
@@ -81,15 +81,9 @@ export function SetDateSheet({
         </div>
         <div className="flex gap-1.5">
           {quick.map((chip) => (
-            <button
-              key={chip.date}
-              type="button"
-              aria-pressed={picked === chip.date}
-              onClick={() => pick(chip.date)}
-              className={`pressable inline-flex min-h-10 items-center rounded-full border-[1.5px] px-3.5 text-sm font-bold ${picked === chip.date ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
-            >
+            <Choice key={chip.date} on={picked === chip.date} onClick={() => pick(chip.date)}>
               {chip.label}
-            </button>
+            </Choice>
           ))}
         </div>
         <div className="rounded-2xl bg-card px-2.5 pt-2.5 pb-2">
@@ -173,13 +167,9 @@ export function SetDateSheet({
             },
           ]}
         />
-        <button
-          type="button"
-          onClick={() => onSave({ expiresOn: picked, dateKind })}
-          className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
-        >
+        <PrimaryButton onClick={() => onSave({ expiresOn: picked, dateKind })}>
           {t("flows.setDate.save", { date: formatDate(picked, language, "short") })}
-        </button>
+        </PrimaryButton>
         <button
           type="button"
           onClick={onClose}

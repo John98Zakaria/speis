@@ -11,8 +11,8 @@ import {
   predictedShelfLife,
   searchFoods,
 } from "../ui/model";
-import { Tile, useName } from "../ui/parts";
-import { AddPage, SectionLabel } from "./AddPage";
+import { SectionLabel, Tile, useName } from "../ui/parts";
+import { AddPage } from "./AddPage";
 
 const LOOSE: ReadonlySet<Category> = new Set(["vegetables", "fruit", "bread"]);
 

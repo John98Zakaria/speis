@@ -44,18 +44,6 @@ export function AddPage({
   );
 }
 
-export function SectionLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
-  const className = "mx-1 block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3";
-  return htmlFor ? (
-    <label htmlFor={htmlFor} className={className}>
-      {children}
-    </label>
-  ) : (
-    <div className={className}>{children}</div>
-  );
-}
-
-/** "~ 4 days, check it" with a line on what the date means and a badge. */
 export function EstimateBox({
   title,
   body,
@@ -81,50 +69,5 @@ export function EstimateBox({
         </span>
       )}
     </div>
-  );
-}
-
-export function Choice({
-  on,
-  onClick,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`pressable inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] px-3.5 text-sm font-bold ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-export function PrimaryButton({
-  onClick,
-  disabled = false,
-  icon,
-  children,
-}: {
-  onClick: () => void;
-  disabled?: boolean;
-  icon?: "plus" | "check";
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="pressable flex min-h-14 w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 text-[17px] font-extrabold text-white disabled:opacity-50"
-    >
-      {icon && <Icon name={icon} size={20} />}
-      {children}
-    </button>
   );
 }

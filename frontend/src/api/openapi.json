@@ -3350,7 +3350,10 @@
                     },
                     "digest_time": {
                         "type": "string",
-                        "format": "duration"
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "examples": [
+                            "08:00"
+                        ]
                     }
                 },
                 "type": "object",
@@ -3394,12 +3397,15 @@
                     "digest_time": {
                         "oneOf": [
                             {
-                                "type": "string",
-                                "format": "duration"
+                                "type": "string"
                             },
                             {
                                 "type": "null"
                             }
+                        ],
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "examples": [
+                            "08:00"
                         ]
                     },
                     "onboarded": {

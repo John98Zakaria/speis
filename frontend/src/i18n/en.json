@@ -413,8 +413,7 @@
       "exactLine": "Your date · {{kind}}",
       "noEstimate": "No estimate",
       "noEstimateLine": "Set a date if the package has one.",
-      "onYourList": "on your list",
-      "units": "×{{count}}"
+      "onYourList": "on your list"
     },
     "manual": {
       "title": "New product",

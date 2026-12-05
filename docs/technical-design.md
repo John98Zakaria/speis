@@ -488,7 +488,7 @@ The format:
 
 ```
 GET  /api/me                                         user, households with role and member count, main household
-PUT  /api/me                                         locale, main household, reminder time, onboarded
+PUT  /api/me                                         locale, main household, reminder time ("HH:MM"), onboarded
 GET  /api/households/{id}                            household, your role, locations, members
 PATCH /api/households/{id}                           rename, owner only
 GET  /api/households/{id}/stock                      all lots and shopping entries, with an ETag

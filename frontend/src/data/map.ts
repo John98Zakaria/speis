@@ -65,7 +65,7 @@ export function toMe(me: ApiMe): Me {
       members: h.member_count,
     })),
     onboarded: me.onboarded,
-    digestTime: me.digest_time.slice(0, 5),
+    digestTime: me.digest_time,
   };
 }
 

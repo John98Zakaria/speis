@@ -369,12 +369,7 @@ export function useUpdateMe() {
   const queryClient = useQueryClient();
   return useCallback(
     async (changes: Parameters<SpeisData["updateMe"]>[0]) => {
-      const time = changes.digest_time;
-      const me = toMe(
-        await data.updateMe(
-          time?.length === 5 ? { ...changes, digest_time: `${time}:00` } : changes,
-        ),
-      );
+      const me = toMe(await data.updateMe(changes));
       queryClient.setQueryData(keys.me, me);
       return me;
     },
