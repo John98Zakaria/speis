@@ -92,3 +92,33 @@ test("a file over 2 MB is too large for a receipt", async ({ page }) => {
 
   await expect(page.getByText("Die Datei ist zu groß für einen Kassenbon.")).toBeVisible();
 });
+
+test("a second receipt waits for the first, and closes a picker opened for the old line", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  const sheet = page.getByRole("region", { name: "Gescannt" });
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  await expect(sheet.getByText("H-MILCH MINUS L")).toBeVisible();
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/receipts", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await upload(page, "second.pdf", receiptPdf("BUTTER              1,99 B"));
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeDisabled();
+  await sheet.getByRole("button", { name: "Nicht das?" }).click();
+  const picker = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
+  await expect(picker).toBeVisible();
+
+  release();
+
+  await expect(picker).toBeHidden();
+  await expect(sheet.getByText("BUTTER", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeEnabled();
+});

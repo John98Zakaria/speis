@@ -10,6 +10,7 @@ import {
   receiptLeft,
   type SessionEntry,
   sheetBarcode,
+  sheetItem,
   type UnpackEvent,
   type Sheet as UnpackSheet,
   unpack,
@@ -74,6 +75,8 @@ function Unpack() {
   const stateRef = useRef(initialUnpack);
   const [search, setSearch] = useState<Search | null>(null);
   const [sessionOpen, setSessionOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const latestImport = useRef(0);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
@@ -84,6 +87,7 @@ function Unpack() {
   const step = useCallback(
     (event: UnpackEvent) => {
       if (!household) return;
+      const before = sheetItem(stateRef.current);
       const result = unpack(stateRef.current, event, {
         locations: household.locations,
         today,
@@ -92,6 +96,7 @@ function Unpack() {
       });
       stateRef.current = result.state;
       setState(result.state);
+      if (sheetItem(result.state) !== before) setSearch(null);
       if (result.send.length > 0) send(...result.send);
       if (result.bumped) setBump((n) => n + 1);
     },
@@ -164,12 +169,18 @@ function Unpack() {
   };
 
   const importReceipt = async (pdf: File) => {
+    const ticket = ++latestImport.current;
+    setImporting(true);
     try {
       const items = await readReceipt(pdf);
+      if (ticket !== latestImport.current) return;
       if (items.length === 0) toast({ message: t("add.receipt.empty") });
       else step({ type: "receipt", items });
     } catch (error) {
+      if (ticket !== latestImport.current) return;
       toast({ message: t(`add.receipt.errors.${receiptError(error)}`) });
+    } finally {
+      if (ticket === latestImport.current) setImporting(false);
     }
   };
 
@@ -273,12 +284,13 @@ function Unpack() {
             <p className="m-0 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
               {receiptLeft(state) > 0 && t("add.receipt.left", { count: receiptLeft(state) })}
             </p>
-            <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:focus-visible]:outline-2">
+            <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
               <Icon name="receipt" size={18} />
               {t("add.receipt.import")}
               <input
                 type="file"
                 accept="application/pdf"
+                disabled={importing}
                 className="sr-only"
                 onChange={(event) => {
                   const pdf = event.currentTarget.files?.[0];
