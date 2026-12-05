@@ -1,0 +1,5 @@
+pre-commit:
+  jobs:
+    - name: gen-api
+      glob: "backend/src/**"
+      run: mise run gen-api && git add frontend/src/api

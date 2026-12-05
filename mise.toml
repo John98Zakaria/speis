@@ -1,0 +1,73 @@
+[tools]
+python = "3.13"
+node = "26"
+uv = "0.13"
+pnpm = "12"
+lefthook = "2"
+
+[env]
+LITESTAR_APP = "speis.app:app"
+DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis"
+TEST_DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis_test"
+PUBLIC_URL = "http://localhost:5173"
+GOOGLE_CLIENT_ID = "set-in-.env"
+GOOGLE_CLIENT_SECRET = "set-in-.env"
+COOKIE_SECRET = "ZGV2LW9ubHktY29va2llLXNlY3JldC0zMi1ieXRlcyE="
+_.file = ".env"
+
+[tasks.install]
+run = [
+  "cd backend && uv sync --locked",
+  "cd frontend && pnpm install --frozen-lockfile",
+]
+
+[tasks.db]
+description = "Start the development Postgres (CI uses its own service container)"
+run = "[ -n \"$CI\" ] || docker compose up -d --wait db"
+
+[tasks.migrate]
+dir = "backend"
+depends = ["db", "install"]
+run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
+
+[tasks.dev]
+description = "Backend on :8000 and Vite on :5173, Vite proxies /api"
+depends = ["dev:backend", "dev:frontend"]
+
+[tasks."dev:backend"]
+dir = "backend"
+depends = ["migrate"]
+run = "uv run litestar run --reload --port 8000"
+
+[tasks."dev:frontend"]
+dir = "frontend"
+depends = ["install"]
+run = "pnpm dev"
+
+[tasks.gen-api]
+description = "Regenerate the TypeScript API types from the backend"
+depends = ["install"]
+run = [
+  "cd backend && uv run litestar schema openapi --output ../frontend/src/api/openapi.json",
+  "cd frontend && pnpm openapi-typescript src/api/openapi.json -o src/api/schema.d.ts --default-non-nullable false",
+]
+
+[tasks.lint]
+depends = ["install"]
+run = [
+  "cd backend && uv run ruff check && uv run ruff format --check && uv run pyright",
+  "cd frontend && pnpm biome check && pnpm tsc --noEmit && pnpm check-i18n",
+]
+
+[tasks.test]
+depends = ["db", "install"]
+run = ["cd backend && uv run pytest", "cd frontend && pnpm vitest run"]
+
+[tasks.check]
+description = "Everything CI runs"
+depends = ["gen-api"]
+run = [
+  "git diff --exit-code -- frontend/src/api",
+  { task = "lint" },
+  { task = "test" },
+]
