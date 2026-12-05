@@ -119,7 +119,9 @@
     "addMissing": "Add something not listed",
     "addedBy": "added by",
     "nothingTitle": "Nothing to check yet",
-    "nothingBody": "Once something is stocked, you go through it here in a minute."
+    "nothingBody": "Once something is stocked, you go through it here in a minute.",
+    "goneDone": "{{name}} is gone",
+    "lessDone": "{{name}}: now {{level}}"
   },
   "detail": {
     "inStock_one": "{{count}} at home",

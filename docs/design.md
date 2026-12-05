@@ -394,7 +394,7 @@ These constraints come from the browsers, not from the stack.
 
 ### Phase 2: habits
 
-- Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item.
+- Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item. **Less** and **Gone** show an undo message; undo puts the card back.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
 - Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
 - Live updates when another household member changes the stock.

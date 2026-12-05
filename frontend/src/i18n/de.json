@@ -119,7 +119,9 @@
     "addMissing": "Etwas Fehlendes hinzufügen",
     "addedBy": "hinzugefügt von",
     "nothingTitle": "Noch nichts zu prüfen",
-    "nothingBody": "Sobald etwas im Vorrat ist, gehst du es hier in einer Minute durch."
+    "nothingBody": "Sobald etwas im Vorrat ist, gehst du es hier in einer Minute durch.",
+    "goneDone": "{{name}} ist weg",
+    "lessDone": "{{name}}: jetzt {{level}}"
   },
   "detail": {
     "inStock_one": "{{count}} im Haus",
