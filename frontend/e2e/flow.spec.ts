@@ -6,9 +6,14 @@ const FREQUENT = "Häufig";
 async function addMilkFromGrid(page: Page) {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("group", { name: FREQUENT }).getByRole("button", { name: "Milch" }).click();
-  await page.getByRole("button", { name: "+3 Tage" }).click();
+  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
+  await setDate.getByRole("button", { name: "+2 Tage" }).click();
+  await setDate.getByRole("button", { name: /^Speichern/ }).click();
   await page.getByRole("button", { name: "Hinzufügen & weiter" }).click();
-  await expect(page.getByRole("button", { name: "1 hinzugefügt" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^1 (hinzugefügt|von 1 aus deiner Liste)$/ }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
 }
 
@@ -39,7 +44,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
-  const fromList = page.getByRole("group", { name: "Von der Liste" });
+  const fromList = page.getByRole("group", { name: /deiner Liste$/ });
   await fromList.getByRole("button", { name: "Milch" }).click();
   await expect(page.getByText("Milch hinzugefügt")).toBeVisible();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeHidden();

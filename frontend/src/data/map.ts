@@ -120,6 +120,7 @@ export function toFood(food: ApiFood): FoodChoice {
     addCount: food.add_count,
     staple: food.staple,
     custom: food.custom,
+    homemade: food.custom && food.category === "leftovers",
   };
 }
 
@@ -145,6 +146,7 @@ export function toPendingFood(
     addCount: 0,
     staple: true,
     custom: true,
+    homemade: command.category === "leftovers",
   };
 }
 
@@ -207,6 +209,7 @@ export function toStockItems(
         openedOn: lot.opened_on,
         needsReview: lot.needs_review,
         estimated: lot.estimated,
+        homemade: food.homemade,
         predictedDays: food.predictedDays,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),

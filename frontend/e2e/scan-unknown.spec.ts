@@ -19,9 +19,12 @@ test("a package nobody scanned yet asks for the food once, then knows it", async
   await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
   await expect(page.getByRole("button", { name: /hinzugefügt$/ })).toBeVisible();
 
-  await expect(sheet.getByText("Joghurt", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(sheet.getByRole("button", { name: "Nicht das?" })).toBeVisible();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
-  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
   await expect(page.getByText("Joghurt", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
+  await expect(list.getByRole("button", { name: /^Joghurt .*gerade eben/ })).toBeVisible({
+    timeout: 20_000,
+  });
 });

@@ -170,7 +170,7 @@ function CheckCard({ item }: { item: StockItem }) {
   const today = useToday();
   return (
     <article className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 rounded-[28px] bg-card p-6 text-center shadow-[0_8px_24px_rgba(30,38,33,.10)] motion-safe:animate-[toast-in_180ms_ease-out]">
-      <Tile name={name} tile={item.tile} size="card" />
+      <Tile name={name} tile={item.tile} size="card" homemade={item.homemade} />
       <h2 className="m-0 text-[28px] font-extrabold">
         {name}
         {item.units > 1 && <span className="font-semibold text-ink-2"> ×{item.units}</span>}

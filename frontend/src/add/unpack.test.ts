@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Command } from "../data/speis";
 import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
 import {
   addedCount,
@@ -35,6 +36,7 @@ function food(
     addCount: 0,
     staple: true,
     custom: false,
+    homemade: false,
   };
 }
 
@@ -105,7 +107,10 @@ describe("unpack session", () => {
   it("counts a second scan of the same code as one more unit", () => {
     const step = run([
       { type: "read", barcode: "1" },
-      { type: "resolved", result: { kind: "known", barcode: "1", food: cream, productName: null } },
+      {
+        type: "resolved",
+        result: { kind: "suggested", barcode: "1", food: cream, productName: null },
+      },
       { type: "read", barcode: "1" },
       { type: "read", barcode: "1" },
     ]);
@@ -114,13 +119,102 @@ describe("unpack session", () => {
     expect(step.sent).toEqual([]);
   });
 
+  it("adds a known package at once with an estimated date, and counts its repeats", () => {
+    const step = run([
+      { type: "read", barcode: "1" },
+      { type: "resolved", result: { kind: "known", barcode: "1", food: cream, productName: null } },
+      { type: "read", barcode: "1" },
+    ]);
+    expect(step.state.sheet).toEqual({ kind: "empty" });
+    expect(step.sent).toEqual(["cream×1", "cream×1"]);
+    expect(step.state.session).toHaveLength(1);
+    expect(step.state.session[0]).toMatchObject({
+      units: 2,
+      expiresOn: "2026-12-11",
+      estimated: true,
+      commands: ["cmd-1", "cmd-2"],
+    });
+  });
+
+  it("marks an add estimated until someone sets a real date", () => {
+    let counter = 0;
+    const context = {
+      locations,
+      today: "2026-12-04",
+      newId: () => `cmd-${++counter}`,
+      now: () => "2026-12-04T18:00:00+01:00",
+    };
+    const estimate = unpack(
+      unpack(initialUnpack, { type: "pick", food: milk }, context).state,
+      { type: "commit" },
+      context,
+    );
+    expect(estimate.send[0]).toMatchObject({ expires_on: "2026-12-11", estimated: true });
+    const typed = run([
+      { type: "pick", food: milk },
+      { type: "set_expiry", expiresOn: "2026-12-20", dateKind: "best_before" },
+      { type: "commit" },
+    ]);
+    expect(typed.state.session[0]).toMatchObject({ expiresOn: "2026-12-20", estimated: false });
+  });
+
+  it("sets a real date for an added row by moving its lot", () => {
+    let counter = 0;
+    const context = {
+      locations,
+      today: "2026-12-04",
+      newId: () => `cmd-${++counter}`,
+      now: () => "2026-12-04T18:00:00+01:00",
+    };
+    const added = unpack(initialUnpack, { type: "add_now", food: milk, units: 1 }, context).state;
+    const step = unpack(
+      added,
+      { type: "set_date", entryId: "cmd-1", expiresOn: "2026-12-09", dateKind: "use_by" },
+      context,
+    );
+    expect(step.send).toEqual([
+      expect.objectContaining({
+        type: "set_expiry",
+        lot: { food_id: "milk", location_id: "fridge", expires_on: "2026-12-11" },
+        expires_on: "2026-12-09",
+        date_kind: "use_by",
+      }),
+    ]);
+    expect(step.state.session[0]).toMatchObject({
+      expiresOn: "2026-12-09",
+      estimated: false,
+      commands: ["cmd-1", "cmd-2"],
+    });
+  });
+
+  it("sends what an add depends on first, and closes the unknown code", () => {
+    const create: Command = {
+      type: "create_food",
+      id: "food-1",
+      occurred_at: "2026-12-04T18:00:00+01:00",
+      name: "Feldsalat",
+      category: "vegetables",
+      location_kind: "fridge",
+    };
+    const { sent, state } = run([
+      { type: "read", barcode: "9" },
+      { type: "resolved", result: { kind: "unknown", barcode: "9", productName: null } },
+      { type: "add_now", food: milk, units: 1, barcode: "9", before: [create] },
+    ]);
+    expect(sent).toEqual(["create_food:", "milk×1", "link_barcode:milk"]);
+    expect(state.sheet).toEqual({ kind: "empty" });
+  });
+
   it("saves the open item when the next package is scanned", () => {
     const { state, sent } = run([
       { type: "read", barcode: "1" },
-      { type: "resolved", result: { kind: "known", barcode: "1", food: cream, productName: null } },
+      {
+        type: "resolved",
+        result: { kind: "suggested", barcode: "1", food: cream, productName: null },
+      },
       { type: "read", barcode: "2" },
     ]);
-    expect(sent).toEqual(["cream×1"]);
+    expect(sent).toEqual(["cream×1", "link_barcode:cream"]);
     expect(state.sheet).toEqual({ kind: "resolving", barcode: "2" });
     expect(addedCount(state.session)).toBe(1);
   });
@@ -130,7 +224,7 @@ describe("unpack session", () => {
       { type: "pick", food: milk },
       { type: "set_units", units: 2 },
       { type: "commit" },
-      { type: "undo", commandId: "cmd-1" },
+      { type: "undo", entryId: "cmd-1" },
     ]);
     expect(sent).toEqual(["milk×2"]);
     expect(state.sheet).toEqual({ kind: "empty" });
@@ -180,7 +274,7 @@ describe("unpack session", () => {
       { type: "commit" },
     ]);
     expect(sent).toEqual(["milk×1", "shopping_remove:Milch vom Bauern"]);
-    expect(state.session[0]).toMatchObject({ command: { id: "cmd-1" }, alsoUndo: ["cmd-2"] });
+    expect(state.session[0]).toMatchObject({ id: "cmd-1", commands: ["cmd-1", "cmd-2"] });
   });
 
   it("links a scanned code to the chosen food unless the server already knows it", () => {
@@ -196,7 +290,6 @@ describe("unpack session", () => {
     const known = run([
       { type: "read", barcode: "1" },
       { type: "resolved", result: { kind: "known", barcode: "1", food: cream, productName: null } },
-      { type: "commit" },
     ]);
     expect(known.sent).toEqual(["cream×1"]);
   });

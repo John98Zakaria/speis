@@ -112,6 +112,11 @@ export function useFoods(householdId: string) {
   return { data };
 }
 
+/** The catalog's categories with their rough estimates, for naming a new food. */
+export function useCategories(householdId: string) {
+  return useQuery(foodsQuery(useSpeis(), householdId)).data?.categories;
+}
+
 function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
   const foods = useFoods(householdId).data;
   return useMemo(() => (foods ? new Map(foods.map((f) => [f.id, f])) : undefined), [foods]);

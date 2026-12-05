@@ -38,18 +38,30 @@ export function Tile({
   name,
   tile,
   size = "lg",
+  homemade = false,
 }: {
   name: string;
   tile: TileHue;
   size?: keyof typeof TILE_SIZE;
+  /** Something the household cooked carries the pot mark. */
+  homemade?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <span
       data-tile={tile}
-      aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
+      className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
     >
-      {shortLabel(name)}
+      <span aria-hidden="true">{shortLabel(name)}</span>
+      {homemade && (
+        <span
+          role="img"
+          aria-label={t("flows.homemade.mark")}
+          className="absolute -right-[5px] -bottom-[5px] flex size-5 items-center justify-center rounded-full bg-brand-ink text-canvas shadow-[0_0_0_2px_var(--color-card)]"
+        >
+          <Icon name="pot" size={12} />
+        </span>
+      )}
     </span>
   );
 }

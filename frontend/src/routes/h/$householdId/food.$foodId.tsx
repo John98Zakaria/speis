@@ -18,7 +18,6 @@ import {
   useShopping,
   useStock,
 } from "../../../data/queries";
-import { ExpiryEditor } from "../../../ui/ExpiryEditor";
 import { Icon, type IconName } from "../../../ui/Icon";
 import {
   byExpiry,
@@ -44,6 +43,7 @@ import {
   useName,
   useToday,
 } from "../../../ui/parts";
+import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { type StockAction, useStockAction } from "../../../ui/StockCard";
 import { useUndoable } from "../../../ui/toast";
 
@@ -100,12 +100,7 @@ function FoodDetail() {
 
           {lots.length > 0 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
           {lots.map((lot) => (
-            <Batch
-              key={lot.id}
-              lot={lot}
-              householdId={householdId}
-              predictedDays={food?.predictedDays[lot.location.id] ?? null}
-            />
+            <Batch key={lot.id} lot={lot} householdId={householdId} />
           ))}
           <History householdId={householdId} foodId={foodId} />
         </>
@@ -249,15 +244,7 @@ function OnTheList({
 
 const LEVELS: Level[] = ["low", "half", "full"];
 
-function Batch({
-  lot,
-  householdId,
-  predictedDays,
-}: {
-  lot: StockItem;
-  householdId: string;
-  predictedDays: number | null;
-}) {
+function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
@@ -358,14 +345,19 @@ function Batch({
       </fieldset>
 
       {editing && (
-        <div className="motion-safe:animate-[fade-in_150ms_ease-out]">
-          <ExpiryEditor
-            idPrefix={`expiry-${lot.id}`}
-            value={{ expiresOn: lot.expiresOn, dateKind: lot.dateKind }}
-            predictedDays={predictedDays}
-            onChange={(next) => send(setExpiryCommand(lot, next.expiresOn, next.dateKind))}
-          />
-        </div>
+        <SetDateSheet
+          name={`${name(lot.names)} · ${lot.location.name}`}
+          current={lot}
+          estimated={lot.estimated}
+          onClose={() => setEditing(false)}
+          onSave={(choice) => {
+            setEditing(false);
+            undoable(
+              setExpiryCommand(lot, choice.expiresOn, choice.dateKind),
+              t("flows.setDate.saved", { name: name(lot.names) }),
+            );
+          }}
+        />
       )}
 
       <div className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink-3">
@@ -379,6 +371,16 @@ function Batch({
             <Icon name="sealed" size={15} />
             {t("stock.sealed")}
           </span>
+        )}
+        {lot.estimated && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="-my-1 flex min-h-8 items-center gap-2 self-start rounded-lg text-left font-extrabold text-brand-ink"
+          >
+            <Icon name="calendar" size={15} />
+            {t("flows.setDate.setRealDate")}
+          </button>
         )}
         {lot.confirmedOn !== lot.addedOn && (
           <span className="flex items-center gap-2">

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const API_PORT = 8100;
-const WEB_PORT = 5174;
+const API_PORT = Number(process.env.E2E_API_PORT ?? 8100);
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5174);
 
 /** Runs against a real backend on the `speis_e2e` database. Start it with `mise run e2e`. */
 export default defineConfig({

@@ -155,9 +155,6 @@
     "moved": "Moved"
   },
   "expiry": {
-    "label": "Expires",
-    "none": "No date",
-    "pick": "Pick",
     "kindLabel": "Date type",
     "bestBefore": "Best before",
     "useBy": "Use by"
@@ -271,8 +268,6 @@
     "added_other": "{{count}} items added",
     "typeIt": "Type it",
     "struggling": "Not scanning? Type it",
-    "fromList": "From list",
-    "listEmpty": "List is empty",
     "sheetLabel": "Just scanned",
     "emptyHint": "Hold a barcode up to the camera or tap a food.",
     "searchPlaceholder": "Search foods",
@@ -286,10 +281,8 @@
     "fewer": "One fewer",
     "more": "One more",
     "where": "Where",
-    "usual": "usual for {{name}}: {{when}}",
     "discard": "Leave out",
     "addNext": "Add & scan next",
-    "sessionTitle": "Unpacked this time",
     "undone": "Undone",
     "addedFromList": "{{name}} added",
     "createFood": "Add “{{name}}” as new food",
@@ -353,14 +346,6 @@
     "use_by": "use by",
     "best_before": "best before"
   },
-  "chips": {
-    "days_one": "+{{count}} day",
-    "days_other": "+{{count}} days",
-    "week": "+1 week",
-    "month": "+1 month",
-    "months6": "+6 months",
-    "none": "None"
-  },
   "sync": {
     "waiting_one": "{{count}} not sent yet",
     "waiting_other": "{{count}} not sent yet"
@@ -390,6 +375,99 @@
     "button": "Unpack shopping"
   },
   "flows": {
-    "estimated": "estimated"
+    "estimated": "estimated",
+    "setDate": {
+      "title": "What does the package say?",
+      "estimate": "{{name}}. Our estimate: {{when}} ({{date}}).",
+      "now": "{{name}}. Now: {{date}}.",
+      "today": "Today",
+      "plus2": "+2 days",
+      "week": "+1 week",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "save": "Save · {{date}}",
+      "keep": "Keep the estimate",
+      "setRealDate": "Set real date",
+      "setDate": "Set date",
+      "saved": "{{name}}: date saved",
+      "optional": "optional"
+    },
+    "add": {
+      "modeLabel": "How to add",
+      "scan": "Scan",
+      "noBarcode": "No barcode",
+      "cooked": "Cooked it",
+      "fromList_one": "{{count}} of {{total}} from your list",
+      "fromList_other": "{{count}} of {{total}} from your list",
+      "scanned": "Scanned this unpack",
+      "justNow": "just now",
+      "stillOnList": "Still on your list",
+      "yourList": "From your list",
+      "keepScanning": "Keep scanning. Each item is added right away.",
+      "noBarcodeHint": "No barcode on something?",
+      "quickAdd": "Quick add",
+      "staysOnList": "Anything not bought stays on the list.",
+      "doneUnpacking": "Done unpacking",
+      "doneCount_one": "Done, {{count}} item added",
+      "doneCount_other": "Done, {{count}} items added",
+      "estimateLine": "Estimated · usual for {{category}} · {{kind}}",
+      "exactLine": "Your date · {{kind}}",
+      "noEstimate": "No estimate",
+      "noEstimateLine": "Set a date if the package has one.",
+      "onYourList": "on your list",
+      "units": "×{{count}}"
+    },
+    "manual": {
+      "title": "New product",
+      "back": "Back to scanner",
+      "barcodeNew": "Barcode {{code}} is new to us. Name it once and Speis remembers it.",
+      "name": "Name",
+      "isItOneOf": "Or is it one of these?",
+      "category": "Category",
+      "estimateBody": "The category sets the estimate and the date type.",
+      "bestBeforeBody": "Best before: when it is past, look and smell before you bin it.",
+      "useByBody": "Use by: once it is past, bin it.",
+      "checkIt": "{{when}}, check it",
+      "binIt": "{{when}}, use by",
+      "setRealDateInstead": "Set real date instead",
+      "addNext": "Add & scan next"
+    },
+    "quick": {
+      "title": "Quick add",
+      "subtitle": "No barcode needed. Tap once per item.",
+      "search": "Search loose items",
+      "searchPlaceholder": "Search tomatoes, lemons…",
+      "often": "You often buy",
+      "results": "Foods",
+      "nothing": "Nothing picked yet",
+      "picked_one": "{{count}} item picked",
+      "picked_other": "{{count}} items picked",
+      "estimated": "Dates estimated (~)",
+      "addToStock": "Add to stock",
+      "less": "One {{name}} fewer",
+      "added_one": "{{count}} item added",
+      "added_other": "{{count}} items added"
+    },
+    "homemade": {
+      "title": "Something you cooked",
+      "back": "Back to add",
+      "mark": "Homemade",
+      "markLine": "Homemade items carry the pot mark",
+      "what": "What is it?",
+      "recent": "Recent dishes",
+      "placeholder": "Bolognese",
+      "portions": "Portions",
+      "portionsHint": "Instead of a fill level",
+      "fewer": "One portion fewer",
+      "more": "One portion more",
+      "cooked": "Cooked",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "twoDays": "2 days ago",
+      "fridgeBody": "Cooked food is use by: once past, bin it. Freeze what you will not finish.",
+      "freezerBody": "Frozen stops the clock. We will remind you before it gets old.",
+      "add": "Add",
+      "added": "{{name}} added"
+    }
   }
 }

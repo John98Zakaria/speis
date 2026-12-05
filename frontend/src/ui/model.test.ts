@@ -6,10 +6,10 @@ import {
   addDays,
   daysBetween,
   expiryBadge,
-  expiryChips,
   groupByUrgency,
   type Language,
   matchesQuery,
+  monthGrid,
   relativeDay,
   type StockItem,
   searchFoods,
@@ -47,6 +47,7 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     openedOn: null,
     needsReview: false,
     estimated: false,
+    homemade: false,
     predictedDays: {},
     openedDays: null,
     addedOn: today,
@@ -156,16 +157,17 @@ describe("groupByUrgency", () => {
   });
 });
 
-describe("expiryChips", () => {
-  it("preselectable chips include the prediction once", () => {
-    expect(expiryChips(7, tEn).map((c) => c.label)).toEqual([
-      "+3 days",
-      "+1 week",
-      "+1 month",
-      "+6 months",
-      "None",
-    ]);
-    expect(expiryChips(5, tDe).map((c) => c.days)).toEqual([5, 3, 7, 30, 180, null]);
+describe("monthGrid", () => {
+  it("covers the month in whole weeks that start on Monday", () => {
+    const grid = monthGrid("2026-12-01");
+    expect(grid[0]).toBe("2026-11-30");
+    expect(grid.at(-1)).toBe("2027-01-03");
+    expect(grid).toHaveLength(35);
+  });
+
+  it("starts on the first when the month starts on a Monday", () => {
+    expect(monthGrid("2027-02-01").slice(0, 2)).toEqual(["2027-02-01", "2027-02-02"]);
+    expect(monthGrid("2027-02-01")).toHaveLength(28);
   });
 });
 

@@ -155,9 +155,6 @@
     "moved": "Umgeräumt"
   },
   "expiry": {
-    "label": "Haltbar bis",
-    "none": "Kein Datum",
-    "pick": "Wählen",
     "kindLabel": "Art des Datums",
     "bestBefore": "Mind. haltbar",
     "useBy": "Verbrauchen bis"
@@ -271,8 +268,6 @@
     "added_other": "{{count}} hinzugefügt",
     "typeIt": "Eintippen",
     "struggling": "Klappt nicht? Eintippen",
-    "fromList": "Von der Liste",
-    "listEmpty": "Liste ist leer",
     "sheetLabel": "Gescannt",
     "emptyHint": "Halte einen Barcode vor die Kamera oder tippe auf ein Lebensmittel.",
     "searchPlaceholder": "Lebensmittel suchen",
@@ -286,10 +281,8 @@
     "fewer": "Eins weniger",
     "more": "Eins mehr",
     "where": "Wo",
-    "usual": "üblich für {{name}}: {{when}}",
     "discard": "Weglassen",
     "addNext": "Hinzufügen & weiter",
-    "sessionTitle": "Diesmal ausgepackt",
     "undone": "Rückgängig gemacht",
     "addedFromList": "{{name}} hinzugefügt",
     "createFood": "„{{name}}“ als neues Lebensmittel",
@@ -353,14 +346,6 @@
     "use_by": "verbrauchen bis",
     "best_before": "mind. haltbar bis"
   },
-  "chips": {
-    "days_one": "+{{count}} Tag",
-    "days_other": "+{{count}} Tage",
-    "week": "+1 Woche",
-    "month": "+1 Monat",
-    "months6": "+6 Monate",
-    "none": "Kein Datum"
-  },
   "sync": {
     "waiting_one": "{{count}} noch nicht gesendet",
     "waiting_other": "{{count}} noch nicht gesendet"
@@ -390,6 +375,99 @@
     "button": "Einkauf auspacken"
   },
   "flows": {
-    "estimated": "geschätzt"
+    "estimated": "geschätzt",
+    "setDate": {
+      "title": "Was steht auf der Packung?",
+      "estimate": "{{name}}. Unsere Schätzung: {{when}} ({{date}}).",
+      "now": "{{name}}. Jetzt: {{date}}.",
+      "today": "Heute",
+      "plus2": "+2 Tage",
+      "week": "+1 Woche",
+      "prevMonth": "Voriger Monat",
+      "nextMonth": "Nächster Monat",
+      "save": "Speichern · {{date}}",
+      "keep": "Schätzung behalten",
+      "setRealDate": "Echtes Datum eintragen",
+      "setDate": "Datum eintragen",
+      "saved": "{{name}}: Datum gespeichert",
+      "optional": "optional"
+    },
+    "add": {
+      "modeLabel": "Wie hinzufügen",
+      "scan": "Scannen",
+      "noBarcode": "Ohne Code",
+      "cooked": "Gekocht",
+      "fromList_one": "{{count}} von {{total}} aus deiner Liste",
+      "fromList_other": "{{count}} von {{total}} aus deiner Liste",
+      "scanned": "In diesem Einkauf gescannt",
+      "justNow": "gerade eben",
+      "stillOnList": "Noch auf deiner Liste",
+      "yourList": "Von deiner Liste",
+      "keepScanning": "Scann einfach weiter. Jedes Teil kommt sofort dazu.",
+      "noBarcodeHint": "Etwas ohne Barcode?",
+      "quickAdd": "Schnell hinzufügen",
+      "staysOnList": "Was du nicht gekauft hast, bleibt auf der Liste.",
+      "doneUnpacking": "Fertig ausgepackt",
+      "doneCount_one": "Fertig, {{count}} Teil dazu",
+      "doneCount_other": "Fertig, {{count}} Teile dazu",
+      "estimateLine": "Geschätzt · üblich für {{category}} · {{kind}}",
+      "exactLine": "Dein Datum · {{kind}}",
+      "noEstimate": "Keine Schätzung",
+      "noEstimateLine": "Trag ein Datum ein, wenn die Packung eins hat.",
+      "onYourList": "auf deiner Liste",
+      "units": "×{{count}}"
+    },
+    "manual": {
+      "title": "Neues Produkt",
+      "back": "Zurück zum Scanner",
+      "barcodeNew": "Den Barcode {{code}} kennen wir noch nicht. Gib ihm einmal einen Namen, dann merkt Speis ihn sich.",
+      "name": "Name",
+      "isItOneOf": "Oder ist es eins davon?",
+      "category": "Kategorie",
+      "estimateBody": "Die Kategorie bestimmt die Schätzung und die Datumsart.",
+      "bestBeforeBody": "Mindestens haltbar: Ist es vorbei, schau und riech, bevor du es wegwirfst.",
+      "useByBody": "Zu verbrauchen bis: Ist es vorbei, wirf es weg.",
+      "checkIt": "{{when}}, prüfen",
+      "binIt": "{{when}}, zu verbrauchen",
+      "setRealDateInstead": "Lieber echtes Datum eintragen",
+      "addNext": "Hinzufügen & weiter"
+    },
+    "quick": {
+      "title": "Schnell hinzufügen",
+      "subtitle": "Ohne Barcode. Einmal tippen pro Teil.",
+      "search": "Lose Ware suchen",
+      "searchPlaceholder": "Lauch, Zitronen suchen…",
+      "often": "Kaufst du oft",
+      "results": "Lebensmittel",
+      "nothing": "Noch nichts gewählt",
+      "picked_one": "{{count}} Teil gewählt",
+      "picked_other": "{{count}} Teile gewählt",
+      "estimated": "Daten geschätzt (~)",
+      "addToStock": "In den Vorrat",
+      "less": "Ein {{name}} weniger",
+      "added_one": "{{count}} Teil dazu",
+      "added_other": "{{count}} Teile dazu"
+    },
+    "homemade": {
+      "title": "Selbst gekocht",
+      "back": "Zurück zum Hinzufügen",
+      "mark": "Selbst gemacht",
+      "markLine": "Selbst Gekochtes trägt das Topf-Zeichen",
+      "what": "Was ist es?",
+      "recent": "Zuletzt gekocht",
+      "placeholder": "Bolognese",
+      "portions": "Portionen",
+      "portionsHint": "Statt eines Füllstands",
+      "fewer": "Eine Portion weniger",
+      "more": "Eine Portion mehr",
+      "cooked": "Gekocht",
+      "today": "Heute",
+      "yesterday": "Gestern",
+      "twoDays": "Vor 2 Tagen",
+      "fridgeBody": "Gekochtes ist zu verbrauchen bis: ist es vorbei, wirf es weg. Friere ein, was ihr nicht schafft.",
+      "freezerBody": "Einfrieren hält die Uhr an. Wir erinnern dich, bevor es zu alt wird.",
+      "add": "Hinzufügen",
+      "added": "{{name}} hinzugefügt"
+    }
   }
 }

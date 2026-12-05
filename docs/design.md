@@ -54,14 +54,15 @@ People add food in batches. They come home with a bag and unpack six to fifteen 
 
 The add screen is an unpack session, not a single scan:
 
-- **The screen is usable at once.** The bottom sheet, the "From list" chips, and **Type it** render before the camera starts. The camera area shows a calm placeholder until the first frame arrives. Nothing waits on the camera.
+- **The screen is usable at once.** The bottom sheet, the shopping list chips, and **Type it** render before the camera starts. The camera area shows a calm placeholder until the first frame arrives. Nothing waits on the camera.
 - **The camera starts once per session.** It stays on between items. Adding an item does not restart it. The session ends when the user closes the screen or after two minutes without a scan, to save battery.
-- **A scan never interrupts.** A scan fills the bottom sheet with the item, the usual location, the predicted expiry date, and the date kind. One tap on **Add & scan next** saves it and clears the sheet for the next item. A second scan of the same code while the sheet is open adds one more unit to the open item, so three yogurts are three beeps. A scan of a different code saves the open item first, and so does closing the screen; only the **×** next to **Add & scan next** drops it.
+- **A scan never interrupts.** A code the household has scanned before is added at once, with the estimated date, and lands at the top of "Scanned this unpack" marked "just now". A scan of that code again adds one more unit to the same row, so three yogurts are three beeps. A code that Open Food Facts maps to a food, and a food tapped in the grid or found by **Type it**, fill the bottom sheet first: the item, a card with the estimate ("~ 7 days, estimated, usual for dairy, best before") and an optional **Set real date**, and the usual location. One tap on **Add & scan next** saves it. A second scan of the same code while the sheet is open adds one more unit; a scan of a different code saves the open item first, and so does closing the screen or **Done, 6 items added**; only the **×** next to **Add & scan next** drops it.
+- **Dates are optional.** Every row in "Scanned this unpack" has **Set date**, which opens "What does the package say?" with Today, +2 days, +1 week and a month calendar. Saving there sends a `set_expiry` for that lot, which makes the date exact and teaches Speis the product's real shelf life.
 - **A scan gives clear feedback.** A short vibration where the phone supports it, a sound, and the scan frame turns green. The user then looks at the packages, not at the screen.
-- **The user can always get out of the camera.** **Type it** opens search over foods. The "From list" chips show the shopping list; one tap adds that food and checks it off the list. Most fresh food has no barcode, so these two paths are as important as the camera.
+- **The user can always get out of the camera.** **Type it** opens search over foods. The sheet shows the shopping list as dashed chips, "From your list" before the first add and "Still on your list" after it; one tap adds that food and takes it off the list. Anything not bought stays on the list. Most fresh food has no barcode, so these two paths are as important as the camera.
 - **The app is honest when the scanner struggles.** After five seconds with a code in view but no read, a hint suggests **Type it**. If the camera permission is denied, the camera area explains how to allow it, and the rest of the screen still works.
 - **The app shows what it read.** After a first scan, the sheet shows the product name from Open Food Facts as a hint, for example "Schlagsahne 30 %, 200 ml", next to the food it maps to, "Sahne". **Not this?** picks another food. The app does not store the product name.
-- **A counter shows progress.** "6 items added" at the top confirms that the scans landed. Tapping it lists the session's items, each with undo.
+- **A counter shows progress.** "6 items added" at the top confirms that the scans landed. Once something came off the shopping list, it reads "3 of 8 from your list" instead. Tapping it lists the session's items, each with undo. **Done unpacking** closes the screen.
 
 ## The first minutes
 
@@ -386,7 +387,7 @@ These constraints come from the browsers, not from the stack.
 
 - Google sign-in, automatic main household, invite links, and the household switcher.
 - Locations, the built-in food catalog, custom foods, and lots.
-- Barcode scanning with aliases, the add grid with search, and expiry chips with predictions.
+- Barcode scanning with aliases, the add grid with search, and estimated dates with an optional real date.
 - Use up, throw away, freeze, open, set the level, and move to another location.
 - Shopping list that fills itself from used-up staples. Checking an item off puts it in the basket; unpacking it takes it off the list. The UI draft shows it in phase 1.
 - "Use soon" home screen and search.

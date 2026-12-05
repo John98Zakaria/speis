@@ -75,6 +75,8 @@ export type FoodChoice = {
   staple: boolean;
   /** The household made this food, so it may rename it. */
   custom: boolean;
+  /** A dish the household cooked: a custom food among the leftovers. */
+  homemade: boolean;
 };
 
 /** One lot: all units of one food in one location with one expiry date. */
@@ -94,6 +96,7 @@ export type StockItem = {
   needsReview: boolean;
   /** Nobody typed the date: it is a prediction, shown with "~". */
   estimated: boolean;
+  homemade: boolean;
   /** From the food: expected shelf life by location id, and after opening. */
   predictedDays: Record<string, number>;
   openedDays: number | null;
@@ -304,25 +307,17 @@ export function groupByUrgency(
   return groups;
 }
 
-export type ExpiryChip = { days: number | null; label: string };
-
-const CHIP_DAYS = [3, 7, 30, 180] as const;
-
-function chipLabel(days: number, t: TFunction): string {
-  if (days === 7) return t("chips.week");
-  if (days === 30) return t("chips.month");
-  if (days === 180) return t("chips.months6");
-  return t("chips.days", { count: days });
-}
-
-/** The expiry chips for a predicted shelf life. A prediction between chips gets its own chip first. */
-export function expiryChips(predictedDays: number | null, t: TFunction): ExpiryChip[] {
-  const chips: ExpiryChip[] = CHIP_DAYS.map((days) => ({ days, label: chipLabel(days, t) }));
-  if (predictedDays !== null && !chips.some((chip) => chip.days === predictedDays)) {
-    chips.unshift({ days: predictedDays, label: chipLabel(predictedDays, t) });
+/** Every day of the weeks that cover `month`, Monday first, for a calendar grid. */
+export function monthGrid(month: IsoDate): IsoDate[] {
+  const first = `${month.slice(0, 7)}-01`;
+  const weekday = (utc(first).getUTCDay() + 6) % 7;
+  const start = addDays(first, -weekday);
+  const next = addDays(first, 32).slice(0, 7);
+  const days: IsoDate[] = [];
+  for (let day = start; day.slice(0, 7) !== next || days.length % 7 !== 0; day = addDays(day, 1)) {
+    days.push(day);
   }
-  chips.push({ days: null, label: t("chips.none") });
-  return chips;
+  return days;
 }
 
 export function predictedShelfLife(food: FoodChoice, location: Location): number | null {
