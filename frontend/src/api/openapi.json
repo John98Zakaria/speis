@@ -2915,8 +2915,15 @@
                         "minLength": 1
                     },
                     "food_id": {
-                        "type": "string",
-                        "format": "uuid"
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "type": {
                         "type": "string",
@@ -3379,6 +3386,19 @@
                 ],
                 "title": "NewLocation"
             },
+            "NotFood": {
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "not_food"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "type"
+                ],
+                "title": "NotFood"
+            },
             "Open": {
                 "properties": {
                     "id": {
@@ -3465,6 +3485,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/Unknown"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NotFood"
                             }
                         ]
                     }

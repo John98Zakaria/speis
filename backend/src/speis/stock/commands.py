@@ -101,12 +101,13 @@ class LinkBarcode(Struct, tag="link_barcode", kw_only=True):
 
 
 class LinkReceiptText(Struct, tag="link_receipt_text", kw_only=True):
-    """Remembers that a receipt line is this food, replacing an earlier link."""
+    """Remembers that a receipt line is this food, or with no food that it is not food,
+    replacing an earlier link."""
 
     id: UUID
     occurred_at: datetime
     text: ReceiptText
-    food_id: UUID
+    food_id: UUID | None
 
 
 class Undo(Struct, tag="undo", kw_only=True):

@@ -194,7 +194,7 @@ function sheetFor(
   const [item] = queue;
   if (!item) return { kind: "empty" };
   const source: Source = { kind: "receipt", text: item.text };
-  if (item.match.kind === "unknown") {
+  if (item.match.kind === "unknown" || item.match.kind === "not_food") {
     return { kind: "unknown", source, productName: null, units: item.units };
   }
   return {

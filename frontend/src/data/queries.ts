@@ -266,7 +266,9 @@ export function useReadReceipt(householdId: string) {
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
       return toReceiptItems(items, map).map((item) => {
         const linked = links.findLast((link) => link.text === item.text);
-        const food = linked ? map.get(linked.food_id) : undefined;
+        if (!linked) return item;
+        if (linked.food_id === null) return { ...item, match: { kind: "not_food" } };
+        const food = map.get(linked.food_id);
         return food ? { ...item, match: { kind: "known", food } } : item;
       });
     },

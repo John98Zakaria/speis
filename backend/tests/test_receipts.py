@@ -161,6 +161,19 @@ async def test_a_linked_line_is_known_and_a_new_link_replaces_it(
     assert (await ben.read_receipt(pdf)).json()[0]["match"]["type"] == "suggested"
 
 
+async def test_a_line_marked_as_not_food_is_not_food_until_linked_to_a_food(anna: Home) -> None:
+    pdf = receipt_pdf("TRAGETASCHE     0,20 B")
+
+    [result] = await anna.send(command("link_receipt_text", text="Tragetasche", food_id=None))
+    first = (await anna.read_receipt(pdf)).json()
+    await anna.send(command("link_receipt_text", text="TRAGETASCHE", food_id=MILK))
+    second = (await anna.read_receipt(pdf)).json()
+
+    assert result["status"] == "applied"
+    assert first[0]["match"] == {"type": "not_food"}
+    assert second[0]["match"] == {"type": "known", "food_id": MILK}
+
+
 @pytest.mark.parametrize(
     ("content", "detail"),
     [

@@ -174,7 +174,8 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             text = receipt_text(command.text)
             if not text:
                 raise Rejected("invalid_entry")
-            await _require_food(db, ctx, command.food_id)
+            if command.food_id is not None:
+                await _require_food(db, ctx, command.food_id)
             statement = pg_insert(ReceiptAlias).values(
                 household_id=ctx.household_id, text=text, food_id=command.food_id
             )
