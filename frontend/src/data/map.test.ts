@@ -134,9 +134,24 @@ describe("toFoods", () => {
     ]);
     expect(pending.find((f) => f.id === "new")).toMatchObject({
       names: { de: "Humus", en: "Humus" },
+      short: { de: "Hu", en: "Hu" },
       custom: true,
     });
     expect(pending.find((f) => f.id === "milk")?.staple).toBe(false);
+  });
+
+  it("keeps the tile letters the catalog gives, so look-alike names stay apart", () => {
+    const protein = toFoods({
+      ...catalog,
+      foods: [
+        food("protein_pudding", "Proteinpudding", { short: { de: "PP", en: "PP" } }),
+        food("protein_yogurt", "Proteinjoghurt", { short: { de: "PJ", en: "PY" } }),
+      ],
+    });
+    expect(Object.fromEntries(protein.map((f) => [f.id, f.short]))).toEqual({
+      protein_pudding: { de: "PP", en: "PP" },
+      protein_yogurt: { de: "PJ", en: "PY" },
+    });
   });
 
   it("keys predictions by location id and picks a tile colour per category", () => {

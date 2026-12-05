@@ -79,7 +79,7 @@ function FoodGroup({ householdId, lots }: { householdId: string; lots: StockItem
   return (
     <div className="overflow-hidden rounded-2xl bg-card">
       <div className="flex items-center gap-3 px-3.5 py-2">
-        <Tile name={label} tile={first.tile} size="md" />
+        <Tile short={first.short} tile={first.tile} size="md" />
         <span className="min-w-0 flex-1 truncate text-base font-extrabold">{label}</span>
         <span className="text-sm font-extrabold text-ink-2">
           {lots.reduce((sum, lot) => sum + lot.units, 0)}

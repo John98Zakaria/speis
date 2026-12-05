@@ -171,7 +171,12 @@ export function DraftForm({
     <>
       <div className="flex items-center gap-3.5">
         <span className="relative">
-          <Tile name={foodName} tile={draft.food.tile} size="xl" homemade={draft.food.homemade} />
+          <Tile
+            short={draft.food.short}
+            tile={draft.food.tile}
+            size="xl"
+            homemade={draft.food.homemade}
+          />
           {draft.units > 1 && (
             <span
               key={bump}

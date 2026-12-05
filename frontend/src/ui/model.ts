@@ -64,6 +64,8 @@ export type Household = {
 export type FoodChoice = {
   id: string;
   names: Names;
+  /** The two letters on its tile. The catalog sets them where two foods would look alike. */
+  short: Names;
   category: Category;
   tile: TileHue;
   locationKind: LocationKind;
@@ -90,6 +92,7 @@ export type StockItem = {
   key: LotKey;
   foodId: string;
   names: Names;
+  short: Names;
   /** The flavor or variety, such as "Schoko": part of the lot's key. */
   variant: string | null;
   category: Category;
@@ -243,6 +246,12 @@ export function agoLabel(date: IsoDate, today: IsoDate, t: TFunction, language: 
 export function shortLabel(name: string): string {
   const letters = [...name.replace(/[^\p{L}]/gu, "")];
   return (letters[0] ?? "?").toUpperCase() + (letters[1] ?? "").toLowerCase();
+}
+
+/** Tile letters for a name the catalog does not know: a custom food, or text being typed. */
+export function shortNames(name: string): Names {
+  const label = shortLabel(name);
+  return { de: label, en: label };
 }
 
 export type Tone = "red" | "amber" | "green" | "none";

@@ -328,7 +328,12 @@ function CheckDone({
                   key={lot.item.id}
                   className="flex min-h-16 items-center gap-3 border-divider border-t px-3.5 first:border-t-0"
                 >
-                  <Tile name={label} tile={lot.item.tile} size="md" homemade={lot.item.homemade} />
+                  <Tile
+                    short={lot.item.short}
+                    tile={lot.item.tile}
+                    size="md"
+                    homemade={lot.item.homemade}
+                  />
                   <span className="min-w-0 flex-1 line-clamp-2 break-words font-bold leading-snug hyphens-auto">
                     {label}
                   </span>
@@ -377,7 +382,7 @@ function CheckCard({ item }: { item: StockItem }) {
   const today = useToday();
   return (
     <article className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 rounded-[28px] bg-card p-6 text-center shadow-[0_8px_24px_rgba(30,38,33,.10)] motion-safe:animate-[toast-in_180ms_ease-out]">
-      <Tile name={name} tile={item.tile} size="card" homemade={item.homemade} />
+      <Tile short={item.short} tile={item.tile} size="card" homemade={item.homemade} />
       <h2 className="m-0 text-[28px] font-extrabold">
         {name}
         {item.units > 1 && <span className="font-semibold text-ink-2"> ×{item.units}</span>}

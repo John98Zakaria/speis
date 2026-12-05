@@ -304,7 +304,6 @@ function FoodRow({
   const name = useName();
   const expiryLine = useExpiryLine();
   const { draft, checked, suggested } = line;
-  const foodName = name(draft.food.names);
   const label = name(draft.food.names, normalizeVariant(draft.variant));
   return (
     <li className="flex min-h-16 items-center pr-2">
@@ -319,7 +318,12 @@ function FoodRow({
         onClick={onOpen}
         className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${checked ? "" : "opacity-55"}`}
       >
-        <Tile name={foodName} tile={draft.food.tile} size="md" homemade={draft.food.homemade} />
+        <Tile
+          short={draft.food.short}
+          tile={draft.food.tile}
+          size="md"
+          homemade={draft.food.homemade}
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="min-w-0 truncate font-bold leading-snug">

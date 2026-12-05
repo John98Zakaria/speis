@@ -14,6 +14,7 @@ import {
   type ScanResult,
   type ShoppingItem,
   type StockItem,
+  shortNames,
   type TileHue,
   toIsoDate,
 } from "../ui/model";
@@ -114,6 +115,7 @@ export function toFood(food: ApiFood): FoodChoice {
   return {
     id: food.id,
     names: food.name,
+    short: food.short,
     category: food.category,
     tile: CATEGORY_TILE[food.category],
     locationKind: food.location_kind,
@@ -141,6 +143,7 @@ export function toPendingFood(
   return {
     id: command.id,
     names: { de: command.name, en: command.name },
+    short: shortNames(command.name),
     category: command.category,
     tile: CATEGORY_TILE[command.category],
     locationKind: command.location_kind,
@@ -167,7 +170,13 @@ function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice 
     }
     if (command.type === "set_staple" && command.food_id === food.id) staple = command.staple;
   }
-  return names === food.names && staple === food.staple ? food : { ...food, names, staple };
+  if (names === food.names && staple === food.staple) return food;
+  return {
+    ...food,
+    names,
+    staple,
+    short: names === food.names ? food.short : shortNames(names.de),
+  };
 }
 
 /** The household's frequent foods first, then the rest by how often they were added. */
@@ -206,6 +215,7 @@ export function toStockItems(
         key: keyOf(lot),
         foodId: lot.food_id,
         names: food.names,
+        short: food.short,
         variant: lot.variant ?? null,
         category: food.category,
         tile: food.tile,

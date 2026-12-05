@@ -792,7 +792,7 @@ function UnpackList({
                   className={`pressable flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 text-left ${isLatest ? "border-brand" : "border-transparent"}`}
                 >
                   <Tile
-                    name={foodName}
+                    short={entry.food.short}
                     tile={entry.food.tile}
                     size="md"
                     homemade={entry.food.homemade}
@@ -878,7 +878,7 @@ function SessionList({
             className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0"
           >
             <Tile
-              name={name(entry.food.names, entry.variant)}
+              short={entry.food.short}
               tile={entry.food.tile}
               size="md"
               homemade={entry.food.homemade}

@@ -230,7 +230,7 @@ function FoodCard({
         {...hold}
         className={`pressable ${HOLDABLE} flex min-h-[54px] items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-bar-off px-3 py-2 text-ink no-underline`}
       >
-        <Tile name={label} tile="grey" size="md" />
+        <Tile short={first.short} tile="grey" size="md" />
         <span className="min-w-0 flex-1">
           <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug text-ink-2">
             {label}
@@ -259,7 +259,7 @@ function FoodCard({
         {...hold}
         className={`pressable ${HOLDABLE} flex min-h-[54px] items-center gap-3 rounded-[14px] bg-card px-3 py-2 text-ink no-underline`}
       >
-        <Tile name={label} tile={first.tile} size="md" />
+        <Tile short={first.short} tile={first.tile} size="md" />
         <span className="min-w-0 flex-1">
           <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
             {label}
@@ -282,7 +282,7 @@ function FoodCard({
           {...link}
           className="flex min-h-[54px] min-w-0 flex-1 items-center gap-3 rounded-[14px] py-2 pl-3 text-ink no-underline"
         >
-          <Tile name={label} tile={first.tile} size="md" />
+          <Tile short={first.short} tile={first.tile} size="md" />
           <span className="min-w-0 flex-1">
             <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
               {label} <span className="font-semibold text-ink-2">×{units}</span>

@@ -208,7 +208,7 @@ export function SwipeCard({
           }}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-2.5 pl-3 text-ink no-underline"
         >
-          <Tile name={name} tile={item.tile} homemade={item.homemade} />
+          <Tile short={item.short} tile={item.tile} homemade={item.homemade} />
           <span className="min-w-0 flex-1">
             <span className="block line-clamp-2 break-words hyphens-auto text-base font-bold leading-snug">
               {name}

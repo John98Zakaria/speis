@@ -25,6 +25,7 @@ function food(
   return {
     id,
     names: { de, en: de },
+    short: { de: "Xx", en: "Xx" },
     category: "dairy",
     tile: "blue",
     locationKind: "fridge",

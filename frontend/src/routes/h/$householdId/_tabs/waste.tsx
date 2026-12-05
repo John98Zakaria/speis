@@ -5,7 +5,13 @@ import { localDate } from "../../../../data/map";
 import { useFoods, useHousehold, useWaste } from "../../../../data/queries";
 import { ROW } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
-import { type FoodChoice, formatDate, type IsoDate, toIsoDate } from "../../../../ui/model";
+import {
+  type FoodChoice,
+  formatDate,
+  type IsoDate,
+  shortNames,
+  toIsoDate,
+} from "../../../../ui/model";
 import {
   Avatar,
   SectionTitle,
@@ -231,7 +237,12 @@ function FoodRow({
   const label = food ? name(food.names, variant) : "?";
   return (
     <div className={`${ROW} py-2`}>
-      <Tile name={label} tile={food?.tile ?? "grey"} size="md" homemade={food?.homemade} />
+      <Tile
+        short={food?.short ?? shortNames("?")}
+        tile={food?.tile ?? "grey"}
+        size="md"
+        homemade={food?.homemade}
+      />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold">
           {label}

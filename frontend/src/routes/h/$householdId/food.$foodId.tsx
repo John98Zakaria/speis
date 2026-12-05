@@ -20,6 +20,7 @@ import {
   type Names,
   relativeDay,
   type StockItem,
+  shortNames,
   type TileHue,
 } from "../../../ui/model";
 import { NameForm } from "../../../ui/NameForm";
@@ -82,6 +83,7 @@ function FoodDetail() {
             householdId={householdId}
             food={food}
             names={names}
+            short={food?.short ?? first?.short ?? shortNames(names.de)}
             tile={food?.tile ?? first?.tile ?? "grey"}
             subtitle={`${t(`category.${food?.category ?? first?.category ?? "pantry"}`)} · ${
               units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")
@@ -105,12 +107,14 @@ function FoodHeader({
   householdId,
   food,
   names,
+  short,
   tile,
   subtitle,
 }: {
   householdId: string;
   food: FoodChoice | undefined;
   names: Names;
+  short: Names;
   tile: TileHue;
   subtitle: string;
 }) {
@@ -134,7 +138,7 @@ function FoodHeader({
   }
   return (
     <header className="flex items-center gap-3.5">
-      <Tile name={name(names)} tile={tile} size="hero" />
+      <Tile short={short} tile={tile} size="hero" />
       <div className="min-w-0 flex-1">
         <h1 className="m-0 break-words text-[26px] font-extrabold leading-[1.15] hyphens-auto">
           {name(names)}

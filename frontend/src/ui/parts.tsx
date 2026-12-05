@@ -10,7 +10,6 @@ import {
   type Level,
   type MemberRef,
   type Names,
-  shortLabel,
   type TileHue,
   todayIso,
   withVariant,
@@ -37,24 +36,26 @@ const TILE_SIZE = {
 };
 
 export function Tile({
-  name,
+  short,
   tile,
   size = "lg",
   homemade = false,
 }: {
-  name: string;
+  /** The food's two tile letters; `shortNames` makes them for a name the catalog does not know. */
+  short: Names;
   tile: TileHue;
   size?: keyof typeof TILE_SIZE;
   /** Something the household cooked carries the pot mark. */
   homemade?: boolean;
 }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   return (
     <span
       data-tile={tile}
       className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
     >
-      <span aria-hidden="true">{shortLabel(name)}</span>
+      <span aria-hidden="true">{short[language] || short.de}</span>
       {homemade && (
         <span
           role="img"
