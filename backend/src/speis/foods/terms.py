@@ -51,6 +51,7 @@ async def insert_terms(
 
 async def search_foods(db: AsyncSession, household_id: UUID, q: str, limit: int) -> list[UUID]:
     """Built-in and household foods whose terms resemble `q`, best match first. A term that `q`
-    starts with as a whole word counts like a prefix: a receipt line names the product first and
-    the variant after it, so "YOPRO BLAUBEERE" is YoPro, not Blaubeeren."""
+    starts with as a whole word counts like a prefix, in typed search and on receipts alike: the
+    first word names the product and the rest its variety, so "YOPRO BLAUBEERE" and "Gouda jung"
+    find YoPro and Gouda, not Blaubeeren and Joghurt."""
     return list(await db.scalars(_SEARCH, {"q": q, "household_id": household_id, "limit": limit}))

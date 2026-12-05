@@ -5,8 +5,7 @@ from uuid import UUID, uuid5
 
 import msgspec
 
-from speis.domain import Category, DateKind, StockKind
-from speis.stock.apply import Variant
+from speis.domain import Category, DateKind, StockKind, Variant
 
 SPEIS_NAMESPACE = UUID("6f1c7a52-3d0e-4b8e-9a51-0c8f2e7d4b19")
 CATALOG_PATH = Path(__file__).with_name("foods.yaml")

@@ -35,26 +35,6 @@ export function nowIso(date = new Date()): string {
 
 const stamp = () => ({ id: newId(), occurred_at: nowIso() });
 
-export function addCommand(input: {
-  food: FoodChoice;
-  location: Location;
-  expiresOn: IsoDate | null;
-  dateKind: DateKind;
-  units: number;
-  variant?: string | null;
-}): AddCommand {
-  return {
-    type: "add",
-    ...stamp(),
-    food_id: input.food.id,
-    location_id: input.location.id,
-    expires_on: input.expiresOn,
-    date_kind: input.dateKind,
-    units: input.units,
-    variant: normalizeVariant(input.variant),
-  };
-}
-
 export function takeOutCommand(item: StockItem, how: "eaten" | "discarded", units = 1): Command {
   return { type: how === "eaten" ? "use_up" : "discard", ...stamp(), lot: item.key, units };
 }
@@ -165,20 +145,6 @@ export function moveCommand(
 /** Leaving out `units` moves the whole lot, which keeps the opened unit with it. */
 function partOf(item: StockItem, units: number | undefined): { units?: number } {
   return units === undefined || units >= item.units ? {} : { units };
-}
-
-export function linkBarcodeCommand(
-  barcode: string,
-  foodId: string,
-  variant: string | null = null,
-): Command {
-  return {
-    type: "link_barcode",
-    ...stamp(),
-    barcode,
-    food_id: foodId,
-    variant: normalizeVariant(variant),
-  };
 }
 
 type ShoppingTarget = { food_id: string } | { text: string };

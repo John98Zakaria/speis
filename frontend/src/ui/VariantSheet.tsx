@@ -5,9 +5,12 @@ import { Sheet } from "../add/FoodSearch";
 import { useVariantChips } from "../add/variants";
 import { normalizeVariant } from "../data/apply";
 import { setVariantCommand } from "../data/commands";
+import { useFoodMap } from "../data/queries";
 import type { StockItem } from "./model";
 import { PrimaryButton, useName } from "./parts";
 import { useUndoable } from "./toast";
+
+const NO_VARIANTS: readonly string[] = [];
 
 /** "Sorte ändern": gives a lot another variety, or none. A lot of that variety takes it in. */
 export function VariantSheet({
@@ -22,7 +25,8 @@ export function VariantSheet({
   const { t } = useTranslation();
   const name = useName();
   const undoable = useUndoable(householdId);
-  const chips = useVariantChips(householdId, item.foodId);
+  const suggested = useFoodMap(householdId)?.get(item.foodId)?.variants ?? NO_VARIANTS;
+  const chips = useVariantChips(householdId, item.foodId, suggested);
   const [text, setText] = useState(item.variant ?? "");
   const variant = normalizeVariant(text);
   const title = t("variant.title", { name: name(item.names) });

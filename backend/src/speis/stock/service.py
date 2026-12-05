@@ -168,7 +168,10 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await db.execute(
                 statement.on_conflict_do_update(
                     index_elements=[BarcodeAlias.household_id, BarcodeAlias.barcode],
-                    set_={"food_id": statement.excluded.food_id, "variant": command.variant},
+                    set_={
+                        "food_id": statement.excluded.food_id,
+                        "variant": statement.excluded.variant,
+                    },
                 )
             )
             return Record(food_id=command.food_id)
@@ -187,7 +190,10 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await db.execute(
                 statement.on_conflict_do_update(
                     index_elements=[ReceiptAlias.household_id, ReceiptAlias.text],
-                    set_={"food_id": statement.excluded.food_id, "variant": command.variant},
+                    set_={
+                        "food_id": statement.excluded.food_id,
+                        "variant": statement.excluded.variant,
+                    },
                 )
             )
             return Record(food_id=command.food_id)

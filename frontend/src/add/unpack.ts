@@ -111,6 +111,11 @@ function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDat
   return days === null ? null : addDays(today, days);
 }
 
+/** A variety belongs to its food: picking another food starts without one. */
+export function keptVariant(draft: Draft, food: FoodChoice): string {
+  return draft.food.id === food.id ? draft.variant : "";
+}
+
 export function draftFor(
   food: FoodChoice,
   context: UnpackContext,
@@ -343,8 +348,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
               barcode: sheet.draft.barcode,
               linkedFoodId: sheet.draft.linkedFoodId,
               linkedVariant: sheet.draft.linkedVariant,
-              // A variety belongs to its food: picking another food starts without one.
-              variant: sheet.draft.food.id === event.food.id ? sheet.draft.variant : "",
+              variant: keptVariant(sheet.draft, event.food),
               productName: sheet.draft.productName,
               units: sheet.draft.units,
               shoppingItem: sheet.draft.shoppingItem,

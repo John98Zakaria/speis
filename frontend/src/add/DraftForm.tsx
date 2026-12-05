@@ -163,7 +163,7 @@ export function DraftForm({
   const name = useName();
   const language = useLanguage();
   const foodName = name(draft.food.names);
-  const chips = useVariantChips(householdId, draft.food.id);
+  const chips = useVariantChips(householdId, draft.food.id, draft.food.variants);
   const meta = [draft.productName ?? hint ?? t(`category.${draft.food.category}`)];
   if (onList) meta.push(t("flows.add.onYourList"));
 

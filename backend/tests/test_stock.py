@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from speis.stock.apply import normalize_variant
+from speis.domain import normalize_variant
 from tests.conftest import MakeUser, main_household
 from tests.stock_helpers import (
     CREAM,

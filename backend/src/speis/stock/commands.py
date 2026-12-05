@@ -2,9 +2,9 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from msgspec import Meta, Struct, structs
+from msgspec import Meta, Struct
 
-from speis.domain import Category, DateKind, LocationKind
+from speis.domain import Category, DateKind, LocationKind, NormalizesVariant, Variant
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.stock.apply import (
     Add,
@@ -19,8 +19,6 @@ from speis.stock.apply import (
     SetVariant,
     Units,
     UseUp,
-    Variant,
-    normalize_variant,
 )
 
 FoodName = Annotated[str, Meta(min_length=1, max_length=60)]
@@ -96,7 +94,7 @@ class ShoppingRemove(Struct, tag="shopping_remove", kw_only=True):
     text: ShoppingText | None = None
 
 
-class LinkBarcode(Struct, tag="link_barcode", kw_only=True):
+class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
     """Remembers that a barcode is this food and variant, replacing an earlier link."""
 
     id: UUID
@@ -105,11 +103,8 @@ class LinkBarcode(Struct, tag="link_barcode", kw_only=True):
     food_id: UUID
     variant: Variant | None = None
 
-    def __post_init__(self) -> None:
-        structs.force_setattr(self, "variant", normalize_variant(self.variant))
 
-
-class LinkReceiptText(Struct, tag="link_receipt_text", kw_only=True):
+class LinkReceiptText(NormalizesVariant, Struct, tag="link_receipt_text", kw_only=True):
     """Remembers that a receipt line is this food and variant, or with no food that it is not
     food, replacing an earlier link."""
 
@@ -118,9 +113,6 @@ class LinkReceiptText(Struct, tag="link_receipt_text", kw_only=True):
     text: ReceiptText
     food_id: UUID | None
     variant: Variant | None = None
-
-    def __post_init__(self) -> None:
-        structs.force_setattr(self, "variant", normalize_variant(self.variant))
 
 
 class Undo(Struct, tag="undo", kw_only=True):

@@ -54,14 +54,7 @@ export function dayOf(occurredAt: string): string {
 export function touchedKeys(command: LotCommand): LotKey[] {
   switch (command.type) {
     case "add":
-      return [
-        {
-          food_id: command.food_id,
-          location_id: command.location_id,
-          expires_on: command.expires_on,
-          variant: command.variant ?? null,
-        },
-      ];
+      return [keyOf(command)];
     case "move":
     case "freeze": {
       const expires = command.type === "freeze" ? command.expires_on : command.lot.expires_on;

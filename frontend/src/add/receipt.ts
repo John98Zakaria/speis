@@ -7,6 +7,7 @@ import {
   type DraftEdit,
   draftFor,
   editDraft,
+  keptVariant,
   type SessionEntry,
   type UnpackContext,
 } from "./unpack";
@@ -96,11 +97,7 @@ export function receipt(
           kind: "food",
           draft: draftFor(event.food, context, {
             units: row.units,
-            // A variety belongs to its food: picking another food starts without one.
-            variant:
-              row.line.kind === "food" && row.line.draft.food.id === event.food.id
-                ? row.line.draft.variant
-                : "",
+            variant: row.line.kind === "food" ? keptVariant(row.line.draft, event.food) : "",
           }),
           checked: true,
           suggested: false,

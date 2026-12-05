@@ -8,34 +8,21 @@ from uuid import UUID
 
 from msgspec import Meta, Struct, structs
 
-from speis.domain import DateKind, Level
+from speis.domain import DateKind, Level, NormalizesVariant, Variant
 
 MAX_UNITS = 999
 Units = Annotated[int, Meta(ge=1, le=MAX_UNITS)]
 
 LEVEL_ORDER: dict[Level, int] = {"low": 0, "half": 1, "full": 2}
 
-VARIANT_LENGTH = 40
-Variant = Annotated[str, Meta(max_length=VARIANT_LENGTH)]
-"""A food's flavor or variety, such as "Schoko". Structs that read one from outside normalize it
-in `__post_init__`, so inside it has one space between words and is never empty."""
 
-
-def normalize_variant(text: str | None) -> str | None:
-    """A variant as it is stored and compared: one space between words, and None for no text."""
-    return None if text is None else " ".join(text.split()) or None
-
-
-class LotKey(Struct, frozen=True):
+class LotKey(NormalizesVariant, Struct, frozen=True):
     """`variant` defaults to None for keys stored before lots had one."""
 
     food_id: UUID
     location_id: UUID
     expires_on: date | None
     variant: Variant | None = None
-
-    def __post_init__(self) -> None:
-        structs.force_setattr(self, "variant", normalize_variant(self.variant))
 
 
 class Lot(Struct, frozen=True, kw_only=True):
@@ -63,7 +50,7 @@ class Lot(Struct, frozen=True, kw_only=True):
         return LotKey(self.food_id, self.location_id, self.expires_on, self.variant)
 
 
-class Add(Struct, tag="add", kw_only=True):
+class Add(NormalizesVariant, Struct, tag="add", kw_only=True):
     """`estimated` says the phone predicted `expires_on` instead of someone typing it."""
 
     id: UUID
@@ -75,9 +62,6 @@ class Add(Struct, tag="add", kw_only=True):
     units: Units = 1
     estimated: bool = False
     variant: Variant | None = None
-
-    def __post_init__(self) -> None:
-        structs.force_setattr(self, "variant", normalize_variant(self.variant))
 
 
 class UseUp(Struct, tag="use_up", kw_only=True):
@@ -163,16 +147,13 @@ class Confirm(Struct, tag="confirm", kw_only=True):
     lot: LotKey
 
 
-class SetVariant(Struct, tag="set_variant", kw_only=True):
+class SetVariant(NormalizesVariant, Struct, tag="set_variant", kw_only=True):
     """Names the lot's variant, or with None takes it away. Into a lot with that key it merges."""
 
     id: UUID
     occurred_at: datetime
     lot: LotKey
     variant: Variant | None
-
-    def __post_init__(self) -> None:
-        structs.force_setattr(self, "variant", normalize_variant(self.variant))
 
 
 LotCommand = (
