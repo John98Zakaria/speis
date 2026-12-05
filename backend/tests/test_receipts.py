@@ -6,13 +6,27 @@ import pytest
 
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
-from speis.receipts.rewe import NotAReweReceipt, ReceiptLine, parse_rewe, receipt_text
+from speis.receipts.kaufland import parse_kaufland
+from speis.receipts.lines import NotAReceipt, ReceiptLine, receipt_text
+from speis.receipts.rewe import parse_rewe
 from speis.receipts.routes import MAX_BYTES
+from speis.receipts.stores import parse_receipt
 from tests.conftest import MakeUser
-from tests.stock_helpers import CREAM, MILK, PUDDING, Home, command, receipt_pdf
+from tests.stock_helpers import (
+    CREAM,
+    MILK,
+    PUDDING,
+    Home,
+    command,
+    kaufland_pdf,
+    receipt_pdf,
+    text_pdf,
+)
 
 CHICKEN = str(built_in_food_id("chicken_breast"))
-ITEMS = (Path(__file__).parent / "fixtures" / "rewe-items.txt").read_text()
+FIXTURES = Path(__file__).parent / "fixtures"
+ITEMS = (FIXTURES / "rewe-items.txt").read_text()
+KAUFLAND_ITEMS = (FIXTURES / "kaufland-items.txt").read_text()
 
 
 def test_the_items_of_a_rewe_receipt() -> None:
@@ -105,10 +119,78 @@ def test_a_long_line_is_cut_to_what_a_link_accepts() -> None:
     assert receipt_text("a" * 79 + " b") == "A" * 79
 
 
+def test_the_items_of_a_kaufland_receipt() -> None:
+    assert [(line.text, line.units) for line in parse_kaufland(KAUFLAND_ITEMS)] == [
+        ("MEHRWEGTASCHE", 1),
+        ("VOLVIC NATURELLE", 2),
+        ("GEROLST.MEDIUM", 2),
+        ("KPUR.H.BRUSTFILET", 1),
+        ("GRIESSKLÖSSCHEN", 1),
+        ("PROTEIN SCHEIBEN", 1),
+        ("HE. WINTERMÜTZE SZ", 1),
+        ("DA. HANDSCHUHE SZ", 1),
+        ("BACKPINSEL SILIKON", 1),
+        ("TATSY BACKFÖRMCHEN", 1),
+        ("TEIGSCHABER", 1),
+        ("KGOLD.SPIAN.PICC.", 1),
+        ("KBIOROHRZUCKER 1KG", 1),
+        ("KNOBLAUCH 200G ST", 1),
+        ("TCH.DA. THERMOSTRU", 1),
+        ("TCH.KK.JU. PYJAMAL", 1),
+        ("ZWIEBELBAGUETTE", 1),
+        ("KABA 400G", 1),
+        ("DANONE YOPRO", 1),
+        ("MA.GAT STERNCHENS.", 1),
+        ("MA.GAT HÜHNERSUPPE", 1),
+        ("MAXI MIX KALENDER", 2),
+        ("DANONE YOPRO", 1),
+        ("MELONEN HONIG ST.", 1),
+        ("KLC STUFU EXOTIC", 1),
+        ("BARILLA PESTO GENO", 1),
+        ("PESTO GENOVESE", 1),
+    ]
+
+
+def test_a_kaufland_count_under_a_line_without_a_price_belongs_to_that_line() -> None:
+    text = """
+                                Preis EUR
+     K Card XTRA Rabatt               -0,54
+     Milch 3,5%                        1,19 B
+     Volvic Naturelle
+      3 * 0,89                         2,67 A
+     Leergut Getränke                 -0,75 A
+       3 * 0,25                       -0,75 A
+     Summe                             3,11
+    """
+
+    assert parse_kaufland(text) == [
+        ReceiptLine("MILCH 3,5%", 1),
+        ReceiptLine("VOLVIC NATURELLE", 3),
+    ]
+
+
+@pytest.mark.parametrize("text", [ITEMS, KAUFLAND_ITEMS], ids=["rewe", "kaufland"])
+def test_every_store_reads_through_one_parser(text: str) -> None:
+    assert parse_receipt(text)
+
+
 @pytest.mark.parametrize("text", ["", "Hello", "EUR\nMILCH  1,19 B\n", "MILCH 1,19 B\nSUMME 1,19"])
 def test_text_that_is_not_a_rewe_receipt(text: str) -> None:
-    with pytest.raises(NotAReweReceipt):
+    with pytest.raises(NotAReceipt):
         parse_rewe(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["", "Preis EUR\nMilch  1,19 B\n", "Milch 1,19 B\nSumme 1,19", ITEMS]
+)
+def test_text_that_is_not_a_kaufland_receipt(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_kaufland(text)
+
+
+def test_text_of_no_store_we_read_is_not_a_receipt() -> None:
+    with pytest.raises(NotAReceipt):
+        parse_receipt("LIDL\nMilch 1,19 A\nzu zahlen 1,19")
 
 
 def test_one_key_for_every_spelling_of_a_line() -> None:
@@ -143,6 +225,23 @@ async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
         "units": 1,
         "match": {"type": "unknown", "product": None},
     }
+
+
+async def test_a_kaufland_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
+    response = await anna.read_receipt(
+        kaufland_pdf(
+            "Milch 3,5%                        1,19 B",
+            "Pfandartikel     2 * 0,25         0,50 B",
+            "Gerolst.Medium   2 * 0,79         1,58 A",
+        )
+    )
+
+    assert response.status_code == 200, response.text
+    milk, water = response.json()
+    assert (milk["text"], milk["units"]) == ("MILCH 3,5%", 1)
+    assert milk["match"]["type"] == "suggested"
+    assert milk["match"]["food_ids"][0] == MILK
+    assert (water["text"], water["units"]) == ("GEROLST.MEDIUM", 2)
 
 
 async def test_a_receipt_tells_protein_products_and_cheeses_apart(anna: Home) -> None:
@@ -212,11 +311,12 @@ async def test_a_linked_line_remembers_its_variant(anna: Home) -> None:
     [
         (b"Hello", "not_a_pdf"),
         (b"%PDF-1.4 broken", "not_a_pdf"),
-        (receipt_pdf().replace(b"(EUR)", b"(USD)"), "not_a_rewe_receipt"),
+        (receipt_pdf().replace(b"(EUR)", b"(USD)"), "unsupported_receipt"),
+        (text_pdf(), "scanned_receipt"),
     ],
-    ids=["text", "broken", "other-shop"],
+    ids=["text", "broken", "other-shop", "no-text"],
 )
-async def test_an_upload_that_is_not_a_rewe_receipt(
+async def test_an_upload_that_is_not_a_receipt_we_read(
     anna: Home, content: bytes, detail: str
 ) -> None:
     response = await anna.read_receipt(content)

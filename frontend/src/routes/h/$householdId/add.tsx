@@ -1,6 +1,6 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DraftForm, useExpiryLine } from "../../../add/DraftForm";
 import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/FoodSearch";
@@ -9,6 +9,7 @@ import { Homemade, type HomemadeAdd } from "../../../add/Homemade";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { QuickAdd, type QuickPick } from "../../../add/QuickAdd";
 import { ReceiptList } from "../../../add/ReceiptList";
+import { ReceiptStores, storeList } from "../../../add/ReceiptStores";
 import {
   commitReceipt,
   type ReceiptEvent,
@@ -38,7 +39,7 @@ import {
 } from "../../../data/queries";
 import { Icon } from "../../../ui/Icon";
 import type { DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
-import { PrimaryButton, Tile, useName, useToday } from "../../../ui/parts";
+import { PrimaryButton, Tile, useLanguage, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useToast } from "../../../ui/toast";
 
@@ -46,7 +47,7 @@ export const Route = createFileRoute("/h/$householdId/add")({
   component: Unpack,
 });
 
-const RECEIPT_ERRORS = ["not_a_rewe_receipt", "not_a_pdf"] as const;
+const RECEIPT_ERRORS = ["unsupported_receipt", "scanned_receipt", "not_a_pdf"] as const;
 
 function receiptError(error: unknown) {
   if (!(error instanceof ApiError)) return "offline";
@@ -80,6 +81,8 @@ function Unpack() {
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
   const readReceipt = useReadReceipt(householdId);
+  const language = useLanguage();
+  const receiptHint = useId();
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
@@ -229,7 +232,11 @@ function Unpack() {
       else if (context) setReview(receiptReview(items, context));
     } catch (error) {
       if (ticket !== latestImport.current) return;
-      toast({ message: t(`add.receipt.errors.${receiptError(error)}`) });
+      toast({
+        message: t(`add.receipt.errors.${receiptError(error)}`, {
+          stores: storeList(language),
+        }),
+      });
     } finally {
       if (ticket === latestImport.current) setImporting(false);
     }
@@ -435,22 +442,29 @@ function Unpack() {
           className="mt-2.5 h-[5px] w-10 shrink-0 self-center rounded-[3px] bg-bar-off"
         />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-          <div className="-my-2 flex items-center justify-end gap-2">
-            <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
-              <Icon name="receipt" size={18} />
-              {t("add.receipt.import")}
-              <input
-                type="file"
-                accept="application/pdf"
-                disabled={importing}
-                className="sr-only"
-                onChange={(event) => {
-                  const pdf = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  if (pdf) void importReceipt(pdf);
-                }}
-              />
-            </label>
+          <div className="-my-2 flex flex-col items-end">
+            <div className="flex items-center gap-2">
+              <ReceiptStores />
+              <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
+                <Icon name="receipt" size={18} />
+                {t("add.receipt.import")}
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  aria-describedby={receiptHint}
+                  disabled={importing}
+                  className="sr-only"
+                  onChange={(event) => {
+                    const pdf = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (pdf) void importReceipt(pdf);
+                  }}
+                />
+              </label>
+            </div>
+            <p id={receiptHint} className="m-0 text-right text-xs font-semibold text-ink-2">
+              {t("add.receipt.hint")}
+            </p>
           </div>
           {draft ? (
             <DraftForm
