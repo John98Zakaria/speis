@@ -172,6 +172,13 @@ function fromReceipt(sheet: Sheet): sheet is ReceiptSheet {
   return source?.kind === "receipt";
 }
 
+/** What the sheet is about: a scanned code, a receipt line, or nothing yet. */
+export function sheetItem(state: UnpackState): string | ReceiptItem | null {
+  const code = sheetBarcode(state.sheet);
+  if (code !== null) return code;
+  return fromReceipt(state.sheet) ? (state.queue[0] ?? null) : null;
+}
+
 /** The receipt lines after the one on the sheet. */
 export function receiptLeft(state: UnpackState): number {
   return state.queue.length - (fromReceipt(state.sheet) ? 1 : 0);
