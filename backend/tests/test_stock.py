@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from tests.conftest import MakeUser, main_household
-from tests.stock_helpers import CREAM, MILK, NOW, SALT, Home, command, summary
+from tests.stock_helpers import CREAM, MILK, NOW, SALT, Home, command, receipt_pdf, summary
 
 
 @pytest.fixture
@@ -125,6 +125,10 @@ async def _link_barcode(home: Home) -> dict[str, Any]:
     return command("link_barcode", barcode="4006381333931", food_id=MILK)
 
 
+async def _link_receipt_text(home: Home) -> dict[str, Any]:
+    return command("link_receipt_text", text="H-MILCH", food_id=MILK)
+
+
 async def _undo(home: Home) -> dict[str, Any]:
     await home.send(add := home.add())
     return command("undo", event_id=add["id"])
@@ -145,6 +149,7 @@ SCENARIOS: dict[str, Scenario] = {
     "rename_food": _rename_food,
     "set_staple": _set_staple,
     "link_barcode": _link_barcode,
+    "link_receipt_text": _link_receipt_text,
     "shopping_add": _shopping_add,
     "shopping_check": _shopping_check,
     "shopping_set_quantity": _shopping_set_quantity,
@@ -156,7 +161,11 @@ SCENARIOS: dict[str, Scenario] = {
 async def observe(home: Home) -> list[Any]:
     """Everything a command can change, as the API shows it."""
     paths = ("stock", "foods", "barcodes")
-    return [(await home.client.get(f"/api/households/{home.id}/{p}")).json() for p in paths]
+    receipt = await home.read_receipt(receipt_pdf("H-MILCH  0,99 B"))
+    return [
+        *[(await home.client.get(f"/api/households/{home.id}/{p}")).json() for p in paths],
+        receipt.json(),
+    ]
 
 
 @pytest.mark.parametrize("kind", SCENARIOS)

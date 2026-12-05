@@ -1,7 +1,7 @@
 """recipes
 
 Revision ID: e1a4c2b8d953
-Revises: 9e4f6a8b0c27
+Revises: b4d8e2f6a913
 Create Date: 2026-12-05 18:00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "e1a4c2b8d953"
-down_revision: str | Sequence[str] | None = "9e4f6a8b0c27"
+down_revision: str | Sequence[str] | None = "b4d8e2f6a913"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

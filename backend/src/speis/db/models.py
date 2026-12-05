@@ -6,6 +6,7 @@ from sqlalchemy import (
     ARRAY,
     BigInteger,
     CheckConstraint,
+    ColumnElement,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -17,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    or_,
 )
 from sqlalchemy import (
     text as sql_text,
@@ -154,6 +156,11 @@ class Food(Base):
     date_kind: Mapped[DateKind] = mapped_column(Text())
     off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
 
+    @classmethod
+    def visible_to(cls, household_id: UUID) -> ColumnElement[bool]:
+        """Built-in foods and the household's own custom foods."""
+        return or_(cls.household_id.is_(None), cls.household_id == household_id)
+
 
 class FoodTerm(Base):
     __tablename__ = "food_terms"
@@ -289,6 +296,16 @@ class BarcodeAlias(Base):
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
     )
     barcode: Mapped[str] = mapped_column(primary_key=True)
+    food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+
+
+class ReceiptAlias(Base):
+    __tablename__ = "receipt_aliases"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    text: Mapped[str] = mapped_column(primary_key=True)
     food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
 
 

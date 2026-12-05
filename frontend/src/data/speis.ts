@@ -11,6 +11,7 @@ export type ApiCatalog = Schemas["FoodCatalog"];
 export type ApiEvent = Schemas["EventOut"];
 export type ApiShoppingEntry = Schemas["ShoppingEntry"];
 export type Alias = Schemas["Alias"];
+export type ApiReceiptItem = Schemas["ReceiptItem"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
@@ -32,6 +33,7 @@ export interface SpeisData {
   recipes(householdId: string): Promise<ApiRecipe[]>;
   events(householdId: string, foodId: string): Promise<Schemas["EventPage"]>;
   resolveBarcode(householdId: string, barcode: string): Promise<Resolution>;
+  readReceipt(householdId: string, pdf: File): Promise<ApiReceiptItem[]>;
   send(householdId: string, commands: Command[]): Promise<CommandResult[]>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;
   previewInvite(code: string): Promise<Schemas["InvitePreview"]>;

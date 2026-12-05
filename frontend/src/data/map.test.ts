@@ -5,6 +5,7 @@ import {
   toFoods,
   toHistory,
   toHousehold,
+  toReceiptItems,
   toScanResult,
   toShopping,
   toStockItems,
@@ -307,5 +308,28 @@ describe("toScanResult", () => {
       barcode: "3",
       productName: null,
     });
+  });
+});
+
+describe("toReceiptItems", () => {
+  it("keeps each line's text and units and takes its best match", () => {
+    expect(
+      toReceiptItems(
+        [
+          { text: "H-MILCH", units: 2, match: { type: "known", food_id: "milk" } },
+          {
+            text: "SAHNE",
+            units: 1,
+            match: { type: "suggested", food_ids: ["cream", "milk"], product: null },
+          },
+          { text: "NATURELLE", units: 1, match: { type: "unknown", product: null } },
+        ],
+        foods,
+      ),
+    ).toMatchObject([
+      { text: "H-MILCH", units: 2, match: { kind: "known", food: { id: "milk" } } },
+      { text: "SAHNE", units: 1, match: { kind: "suggested", food: { id: "cream" } } },
+      { text: "NATURELLE", units: 1, match: { kind: "unknown" } },
+    ]);
   });
 });

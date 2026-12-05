@@ -6,13 +6,14 @@ from litestar import Controller, get
 from litestar.di import NamedDependency
 from litestar.params import FromPath, QueryParameter
 from msgspec import Struct
-from sqlalchemy import and_, or_, select, text
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, FoodHabit, Location
 from speis.domain import Category, DateKind, LocationKind
 from speis.foods.catalog import Names, ShelfLife, catalog_shelf_life, load_catalog
 from speis.foods.predict import predicted_shelf_life
+from speis.foods.terms import search_foods
 
 FREQUENT_COUNT = 24
 SEARCH_LIMIT = 20
@@ -101,7 +102,7 @@ async def household_foods(
         .outerjoin(
             FoodHabit, and_(FoodHabit.food_id == Food.id, FoodHabit.household_id == household_id)
         )
-        .where(or_(Food.household_id.is_(None), Food.household_id == household_id))
+        .where(Food.visible_to(household_id))
         .order_by(Food.name_de)
     )
     if only is not None:
@@ -136,26 +137,6 @@ def frequent_foods(rows: Sequence[tuple[Food, FoodHabit | None]]) -> list[UUID]:
     return frequent
 
 
-_SEARCH = text(
-    """
-    with query as (select lower(unaccent(:q)) as q)
-    select t.food_id
-    from food_terms t
-    cross join query
-    left join food_habits h on h.food_id = t.food_id and h.household_id = :household_id
-    where (t.household_id is null or t.household_id = :household_id)
-      and (t.term % query.q or query.q <% t.term or starts_with(t.term, query.q))
-    group by t.food_id, h.add_count
-    order by max(
-        greatest(similarity(t.term, query.q), word_similarity(query.q, t.term))
-        + case when starts_with(t.term, query.q) then 0.5 else 0 end
-      ) desc,
-      coalesce(h.add_count, 0) desc
-    limit :limit
-    """
-)
-
-
 class FoodsController(Controller):
     path = "/foods"
 
@@ -188,11 +169,7 @@ class FoodsController(Controller):
         db_session: NamedDependency[AsyncSession],
         q: Annotated[str, QueryParameter(min_length=1, max_length=60)],
     ) -> list[FoodOut]:
-        ranked = list(
-            await db_session.scalars(
-                _SEARCH, {"q": q.strip(), "household_id": household_id, "limit": SEARCH_LIMIT}
-            )
-        )
+        ranked = await search_foods(db_session, household_id, q.strip(), SEARCH_LIMIT)
         if not ranked:
             return []
         locations = await household_locations(db_session, household_id)

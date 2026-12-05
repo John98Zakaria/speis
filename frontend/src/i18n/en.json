@@ -12,7 +12,6 @@
     "eatSoon": "Eat soon",
     "inventory": "Inventory",
     "shopping": "Shopping",
-    "household": "Household",
     "add": "Add or scan"
   },
   "level": {
@@ -89,8 +88,6 @@
   },
   "inventory": {
     "title": "Inventory",
-    "searchLabel": "Search inventory",
-    "searchPlaceholder": "Search milk, spinach…",
     "filterLabel": "Location",
     "all": "All",
     "unsure": "Unsure",
@@ -99,9 +96,7 @@
     "batches_other": "in {{count}} parts",
     "expand": "Show all {{name}}",
     "collapse": "Collapse {{name}}",
-    "noMatch": "Nothing found for “{{query}}”.",
-    "emptyLocation": "Nothing here.",
-    "addToList": "Put “{{name}}” on the list"
+    "emptyLocation": "Nothing here."
   },
   "check": {
     "title": "Fridge check",
@@ -114,7 +109,9 @@
     "addMissing": "Add something not listed",
     "addedBy": "added by",
     "nothingTitle": "Nothing to check yet",
-    "nothingBody": "Once something is stocked, you go through it here in a minute."
+    "nothingBody": "Once something is stocked, you go through it here in a minute.",
+    "goneDone": "{{name}} is gone",
+    "lessDone": "{{name}}: now {{level}}"
   },
   "detail": {
     "inStock_one": "{{count}} at home",
@@ -305,7 +302,21 @@
         "body": "Another app may be using it."
       }
     },
-    "addedOnClose": "{{name}} added"
+    "addedOnClose": "{{name}} added",
+    "receipt": {
+      "import": "Import receipt",
+      "left_one": "{{count}} more on the receipt",
+      "left_other": "{{count}} more on the receipt",
+      "unknownTitle": "From the receipt",
+      "empty": "No food found on this receipt.",
+      "errors": {
+        "not_a_rewe_receipt": "That is not a REWE eBon.",
+        "not_a_pdf": "That is not a PDF.",
+        "receipt_too_large": "That file is too big for a receipt.",
+        "offline": "Reading a receipt needs internet.",
+        "failed": "That did not work. Try again."
+      }
+    }
   },
   "login": {
     "tagline": "Your household's pantry, fridge, and freezer.",

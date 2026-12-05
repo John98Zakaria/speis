@@ -2,10 +2,10 @@ import {
   addDays,
   type DateKind,
   type FoodChoice,
-  findByExactName,
   type IsoDate,
   type Level,
   type Location,
+  namedExactly,
   type ShoppingItem,
   type StockItem,
   toIsoDate,
@@ -148,7 +148,7 @@ type ShoppingTarget = { food_id: string } | { text: string };
 /** A typed name that matches a food exactly goes on the list as that food. */
 export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {
   const text = name.trim();
-  const food = findByExactName(foods, text);
+  const food = foods.find((f) => namedExactly(f.names, text));
   return food ? { food_id: food.id } : { text };
 }
 

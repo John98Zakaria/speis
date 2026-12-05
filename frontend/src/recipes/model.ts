@@ -1,6 +1,5 @@
-import type { components } from "../api/schema";
 import { newId, nowIso, setLevelCommand, takeOutCommand } from "../data/commands";
-import type { Command } from "../data/speis";
+import type { ApiRecipe, Command } from "../data/speis";
 import {
   addDays,
   byExpiry,
@@ -8,11 +7,11 @@ import {
   type IsoDate,
   type Level,
   type Location,
+  namedExactly,
   type StockItem,
   urgencyGroup,
 } from "../ui/model";
 
-export type ApiRecipe = components["schemas"]["RecipeOut"];
 type SaveRecipe = Extract<Command, { type: "save_recipe" }>;
 
 export type Ingredient = { foodId: string; amount: string; staple: boolean };
@@ -113,7 +112,7 @@ export type RecipeMatch = {
 
 function isSoon(lot: StockItem, today: IsoDate): boolean {
   const group = urgencyGroup(lot.expiresOn, today);
-  return lot.expiresOn !== null && (group === "today" || group === "next3");
+  return group === "today" || group === "next3";
 }
 
 /** Which ingredients are at home, which are missing, and which use food that expires soon. */
@@ -187,13 +186,7 @@ export const LEFTOVER_DAYS = 3;
 
 /** The food that holds a recipe's leftovers: a custom leftovers food with the recipe's name. */
 export function leftoverFood(name: string, foods: readonly FoodChoice[]): FoodChoice | undefined {
-  const lower = name.trim().toLowerCase();
-  return foods.find(
-    (f) =>
-      f.custom &&
-      f.category === "leftovers" &&
-      Object.values(f.names).some((n) => n.toLowerCase() === lower),
-  );
+  return foods.find((f) => f.custom && f.category === "leftovers" && namedExactly(f.names, name));
 }
 
 /** The stock commands for "Done cooking": what was used, and the leftovers that go in the fridge. */

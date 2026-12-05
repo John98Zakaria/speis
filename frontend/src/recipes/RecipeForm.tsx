@@ -2,9 +2,9 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createFoodCommand } from "../data/commands";
-import { useCommands, useFoods } from "../data/queries";
+import { useCommands, useFoodMap, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { type FoodChoice, searchFoods } from "../ui/model";
+import { type FoodChoice, namedExactly, searchFoods } from "../ui/model";
 import { useName } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { Stepper } from "./CookSheet";
@@ -188,7 +188,7 @@ function Ingredients({
   const name = useName();
   const foods = useFoods(householdId).data ?? [];
   const { send } = useCommands(householdId);
-  const byId = new Map(foods.map((f) => [f.id, f]));
+  const byId = useFoodMap(householdId);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [amount, setAmount] = useState("");
@@ -196,31 +196,29 @@ function Ingredients({
   const used = new Set(ingredients.map((i) => i.foodId));
   const text = query.trim();
   const found = text ? searchFoods(foods, text).filter((f) => !used.has(f.id)) : [];
-  const exact = found.some((f) =>
-    Object.values(f.names).some((n) => n.toLowerCase() === text.toLowerCase()),
-  );
+  const exact = found.some((f) => namedExactly(f.names, text));
 
-  const pick = (food: FoodChoice) => {
-    onAdd({ foodId: food.id, amount: amount.trim(), staple });
+  const add = (foodId: string) => {
+    onAdd({ foodId, amount: amount.trim(), staple });
     setQuery("");
     setAmount("");
     setStaple(false);
+  };
+  const pick = (food: FoodChoice) => {
+    add(food.id);
     input.current?.focus();
   };
   const create = () => {
     const command = createFoodCommand(text);
     send(command);
-    onAdd({ foodId: command.id, amount: amount.trim(), staple });
-    setQuery("");
-    setAmount("");
-    setStaple(false);
+    add(command.id);
   };
 
   return (
     <>
       <div className="overflow-hidden rounded-2xl bg-card">
         {ingredients.map((ingredient) => {
-          const food = byId.get(ingredient.foodId);
+          const food = byId?.get(ingredient.foodId);
           const label = food ? name(food.names) : t("recipes.detail.unknownFood");
           return (
             <div

@@ -9,10 +9,10 @@ import {
   addDays,
   durationLabel,
   type FoodChoice,
-  findByExactName,
   type IsoDate,
   kindDays,
   type Location,
+  namedExactly,
   predictedShelfLife,
 } from "../ui/model";
 import { Choice, PrimaryButton, SectionLabel, Segmented, Tile, useToday } from "../ui/parts";
@@ -57,7 +57,7 @@ export function Homemade({
   const location = locations.find((l) => l.id === locationId) ?? locations[0];
 
   const typed = text.trim();
-  const existing = findByExactName(dishes, typed);
+  const existing = dishes.find((f) => namedExactly(f.names, typed));
   const draft = (): { food: FoodChoice; create: CreateFoodCommand | null } | null => {
     if (!typed || !location) return null;
     if (existing) return { food: existing, create: null };

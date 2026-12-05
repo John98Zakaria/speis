@@ -9,6 +9,7 @@ import {
   undoCommand,
 } from "../../../data/commands";
 import { useCommands, useStock } from "../../../data/queries";
+import type { Command } from "../../../data/speis";
 import { Icon, type IconName } from "../../../ui/Icon";
 import {
   formatDayMonth,
@@ -26,6 +27,7 @@ import {
   useName,
   useToday,
 } from "../../../ui/parts";
+import { useToast } from "../../../ui/toast";
 
 type CheckSearch = { unsure?: boolean };
 
@@ -61,7 +63,9 @@ function FridgeCheck() {
   const canGoBack = useCanGoBack();
   const today = useToday();
   const stock = useStock(householdId);
-  const { send } = useCommands(householdId);
+  const { send, undo } = useCommands(householdId);
+  const toast = useToast();
+  const name = useName();
   const sessionKey = `${householdId}:${unsure ? "unsure" : "fridge"}`;
   const [session, setSession] = useState<CheckSession | null>(
     () => sessions.get(sessionKey) ?? null,
@@ -103,21 +107,37 @@ function FridgeCheck() {
     if (!current || !session) return;
     const lower = LOWER[current.level];
     const next = { ...session, done: session.done + 1 };
+    let commands: Command[];
     if (kind === "still") {
-      send(confirmCommand(current));
+      commands = [confirmCommand(current)];
       next.confirmed += 1;
     } else if (kind === "less" && lower) {
-      send(setLevelCommand(current, lower), confirmCommand(current));
+      commands = [setLevelCommand(current, lower), confirmCommand(current)];
       next.confirmed += 1;
     } else if (kind === "less") {
-      send(takeOutCommand(current, "eaten", 1));
+      commands = [takeOutCommand(current, "eaten", 1)];
     } else {
       const command = goneCommand(current);
-      send(command);
+      commands = [command];
       next.gone = [...session.gone, { item: current, commandId: command.id, outcome: "gone" }];
     }
     if (next.done >= next.queue.length) next.finishedAt = Date.now();
+    send(...commands);
     update(next);
+    if (kind === "still") return;
+    const label = name(current.names);
+    toast({
+      message:
+        kind === "gone"
+          ? t("check.goneDone", { name: label })
+          : lower
+            ? t("check.lessDone", { name: label, level: t(`level.${lower}`).toLowerCase() })
+            : t("actions.done.eaten", { name: label }),
+      undo: () => {
+        for (const command of commands) undo(command.id);
+        update(session);
+      },
+    });
   };
 
   const reclassify = (lot: GoneLot, outcome: "eaten" | "discarded") => {

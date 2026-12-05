@@ -9,6 +9,7 @@ import {
   type Member,
   type MemberHue,
   type MemberRef,
+  type ReceiptItem,
   type ScanResult,
   type ShoppingItem,
   type StockItem,
@@ -22,6 +23,7 @@ import type {
   ApiFood,
   ApiHousehold,
   ApiMe,
+  ApiReceiptItem,
   ApiShoppingEntry,
   ApiStats,
   Command,
@@ -284,12 +286,10 @@ export function toHistory(events: readonly ApiEvent[], household: Household): Hi
   });
 }
 
-export function toScanResult(
+function matchedFood(
   resolution: Resolution,
-  barcode: string,
   foods: ReadonlyMap<string, FoodChoice>,
-): ScanResult {
-  const productName = resolution.type === "known" ? null : (resolution.product?.name ?? null);
+): { kind: "known" | "suggested"; food: FoodChoice } | null {
   const foodId =
     resolution.type === "known"
       ? resolution.food_id
@@ -297,6 +297,28 @@ export function toScanResult(
         ? resolution.food_ids[0]
         : undefined;
   const food = foodId ? foods.get(foodId) : undefined;
-  if (!food) return { kind: "unknown", barcode, productName };
-  return { kind: resolution.type === "known" ? "known" : "suggested", barcode, food, productName };
+  if (!food) return null;
+  return { kind: resolution.type === "known" ? "known" : "suggested", food };
+}
+
+export function toScanResult(
+  resolution: Resolution,
+  barcode: string,
+  foods: ReadonlyMap<string, FoodChoice>,
+): ScanResult {
+  const productName = resolution.type === "known" ? null : (resolution.product?.name ?? null);
+  const match = matchedFood(resolution, foods);
+  if (!match) return { kind: "unknown", barcode, productName };
+  return { ...match, barcode, productName };
+}
+
+export function toReceiptItems(
+  items: readonly ApiReceiptItem[],
+  foods: ReadonlyMap<string, FoodChoice>,
+): ReceiptItem[] {
+  return items.map(({ text, units, match }) => ({
+    text,
+    units,
+    match: matchedFood(match, foods) ?? { kind: "unknown" },
+  }));
 }

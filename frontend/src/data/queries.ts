@@ -14,13 +14,22 @@ import {
   useSyncExternalStore,
 } from "react";
 import { toRecipes } from "../recipes/model";
-import type { FoodChoice, Household, Language, LocationKind, Me, ScanResult } from "../ui/model";
+import type {
+  FoodChoice,
+  Household,
+  Language,
+  LocationKind,
+  Me,
+  ReceiptItem,
+  ScanResult,
+} from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import {
   toFoods,
   toHistory,
   toHousehold,
   toMe,
+  toReceiptItems,
   toScanResult,
   toShopping,
   toStockItems,
@@ -113,7 +122,6 @@ export function useFoods(householdId: string) {
   return { data };
 }
 
-/** The catalog's categories with their rough estimates, for naming a new food. */
 export function useWaste(householdId: string, month: string) {
   const { data } = useSpeis();
   return useQuery({
@@ -122,11 +130,12 @@ export function useWaste(householdId: string, month: string) {
   });
 }
 
+/** The catalog's categories with their rough estimates, for naming a new food. */
 export function useCategories(householdId: string) {
   return useQuery(foodsQuery(useSpeis(), householdId)).data?.categories;
 }
 
-function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
+export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {
   const foods = useFoods(householdId).data;
   return useMemo(() => (foods ? new Map(foods.map((f) => [f.id, f])) : undefined), [foods]);
 }
@@ -264,6 +273,34 @@ export function useResolveBarcode(householdId: string) {
       }
     },
     [speis, householdId, aliases, pending, foods],
+  );
+}
+
+/**
+ * Reads a receipt on the server, then maps it with the foods and the outbox as they are when the
+ * answer arrives, waiting for the catalog if it is not loaded yet. A line linked in a command
+ * still in the outbox is known.
+ */
+export function useReadReceipt(householdId: string) {
+  const speis = useSpeis();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (pdf: File): Promise<ReceiptItem[]> => {
+      const items = await speis.data.readReceipt(householdId, pdf);
+      const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
+      const pending = speis.sync
+        .entries()
+        .filter((e) => e.householdId === householdId)
+        .map((e) => e.command);
+      const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
+      const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
+      return toReceiptItems(items, map).map((item) => {
+        const linked = links.findLast((link) => link.text === item.text);
+        const food = linked ? map.get(linked.food_id) : undefined;
+        return food ? { ...item, match: { kind: "known", food } } : item;
+      });
+    },
+    [speis, queryClient, householdId],
   );
 }
 

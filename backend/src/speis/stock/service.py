@@ -18,11 +18,13 @@ from speis.db.models import (
     FoodTerm,
     Location,
     LotRow,
+    ReceiptAlias,
     ShoppingEntryRow,
 )
 from speis.foods.catalog import catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
+from speis.receipts.rewe import receipt_text
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
@@ -45,7 +47,8 @@ from speis.stock.commands import (
     CommandResult,
     CreateFood,
     LinkBarcode,
-    RejectReason,
+    LinkReceiptText,
+    Rejected,
     RenameFood,
     SetStaple,
     ShoppingAdd,
@@ -81,11 +84,6 @@ class ShoppingEntry(Struct, kw_only=True):
 
 
 SHOPPING_FIELDS = ShoppingEntry.__struct_fields__
-
-
-class Rejected(Exception):
-    def __init__(self, reason: RejectReason) -> None:
-        self.reason: RejectReason = reason
 
 
 class Record(Struct, kw_only=True):
@@ -171,6 +169,21 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
                 )
             )
             return Record(food_id=command.food_id)
+        case LinkReceiptText():
+            text = receipt_text(command.text)
+            if not text:
+                raise Rejected("invalid_entry")
+            await _require_food(db, ctx, command.food_id)
+            statement = pg_insert(ReceiptAlias).values(
+                household_id=ctx.household_id, text=text, food_id=command.food_id
+            )
+            await db.execute(
+                statement.on_conflict_do_update(
+                    index_elements=[ReceiptAlias.household_id, ReceiptAlias.text],
+                    set_={"food_id": statement.excluded.food_id},
+                )
+            )
+            return Record(food_id=command.food_id)
         case SetStaple():
             await _require_food(db, ctx, command.food_id)
             await _upsert_habit(db, ctx, command.food_id, staple=command.staple)
@@ -178,26 +191,22 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
         case ShoppingAdd() | ShoppingCheck() | ShoppingSetQuantity() | ShoppingRemove():
             return await _shopping(db, ctx, command)
         case SaveRecipe():
-            return _checked(await save_recipe(db, ctx.household_id, command))
+            await save_recipe(db, ctx.household_id, command)
+            return Record()
         case DeleteRecipe():
-            return _checked(await delete_recipe(db, ctx.household_id, command))
+            await delete_recipe(db, ctx.household_id, command)
+            return Record()
         case Undo():
             return await _undo(db, ctx, command)
         case _:
             return await _lot_command(db, ctx, command)
 
 
-def _checked(reason: RejectReason | None) -> Record:
-    if reason is not None:
-        raise Rejected(reason)
-    return Record()
-
-
 async def _require_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
     food = await db.scalar(
         select(Food).where(
             Food.id == food_id,
-            or_(Food.household_id.is_(None), Food.household_id == ctx.household_id),
+            Food.visible_to(ctx.household_id),
         )
     )
     if food is None:

@@ -12,7 +12,6 @@
     "eatSoon": "Bald essen",
     "inventory": "Vorrat",
     "shopping": "Einkaufen",
-    "household": "Haushalt",
     "add": "Auspacken oder scannen"
   },
   "level": {
@@ -89,8 +88,6 @@
   },
   "inventory": {
     "title": "Vorrat",
-    "searchLabel": "Vorrat durchsuchen",
-    "searchPlaceholder": "Milch, Spinat … suchen",
     "filterLabel": "Ort",
     "all": "Alle",
     "unsure": "Unsicher",
@@ -99,9 +96,7 @@
     "batches_other": "in {{count}} Teilen",
     "expand": "Alle {{name}} zeigen",
     "collapse": "{{name}} zuklappen",
-    "noMatch": "Nichts gefunden für „{{query}}“.",
-    "emptyLocation": "Hier ist nichts.",
-    "addToList": "„{{name}}“ auf die Einkaufsliste"
+    "emptyLocation": "Hier ist nichts."
   },
   "check": {
     "title": "Kühlschrank-Check",
@@ -114,7 +109,9 @@
     "addMissing": "Etwas Fehlendes hinzufügen",
     "addedBy": "hinzugefügt von",
     "nothingTitle": "Noch nichts zu prüfen",
-    "nothingBody": "Sobald etwas im Vorrat ist, gehst du es hier in einer Minute durch."
+    "nothingBody": "Sobald etwas im Vorrat ist, gehst du es hier in einer Minute durch.",
+    "goneDone": "{{name}} ist weg",
+    "lessDone": "{{name}}: jetzt {{level}}"
   },
   "detail": {
     "inStock_one": "{{count}} im Haus",
@@ -305,7 +302,21 @@
         "body": "Vielleicht nutzt eine andere App sie gerade."
       }
     },
-    "addedOnClose": "{{name}} hinzugefügt"
+    "addedOnClose": "{{name}} hinzugefügt",
+    "receipt": {
+      "import": "Kassenbon einlesen",
+      "left_one": "Noch {{count}} vom Bon",
+      "left_other": "Noch {{count}} vom Bon",
+      "unknownTitle": "Vom Kassenbon",
+      "empty": "Auf diesem Kassenbon steht nichts zu essen.",
+      "errors": {
+        "not_a_rewe_receipt": "Das ist kein REWE-eBon.",
+        "not_a_pdf": "Das ist kein PDF.",
+        "receipt_too_large": "Die Datei ist zu groß für einen Kassenbon.",
+        "offline": "Einen Kassenbon einlesen geht nur mit Internet.",
+        "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+      }
+    }
   },
   "login": {
     "tagline": "Vorratskammer, Kühlschrank und Gefrierfach deines Haushalts.",
