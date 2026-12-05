@@ -13,6 +13,30 @@ SALT = str(built_in_food_id("salt"))
 NOW = "2026-12-04T18:30:00+01:00"
 
 
+def receipt_pdf(*items: str) -> bytes:
+    """A one-page PDF whose text is a REWE receipt with these item lines."""
+    lines = ["EUR", *items, "-" * 20, "SUMME EUR 0,00"]
+    stream = "BT /F1 9 Tf 11 TL 20 800 Td " + " ".join(f"({line}) '" for line in lines) + " ET"
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 842] /Contents 4 0 R"
+        " /Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
+    ]
+    pdf = b"%PDF-1.4\n"
+    offsets: list[int] = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf += f"{number} 0 obj\n{body}\nendobj\n".encode()
+    xref = len(pdf)
+    pdf += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    pdf += "".join(f"{offset:010d} 00000 n \n" for offset in offsets).encode()
+    trailer = f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    return pdf + trailer.encode()
+
+
 def command(kind: str, **fields: Any) -> dict[str, Any]:
     return {"type": kind, "id": str(uuid.uuid4()), "occurred_at": NOW, **fields}
 
@@ -40,6 +64,12 @@ class Home:
         )
         assert response.status_code == 200, response.text
         return response.json()
+
+    async def read_receipt(self, content: bytes) -> Any:
+        return await self.client.post(
+            f"/api/households/{self.id}/receipts",
+            files={"file": ("ebon.pdf", content, "application/pdf")},
+        )
 
     async def stock(self) -> dict[str, Any]:
         response = await self.client.get(f"/api/households/{self.id}/stock")

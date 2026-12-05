@@ -1,0 +1,75 @@
+from io import BytesIO
+from typing import Annotated
+from uuid import UUID
+
+from litestar import Controller, post
+from litestar.datastructures import UploadFile
+from litestar.di import NamedDependency
+from litestar.enums import RequestEncodingType
+from litestar.exceptions import ClientException
+from litestar.params import Body, FromPath
+from msgspec import Struct
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
+from speis.barcodes.rules import SUGGESTIONS
+from speis.db.models import ReceiptAlias
+from speis.foods.terms import search_foods
+from speis.receipts.rewe import NotAReweReceipt, parse_rewe
+
+MAX_BYTES = 2 * 1024 * 1024
+
+
+class ReceiptItem(Struct):
+    text: str
+    units: int
+    match: Resolution
+
+
+def pdf_text(content: bytes) -> str:
+    if len(content) > MAX_BYTES:
+        raise ClientException("receipt_too_large", status_code=422)
+    if not content.startswith(b"%PDF-"):
+        raise ClientException("not_a_pdf", status_code=422)
+    try:
+        return "\n".join(page.extract_text() for page in PdfReader(BytesIO(content)).pages)
+    except PyPdfError as error:
+        raise ClientException("not_a_pdf", status_code=422) from error
+
+
+class ReceiptsController(Controller):
+    path = "/receipts"
+
+    @post("", status_code=200)
+    async def read(
+        self,
+        household_id: FromPath[UUID],
+        data: Annotated[UploadFile, Body(media_type=RequestEncodingType.MULTI_PART)],
+        db_session: NamedDependency[AsyncSession],
+    ) -> list[ReceiptItem]:
+        """The receipt's items, each with the food it most likely is. Stores nothing."""
+        try:
+            lines = parse_rewe(pdf_text(await data.read()))
+        except NotAReweReceipt as error:
+            raise ClientException("not_a_rewe_receipt", status_code=422) from error
+        rows = await db_session.execute(
+            select(ReceiptAlias.text, ReceiptAlias.food_id).where(
+                ReceiptAlias.household_id == household_id,
+                ReceiptAlias.text.in_([line.text for line in lines]),
+            )
+        )
+        aliases = {text: food_id for text, food_id in rows}
+        items: list[ReceiptItem] = []
+        for line in lines:
+            match: Resolution
+            if (known := aliases.get(line.text)) is not None:
+                match = Known(food_id=known)
+            elif found := await search_foods(db_session, household_id, line.text, SUGGESTIONS):
+                match = Suggested(food_ids=found, product=None)
+            else:
+                match = Unknown(product=None)
+            items.append(ReceiptItem(text=line.text, units=line.units, match=match))
+        return items

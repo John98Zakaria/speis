@@ -7,7 +7,6 @@ from msgspec import Struct
 _ITEM = re.compile(r"(?P<text>.*\S)\s+(?P<amount>-?\d+,\d\d)\s+[A-Z](?:\s+\*)?")
 _COUNT = re.compile(r"(?P<units>\d+)\s+Stk\s+x\s+-?\d+,\d\d")
 _SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
-_TRANSLITERATED = (("AE", "A"), ("OE", "O"), ("UE", "U"))
 
 
 class NotAReweReceipt(Exception):
@@ -22,13 +21,6 @@ class ReceiptLine(Struct, frozen=True):
 def receipt_text(text: str) -> str:
     """The key of a receipt line, for aliases too: one space between words, upper case."""
     return " ".join(text.split()).upper()
-
-
-def search_query(text: str) -> str:
-    """REWE prints Ä, Ö and Ü as AE, OE and UE. The catalog terms drop the accent instead."""
-    for printed, plain in _TRANSLITERATED:
-        text = text.replace(printed, plain)
-    return text
 
 
 def parse_rewe(text: str) -> list[ReceiptLine]:

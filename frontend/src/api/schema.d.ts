@@ -382,6 +382,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read */
+        post: operations["ApiHouseholdsHouseholdIdReceiptsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -737,6 +754,12 @@ export interface components {
             name: string | null;
             quantity: string | null;
         };
+        /** ReceiptItem */
+        ReceiptItem: {
+            text: string;
+            units: number;
+            match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"];
+        };
         /** RenameFood */
         RenameFood: {
             /** Format: uuid */
@@ -869,7 +892,7 @@ export interface components {
         /** Suggested */
         Suggested: {
             food_ids: string[];
-            product: components["schemas"]["Product"];
+            product: components["schemas"]["Product"] | null;
             /** @constant */
             type: "suggested";
         };
@@ -1849,6 +1872,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptItem"][];
                 };
             };
             /** @description Bad request syntax or unsupported method */
