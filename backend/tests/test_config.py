@@ -1,0 +1,39 @@
+import pytest
+
+from speis.config import ConfigError, load_settings
+
+VALID_ENV = {
+    "DATABASE_URL": "postgresql+asyncpg://speis:speis@db:5432/speis",
+    "PUBLIC_URL": "https://speis.example",
+    "GOOGLE_CLIENT_ID": "client-id",
+    "GOOGLE_CLIENT_SECRET": "client-secret",
+    "COOKIE_SECRET": "ZGV2LW9ubHktY29va2llLXNlY3JldC0zMi1ieXRlcyE=",
+}
+
+
+def test_parses_a_complete_environment() -> None:
+    settings = load_settings(VALID_ENV)
+
+    assert settings.public_url == "https://speis.example"
+    assert settings.cookie_secret == b"dev-only-cookie-secret-32-bytes!"
+
+
+@pytest.mark.parametrize("missing", sorted(VALID_ENV))
+def test_rejects_a_missing_variable(missing: str) -> None:
+    env = {name: value for name, value in VALID_ENV.items() if name != missing}
+
+    with pytest.raises(ConfigError, match=missing):
+        load_settings(env)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("PUBLIC_URL", "https://speis.example/"),
+        ("DATABASE_URL", "postgresql://speis@db/speis"),
+        ("COOKIE_SECRET", "c2hvcnQ="),
+    ],
+)
+def test_rejects_a_malformed_variable(name: str, value: str) -> None:
+    with pytest.raises(ConfigError, match=name):
+        load_settings({**VALID_ENV, name: value})

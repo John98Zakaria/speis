@@ -6,7 +6,7 @@ pnpm = "12"
 lefthook = "2"
 
 [env]
-LITESTAR_APP = "speis.app:app"
+LITESTAR_APP = "speis.app:create_app"
 DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis"
 TEST_DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis_test"
 PUBLIC_URL = "http://localhost:5173"
