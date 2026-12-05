@@ -1,15 +1,23 @@
 import os
+import time
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import respx
 from alembic import command
 from alembic.config import Config
+from httpx import Response
+from joserfc import jwt
+from joserfc.jwk import KeySet, RSAKey
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.app import create_app
+from speis.auth.google import JWKS_URI, TOKEN_ENDPOINT
 from speis.config import Settings
 
 PUBLIC_URL = "https://speis.test"
@@ -46,4 +54,60 @@ async def empty_tables(settings: Settings) -> None:
 @pytest.fixture
 async def client(settings: Settings) -> AsyncIterator[AsyncTestClient]:
     async with AsyncTestClient(app=create_app(settings), base_url=PUBLIC_URL) as client:
+        client.follow_redirects = False
         yield client
+
+
+class FakeGoogle:
+    """Google's token endpoint and published keys, signing ID tokens with a local key."""
+
+    def __init__(self, router: respx.Router) -> None:
+        self.key = RSAKey.generate_key(2048, parameters={"kid": "test-key"})
+        router.get(JWKS_URI).respond(json=KeySet([self.key]).as_dict(private=False))
+        self.token_endpoint = router.post(TOKEN_ENDPOINT)
+
+    def returns_id_token(self, claims: dict[str, Any]) -> None:
+        id_token = jwt.encode({"alg": "RS256", "kid": "test-key"}, claims, self.key)
+        self.token_endpoint.respond(json={"id_token": id_token, "token_type": "Bearer"})
+
+
+@pytest.fixture
+def fake_google(respx_mock: respx.Router) -> FakeGoogle:
+    return FakeGoogle(respx_mock)
+
+
+def google_claims(nonce: str, /, **overrides: Any) -> dict[str, Any]:
+    now = int(time.time())
+    return {
+        "iss": "https://accounts.google.com",
+        "aud": "test-client-id",
+        "sub": "google-sub-anna",
+        "email": "anna@example.com",
+        "email_verified": True,
+        "name": "Anna Beispiel",
+        "picture": "https://lh3.googleusercontent.com/anna",
+        "nonce": nonce,
+        "iat": now,
+        "exp": now + 3600,
+        **overrides,
+    }
+
+
+async def start_sign_in(client: AsyncTestClient, next_path: str = "/") -> dict[str, str]:
+    response = await client.get("/api/auth/google/start", params={"next": next_path})
+    assert response.status_code == 302
+    return {
+        key: values[0]
+        for key, values in parse_qs(urlsplit(response.headers["location"]).query).items()
+    }
+
+
+async def sign_in(
+    client: AsyncTestClient, google: FakeGoogle, next_path: str = "/", **claims: Any
+) -> Response:
+    authorization = await start_sign_in(client, next_path)
+    google.returns_id_token(google_claims(authorization["nonce"], **claims))
+    return await client.get(
+        "/api/auth/google/callback",
+        params={"code": "auth-code", "state": authorization["state"]},
+    )

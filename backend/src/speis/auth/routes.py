@@ -1,0 +1,120 @@
+import hmac
+import time
+from datetime import datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+import httpx
+from litestar import Controller, Request, Response, get, post
+from litestar.datastructures import State
+from litestar.di import NamedDependency
+from litestar.exceptions import ValidationException
+from litestar.params import QueryParameter
+from litestar.response import Redirect
+from msgspec import Struct
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from speis.auth import google
+from speis.auth.flow import FLOW_COOKIE, FLOW_TTL_SECONDS, is_local_path, new_flow, seal, unseal
+from speis.auth.sessions import (
+    SESSION_COOKIE,
+    create_session,
+    delete_session,
+    host_cookie,
+    pick_locale,
+    session_cookie,
+    upsert_user,
+)
+from speis.config import Settings
+from speis.db.models import Locale, User
+
+SIGN_IN_FAILED = "/login?error=sign_in_failed"
+
+
+def redirect_uri(settings: Settings) -> str:
+    return f"{settings.public_url}/api/auth/google/callback"
+
+
+class AuthController(Controller):
+    path = "/auth"
+
+    @get("/google/start", status_code=302)
+    async def google_start(
+        self,
+        settings: NamedDependency[Settings],
+        next_path: Annotated[str, QueryParameter(query="next")] = "/",
+    ) -> Redirect:
+        if not is_local_path(next_path):
+            raise ValidationException("next must be a path on this site")
+        flow = new_flow(next_path, int(time.time()))
+        location = google.authorization_url(
+            client_id=settings.google_client_id, redirect_uri=redirect_uri(settings), flow=flow
+        )
+        cookie = host_cookie(FLOW_COOKIE, seal(flow, settings.cookie_secret), FLOW_TTL_SECONDS)
+        return Redirect(location, cookies=[cookie])
+
+    @get("/google/callback", status_code=302)
+    async def google_callback(
+        self,
+        request: Request[Any, Any, State],
+        settings: NamedDependency[Settings],
+        db_session: NamedDependency[AsyncSession],
+        code: str | None = None,
+        returned_state: Annotated[str | None, QueryParameter(query="state")] = None,
+    ) -> Redirect:
+        now = datetime.now().astimezone()
+        cleared_flow = host_cookie(FLOW_COOKIE, "", 0)
+        flow = unseal(
+            request.cookies.get(FLOW_COOKIE, ""), settings.cookie_secret, int(now.timestamp())
+        )
+        state_matches = flow is not None and hmac.compare_digest(
+            flow.state.encode(), (returned_state or "").encode()
+        )
+        if flow is None or not state_matches or not code:
+            return Redirect(SIGN_IN_FAILED, cookies=[cleared_flow])
+        try:
+            async with httpx.AsyncClient(timeout=10) as http:
+                identity = await google.identify(
+                    http,
+                    code=code,
+                    flow=flow,
+                    client_id=settings.google_client_id,
+                    client_secret=settings.google_client_secret,
+                    redirect_uri=redirect_uri(settings),
+                    now=int(now.timestamp()),
+                )
+        except google.SignInError:
+            return Redirect(SIGN_IN_FAILED, cookies=[cleared_flow])
+        locale = pick_locale(request.headers.get("accept-language"))
+        user_id = await upsert_user(db_session, identity, locale)
+        token = create_session(db_session, user_id, now)
+        return Redirect(flow.next, cookies=[session_cookie(token), cleared_flow])
+
+    @post("/logout", status_code=204)
+    async def logout(
+        self, request: Request[Any, Any, State], db_session: NamedDependency[AsyncSession]
+    ) -> Response[None]:
+        token = request.cookies.get(SESSION_COOKIE)
+        if token:
+            await delete_session(db_session, token)
+        return Response(None, status_code=204, cookies=[host_cookie(SESSION_COOKIE, "", 0)])
+
+
+class Me(Struct):
+    id: UUID
+    email: str
+    display_name: str
+    avatar_url: str | None
+    locale: Locale
+
+
+@get("/me")
+async def me(request: Request[User, Any, State]) -> Me:
+    user = request.user
+    return Me(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        avatar_url=user.avatar_url,
+        locale=user.locale,
+    )

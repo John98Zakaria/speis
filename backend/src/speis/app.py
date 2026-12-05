@@ -8,6 +8,9 @@ from msgspec import Struct
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.auth.origin import OriginCheck
+from speis.auth.routes import AuthController, me
+from speis.auth.sessions import refresh_session_cookie, session_guard
 from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
 from speis.web import frontend_router
@@ -27,12 +30,15 @@ def create_app(settings: Settings | None = None) -> Litestar:
     settings = settings or load_settings(os.environ)
     alchemy = SQLAlchemyAsyncConfig(
         connection_string=settings.database_url,
-        before_send_handler="autocommit",
+        before_send_handler="autocommit_include_redirects",
         create_all=False,
     )
-    api = Router(path="/api", route_handlers=[health])
+    public_api = Router(path="/api", route_handlers=[health, AuthController])
+    private_api = Router(path="/api", route_handlers=[me], guards=[session_guard(alchemy)])
     return Litestar(
-        route_handlers=[api, frontend_router()],
+        route_handlers=[public_api, private_api, frontend_router()],
+        middleware=[OriginCheck(settings.public_url)],
+        before_send=[refresh_session_cookie],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={"settings": Provide(lambda: settings, sync_to_thread=False)},
         openapi_config=OpenAPIConfig(title="Speis", version="0.1.0", path="/api/schema"),
