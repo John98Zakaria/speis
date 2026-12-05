@@ -1446,6 +1446,9 @@
                                             "$ref": "#/components/schemas/LinkBarcode"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/LinkReceiptText"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/ShoppingAdd"
                                         },
                                         {
@@ -2254,6 +2257,7 @@
                             "rename_food",
                             "set_staple",
                             "link_barcode",
+                            "link_receipt_text",
                             "shopping_add",
                             "shopping_check",
                             "shopping_set_quantity",
@@ -2337,6 +2341,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/LinkBarcode"
+                            },
+                            {
+                                "$ref": "#/components/schemas/LinkReceiptText"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingAdd"
@@ -2808,6 +2815,40 @@
                     "type"
                 ],
                 "title": "LinkBarcode"
+            },
+            "LinkReceiptText": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "link_receipt_text"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "text",
+                    "type"
+                ],
+                "title": "LinkReceiptText"
             },
             "LocationOrder": {
                 "properties": {
