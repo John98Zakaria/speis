@@ -16,11 +16,12 @@ function statusFor(error: unknown): CameraStatus {
 
 /**
  * Runs the rear camera for one visit of the add screen. The stream stays on between items, stops
- * when the page is hidden or after two minutes without a read, and never blocks the rest of the UI.
+ * when the page is hidden, while the screen is covered (`active` false), or after two minutes
+ * without a read, and never blocks the rest of the UI.
  */
 export function useCamera(
   video: RefObject<HTMLVideoElement | null>,
-  options: { onRead: (code: string) => void; armed: boolean },
+  options: { onRead: (code: string) => void; armed: boolean; active: boolean },
 ): { status: CameraStatus; struggling: boolean; wake: () => void } {
   const [status, setStatus] = useState<CameraStatus>("starting");
   const [struggling, setStruggling] = useState(false);
@@ -29,10 +30,11 @@ export function useCamera(
   const onRead = useRef(options.onRead);
   onRead.current = options.onRead;
 
+  const { active } = options;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new session restarts the camera
   useEffect(() => {
     const element = video.current;
-    if (!element) return;
+    if (!element || !active) return;
     let stream: MediaStream | undefined;
     let stopped = false;
     let frame = 0;
@@ -115,7 +117,7 @@ export function useCamera(
       document.removeEventListener("visibilitychange", visibility);
       stop();
     };
-  }, [video, session]);
+  }, [video, session, active]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: each read restarts the struggle timer
   useEffect(() => {

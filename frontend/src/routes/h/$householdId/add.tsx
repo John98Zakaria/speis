@@ -1,16 +1,23 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DraftForm } from "../../../add/DraftForm";
 import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
+import { ReceiptList } from "../../../add/ReceiptList";
+import {
+  commitReceipt,
+  type ReceiptEvent,
+  type ReceiptRow,
+  receipt,
+  receiptRows,
+} from "../../../add/receipt";
 import {
   addedCount,
-  type Draft,
   initialUnpack,
-  receiptLeft,
   type SessionEntry,
   sheetBarcode,
-  sheetItem,
+  type UnpackContext,
   type UnpackEvent,
   type Sheet as UnpackSheet,
   unpack,
@@ -26,16 +33,9 @@ import {
   useResolveBarcode,
   useShopping,
 } from "../../../data/queries";
-import { ExpiryEditor } from "../../../ui/ExpiryEditor";
 import { Icon } from "../../../ui/Icon";
-import {
-  durationLabel,
-  type FoodChoice,
-  formatDate,
-  predictedShelfLife,
-  type ShoppingItem,
-} from "../../../ui/model";
-import { Segmented, Tile, useLanguage, useName, useToday } from "../../../ui/parts";
+import { type FoodChoice, formatDate, type ShoppingItem } from "../../../ui/model";
+import { Tile, useLanguage, useName, useToday } from "../../../ui/parts";
 import { useToast } from "../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/add")({
@@ -73,6 +73,7 @@ function Unpack() {
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
+  const [rows, setRows] = useState<ReceiptRow[] | null>(null);
   const [search, setSearch] = useState<Search | null>(null);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -80,27 +81,25 @@ function Unpack() {
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
-  const modalOpen = search !== null || sessionOpen;
+  const modalOpen = search !== null || sessionOpen || rows !== null;
   const modalRef = useRef(modalOpen);
   modalRef.current = modalOpen;
 
+  const context = useMemo<UnpackContext | null>(
+    () => (household ? { locations: household.locations, today, newId, now: nowIso } : null),
+    [household, today],
+  );
+
   const step = useCallback(
     (event: UnpackEvent) => {
-      if (!household) return;
-      const before = sheetItem(stateRef.current);
-      const result = unpack(stateRef.current, event, {
-        locations: household.locations,
-        today,
-        newId,
-        now: nowIso,
-      });
+      if (!context) return;
+      const result = unpack(stateRef.current, event, context);
       stateRef.current = result.state;
       setState(result.state);
-      if (sheetItem(result.state) !== before) setSearch(null);
       if (result.send.length > 0) send(...result.send);
       if (result.bumped) setBump((n) => n + 1);
     },
-    [household, today, send],
+    [context, send],
   );
 
   const onRead = useCallback(
@@ -119,6 +118,7 @@ function Unpack() {
   const camera = useCamera(video, {
     onRead,
     armed: !modalOpen && state.sheet.kind === "empty",
+    active: rows === null,
   });
 
   useEffect(() => {
@@ -133,7 +133,7 @@ function Unpack() {
 
   const close = () => {
     const open = stateRef.current.sheet;
-    if (open.kind === "draft" && open.draft.source?.kind !== "receipt") {
+    if (open.kind === "draft") {
       step({ type: "commit" });
       const added = stateRef.current.session.at(-1);
       if (added) {
@@ -175,13 +175,25 @@ function Unpack() {
       const items = await readReceipt(pdf);
       if (ticket !== latestImport.current) return;
       if (items.length === 0) toast({ message: t("add.receipt.empty") });
-      else step({ type: "receipt", items });
+      else if (context) setRows(receiptRows(items, context));
     } catch (error) {
       if (ticket !== latestImport.current) return;
       toast({ message: t(`add.receipt.errors.${receiptError(error)}`) });
     } finally {
       if (ticket === latestImport.current) setImporting(false);
     }
+  };
+
+  const changeReceipt = (event: ReceiptEvent) => {
+    if (context) setRows((current) => current && receipt(current, event, context));
+  };
+
+  const addReceipt = () => {
+    if (!rows || !context) return;
+    const { entries, send: commands } = commitReceipt(rows, context);
+    send(...commands);
+    step({ type: "added", entries });
+    setRows(null);
   };
 
   const undo = (commandId: string) => {
@@ -195,7 +207,9 @@ function Unpack() {
 
   return (
     <div className="fixed inset-0 mx-auto flex max-w-md flex-col overflow-hidden bg-cam text-white">
-      <div className="relative h-[min(300px,40dvh)] shrink-0 pt-[env(safe-area-inset-top)]">
+      <div
+        className={`relative h-[min(300px,40dvh)] shrink-0 pt-[env(safe-area-inset-top)] ${rows ? "hidden" : ""}`}
+      >
         <CameraView videoRef={video} status={camera.status} flash={flash} onWake={camera.wake} />
 
         <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center justify-between gap-2">
@@ -273,17 +287,14 @@ function Unpack() {
 
       <section
         aria-label={t("add.sheetLabel")}
-        className="relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink"
+        className={`relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink ${rows ? "hidden" : ""}`}
       >
         <span
           aria-hidden="true"
           className="mt-2.5 h-[5px] w-10 shrink-0 self-center rounded-[3px] bg-bar-off"
         />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-          <div className="-my-2 flex items-center justify-between gap-2">
-            <p className="m-0 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-              {receiptLeft(state) > 0 && t("add.receipt.left", { count: receiptLeft(state) })}
-            </p>
+          <div className="-my-2 flex items-center justify-end gap-2">
             <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
               <Icon name="receipt" size={18} />
               {t("add.receipt.import")}
@@ -303,9 +314,30 @@ function Unpack() {
           {state.sheet.kind === "draft" ? (
             <DraftForm
               draft={state.sheet.draft}
+              locations={household?.locations ?? []}
               bump={bump}
-              onChange={step}
+              onEdit={step}
               onNotThis={() => setSearch({ query: "", title: "notThis" })}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    aria-label={t("add.discard")}
+                    onClick={() => step({ type: "discard" })}
+                    className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
+                  >
+                    <Icon name="close" size={22} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => step({ type: "commit" })}
+                    className="pressable flex min-h-[58px] flex-1 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-lg font-extrabold text-white shadow-[0_6px_16px_rgba(31,77,54,.25)]"
+                  >
+                    <Icon name="plus" size={22} />
+                    {t("add.addNext")}
+                  </button>
+                </>
+              }
             />
           ) : state.sheet.kind === "resolving" ? (
             <Resolving />
@@ -348,6 +380,16 @@ function Unpack() {
         </div>
       </section>
 
+      {rows && household && (
+        <ReceiptList
+          rows={rows}
+          householdId={householdId}
+          locations={household.locations}
+          onChange={changeReceipt}
+          onAdd={addReceipt}
+          onClose={() => setRows(null)}
+        />
+      )}
       {search && (
         <FoodSearch
           householdId={householdId}
@@ -490,18 +532,15 @@ function Unknown({
   onDiscard: () => void;
 }) {
   const { t } = useTranslation();
-  const { source, productName } = sheet;
-  const name = productName ?? (source.kind === "receipt" ? source.text : null);
+  const { barcode, productName } = sheet;
   return (
     <div className="flex items-start gap-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 className="m-0 text-xl font-extrabold">
-          {source.kind === "barcode" ? t("add.unknownTitle") : t("add.receipt.unknownTitle")}
-        </h2>
+        <h2 className="m-0 text-xl font-extrabold">{t("add.unknownTitle")}</h2>
         <p className="m-0 break-words text-sm font-semibold text-ink-2">
-          {name
-            ? t("add.unknownWithName", { name })
-            : t("add.unknownHint", { code: source.kind === "barcode" ? source.code : "" })}
+          {productName
+            ? t("add.unknownWithName", { name: productName })
+            : t("add.unknownHint", { code: barcode })}
         </p>
       </div>
       <button
@@ -512,137 +551,6 @@ function Unknown({
         {t("add.discard")}
       </button>
     </div>
-  );
-}
-
-function DraftForm({
-  draft,
-  bump,
-  onChange,
-  onNotThis,
-}: {
-  draft: Draft;
-  bump: number;
-  onChange: (event: UnpackEvent) => void;
-  onNotThis: () => void;
-}) {
-  const { t } = useTranslation();
-  const name = useName();
-  const language = useLanguage();
-  const { householdId } = Route.useParams();
-  const household = useHousehold(householdId).data;
-  const predictedDays = predictedShelfLife(draft.food, draft.location);
-  const foodName = name(draft.food.names);
-
-  return (
-    <>
-      <div className="flex items-center gap-3.5">
-        <span className="relative">
-          <Tile name={foodName} tile={draft.food.tile} size="xl" />
-          {draft.units > 1 && (
-            <span
-              key={bump}
-              className="absolute -top-1.5 -right-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-extrabold text-white motion-safe:animate-[toast-in_160ms_ease-out]"
-            >
-              ×{draft.units}
-            </span>
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
-            {foodName}
-          </span>
-          <span className="block truncate text-[13px] font-semibold text-ink-2">
-            {draft.productName ??
-              (draft.source?.kind === "receipt"
-                ? draft.source.text
-                : t(`category.${draft.food.category}`))}
-          </span>
-          <button
-            type="button"
-            onClick={onNotThis}
-            className="-ml-1 min-h-8 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
-          >
-            {t("add.notThis")}
-          </button>
-        </span>
-        <fieldset
-          aria-label={t("add.units")}
-          className="m-0 min-w-0 border-0 flex items-center rounded-full bg-track p-0.5"
-        >
-          <button
-            type="button"
-            aria-label={t("add.fewer")}
-            disabled={draft.units <= 1}
-            onClick={() => onChange({ type: "set_units", units: draft.units - 1 })}
-            className="flex size-11 items-center justify-center rounded-full text-ink-3 disabled:opacity-40"
-          >
-            <Icon name="minus" size={18} />
-          </button>
-          <output className="w-5 text-center text-base font-extrabold" aria-live="polite">
-            {draft.units}
-          </output>
-          <button
-            type="button"
-            aria-label={t("add.more")}
-            onClick={() => onChange({ type: "set_units", units: draft.units + 1 })}
-            className="flex size-11 items-center justify-center rounded-full text-ink-3"
-          >
-            <Icon name="plus" size={18} />
-          </button>
-        </fieldset>
-      </div>
-
-      <div>
-        <div className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-          {t("add.where")}
-        </div>
-        <Segmented
-          label={t("add.where")}
-          size="lg"
-          value={draft.location.id}
-          onChange={(id) => {
-            const location = household?.locations.find((l) => l.id === id);
-            if (location) onChange({ type: "set_location", location });
-          }}
-          options={(household?.locations ?? []).map((l) => ({ value: l.id, label: l.name }))}
-        />
-      </div>
-
-      <ExpiryEditor
-        idPrefix="add-expiry"
-        value={{ expiresOn: draft.expiresOn, dateKind: draft.dateKind }}
-        predictedDays={predictedDays}
-        hint={
-          predictedDays === null
-            ? undefined
-            : t("add.usual", { name: foodName, when: durationLabel(predictedDays, t) })
-        }
-        onChange={(next) => onChange({ type: "set_expiry", ...next })}
-      />
-
-      <div className="sticky bottom-0 -mx-4 mt-auto flex gap-2 bg-canvas px-4 pt-1">
-        <button
-          type="button"
-          aria-label={t("add.discard")}
-          onClick={() => onChange({ type: "discard" })}
-          className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
-        >
-          <Icon name="close" size={22} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange({ type: "commit" })}
-          className="pressable flex min-h-[58px] flex-1 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-lg font-extrabold text-white shadow-[0_6px_16px_rgba(31,77,54,.25)]"
-        >
-          <Icon name="plus" size={22} />
-          {t("add.addNext")}
-        </button>
-      </div>
-      <span className="sr-only" aria-live="polite">
-        {draft.expiresOn ? formatDate(draft.expiresOn, language, "short") : ""}
-      </span>
-    </>
   );
 }
 

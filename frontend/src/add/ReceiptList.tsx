@@ -1,0 +1,305 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Icon } from "../ui/Icon";
+import { type FoodChoice, formatDate, type Location } from "../ui/model";
+import { Tile, useLanguage, useName } from "../ui/parts";
+import { DraftForm } from "./DraftForm";
+import { FoodSearch, Sheet } from "./FoodSearch";
+import { type ReceiptEvent, type ReceiptRow, rowUnits } from "./receipt";
+
+type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
+
+/**
+ * A receipt as a list in place of the camera: lines that need a food at the top, the foods to
+ * add, and the lines that are not food collapsed at the bottom.
+ */
+export function ReceiptList({
+  rows,
+  householdId,
+  locations,
+  onChange,
+  onAdd,
+  onClose,
+}: {
+  rows: readonly ReceiptRow[];
+  householdId: string;
+  locations: readonly Location[];
+  onChange: (event: ReceiptEvent) => void;
+  onAdd: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState<number | null>(null);
+  const [picking, setPicking] = useState<number | null>(null);
+  const [notFoodOpen, setNotFoodOpen] = useState(false);
+
+  const indexed = rows.map((row, index) => ({ row, index }));
+  const needsFood = indexed.filter(({ row }) => row.line.kind === "needs_food");
+  const foods = indexed.filter(({ row }) => row.line.kind === "food");
+  const notFood = indexed.filter(({ row }) => row.line.kind === "not_food");
+  const count = foods.reduce(
+    (sum, { row }) => sum + (row.line.kind === "food" && row.line.checked ? rowUnits(row) : 0),
+    0,
+  );
+  const edited = editing === null ? undefined : rows[editing];
+
+  const pick = (food: FoodChoice) => {
+    if (picking !== null) onChange({ type: "pick", index: picking, food });
+    setPicking(null);
+  };
+
+  return (
+    <section
+      aria-label={t("add.receipt.title")}
+      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-canvas text-ink"
+    >
+      <header className="flex shrink-0 items-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("add.receipt.close")}
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink"
+        >
+          <Icon name="close" size={22} />
+        </button>
+        <div className="min-w-0">
+          <h1 className="m-0 text-xl font-extrabold leading-tight">{t("add.receipt.title")}</h1>
+          <p className="m-0 text-[13px] font-semibold text-ink-2">
+            {t("add.receipt.lines", { count: rows.length })}
+          </p>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+        {needsFood.length > 0 && (
+          <Group title={t("add.receipt.needsFood")}>
+            {needsFood.map(({ row, index }) => (
+              <li key={index} className="flex min-h-16 items-center gap-2 py-1 pr-1.5 pl-3.5">
+                <button
+                  type="button"
+                  onClick={() => setPicking(index)}
+                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-dashed border-line text-ink-3"
+                  >
+                    <Icon name="search" size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words font-bold leading-snug">
+                      {row.text}
+                      {rowUnits(row) > 1 && ` ×${rowUnits(row)}`}
+                    </span>
+                    <span className="block text-xs font-semibold text-brand-ink">
+                      {t("add.receipt.pickFood")}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange({ type: "not_food", index })}
+                  className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-ink-2"
+                >
+                  {t("add.receipt.notFood")}
+                </button>
+              </li>
+            ))}
+          </Group>
+        )}
+
+        {foods.length > 0 && (
+          <Group title={t("add.receipt.food")}>
+            {foods.map(({ row, index }) =>
+              row.line.kind === "food" ? (
+                <FoodRow
+                  key={index}
+                  text={row.text}
+                  line={row.line}
+                  onToggle={() => onChange({ type: "toggle", index })}
+                  onOpen={() => setEditing(index)}
+                />
+              ) : null,
+            )}
+          </Group>
+        )}
+
+        {notFood.length > 0 && (
+          <div>
+            <button
+              type="button"
+              aria-expanded={notFoodOpen}
+              onClick={() => setNotFoodOpen((open) => !open)}
+              className="mx-1 mb-2 flex min-h-11 items-center gap-1 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3"
+            >
+              {t("add.receipt.notFood")} · {notFood.length}
+              <Icon name={notFoodOpen ? "chevronUp" : "chevronDown"} size={16} />
+            </button>
+            {notFoodOpen && (
+              <ul className="m-0 flex list-none flex-col rounded-2xl bg-card p-0">
+                {notFood.map(({ row, index }) => (
+                  <li
+                    key={index}
+                    className="flex min-h-14 items-center gap-2 border-divider border-t py-1 pr-1.5 pl-3.5 first:border-t-0"
+                  >
+                    <span className="min-w-0 flex-1 break-words font-semibold text-ink-2">
+                      {row.text}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onChange({ type: "is_food", index })}
+                      className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-brand-ink"
+                    >
+                      {t("add.receipt.isFood")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          onClick={onAdd}
+          disabled={count === 0}
+          className="pressable flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand text-lg font-extrabold text-white shadow-[0_6px_16px_rgba(31,77,54,.25)] disabled:bg-bar-off disabled:text-ink-2 disabled:shadow-none"
+        >
+          <Icon name="plus" size={22} />
+          {count === 0 ? t("add.receipt.nothingChecked") : t("add.receipt.add", { count })}
+        </button>
+      </div>
+
+      {editing !== null && edited?.line.kind === "food" && (
+        <Sheet label={edited.text} onClose={() => setEditing(null)}>
+          <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
+            <DraftForm
+              draft={edited.line.draft}
+              locations={locations}
+              hint={edited.text}
+              onEdit={(edit) => onChange({ ...edit, index: editing })}
+              onNotThis={() => setPicking(editing)}
+              actions={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange({ type: "not_food", index: editing });
+                      setEditing(null);
+                    }}
+                    className="pressable flex min-h-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
+                  >
+                    {t("add.receipt.notFood")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(null)}
+                    className="pressable flex min-h-[58px] flex-1 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-lg font-extrabold text-white shadow-[0_6px_16px_rgba(31,77,54,.25)]"
+                  >
+                    <Icon name="check" size={22} />
+                    {t("common.done")}
+                  </button>
+                </>
+              }
+            />
+          </div>
+        </Sheet>
+      )}
+      {picking !== null && (
+        <FoodSearch
+          householdId={householdId}
+          initialQuery=""
+          title={t(
+            rows[picking]?.line.kind === "food"
+              ? "add.searchTitle.notThis"
+              : "add.searchTitle.unknown",
+          )}
+          onPick={pick}
+          onClose={() => setPicking(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+        {title}
+      </h2>
+      <ul className="m-0 flex list-none flex-col rounded-2xl bg-card p-0 [&>li+li]:border-divider [&>li+li]:border-t">
+        {children}
+      </ul>
+    </div>
+  );
+}
+
+function FoodRow({
+  text,
+  line,
+  onToggle,
+  onOpen,
+}: {
+  text: string;
+  line: FoodLine;
+  onToggle: () => void;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const language = useLanguage();
+  const { draft, checked, suggested } = line;
+  const foodName = name(draft.food.names);
+  return (
+    <li className="flex min-h-16 items-center pr-2">
+      <label className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={onToggle}
+          aria-label={`${foodName} · ${text}`}
+          className="peer size-6 cursor-pointer appearance-none rounded-md border-2 border-line bg-card checked:border-brand checked:bg-brand focus-visible:outline-2"
+        />
+        <Icon
+          name="check"
+          size={16}
+          className="pointer-events-none absolute hidden text-white peer-checked:block"
+        />
+      </label>
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${checked ? "" : "opacity-55"}`}
+      >
+        <Tile name={foodName} tile={draft.food.tile} size="md" />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="min-w-0 truncate font-bold leading-snug">
+              {foodName}
+              {draft.units > 1 && ` ×${draft.units}`}
+            </span>
+            {suggested && (
+              <span
+                role="img"
+                aria-label={t("add.receipt.guessed")}
+                title={t("add.receipt.guessed")}
+                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-fill text-xs font-extrabold text-amber-fill-ink"
+              >
+                ?
+              </span>
+            )}
+          </span>
+          <span className="block truncate text-xs font-semibold text-ink-2">{text}</span>
+          <span className="block truncate text-xs font-semibold text-ink-2">
+            {draft.location.name}
+            {draft.expiresOn && ` · ${formatDate(draft.expiresOn, language, "short")}`}
+          </span>
+        </span>
+        <Icon name="chevronRight" size={18} className="shrink-0 text-ink-3" />
+      </button>
+    </li>
+  );
+}

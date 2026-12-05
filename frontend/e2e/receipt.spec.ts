@@ -26,38 +26,6 @@ function receiptPdf(...items: string[]): Buffer {
   return Buffer.from(pdf, "latin1");
 }
 
-test("a REWE receipt fills the sheet one line after the other", async ({ page }) => {
-  await signIn(page);
-  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
-  const sheet = page.getByRole("region", { name: "Gescannt" });
-
-  await page.getByLabel("Kassenbon einlesen").setInputFiles({
-    name: "ebon.pdf",
-    mimeType: "application/pdf",
-    buffer: receiptPdf(
-      "H-MILCH MINUS L     3,78 B",
-      "     2 Stk x    1,89",
-      "PFAND 0,25 EURO     0,25 B *",
-      "SCHLAGSAHNE         0,99 B",
-    ),
-  });
-
-  await expect(sheet.getByText("H-MILCH MINUS L")).toBeVisible();
-  await expect(sheet.getByText("H-Milch", { exact: true })).toBeVisible();
-  await expect(sheet.getByText("Noch 1 vom Bon")).toBeVisible();
-  await expect(sheet.getByRole("group", { name: "Anzahl" }).getByText("2")).toBeVisible();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
-
-  await expect(sheet.getByText("SCHLAGSAHNE")).toBeVisible();
-  await expect(sheet.getByText("Sahne", { exact: true })).toBeVisible();
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
-
-  await expect(page.getByRole("button", { name: "3 hinzugefügt" })).toBeVisible();
-  await expect(sheet.getByText("Halte einen Barcode vor die Kamera")).toBeVisible();
-});
-
-const MILK_AND_CREAM = receiptPdf("H-MILCH MINUS L     1,89 B", "SCHLAGSAHNE         0,99 B");
-
 function upload(page: Page, name: string, buffer: Buffer) {
   return page.getByLabel("Kassenbon einlesen").setInputFiles({
     name,
@@ -66,23 +34,106 @@ function upload(page: Page, name: string, buffer: Buffer) {
   });
 }
 
-test("closing the screen leaves out a receipt line nobody added", async ({ page }) => {
+async function openAdd(page: Page) {
   await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
-  const sheet = page.getByRole("region", { name: "Gescannt" });
+}
 
-  await upload(page, "ebon.pdf", MILK_AND_CREAM);
-  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
-  await expect(sheet.getByText("SCHLAGSAHNE")).toBeVisible();
+const MILK_AND_CREAM = receiptPdf("H-MILCH MINUS L     1,89 B", "SCHLAGSAHNE         0,99 B");
+
+test("a REWE receipt opens as a list and adds its checked lines", async ({ page }) => {
+  await openAdd(page);
+
+  await upload(
+    page,
+    "ebon.pdf",
+    receiptPdf(
+      "H-MILCH MINUS L     3,78 B",
+      "     2 Stk x    1,89",
+      "PFAND 0,25 EURO     0,25 B *",
+      "SCHLAGSAHNE         0,99 B",
+      "XQZJ VWKY           1,00 B",
+    ),
+  );
+
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await expect(list.getByText("3 Zeilen")).toBeVisible();
+  await expect(list.getByText("PFAND")).toBeHidden();
+  const milk = list.getByRole("checkbox", { name: "H-Milch · H-MILCH MINUS L" });
+  await expect(milk).toBeChecked();
+  await expect(list.getByText("H-Milch ×2")).toBeVisible();
+  await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
+  await expect(list.getByRole("img", { name: "Geraten, bitte prüfen" }).first()).toBeVisible();
+  await expect(list.getByText("XQZJ VWKY")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Gescannt" })).toBeHidden();
+
+  await list.getByRole("button", { name: "3 hinzufügen" }).click();
+
+  await expect(list).toBeHidden();
+  await expect(page.getByRole("button", { name: "3 hinzugefügt" })).toBeVisible();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Sahne/ })).toBeVisible();
+});
 
+test("a row's form changes that line, and an unchecked line stays out", async ({ page }) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  const list = page.getByRole("region", { name: "Kassenbon" });
+
+  await list.getByRole("button", { name: /^H-Milch/ }).click();
+  const form = page.getByRole("dialog", { name: "H-MILCH MINUS L" });
+  await form.getByRole("button", { name: "Eins mehr" }).click();
+  await form.getByRole("button", { name: "Fertig" }).click();
+  await list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" }).uncheck();
+  await list.getByRole("button", { name: "2 hinzufügen" }).click();
+
+  await expect(page.getByRole("button", { name: "2 hinzugefügt" })).toBeVisible();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
   await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Sahne/ })).toBeHidden();
 });
 
+test("closing the list adds nothing", async ({ page }) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  const list = page.getByRole("region", { name: "Kassenbon" });
+
+  await list.getByRole("button", { name: "Kassenbon schließen" }).click();
+
+  await expect(list).toBeHidden();
+  await expect(page.getByRole("button", { name: /hinzugefügt/ })).toBeHidden();
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await expect(page.getByRole("link", { name: /^H-Milch/ })).toBeHidden();
+});
+
+test("a line marked as not food is not food on the next receipt", async ({ page }) => {
+  await openAdd(page);
+  const bag = receiptPdf("XQZJ TRAGETASCHE    0,20 B", "SCHLAGSAHNE         0,99 B");
+  await upload(page, "ebon.pdf", bag);
+  const list = page.getByRole("region", { name: "Kassenbon" });
+
+  await list
+    .getByRole("listitem")
+    .filter({ hasText: "XQZJ TRAGETASCHE" })
+    .getByRole("button", { name: "Kein Lebensmittel" })
+    .click();
+  await expect(list.getByRole("button", { name: "Kein Lebensmittel · 1" })).toBeVisible();
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await expect(page.getByRole("button", { name: "1 hinzugefügt" })).toBeVisible();
+
+  await upload(page, "again.pdf", bag);
+
+  await expect(list.getByRole("button", { name: "1 hinzufügen" })).toBeVisible();
+  await expect(list.getByText("XQZJ TRAGETASCHE")).toBeHidden();
+  await list.getByRole("button", { name: "Kein Lebensmittel · 1" }).click();
+  await list.getByRole("button", { name: "Ist ein Lebensmittel" }).click();
+  await expect(list.getByText("Braucht ein Lebensmittel")).toBeVisible();
+  await expect(list.getByText("XQZJ TRAGETASCHE")).toBeVisible();
+});
+
 test("a file over 2 MB is too large for a receipt", async ({ page }) => {
-  await signIn(page);
-  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await openAdd(page);
 
   await upload(
     page,
@@ -91,36 +142,6 @@ test("a file over 2 MB is too large for a receipt", async ({ page }) => {
   );
 
   await expect(page.getByText("Die Datei ist zu groß für einen Kassenbon.")).toBeVisible();
-});
-
-test("a second receipt waits for the first, and closes a picker opened for the old line", async ({
-  page,
-}) => {
-  await signIn(page);
-  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
-  const sheet = page.getByRole("region", { name: "Gescannt" });
-  await upload(page, "ebon.pdf", MILK_AND_CREAM);
-  await expect(sheet.getByText("H-MILCH MINUS L")).toBeVisible();
-
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/receipts", async (route) => {
-    await held;
-    await route.continue();
-  });
-  await upload(page, "second.pdf", receiptPdf("BUTTER              1,99 B"));
-  await expect(page.getByLabel("Kassenbon einlesen")).toBeDisabled();
-  await sheet.getByRole("button", { name: "Nicht das?" }).click();
-  const picker = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
-  await expect(picker).toBeVisible();
-
-  release();
-
-  await expect(picker).toBeHidden();
-  await expect(sheet.getByText("BUTTER", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Kassenbon einlesen")).toBeEnabled();
 });
 
 test("a receipt read before the foods arrive still finds its foods", async ({ page }) => {
@@ -132,15 +153,15 @@ test("a receipt read before the foods arrive still finds its foods", async ({ pa
     await held;
     await route.continue();
   });
-  await signIn(page);
-  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
-  const sheet = page.getByRole("region", { name: "Gescannt" });
+  await openAdd(page);
 
   const answered = page.waitForResponse("**/receipts");
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  await expect(page.getByLabel("Kassenbon einlesen")).toBeDisabled();
   await answered;
   release();
 
-  await expect(sheet.getByText("H-MILCH MINUS L")).toBeVisible();
-  await expect(sheet.getByText("H-Milch", { exact: true })).toBeVisible();
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await expect(list.getByRole("checkbox", { name: "H-Milch · H-MILCH MINUS L" })).toBeChecked();
+  await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
 });

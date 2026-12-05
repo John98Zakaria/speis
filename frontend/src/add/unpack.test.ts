@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { FoodChoice, Location, ReceiptItem, ShoppingItem } from "../ui/model";
+import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
 import {
   addedCount,
   initialUnpack,
-  receiptLeft,
   type UnpackEvent,
   type UnpackState,
   type UnpackStep,
@@ -80,12 +79,6 @@ function run(
 const cream = food("cream", "Sahne", "use_by", { fridge: 7, freezer: 90 });
 const milk = food("milk", "Milch", "best_before", { fridge: 7, freezer: 90 });
 
-const receipt: ReceiptItem[] = [
-  { text: "H-MILCH MINUS L", units: 2, match: { kind: "known", food: milk } },
-  { text: "SCHLAGSAHNE", units: 1, match: { kind: "suggested", food: cream } },
-  { text: "NATURELLE", units: 2, match: { kind: "unknown" } },
-];
-
 describe("unpack session", () => {
   it("fills the sheet from a scan with the usual location, predicted date and date kind", () => {
     const { state } = run([
@@ -152,7 +145,7 @@ describe("unpack session", () => {
     ]);
     expect(state.sheet).toMatchObject({
       kind: "draft",
-      draft: { food: { id: "milk" }, source: { kind: "barcode", code: "9" } },
+      draft: { food: { id: "milk" }, barcode: "9" },
     });
   });
 
@@ -207,6 +200,25 @@ describe("unpack session", () => {
     expect(known.sent).toEqual(["cream×1"]);
   });
 
+  it("counts a receipt's adds with the session's and undoes them one at a time", () => {
+    const fromReceipt = run([
+      { type: "quick_add", food: milk, shoppingItem: listed("Milch", "milk", 2) },
+      { type: "quick_add", food: cream, shoppingItem: listed("Sahne", "cream", 3) },
+    ]).state.session.map((entry, i) => ({
+      ...entry,
+      command: { ...entry.command, id: `receipt-${i}` },
+    }));
+    const { state, sent } = run([
+      { type: "pick", food: milk },
+      { type: "commit" },
+      { type: "added", entries: fromReceipt },
+      { type: "undo", commandId: "receipt-0" },
+    ]);
+    expect(sent).toEqual(["milk×1"]);
+    expect(state.session.map((entry) => entry.food.id)).toEqual(["milk", "milk", "cream"]);
+    expect(addedCount(state.session)).toBe(4);
+  });
+
   it("ignores a late lookup for a code that is no longer on the sheet", () => {
     const { state } = run([
       { type: "read", barcode: "1" },
@@ -214,170 +226,5 @@ describe("unpack session", () => {
       { type: "resolved", result: { kind: "known", barcode: "1", food: cream, productName: null } },
     ]);
     expect(state.sheet).toMatchObject({ draft: { food: { id: "milk" } } });
-  });
-});
-
-describe("receipt import", () => {
-  it("puts the first line on the sheet with the receipt's units and counts the rest", () => {
-    const { state } = run([{ type: "receipt", items: receipt }]);
-    expect(state.sheet).toMatchObject({
-      kind: "draft",
-      draft: {
-        food: { id: "milk" },
-        source: { kind: "receipt", text: "H-MILCH MINUS L" },
-        linkedFoodId: "milk",
-        units: 2,
-        location: { id: "fridge" },
-      },
-    });
-    expect(receiptLeft(state)).toBe(2);
-  });
-
-  it("adds each line with one tap and links a suggestion the user kept", () => {
-    const { state, sent } = run([
-      { type: "receipt", items: receipt },
-      { type: "commit" },
-      { type: "commit" },
-    ]);
-    expect(sent).toEqual(["milk×2", "cream×1", "link_receipt_text:cream"]);
-    expect(state.sheet).toEqual({
-      kind: "unknown",
-      source: { kind: "receipt", text: "NATURELLE" },
-      productName: null,
-      units: 2,
-    });
-    expect(receiptLeft(state)).toBe(0);
-  });
-
-  it("links a line to the food picked with Not this?", () => {
-    const { sent } = run([
-      { type: "receipt", items: receipt },
-      { type: "pick", food: cream },
-      { type: "commit" },
-    ]);
-    expect(sent).toEqual(["cream×2", "link_receipt_text:cream"]);
-  });
-
-  it("drops a line with × and keeps the receipt's units for an unknown line", () => {
-    const { state, sent } = run([
-      { type: "receipt", items: receipt },
-      { type: "discard" },
-      { type: "discard" },
-      { type: "pick", food: milk },
-    ]);
-    expect(sent).toEqual([]);
-    expect(state.sheet).toMatchObject({
-      kind: "draft",
-      draft: { food: { id: "milk" }, source: { kind: "receipt", text: "NATURELLE" }, units: 2 },
-    });
-    expect(run([{ type: "commit" }], state).sent).toEqual(["milk×2", "link_receipt_text:milk"]);
-  });
-
-  it("lets a scan take over the sheet and resumes the receipt after it", () => {
-    const scanned = run([
-      { type: "receipt", items: receipt },
-      { type: "read", barcode: "1" },
-    ]);
-    expect(scanned.sent).toEqual([]);
-    expect(scanned.state.sheet).toEqual({ kind: "resolving", barcode: "1" });
-    expect(receiptLeft(scanned.state)).toBe(3);
-    const { state, sent } = run(
-      [
-        {
-          type: "resolved",
-          result: { kind: "known", barcode: "1", food: cream, productName: null },
-        },
-        { type: "commit" },
-      ],
-      scanned.state,
-    );
-    expect(sent).toEqual(["cream×1"]);
-    expect(state.sheet).toMatchObject({ draft: { source: { text: "H-MILCH MINUS L" } } });
-  });
-
-  it("starts over with a new receipt, and leaves a picked food on the sheet", () => {
-    const again = run([
-      { type: "receipt", items: receipt },
-      { type: "commit" },
-      { type: "receipt", items: receipt },
-    ]);
-    expect(again.state.sheet).toMatchObject({ draft: { source: { text: "H-MILCH MINUS L" } } });
-    expect(receiptLeft(again.state)).toBe(2);
-    const scanned = run([
-      { type: "pick", food: cream },
-      { type: "receipt", items: receipt },
-    ]);
-    expect(scanned.state.sheet).toMatchObject({ draft: { food: { id: "cream" }, source: null } });
-    expect(receiptLeft(scanned.state)).toBe(3);
-  });
-
-  it("adds a second line with the same text as the food the first was added as", () => {
-    const twice: ReceiptItem[] = [
-      { text: "SCHLAGSAHNE", units: 1, match: { kind: "suggested", food: cream } },
-      { text: "H-MILCH MINUS L", units: 1, match: { kind: "suggested", food: cream } },
-      { text: "SCHLAGSAHNE", units: 1, match: { kind: "suggested", food: cream } },
-      { text: "H-MILCH MINUS L", units: 1, match: { kind: "suggested", food: cream } },
-    ];
-    const { sent, state } = run([
-      { type: "receipt", items: twice },
-      { type: "commit" },
-      { type: "pick", food: milk },
-      { type: "commit" },
-      { type: "commit" },
-    ]);
-    expect(sent).toEqual([
-      "cream×1",
-      "link_receipt_text:cream",
-      "milk×1",
-      "link_receipt_text:milk",
-      "cream×1",
-    ]);
-    expect(state.sheet).toMatchObject({
-      draft: { food: { id: "milk" }, linkedFoodId: "milk", source: { text: "H-MILCH MINUS L" } },
-    });
-    expect(run([{ type: "commit" }], state).sent).toEqual(["milk×1"]);
-  });
-
-  it("keeps the edits to a receipt line through a scan and after the scanned item", () => {
-    const edited = run([
-      { type: "receipt", items: receipt },
-      { type: "pick", food: cream },
-      { type: "set_units", units: 3 },
-      { type: "set_location", location: locations[1] as Location },
-      { type: "read", barcode: "1" },
-    ]).state;
-    const afterAdd = run(
-      [
-        {
-          type: "resolved",
-          result: { kind: "known", barcode: "1", food: milk, productName: null },
-        },
-        { type: "commit" },
-      ],
-      edited,
-    );
-    const afterDrop = run(
-      [
-        { type: "resolved", result: { kind: "unknown", barcode: "1", productName: null } },
-        { type: "discard" },
-      ],
-      edited,
-    );
-    for (const { state } of [afterAdd, afterDrop]) {
-      expect(state.sheet).toMatchObject({
-        draft: {
-          food: { id: "cream" },
-          units: 3,
-          location: { id: "freezer" },
-          source: { text: "H-MILCH MINUS L" },
-        },
-      });
-      expect(receiptLeft(state)).toBe(2);
-    }
-    expect(afterAdd.sent).toEqual(["milk×1"]);
-    expect(run([{ type: "commit" }], afterAdd.state).sent).toEqual([
-      "cream×3",
-      "link_receipt_text:cream",
-    ]);
   });
 });
