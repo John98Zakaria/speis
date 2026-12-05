@@ -38,7 +38,6 @@ export type Member = MemberRef & {
   id: string;
   role: "owner" | "member";
   isYou: boolean;
-  device: string | null;
 };
 
 export type Location = { id: string; name: string; kind: LocationKind };
@@ -215,7 +214,8 @@ export function expiryTone(days: number | null): Tone {
   return "green";
 }
 
-function durationLabel(days: number, t: TFunction): string {
+export function durationLabel(days: number, t: TFunction): string {
+  if (days < 60 && days >= 7 && days % 7 === 0) return t("badge.weeks", { count: days / 7 });
   if (days < 14) return t("badge.days", { count: days });
   if (days < 60) return t("badge.weeks", { count: Math.round(days / 7) });
   return t("badge.months", { count: Math.round(days / 30) });
