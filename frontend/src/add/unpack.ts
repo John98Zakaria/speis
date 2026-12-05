@@ -182,6 +182,13 @@ function sheetFor(queue: ReceiptItem[], context: UnpackContext): Sheet {
   };
 }
 
+/** The added food is what every later line with the same text is. */
+function known(queue: ReceiptItem[], text: string, food: FoodChoice): ReceiptItem[] {
+  return queue.map((item) =>
+    item.text === text ? { ...item, match: { kind: "known", food } } : item,
+  );
+}
+
 function withDraft(state: UnpackState, change: (draft: Draft) => Draft): UnpackState {
   if (state.sheet.kind !== "draft") return state;
   return { ...state, sheet: { kind: "draft", draft: change(state.sheet.draft) } };
@@ -298,7 +305,11 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       });
     case "commit": {
       const { session, send } = commitOpen();
-      return done({ session, queue, sheet: sheetFor(queue, context) }, send);
+      const rest =
+        sheet.kind === "draft" && sheet.draft.source?.kind === "receipt"
+          ? known(queue, sheet.draft.source.text, sheet.draft.food)
+          : queue;
+      return done({ session, queue: rest, sheet: sheetFor(rest, context) }, send);
     }
     case "discard":
       return done({ ...state, queue, sheet: sheetFor(queue, context) });

@@ -310,4 +310,31 @@ describe("receipt import", () => {
     expect(scanned.state.sheet).toMatchObject({ draft: { food: { id: "cream" }, source: null } });
     expect(receiptLeft(scanned.state)).toBe(3);
   });
+
+  it("adds a second line with the same text as the food the first was added as", () => {
+    const twice: ReceiptItem[] = [
+      { text: "SCHLAGSAHNE", units: 1, match: { kind: "suggested", food: cream } },
+      { text: "H-MILCH MINUS L", units: 1, match: { kind: "suggested", food: cream } },
+      { text: "SCHLAGSAHNE", units: 1, match: { kind: "suggested", food: cream } },
+      { text: "H-MILCH MINUS L", units: 1, match: { kind: "suggested", food: cream } },
+    ];
+    const { sent, state } = run([
+      { type: "receipt", items: twice },
+      { type: "commit" },
+      { type: "pick", food: milk },
+      { type: "commit" },
+      { type: "commit" },
+    ]);
+    expect(sent).toEqual([
+      "cream×1",
+      "link_receipt_text:cream",
+      "milk×1",
+      "link_receipt_text:milk",
+      "cream×1",
+    ]);
+    expect(state.sheet).toMatchObject({
+      draft: { food: { id: "milk" }, linkedFoodId: "milk", source: { text: "H-MILCH MINUS L" } },
+    });
+    expect(run([{ type: "commit" }], state).sent).toEqual(["milk×1"]);
+  });
 });
