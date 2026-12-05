@@ -13,7 +13,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import type { FoodChoice, Language, ScanResult } from "../ui/model";
+import type { FoodChoice, Household, Language, LocationKind, Me, ScanResult } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import {
   toFoods,
@@ -25,7 +25,7 @@ import {
   toStockItems,
 } from "./map";
 import { applyAll, type FoodFacts, snapshot } from "./optimistic";
-import type { ApiStock, Command, SpeisData } from "./speis";
+import type { ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
 import { keys, type Sync } from "./sync";
 
 export { keys };
@@ -240,6 +240,97 @@ export function useResolveBarcode(householdId: string) {
 export function useCreateInvite(householdId: string) {
   const data = useData();
   return useMutation({ mutationFn: () => data.createInvite(householdId) });
+}
+
+/**
+ * Household settings that change rarely and need the server: names, members, locations.
+ * Each call answers with the whole household, which replaces the cached copy.
+ */
+export function useHouseholdAdmin(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const meId = useMe().data?.id ?? "";
+  const store = useCallback(
+    (detail: ApiHousehold) => {
+      queryClient.setQueryData<Household>(keys.household(householdId), (old) => {
+        const next = toHousehold(detail, undefined, meId);
+        return old
+          ? {
+              ...next,
+              thisMonth: old.thisMonth,
+              lastMonthDiscarded: old.lastMonthDiscarded,
+              rescuedThisWeek: old.rescuedThisWeek,
+            }
+          : next;
+      });
+      void queryClient.invalidateQueries({ queryKey: keys.me });
+      void queryClient.invalidateQueries({ queryKey: keys.foods(householdId) });
+    },
+    [queryClient, householdId, meId],
+  );
+  return useMemo(
+    () => ({
+      /** Shows a change before the server has it. `restore` takes it back. */
+      preview(change: (household: Household) => Household): () => void {
+        const key = keys.household(householdId);
+        const before = queryClient.getQueryData<Household>(key);
+        if (before) queryClient.setQueryData(key, change(before));
+        return () => queryClient.setQueryData(key, before);
+      },
+      rename: (name: string) => data.renameHousehold(householdId, name).then(store),
+      setRole: (userId: string, role: Role) =>
+        data.setMemberRole(householdId, userId, role).then(store),
+      removeMember: async (userId: string) => {
+        await data.removeMember(householdId, userId);
+        await queryClient.invalidateQueries({ queryKey: keys.household(householdId) });
+      },
+      addLocation: (name: string, kind: LocationKind) =>
+        data.addLocation(householdId, name, kind).then(store),
+      renameLocation: (locationId: string, name: string) =>
+        data.renameLocation(householdId, locationId, name).then(store),
+      orderLocations: (locationIds: string[]) =>
+        data.orderLocations(householdId, locationIds).then(store),
+      deleteLocation: (locationId: string) =>
+        data.deleteLocation(householdId, locationId).then(store),
+    }),
+    [data, queryClient, householdId, store],
+  );
+}
+
+/** Your households: create one, choose the main one, leave one. */
+export function useMyHouseholds() {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useMemo(
+    () => ({
+      create: async (name: string) => {
+        const detail = await data.createHousehold(name);
+        await queryClient.invalidateQueries({ queryKey: keys.me });
+        return detail.id;
+      },
+      setMain: async (householdId: string) => {
+        const me = await data.setMainHousehold(householdId);
+        queryClient.setQueryData(keys.me, toMe(me));
+      },
+      /** Hides the household now. `restore` brings it back if the leave is undone or fails. */
+      hide(householdId: string): () => void {
+        const before = queryClient.getQueryData<Me | null>(keys.me);
+        if (before) {
+          queryClient.setQueryData(keys.me, {
+            ...before,
+            households: before.households.filter((h) => h.id !== householdId),
+          });
+        }
+        return () => queryClient.setQueryData(keys.me, before);
+      },
+      leave: async (householdId: string, userId: string) => {
+        await data.removeMember(householdId, userId);
+        queryClient.removeQueries({ queryKey: keys.household(householdId) });
+        await queryClient.invalidateQueries({ queryKey: keys.me });
+      },
+    }),
+    [data, queryClient],
+  );
 }
 
 export function useSetLanguage() {

@@ -6,7 +6,11 @@ import { householdQuery, meQuery, useMe } from "../../../data/queries";
 
 export const Route = createFileRoute("/h/$householdId")({
   beforeLoad: async ({ context, params, location }) => {
-    const me = await context.queryClient.ensureQueryData(meQuery(context.speis.data));
+    const query = meQuery(context.speis.data);
+    let me = await context.queryClient.ensureQueryData(query);
+    if (me && !me.households.some((h) => h.id === params.householdId)) {
+      me = await context.queryClient.fetchQuery({ ...query, staleTime: 0 }).catch(() => me);
+    }
     if (!me) throw redirect({ to: "/login", search: { redirect: location.pathname } });
     if (!me.households.some((h) => h.id === params.householdId)) {
       throw redirect({ to: "/h/$householdId", params: { householdId: me.mainHouseholdId } });

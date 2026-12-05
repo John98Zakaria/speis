@@ -1,23 +1,65 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useCommands } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon } from "./Icon";
 
-type Toast = { id: number; message: string; undo?: () => void };
+type Toast = {
+  id: number;
+  message: string;
+  undo?: () => void;
+  /** Runs when the toast goes away without an undo: the deferred half of a destructive action. */
+  commit?: () => void;
+};
 
 const ToastContext = createContext<(toast: Omit<Toast, "id">) => void>(() => undefined);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [toast, setToast] = useState<Toast | null>(null);
-  const show = useCallback((next: Omit<Toast, "id">) => setToast({ ...next, id: Date.now() }), []);
+  const waiting = useRef<Toast | null>(null);
+  const settle = useCallback(() => {
+    const pending = waiting.current;
+    waiting.current = null;
+    pending?.commit?.();
+  }, []);
+  const show = useCallback(
+    (next: Omit<Toast, "id">) => {
+      settle();
+      const shown = { ...next, id: Date.now() };
+      waiting.current = shown;
+      setToast(shown);
+    },
+    [settle],
+  );
+  const dismiss = useCallback(() => {
+    settle();
+    setToast(null);
+  }, [settle]);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
+    const timer = setTimeout(dismiss, 5000);
     return () => clearTimeout(timer);
-  }, [toast]);
+  }, [toast, dismiss]);
+
+  useEffect(() => {
+    const hidden = () => document.visibilityState === "hidden" && settle();
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", settle);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", settle);
+    };
+  }, [settle]);
 
   return (
     <ToastContext.Provider value={show}>
@@ -37,6 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => {
+                  waiting.current = null;
                   toast.undo?.();
                   setToast(null);
                 }}

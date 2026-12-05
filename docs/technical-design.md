@@ -606,7 +606,7 @@ The backend validates the barcode at the boundary. It must be 8, 12, or 13 digit
 /h/$householdId/add              camera and food grid
 /h/$householdId/food/$foodId     lots of one food, history
 /h/$householdId/shopping         shopping list
-/h/$householdId/settings         locations, members, invites, Alexa
+/h/$householdId/settings         members and invites, places, your households, language, leave
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
 ```

@@ -62,6 +62,7 @@ export function toMe(me: ApiMe): Me {
       id: h.id,
       name: h.name,
       isMain: h.id === me.main_household_id,
+      members: h.member_count,
     })),
   };
 }
@@ -141,16 +142,15 @@ export function toPendingFood(command: Extract<Command, { type: "create_food" }>
 
 /** A food as the outbox will leave it: renamed, or with its staple flag changed. */
 function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice {
-  return pending.reduce((current, command) => {
-    if (command.type === "rename_food" && command.food_id === current.id) {
+  let { names, staple } = food;
+  for (const command of pending) {
+    if (command.type === "rename_food" && command.food_id === food.id) {
       const name = command.name.trim();
-      return { ...current, names: { de: name, en: name } };
+      names = { de: name, en: name };
     }
-    if (command.type === "set_staple" && command.food_id === current.id) {
-      return { ...current, staple: command.staple };
-    }
-    return current;
-  }, food);
+    if (command.type === "set_staple" && command.food_id === food.id) staple = command.staple;
+  }
+  return names === food.names && staple === food.staple ? food : { ...food, names, staple };
 }
 
 /** The household's frequent foods first, then the rest by how often they were added. */

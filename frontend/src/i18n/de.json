@@ -4,7 +4,8 @@
     "back": "Zurück",
     "clear": "Leeren",
     "cancel": "Abbrechen",
-    "done": "Fertig"
+    "done": "Fertig",
+    "save": "Speichern"
   },
   "tabs": {
     "label": "Hauptmenü",
@@ -186,7 +187,64 @@
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
-    "inviteValid": "gilt bis {{date}}, einmal nutzbar"
+    "inviteValid": "gilt bis {{date}}, einmal nutzbar",
+    "yours": "Deine Haushalte",
+    "people_one": "{{count}} Person",
+    "people_other": "{{count}} Personen",
+    "makeMain": "„{{name}}“ als Haupthaushalt",
+    "mainHint": "Speis öffnet den Haupthaushalt auf neuen Geräten zuerst.",
+    "new": "Neuen Haushalt anlegen",
+    "newName": "Name des Haushalts",
+    "newPlaceholder": "z. B. Ferienwohnung",
+    "create": "Anlegen",
+    "nameLabel": "Name des Haushalts",
+    "renameLabel": "Haushalt umbenennen",
+    "memberActions": "Mehr zu {{name}}",
+    "makeOwner": "Darf auch verwalten",
+    "makeMember": "Nicht mehr verwalten",
+    "remove": "Aus dem Haushalt nehmen",
+    "removed": "{{name}} ist nicht mehr dabei",
+    "leave": {
+      "button": "„{{name}}“ verlassen",
+      "only": "Das ist dein einziger Haushalt. Leg erst einen neuen an oder tritt einem bei.",
+      "lastOwner": "Nur du verwaltest diesen Haushalt. Lass erst jemand anderen mitverwalten.",
+      "alone": "Du bist allein darin. Der Haushalt wird dann mit allen Vorräten gelöscht.",
+      "others": "Die anderen behalten den Haushalt und die Vorräte.",
+      "done": "Du hast „{{name}}“ verlassen"
+    },
+    "locations": {
+      "title": "Orte",
+      "edit": "Ändern",
+      "count_one": "{{count}} Sache",
+      "count_other": "{{count}} Sachen",
+      "empty": "leer",
+      "add": "Ort hinzufügen",
+      "addButton": "Hinzufügen",
+      "nameLabel": "Name des Orts",
+      "namePlaceholder": "z. B. Keller",
+      "kindLabel": "Was für ein Ort?",
+      "kind": {
+        "fridge": "Kühlt",
+        "freezer": "Friert",
+        "pantry": "Vorrat",
+        "other": "Anderes"
+      },
+      "rename": "{{name}} umbenennen",
+      "up": "{{name}} nach oben",
+      "down": "{{name}} nach unten",
+      "delete": "{{name}} löschen",
+      "deleted": "„{{name}}“ gelöscht",
+      "notEmpty_one": "In „{{name}}“ liegt noch {{count}} Sache. Iss oder verschieb sie erst.",
+      "notEmpty_other": "In „{{name}}“ liegen noch {{count}} Sachen. Iss oder verschieb sie erst."
+    },
+    "errors": {
+      "last_owner": "Nur du verwaltest diesen Haushalt. Lass erst jemand anderen mitverwalten.",
+      "only_household": "Das ist dein einziger Haushalt.",
+      "location_not_empty": "Da liegt noch etwas drin.",
+      "last_location": "Ein Ort muss bleiben.",
+      "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
+      "offline": "Das geht nur mit Internet."
+    }
   },
   "add": {
     "close": "Auspacken beenden",
@@ -298,7 +356,7 @@
     "gone": "Diese Einladung ist abgelaufen oder wurde schon benutzt. Frag nach einem neuen Code.",
     "offline": "Die Einladung lässt sich gerade nicht laden. Bist du online?",
     "home": "Zur App",
-    "enterCode": "Einladungscode",
+    "enterCode": "Mit Einladungscode beitreten",
     "codePlaceholder": "z. B. 4KQ7-M2XD",
     "go": "Weiter"
   }

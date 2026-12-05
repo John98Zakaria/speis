@@ -4,7 +4,8 @@
     "back": "Back",
     "clear": "Clear",
     "cancel": "Cancel",
-    "done": "Done"
+    "done": "Done",
+    "save": "Save"
   },
   "tabs": {
     "label": "Main",
@@ -186,7 +187,64 @@
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
-    "inviteValid": "valid until {{date}}, single use"
+    "inviteValid": "valid until {{date}}, single use",
+    "yours": "Your households",
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people",
+    "makeMain": "Make “{{name}}” your main household",
+    "mainHint": "Speis opens your main household first on a new phone.",
+    "new": "Start a new household",
+    "newName": "Household name",
+    "newPlaceholder": "e.g. Holiday flat",
+    "create": "Create",
+    "nameLabel": "Household name",
+    "renameLabel": "Rename household",
+    "memberActions": "More for {{name}}",
+    "makeOwner": "Can manage too",
+    "makeMember": "Stop managing",
+    "remove": "Remove from household",
+    "removed": "{{name}} is no longer in",
+    "leave": {
+      "button": "Leave “{{name}}”",
+      "only": "This is your only household. Start a new one or join one first.",
+      "lastOwner": "Only you manage this household. Let someone else manage it first.",
+      "alone": "You are the only one in it. The household and everything in it will be deleted.",
+      "others": "The others keep the household and its food.",
+      "done": "You left “{{name}}”"
+    },
+    "locations": {
+      "title": "Places",
+      "edit": "Edit",
+      "count_one": "{{count}} item",
+      "count_other": "{{count}} items",
+      "empty": "empty",
+      "add": "Add a place",
+      "addButton": "Add",
+      "nameLabel": "Name of the place",
+      "namePlaceholder": "e.g. Cellar",
+      "kindLabel": "What kind of place?",
+      "kind": {
+        "fridge": "Cold",
+        "freezer": "Frozen",
+        "pantry": "Pantry",
+        "other": "Other"
+      },
+      "rename": "Rename {{name}}",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "delete": "Delete {{name}}",
+      "deleted": "“{{name}}” deleted",
+      "notEmpty_one": "There is still {{count}} item in “{{name}}”. Eat it or move it first.",
+      "notEmpty_other": "There are still {{count}} items in “{{name}}”. Eat or move them first."
+    },
+    "errors": {
+      "last_owner": "Only you manage this household. Let someone else manage it first.",
+      "only_household": "This is your only household.",
+      "location_not_empty": "Something is still in there.",
+      "last_location": "One place has to stay.",
+      "failed": "That did not work. Please try again.",
+      "offline": "This needs an internet connection."
+    }
   },
   "add": {
     "close": "Close unpack mode",
@@ -298,7 +356,7 @@
     "gone": "This invite has expired or was already used. Ask for a new code.",
     "offline": "The invite can't be loaded right now. Are you online?",
     "home": "Go to the app",
-    "enterCode": "Invite code",
+    "enterCode": "Join with an invite code",
     "codePlaceholder": "e.g. 4KQ7-M2XD",
     "go": "Continue"
   }

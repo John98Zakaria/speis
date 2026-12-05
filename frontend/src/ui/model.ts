@@ -34,7 +34,7 @@ export type Member = MemberRef & {
 
 export type Location = { id: string; name: string; kind: LocationKind };
 
-export type HouseholdRef = { id: string; name: string; isMain: boolean };
+export type HouseholdRef = { id: string; name: string; isMain: boolean; members: number };
 
 export type Me = {
   id: string;

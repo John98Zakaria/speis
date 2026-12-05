@@ -61,6 +61,51 @@ export function createApiData(baseUrl = ""): SpeisData {
     setLanguage: async (language: Language) => {
       await ok(api.PUT("/api/me", { body: { locale: language } }));
     },
+    setMainHousehold: (id) => ok(api.PUT("/api/me", { body: { main_household_id: id } })),
+    createHousehold: (name) => ok(api.POST("/api/households", { body: { name } })),
+    renameHousehold: (id, name) =>
+      ok(api.PATCH("/api/households/{household_id}", { ...household(id), body: { name } })),
+    setMemberRole: (id, userId, role) =>
+      ok(
+        api.PATCH("/api/households/{household_id}/members/{user_id}", {
+          params: { path: { household_id: id, user_id: userId } },
+          body: { role },
+        }),
+      ),
+    removeMember: async (id, userId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/members/{user_id}", {
+          params: { path: { household_id: id, user_id: userId } },
+        }),
+      );
+    },
+    addLocation: (id, name, kind) =>
+      ok(
+        api.POST("/api/households/{household_id}/locations", {
+          ...household(id),
+          body: { name, kind },
+        }),
+      ),
+    renameLocation: (id, locationId, name) =>
+      ok(
+        api.PATCH("/api/households/{household_id}/locations/{location_id}", {
+          params: { path: { household_id: id, location_id: locationId } },
+          body: { name },
+        }),
+      ),
+    orderLocations: (id, locationIds) =>
+      ok(
+        api.PUT("/api/households/{household_id}/locations/order", {
+          ...household(id),
+          body: { location_ids: locationIds },
+        }),
+      ),
+    deleteLocation: (id, locationId) =>
+      ok(
+        api.DELETE("/api/households/{household_id}/locations/{location_id}", {
+          params: { path: { household_id: id, location_id: locationId } },
+        }),
+      ),
     signOut: async () => {
       await ok(api.POST("/api/auth/logout"));
     },

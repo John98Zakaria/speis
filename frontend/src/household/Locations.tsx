@@ -1,0 +1,218 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useHouseholdAdmin, useStock } from "../data/queries";
+import { Icon } from "../ui/Icon";
+import type { Household, Location, LocationKind } from "../ui/model";
+import { SectionTitle, Segmented } from "../ui/parts";
+import { useToast } from "../ui/toast";
+import { NameForm, ROW, SMALL_BUTTON, useServerChange } from "./parts";
+
+const KINDS: LocationKind[] = ["fridge", "freezer", "pantry", "other"];
+
+export function Locations({ household }: { household: Household }) {
+  const { t } = useTranslation();
+  const admin = useHouseholdAdmin(household.id);
+  const stock = useStock(household.id).data;
+  const toast = useToast();
+  const change = useServerChange();
+  const [editing, setEditing] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const locations = household.locations;
+
+  const unitsIn = (location: Location) =>
+    (stock ?? [])
+      .filter((item) => item.location.id === location.id)
+      .reduce((sum, item) => sum + item.units, 0);
+
+  const move = (index: number, by: -1 | 1) => {
+    const ids = locations.map((l) => l.id);
+    const [moved] = ids.splice(index, 1);
+    if (!moved) return;
+    ids.splice(index + by, 0, moved);
+    const restore = admin.preview((h) => ({
+      ...h,
+      locations: ids.flatMap((id) => h.locations.filter((l) => l.id === id)),
+    }));
+    void change(() => admin.orderLocations(ids), restore);
+  };
+
+  const remove = (location: Location) => {
+    const units = unitsIn(location);
+    if (units > 0) {
+      toast({ message: t("household.locations.notEmpty", { name: location.name, count: units }) });
+      return;
+    }
+    if (locations.length === 1) {
+      toast({ message: t("household.errors.last_location") });
+      return;
+    }
+    const restore = admin.preview((h) => ({
+      ...h,
+      locations: h.locations.filter((l) => l.id !== location.id),
+    }));
+    toast({
+      message: t("household.locations.deleted", { name: location.name }),
+      undo: restore,
+      commit: () => void change(() => admin.deleteLocation(location.id), restore),
+    });
+  };
+
+  return (
+    <section className="flex flex-col gap-1.5">
+      <SectionTitle
+        aside={
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(!editing);
+              setRenaming(null);
+            }}
+            className="-my-2 min-h-11 rounded-lg px-1 text-[13px] font-extrabold text-brand-ink"
+          >
+            {editing ? t("common.done") : t("household.locations.edit")}
+          </button>
+        }
+      >
+        {t("household.locations.title")}
+      </SectionTitle>
+      <div className="overflow-hidden rounded-2xl bg-card">
+        {locations.map((location, index) =>
+          renaming === location.id ? (
+            <div key={location.id} className="border-divider border-t px-3.5 first:border-t-0">
+              <NameForm
+                label={t("household.locations.nameLabel")}
+                initial={location.name}
+                submitLabel={t("common.save")}
+                onCancel={() => setRenaming(null)}
+                onSubmit={async (name) => {
+                  if (await change(() => admin.renameLocation(location.id, name))) {
+                    setRenaming(null);
+                  }
+                }}
+              />
+            </div>
+          ) : (
+            <div key={location.id} className={ROW}>
+              {editing ? (
+                <button
+                  type="button"
+                  onClick={() => setRenaming(location.id)}
+                  aria-label={t("household.locations.rename", { name: location.name })}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left font-extrabold"
+                >
+                  <span className="min-w-0 break-words">{location.name}</span>
+                  <Icon name="pencil" size={15} className="shrink-0 text-ink-2" />
+                </button>
+              ) : (
+                <span className="min-w-0 flex-1 break-words font-extrabold">{location.name}</span>
+              )}
+              {editing ? (
+                <span className="flex shrink-0 items-center">
+                  <IconButton
+                    icon="chevronUp"
+                    label={t("household.locations.up", { name: location.name })}
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  />
+                  <IconButton
+                    icon="chevronDown"
+                    label={t("household.locations.down", { name: location.name })}
+                    disabled={index === locations.length - 1}
+                    onClick={() => move(index, 1)}
+                  />
+                  <IconButton
+                    icon="bin"
+                    label={t("household.locations.delete", { name: location.name })}
+                    onClick={() => remove(location)}
+                  />
+                </span>
+              ) : (
+                <span className="shrink-0 text-[13px] font-semibold text-ink-2">
+                  {stock
+                    ? unitsIn(location) > 0
+                      ? t("household.locations.count", { count: unitsIn(location) })
+                      : t("household.locations.empty")
+                    : null}
+                </span>
+              )}
+            </div>
+          ),
+        )}
+        {adding ? (
+          <div className="border-divider border-t px-3.5">
+            <NewLocation
+              onCancel={() => setAdding(false)}
+              onSubmit={async (name, kind) => {
+                if (await change(() => admin.addLocation(name, kind))) setAdding(false);
+              }}
+            />
+          </div>
+        ) : (
+          <div className="border-divider border-t px-3.5 py-3">
+            <button type="button" onClick={() => setAdding(true)} className={SMALL_BUTTON}>
+              <Icon name="plus" size={16} />
+              {t("household.locations.add")}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function NewLocation({
+  onSubmit,
+  onCancel,
+}: {
+  onSubmit: (name: string, kind: LocationKind) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [kind, setKind] = useState<LocationKind>("pantry");
+  return (
+    <NameForm
+      label={t("household.locations.nameLabel")}
+      placeholder={t("household.locations.namePlaceholder")}
+      submitLabel={t("household.locations.addButton")}
+      onCancel={onCancel}
+      onSubmit={(name) => onSubmit(name, kind)}
+    >
+      <div className="flex flex-col gap-1">
+        <span className="mx-1 text-[13px] font-bold text-ink-2">
+          {t("household.locations.kindLabel")}
+        </span>
+        <Segmented
+          label={t("household.locations.kindLabel")}
+          value={kind}
+          onChange={setKind}
+          options={KINDS.map((k) => ({ value: k, label: t(`household.locations.kind.${k}`) }))}
+        />
+      </div>
+    </NameForm>
+  );
+}
+
+function IconButton({
+  icon,
+  label,
+  disabled = false,
+  onClick,
+}: {
+  icon: "chevronUp" | "chevronDown" | "bin";
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="pressable flex size-11 items-center justify-center rounded-xl text-ink-3 disabled:opacity-30"
+    >
+      <Icon name={icon} size={20} />
+    </button>
+  );
+}

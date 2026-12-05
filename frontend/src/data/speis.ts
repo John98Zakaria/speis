@@ -1,5 +1,5 @@
 import type { components } from "../api/schema";
-import type { Language } from "../ui/model";
+import type { Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
 export type ApiMe = Schemas["Me"];
@@ -14,6 +14,7 @@ export type Alias = Schemas["Alias"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
+export type Role = Schemas["Member"]["role"];
 
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
@@ -33,5 +34,14 @@ export interface SpeisData {
   previewInvite(code: string): Promise<Schemas["InvitePreview"]>;
   acceptInvite(code: string): Promise<Schemas["HouseholdSummary"]>;
   setLanguage(language: Language): Promise<void>;
+  setMainHousehold(householdId: string): Promise<ApiMe>;
+  createHousehold(name: string): Promise<ApiHousehold>;
+  renameHousehold(householdId: string, name: string): Promise<ApiHousehold>;
+  setMemberRole(householdId: string, userId: string, role: Role): Promise<ApiHousehold>;
+  removeMember(householdId: string, userId: string): Promise<void>;
+  addLocation(householdId: string, name: string, kind: LocationKind): Promise<ApiHousehold>;
+  renameLocation(householdId: string, locationId: string, name: string): Promise<ApiHousehold>;
+  orderLocations(householdId: string, locationIds: string[]): Promise<ApiHousehold>;
+  deleteLocation(householdId: string, locationId: string): Promise<ApiHousehold>;
   signOut(): Promise<void>;
 }

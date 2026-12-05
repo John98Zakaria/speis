@@ -1,18 +1,19 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { localDate } from "../../../../data/map";
 import {
-  useCreateInvite,
   useHousehold,
-  useMe,
+  useHouseholdAdmin,
   useSetLanguage,
   useSignOut,
 } from "../../../../data/queries";
+import { Households, Leave } from "../../../../household/Households";
+import { Locations } from "../../../../household/Locations";
+import { Members } from "../../../../household/Members";
+import { NameForm, useServerChange } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
-import { formatDayMonth, type Language } from "../../../../ui/model";
-import { Avatar, PageTitle, SectionTitle, Segmented, useLanguage } from "../../../../ui/parts";
-import { useToast } from "../../../../ui/toast";
+import type { Household, Language } from "../../../../ui/model";
+import { PageTitle, SectionTitle, Segmented, useLanguage } from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/settings")({
   component: HouseholdSettings,
@@ -21,7 +22,6 @@ export const Route = createFileRoute("/h/$householdId/_tabs/settings")({
 function HouseholdSettings() {
   const { t, i18n } = useTranslation();
   const { householdId } = Route.useParams();
-  const me = useMe().data;
   const household = useHousehold(householdId).data;
   const language = useLanguage();
   const setLanguage = useSetLanguage();
@@ -43,9 +43,7 @@ function HouseholdSettings() {
 
   return (
     <div className="flex flex-col gap-3.5 px-4 pt-[max(24px,env(safe-area-inset-top))]">
-      <div className="mx-1">
-        <PageTitle>{household?.name ?? t("household.title")}</PageTitle>
-      </div>
+      {household ? <Title household={household} /> : <PageTitle>{t("household.title")}</PageTitle>}
 
       {stats && total > 0 && (
         <section className="flex flex-col gap-2.5 rounded-[20px] bg-[#1f4d36] p-4 text-white">
@@ -74,61 +72,12 @@ function HouseholdSettings() {
         </section>
       )}
 
-      <section className="flex flex-col gap-1.5">
-        <SectionTitle>{t("household.members")}</SectionTitle>
-        <div className="overflow-hidden rounded-2xl bg-card">
-          {household?.members.map((member) => (
-            <div
-              key={member.id}
-              className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0"
-            >
-              <Avatar member={member} size={36} />
-              <span className="flex-1">
-                <span className="block font-extrabold">
-                  {member.name}
-                  {member.isYou && (
-                    <span className="font-semibold text-ink-2"> ({t("household.you")})</span>
-                  )}
-                </span>
-                <span className="block text-[13px] font-semibold text-ink-2">
-                  {t(`household.role.${member.role}`)}
-                </span>
-              </span>
-            </div>
-          ))}
-          {household?.role === "owner" && <InviteRow householdId={householdId} />}
-        </div>
-      </section>
-
-      {me && me.households.length > 1 && (
-        <section className="flex flex-col gap-1.5">
-          <SectionTitle>{t("household.switch")}</SectionTitle>
-          <div className="overflow-hidden rounded-2xl bg-card">
-            {me.households.map((h) => {
-              const current = h.id === householdId;
-              return (
-                <Link
-                  key={h.id}
-                  to="/h/$householdId/settings"
-                  params={{ householdId: h.id }}
-                  aria-current={current ? "page" : undefined}
-                  className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 font-extrabold text-ink no-underline first:border-t-0"
-                >
-                  <Icon name="home" className={current ? "text-brand-ink" : "text-ink-2"} />
-                  <span className="flex-1">
-                    {h.name}
-                    {h.isMain && (
-                      <span className="block text-[13px] font-semibold text-ink-2">
-                        {t("household.main")}
-                      </span>
-                    )}
-                  </span>
-                  {current && <Icon name="check" className="text-brand-ink" />}
-                </Link>
-              );
-            })}
-          </div>
-        </section>
+      {household && (
+        <>
+          <Members household={household} />
+          <Locations household={household} />
+          <Households current={household} />
+        </>
       )}
 
       <JoinWithCode />
@@ -146,14 +95,51 @@ function HouseholdSettings() {
         />
       </section>
 
+      {household && <Leave household={household} />}
+
       <button
         type="button"
         onClick={() => void signOut()}
-        className="pressable mt-1 flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-ink"
+        className="pressable flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-ink"
       >
         <Icon name="logout" />
         {t("household.signOut")}
       </button>
+    </div>
+  );
+}
+
+function Title({ household }: { household: Household }) {
+  const { t } = useTranslation();
+  const admin = useHouseholdAdmin(household.id);
+  const change = useServerChange();
+  const [renaming, setRenaming] = useState(false);
+  if (renaming) {
+    return (
+      <NameForm
+        label={t("household.nameLabel")}
+        initial={household.name}
+        submitLabel={t("common.save")}
+        onCancel={() => setRenaming(false)}
+        onSubmit={async (name) => {
+          if (await change(() => admin.rename(name))) setRenaming(false);
+        }}
+      />
+    );
+  }
+  return (
+    <div className="mx-1 flex items-center gap-2">
+      <PageTitle>{household.name}</PageTitle>
+      {household.role === "owner" && (
+        <button
+          type="button"
+          onClick={() => setRenaming(true)}
+          aria-label={t("household.renameLabel")}
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2"
+        >
+          <Icon name="pencil" size={20} />
+        </button>
+      )}
     </div>
   );
 }
@@ -190,76 +176,5 @@ function JoinWithCode() {
         </button>
       </div>
     </form>
-  );
-}
-
-function InviteRow({ householdId }: { householdId: string }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const create = useCreateInvite(householdId);
-  const invite = create.data;
-  const toast = useToast();
-
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast({ message: t("household.copied") });
-    } catch {
-      toast({ message: t("household.copyFailed") });
-    }
-  };
-  const share = async () => {
-    if (!invite) return;
-    const payload = { title: "Speis", text: t("household.shareText"), url: invite.url };
-    if (navigator.share && navigator.canShare?.(payload) !== false) {
-      await navigator.share(payload).catch(() => undefined);
-    } else {
-      await copy(invite.url);
-    }
-  };
-  const button =
-    "pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink";
-
-  if (!invite) {
-    return (
-      <div className="flex flex-col gap-1.5 border-divider border-t px-3.5 py-3">
-        <button
-          type="button"
-          disabled={create.isPending}
-          onClick={() => create.mutate()}
-          className={`${button} self-start`}
-        >
-          <Icon name="plus" size={16} />
-          {t("household.invite")}
-        </button>
-        {create.isError && (
-          <span className="text-[13px] font-semibold text-danger-ink">
-            {t("household.inviteFailed")}
-          </span>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-2.5 border-divider border-t px-3.5 py-3">
-      <span className="min-w-[140px] flex-1">
-        <span className="block text-[13px] font-bold text-ink-2">{t("household.inviteCode")}</span>
-        <span className="block text-xl font-extrabold tracking-[0.08em]">{invite.code}</span>
-        <span className="block text-xs font-semibold text-ink-2">
-          {t("household.inviteValid", {
-            date: formatDayMonth(localDate(invite.expires_at), language),
-          })}
-        </span>
-      </span>
-      <button type="button" onClick={() => void copy(invite.url)} className={button}>
-        <Icon name="copy" size={16} />
-        {t("household.copy")}
-      </button>
-      <button type="button" onClick={() => void share()} className={button}>
-        <Icon name="share" size={16} />
-        {t("household.share")}
-      </button>
-    </div>
   );
 }

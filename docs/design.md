@@ -44,6 +44,10 @@ A household is the unit that owns everything: locations, custom foods, stock, an
 
 Roles stay minimal. An `owner` can invite members, remove members, and rename or delete the household. A `member` can change the stock and the shopping list.
 
+The **Household** tab holds everything about the current household: its name, the members and the invite code, the places (fridge, freezer, cellar, …), your other households, and a button to leave. An owner can let another member manage the household too, which is how the last owner hands it over before leaving. Every member can add, rename, reorder, and delete places; a place with food in it cannot be deleted. The rules for leaving show next to the button before anybody taps it.
+
+Destructive actions never ask "are you sure?". They happen at once and show **Undo** for five seconds. Leaving a household, removing a member, and deleting a place reach the server only when the undo time is over.
+
 ## Adding things: the unpack flow
 
 People add food in batches. They come home with a bag and unpack six to fifteen things in a row, often with one hand. A camera takes a second or two to start and to focus, and a barcode is often creased, wet, or on the curved side of a bottle. The add screen must therefore never make anybody wait for the camera, and it must never depend on the camera.
