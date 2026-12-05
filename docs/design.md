@@ -56,11 +56,12 @@ The add screen is an unpack session, not a single scan:
 
 - **The screen is usable at once.** The bottom sheet, the "From list" chips, and **Type it** render before the camera starts. The camera area shows a calm placeholder until the first frame arrives. Nothing waits on the camera.
 - **The camera starts once per session.** It stays on between items. Adding an item does not restart it. The session ends when the user closes the screen or after two minutes without a scan, to save battery.
-- **A scan never interrupts.** A scan fills the bottom sheet with the item, the usual location, the predicted expiry date, and the date kind. One tap on **Add & scan next** saves it and clears the sheet for the next item. A second scan of the same code while the sheet is open adds one more unit to the open item, so three yogurts are three beeps. A scan of a different code saves the open item first, and so does closing the screen; only the **×** next to **Add & scan next** drops it.
+- **A scan never interrupts.** A scan fills the bottom sheet with the item, the usual location, the predicted expiry date, and the date kind. One tap on **Add & scan next** saves it and clears the sheet for the next item. A second scan of the same code while the sheet is open adds one more unit to the open item, so three yogurts are three beeps. A scan of a different code saves the open item first, and so does closing the screen; only the **×** next to **Add & scan next** drops it. A receipt line is the exception: only **Add & scan next** adds it, so closing the screen leaves out the line on the sheet and the rest of the receipt.
 - **A scan gives clear feedback.** A short vibration where the phone supports it, a sound, and the scan frame turns green. The user then looks at the packages, not at the screen.
 - **The user can always get out of the camera.** **Type it** opens search over foods. The "From list" chips show the shopping list; one tap adds that food and checks it off the list. Most fresh food has no barcode, so these two paths are as important as the camera.
 - **The app is honest when the scanner struggles.** After five seconds with a code in view but no read, a hint suggests **Type it**. If the camera permission is denied, the camera area explains how to allow it, and the rest of the screen still works.
 - **The app shows what it read.** After a first scan, the sheet shows the product name from Open Food Facts as a hint, for example "Schlagsahne 30 %, 200 ml", next to the food it maps to, "Sahne". **Not this?** picks another food. The app does not store the product name.
+- **A receipt fills the session.** **Kassenbon einlesen** reads the PDF eBon that REWE sends after a purchase. Each food line becomes one item, in receipt order, with the units printed on the receipt: "2 Stk x" is two. The sheet shows the first line with its food and the receipt text as a hint, "H-MILCH MINUS L" under "H-Milch". One tap on **Add & scan next** adds it and shows the next line; the **×** leaves a line out. Deposits, empties, and discounts never show up. A line the household linked before shows its food at once. Any other line gets the food whose name comes closest, and **Not this?** picks another one, which the household then remembers for that line, the same way it remembers a barcode, and so do the later lines with the same text on this receipt. A scan still works in between: the package takes the sheet, and the receipt continues after it with the line as the user left it. An unknown package has a **×** too, so the receipt can continue without it. "5 more on the receipt" shows what is left. Reading a receipt needs the network.
 - **A counter shows progress.** "6 items added" at the top confirms that the scans landed. Tapping it lists the session's items, each with undo.
 
 ## The first minutes
@@ -417,15 +418,15 @@ These constraints come from the browsers, not from the stack.
 
 ### Phase 2: habits
 
-- Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item.
+- Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item. **Less** and **Gone** show an undo message; undo puts the card back.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
 - Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
 - Live updates when another household member changes the stock.
+- REWE eBon import: a PDF receipt fills the unpack session. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
 
 ### Phase 3: maybe
 
 - Recipe ideas the household has not written down, through an LLM call with the expiring lots as input. The household's own recipes already answer "what can I cook with what expires soon?".
-- Receipt photo import.
 - Waste statistics from `discarded` events.
 
 ### Out of scope

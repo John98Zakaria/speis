@@ -1,0 +1,84 @@
+from dataclasses import dataclass
+from io import BytesIO
+from typing import Annotated
+from uuid import UUID
+
+import anyio
+from litestar import Controller, post
+from litestar.datastructures import UploadFile
+from litestar.di import NamedDependency
+from litestar.enums import RequestEncodingType
+from litestar.exceptions import ClientException
+from litestar.params import Body, FromPath
+from msgspec import Struct
+from pypdf import PdfReader
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
+from speis.barcodes.rules import SUGGESTIONS
+from speis.db.models import ReceiptAlias
+from speis.foods.terms import search_foods
+from speis.receipts.rewe import NotAReweReceipt, parse_rewe
+
+MAX_BYTES = 2 * 1024 * 1024
+
+
+@dataclass
+class ReceiptUpload:
+    file: UploadFile
+
+
+class ReceiptItem(Struct):
+    text: str
+    units: int
+    match: Resolution
+
+
+def pdf_text(content: bytes) -> str:
+    """The text of every page. pypdf raises many kinds of errors on a damaged file, not only
+    its own, so any error here means the upload is not a PDF we can read."""
+    if not content.startswith(b"%PDF-"):
+        raise ClientException("not_a_pdf", status_code=422)
+    try:
+        return "\n".join(page.extract_text() for page in PdfReader(BytesIO(content)).pages)
+    except Exception as error:
+        raise ClientException("not_a_pdf", status_code=422) from error
+
+
+class ReceiptsController(Controller):
+    path = "/receipts"
+
+    @post("", status_code=200, request_max_body_size=MAX_BYTES)
+    async def read(
+        self,
+        household_id: FromPath[UUID],
+        data: Annotated[ReceiptUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        db_session: NamedDependency[AsyncSession],
+    ) -> list[ReceiptItem]:
+        """The receipt's items, each with the food it most likely is. Stores nothing. A body over
+        2 MB answers 413 before it is read."""
+        content = await data.file.read()
+        try:
+            lines = parse_rewe(await anyio.to_thread.run_sync(pdf_text, content))
+        except NotAReweReceipt as error:
+            raise ClientException("not_a_rewe_receipt", status_code=422) from error
+        rows = await db_session.execute(
+            select(ReceiptAlias.text, ReceiptAlias.food_id).where(
+                ReceiptAlias.household_id == household_id,
+                ReceiptAlias.text.in_([line.text for line in lines]),
+            )
+        )
+        aliases = {text: food_id for text, food_id in rows}
+        matches: dict[str, Resolution] = {}
+        for text in dict.fromkeys(line.text for line in lines):
+            if (known := aliases.get(text)) is not None:
+                matches[text] = Known(food_id=known)
+            elif found := await search_foods(db_session, household_id, text, SUGGESTIONS):
+                matches[text] = Suggested(food_ids=found, product=None)
+            else:
+                matches[text] = Unknown(product=None)
+        return [
+            ReceiptItem(text=line.text, units=line.units, match=matches[line.text])
+            for line in lines
+        ]

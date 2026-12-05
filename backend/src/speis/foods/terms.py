@@ -12,6 +12,25 @@ _INSERT_TERMS = text(
     " on conflict do nothing"
 )
 
+_SEARCH = text(
+    """
+    with query as (select lower(unaccent(:q)) as q)
+    select t.food_id
+    from food_terms t
+    cross join query
+    left join food_habits h on h.food_id = t.food_id and h.household_id = :household_id
+    where (t.household_id is null or t.household_id = :household_id)
+      and (t.term % query.q or query.q <% t.term or starts_with(t.term, query.q))
+    group by t.food_id, h.add_count
+    order by max(
+        greatest(similarity(t.term, query.q), word_similarity(query.q, t.term))
+        + case when starts_with(t.term, query.q) then 0.5 else 0 end
+      ) desc,
+      coalesce(h.add_count, 0) desc
+    limit :limit
+    """
+)
+
 
 async def insert_terms(
     db: AsyncSession, household_id: UUID | None, terms: Iterable[tuple[UUID, str]]
@@ -27,3 +46,8 @@ async def insert_terms(
                 "terms": [term.strip() for _, term in pairs],
             },
         )
+
+
+async def search_foods(db: AsyncSession, household_id: UUID, q: str, limit: int) -> list[UUID]:
+    """Built-in and household foods whose terms resemble `q`, best match first."""
+    return list(await db.scalars(_SEARCH, {"q": q, "household_id": household_id, "limit": limit}))

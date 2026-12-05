@@ -382,6 +382,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read */
+        post: operations["ApiHouseholdsHouseholdIdReceiptsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/recipes": {
         parameters: {
             query?: never;
@@ -501,7 +518,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "add" | "use_up" | "discard" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "rename_food" | "set_staple" | "link_barcode" | "shopping_add" | "shopping_check" | "shopping_set_quantity" | "shopping_remove" | "save_recipe" | "delete_recipe" | "undo";
+            kind: "add" | "use_up" | "discard" | "set_level" | "open" | "freeze" | "move" | "set_expiry" | "confirm" | "create_food" | "rename_food" | "set_staple" | "link_barcode" | "link_receipt_text" | "shopping_add" | "shopping_check" | "shopping_set_quantity" | "shopping_remove" | "save_recipe" | "delete_recipe" | "undo";
             user_id: string | null;
             /** Format: date-time */
             occurred_at: string;
@@ -510,7 +527,7 @@ export interface components {
             food_id: string | null;
             units: number;
             undone: boolean;
-            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"];
+            command: components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"];
         };
         /** EventPage */
         EventPage: {
@@ -634,6 +651,18 @@ export interface components {
             food_id: string;
             /** @constant */
             type: "link_barcode";
+        };
+        /** LinkReceiptText */
+        LinkReceiptText: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            text: string;
+            /** Format: uuid */
+            food_id: string;
+            /** @constant */
+            type: "link_receipt_text";
         };
         /** LocationOrder */
         LocationOrder: {
@@ -761,6 +790,17 @@ export interface components {
         Product: {
             name: string | null;
             quantity: string | null;
+        };
+        /** ReceiptItem */
+        ReceiptItem: {
+            text: string;
+            units: number;
+            match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"];
+        };
+        /** ReceiptUpload */
+        ReceiptUpload: {
+            /** Format: binary */
+            file: string;
         };
         /** RecipeOut */
         RecipeOut: {
@@ -921,7 +961,7 @@ export interface components {
         /** Suggested */
         Suggested: {
             food_ids: string[];
-            product: components["schemas"]["Product"];
+            product: components["schemas"]["Product"] | null;
             /** @constant */
             type: "suggested";
         };
@@ -1700,7 +1740,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"])[];
+                "application/json": (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetStaple"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["Undo"])[];
             };
         };
         responses: {
@@ -1901,6 +1941,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ReceiptUpload"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptItem"][];
                 };
             };
             /** @description Bad request syntax or unsupported method */

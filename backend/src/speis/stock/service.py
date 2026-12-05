@@ -18,11 +18,13 @@ from speis.db.models import (
     FoodTerm,
     Location,
     LotRow,
+    ReceiptAlias,
     ShoppingEntryRow,
 )
 from speis.foods.catalog import tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
+from speis.receipts.rewe import receipt_text
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
@@ -43,6 +45,7 @@ from speis.stock.commands import (
     CommandResult,
     CreateFood,
     LinkBarcode,
+    LinkReceiptText,
     RejectReason,
     RenameFood,
     SetStaple,
@@ -165,6 +168,21 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await db.execute(
                 statement.on_conflict_do_update(
                     index_elements=[BarcodeAlias.household_id, BarcodeAlias.barcode],
+                    set_={"food_id": statement.excluded.food_id},
+                )
+            )
+            return Record(food_id=command.food_id)
+        case LinkReceiptText():
+            text = receipt_text(command.text)
+            if not text:
+                raise Rejected("invalid_entry")
+            await _require_food(db, ctx, command.food_id)
+            statement = pg_insert(ReceiptAlias).values(
+                household_id=ctx.household_id, text=text, food_id=command.food_id
+            )
+            await db.execute(
+                statement.on_conflict_do_update(
+                    index_elements=[ReceiptAlias.household_id, ReceiptAlias.text],
                     set_={"food_id": statement.excluded.food_id},
                 )
             )

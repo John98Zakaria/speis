@@ -14,6 +14,7 @@ import {
   useName,
   useToday,
 } from "../../../ui/parts";
+import { useToast } from "../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/check")({
   component: FridgeCheck,
@@ -27,7 +28,9 @@ function FridgeCheck() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const stock = useStock(householdId);
-  const { send } = useCommands(householdId);
+  const { send, undo } = useCommands(householdId);
+  const toast = useToast();
+  const name = useName();
   const [queue, setQueue] = useState<StockItem[] | null>(null);
   const [done, setDone] = useState(0);
 
@@ -46,12 +49,31 @@ function FridgeCheck() {
 
   const answer = (kind: "still" | "less" | "gone") => {
     if (!current) return;
+    const at = done;
+    setDone(at + 1);
+    if (kind === "still") {
+      send(confirmCommand(current));
+      return;
+    }
     const lower = LOWER[current.level];
-    if (kind === "still") send(confirmCommand(current));
-    else if (kind === "less" && lower)
-      send(setLevelCommand(current, lower), confirmCommand(current));
-    else send(takeOutCommand(current, "eaten", kind === "gone" ? current.units : 1));
-    setDone(done + 1);
+    const label = name(current.names);
+    const commands =
+      kind === "less" && lower
+        ? [setLevelCommand(current, lower), confirmCommand(current)]
+        : [takeOutCommand(current, "eaten", kind === "gone" ? current.units : 1)];
+    send(...commands);
+    toast({
+      message:
+        kind === "gone"
+          ? t("check.goneDone", { name: label })
+          : lower
+            ? t("check.lessDone", { name: label, level: t(`level.${lower}`).toLowerCase() })
+            : t("actions.done.eaten", { name: label }),
+      undo: () => {
+        for (const command of commands) undo(command.id);
+        setDone(at);
+      },
+    });
   };
 
   return (

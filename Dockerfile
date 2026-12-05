@@ -1,6 +1,7 @@
 FROM node:26-slim AS web
-WORKDIR /web
+WORKDIR /src/frontend
 RUN npm install --global pnpm@12
+COPY shared/ /src/shared/
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
@@ -13,7 +14,7 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY backend/ ./
 RUN uv sync --locked --no-dev
-COPY --from=web /web/dist ./static
+COPY --from=web /src/frontend/dist ./static
 ENV PATH="/app/.venv/bin:$PATH" LITESTAR_APP=speis.app:create_app
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"

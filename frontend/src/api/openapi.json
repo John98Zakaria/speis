@@ -1446,6 +1446,9 @@
                                             "$ref": "#/components/schemas/LinkBarcode"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/LinkReceiptText"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/ShoppingAdd"
                                         },
                                         {
@@ -1955,6 +1958,89 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/receipts": {
+            "post": {
+                "summary": "Read",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsRead",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReceiptUpload"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/ReceiptItem"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/recipes": {
             "get": {
                 "summary": "Recipes",
@@ -2362,6 +2448,7 @@
                             "rename_food",
                             "set_staple",
                             "link_barcode",
+                            "link_receipt_text",
                             "shopping_add",
                             "shopping_check",
                             "shopping_set_quantity",
@@ -2447,6 +2534,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/LinkBarcode"
+                            },
+                            {
+                                "$ref": "#/components/schemas/LinkReceiptText"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingAdd"
@@ -2946,6 +3036,40 @@
                     "type"
                 ],
                 "title": "LinkBarcode"
+            },
+            "LinkReceiptText": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "link_receipt_text"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "occurred_at",
+                    "text",
+                    "type"
+                ],
+                "title": "LinkReceiptText"
             },
             "LocationOrder": {
                 "properties": {
@@ -3460,6 +3584,50 @@
                     "quantity"
                 ],
                 "title": "Product"
+            },
+            "ReceiptItem": {
+                "properties": {
+                    "text": {
+                        "type": "string"
+                    },
+                    "units": {
+                        "type": "integer"
+                    },
+                    "match": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Known"
+                            },
+                            {
+                                "$ref": "#/components/schemas/Suggested"
+                            },
+                            {
+                                "$ref": "#/components/schemas/Unknown"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "match",
+                    "text",
+                    "units"
+                ],
+                "title": "ReceiptItem"
+            },
+            "ReceiptUpload": {
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "file"
+                ],
+                "title": "ReceiptUpload"
             },
             "RecipeOut": {
                 "properties": {
@@ -4074,7 +4242,14 @@
                         "type": "array"
                     },
                     "product": {
-                        "$ref": "#/components/schemas/Product"
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Product"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "type": {
                         "type": "string",

@@ -114,6 +114,12 @@ export type ScanResult =
   | { kind: "suggested"; barcode: string; food: FoodChoice; productName: string | null }
   | { kind: "unknown"; barcode: string; productName: string | null };
 
+export type ReceiptItem = {
+  text: string;
+  units: number;
+  match: { kind: "known" | "suggested"; food: FoodChoice } | { kind: "unknown" };
+};
+
 export type HistoryKind =
   | "added"
   | "opened"

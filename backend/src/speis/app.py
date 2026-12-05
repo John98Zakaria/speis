@@ -24,6 +24,7 @@ from speis.households.routes import (
     new_household,
     update_me,
 )
+from speis.receipts.routes import ReceiptsController
 from speis.recipes.routes import RecipesController
 from speis.stock.routes import StockController
 from speis.web import frontend_router
@@ -55,6 +56,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
             FoodsController,
             StockController,
             BarcodesController,
+            ReceiptsController,
             RecipesController,
         ],
         guards=[membership_guard(alchemy)],

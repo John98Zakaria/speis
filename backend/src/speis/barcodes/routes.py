@@ -34,7 +34,7 @@ class Known(Struct, tag="known"):
 
 class Suggested(Struct, tag="suggested"):
     food_ids: list[UUID]
-    product: Product
+    product: Product | None
 
 
 class Unknown(Struct, tag="unknown"):

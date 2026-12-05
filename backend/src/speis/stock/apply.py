@@ -10,7 +10,8 @@ from msgspec import Meta, Struct, structs
 
 from speis.domain import DateKind, Level
 
-Units = Annotated[int, Meta(ge=1, le=999)]
+MAX_UNITS = 999
+Units = Annotated[int, Meta(ge=1, le=MAX_UNITS)]
 
 LEVEL_ORDER: dict[Level, int] = {"low": 0, "half": 1, "full": 2}
 

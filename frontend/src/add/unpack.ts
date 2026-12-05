@@ -8,14 +8,18 @@ import {
   type IsoDate,
   type Location,
   predictedShelfLife,
+  type ReceiptItem,
   type ScanResult,
   type ShoppingItem,
 } from "../ui/model";
 
+/** What the item on the sheet came from, so a confirmed food can be linked to it. */
+export type Source = { kind: "barcode"; code: string } | { kind: "receipt"; text: string };
+
 export type Draft = {
   food: FoodChoice;
-  barcode: string | null;
-  /** The food the barcode is already linked to on the server, if any. */
+  source: Source | null;
+  /** The food the source is already linked to on the server, if any. */
   linkedFoodId: string | null;
   productName: string | null;
   location: Location;
@@ -29,7 +33,7 @@ export type Draft = {
 export type Sheet =
   | { kind: "empty" }
   | { kind: "resolving"; barcode: string }
-  | { kind: "unknown"; barcode: string; productName: string | null }
+  | { kind: "unknown"; source: Source; productName: string | null; units: number }
   | { kind: "draft"; draft: Draft };
 
 export type SessionEntry = {
@@ -41,11 +45,24 @@ export type SessionEntry = {
   undone: boolean;
 };
 
-export type UnpackState = { sheet: Sheet; session: SessionEntry[] };
+/** The sheet of a receipt line, which a scan parks until the scanned item is done. */
+type ReceiptSheet = Extract<Sheet, { kind: "draft" | "unknown" }>;
+
+/**
+ * `queue` holds the receipt lines not yet added or dropped. While a line is on the sheet or
+ * parked, it is still the head of the queue.
+ */
+export type UnpackState = {
+  sheet: Sheet;
+  session: SessionEntry[];
+  queue: ReceiptItem[];
+  parked: ReceiptSheet | null;
+};
 
 export type UnpackEvent =
   | { type: "read"; barcode: string }
   | { type: "resolved"; result: ScanResult }
+  | { type: "receipt"; items: ReceiptItem[] }
   | { type: "pick"; food: FoodChoice; shoppingItem?: ShoppingItem }
   | { type: "set_location"; location: Location }
   | { type: "set_expiry"; expiresOn: IsoDate | null; dateKind: DateKind }
@@ -65,7 +82,12 @@ export type UnpackContext = {
 /** What the screen does after a step: send these commands, and give feedback for a bump. */
 export type UnpackStep = { state: UnpackState; send: Command[]; bumped: boolean };
 
-export const initialUnpack: UnpackState = { sheet: { kind: "empty" }, session: [] };
+export const initialUnpack: UnpackState = {
+  sheet: { kind: "empty" },
+  session: [],
+  queue: [],
+  parked: null,
+};
 
 function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDate | null {
   const days = predictedShelfLife(food, location);
@@ -76,13 +98,13 @@ export function draftFor(
   food: FoodChoice,
   context: UnpackContext,
   extra: Partial<
-    Pick<Draft, "barcode" | "linkedFoodId" | "productName" | "units" | "shoppingItem">
+    Pick<Draft, "source" | "linkedFoodId" | "productName" | "units" | "shoppingItem">
   > = {},
 ): Draft {
   const location = defaultLocation(food, context.locations);
   return {
     food,
-    barcode: null,
+    source: null,
     linkedFoodId: null,
     productName: null,
     units: 1,
@@ -96,8 +118,9 @@ export function draftFor(
 }
 
 /**
- * The add, plus what the server cannot infer: linking a scanned code to the chosen food, and
- * taking a typed shopping list entry off the list. Food entries leave the list with the add.
+ * The add, plus what the server cannot infer: linking a scanned code or a receipt line to the
+ * chosen food, and taking a typed shopping list entry off the list. Food entries leave the list
+ * with the add.
  */
 function commit(draft: Draft, context: UnpackContext): { entry: SessionEntry; send: Command[] } {
   const stamp = () => ({ id: context.newId(), occurred_at: context.now() });
@@ -111,8 +134,13 @@ function commit(draft: Draft, context: UnpackContext): { entry: SessionEntry; se
     units: draft.units,
   };
   const send: Command[] = [command];
-  if (draft.barcode && draft.linkedFoodId !== draft.food.id) {
-    send.push({ type: "link_barcode", ...stamp(), barcode: draft.barcode, food_id: draft.food.id });
+  const { source } = draft;
+  if (source && draft.linkedFoodId !== draft.food.id) {
+    send.push(
+      source.kind === "barcode"
+        ? { type: "link_barcode", ...stamp(), barcode: source.code, food_id: draft.food.id }
+        : { type: "link_receipt_text", ...stamp(), text: source.text, food_id: draft.food.id },
+    );
   }
   const alsoUndo: string[] = [];
   const listed = draft.shoppingItem;
@@ -128,6 +156,62 @@ function commit(draft: Draft, context: UnpackContext): { entry: SessionEntry; se
     entry: { command, alsoUndo, food: draft.food, location: draft.location, undone: false },
     send,
   };
+}
+
+/** The scanned code the sheet shows or waits for, if any. */
+export function sheetBarcode(sheet: Sheet): string | null {
+  if (sheet.kind === "resolving") return sheet.barcode;
+  const source =
+    sheet.kind === "draft" ? sheet.draft.source : sheet.kind === "unknown" ? sheet.source : null;
+  return source?.kind === "barcode" ? source.code : null;
+}
+
+function fromReceipt(sheet: Sheet): sheet is ReceiptSheet {
+  const source =
+    sheet.kind === "draft" ? sheet.draft.source : sheet.kind === "unknown" ? sheet.source : null;
+  return source?.kind === "receipt";
+}
+
+/** What the sheet is about: a scanned code, a receipt line, or nothing yet. */
+export function sheetItem(state: UnpackState): string | ReceiptItem | null {
+  const code = sheetBarcode(state.sheet);
+  if (code !== null) return code;
+  return fromReceipt(state.sheet) ? (state.queue[0] ?? null) : null;
+}
+
+/** The receipt lines after the one on the sheet. */
+export function receiptLeft(state: UnpackState): number {
+  return state.queue.length - (fromReceipt(state.sheet) ? 1 : 0);
+}
+
+/** An empty sheet takes the parked receipt line, or else the next one. */
+function sheetFor(
+  queue: ReceiptItem[],
+  parked: ReceiptSheet | null,
+  context: UnpackContext,
+): Sheet {
+  if (parked) return parked;
+  const [item] = queue;
+  if (!item) return { kind: "empty" };
+  const source: Source = { kind: "receipt", text: item.text };
+  if (item.match.kind === "unknown") {
+    return { kind: "unknown", source, productName: null, units: item.units };
+  }
+  return {
+    kind: "draft",
+    draft: draftFor(item.match.food, context, {
+      source,
+      linkedFoodId: item.match.kind === "known" ? item.match.food.id : null,
+      units: item.units,
+    }),
+  };
+}
+
+/** The added food is what every later line with the same text is. */
+function known(queue: ReceiptItem[], text: string, food: FoodChoice): ReceiptItem[] {
+  return queue.map((item) =>
+    item.text === text ? { ...item, match: { kind: "known", food } } : item,
+  );
 }
 
 function withDraft(state: UnpackState, change: (draft: Draft) => Draft): UnpackState {
@@ -147,21 +231,23 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
     return { session: [...state.session, entry], send };
   };
   const { sheet } = state;
+  const queue = fromReceipt(sheet) ? state.queue.slice(1) : state.queue;
 
   switch (event.type) {
     case "read": {
-      if (sheet.kind === "draft" && sheet.draft.barcode === event.barcode) {
-        return done(
-          withDraft(state, (d) => ({ ...d, units: d.units + 1 })),
-          [],
-          true,
-        );
+      if (sheetBarcode(sheet) === event.barcode) {
+        return sheet.kind === "draft"
+          ? done(
+              withDraft(state, (d) => ({ ...d, units: d.units + 1 })),
+              [],
+              true,
+            )
+          : done(state);
       }
-      if (sheet.kind !== "empty" && sheet.kind !== "draft" && sheet.barcode === event.barcode) {
-        return done(state);
-      }
+      const resolving: Sheet = { kind: "resolving", barcode: event.barcode };
+      if (fromReceipt(sheet)) return done({ ...state, sheet: resolving, parked: sheet });
       const { session, send } = commitOpen();
-      return done({ session, sheet: { kind: "resolving", barcode: event.barcode } }, send);
+      return done({ ...state, session, sheet: resolving }, send);
     }
     case "resolved": {
       if (sheet.kind !== "resolving" || sheet.barcode !== event.result.barcode) return done(state);
@@ -169,7 +255,12 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       if (result.kind === "unknown") {
         return done({
           ...state,
-          sheet: { kind: "unknown", barcode: result.barcode, productName: result.productName },
+          sheet: {
+            kind: "unknown",
+            source: { kind: "barcode", code: result.barcode },
+            productName: result.productName,
+            units: 1,
+          },
         });
       }
       return done({
@@ -177,7 +268,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         sheet: {
           kind: "draft",
           draft: draftFor(result.food, context, {
-            barcode: result.barcode,
+            source: { kind: "barcode", code: result.barcode },
             linkedFoodId: result.kind === "known" ? result.food.id : null,
             productName: result.productName,
           }),
@@ -188,18 +279,17 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       const carried =
         sheet.kind === "draft"
           ? {
-              barcode: sheet.draft.barcode,
+              source: sheet.draft.source,
               linkedFoodId: sheet.draft.linkedFoodId,
               productName: sheet.draft.productName,
               units: sheet.draft.units,
               shoppingItem: sheet.draft.shoppingItem,
             }
-          : sheet.kind === "unknown" || sheet.kind === "resolving"
-            ? {
-                barcode: sheet.barcode,
-                productName: sheet.kind === "unknown" ? sheet.productName : null,
-              }
-            : {};
+          : sheet.kind === "unknown"
+            ? { source: sheet.source, productName: sheet.productName, units: sheet.units }
+            : sheet.kind === "resolving"
+              ? { source: { kind: "barcode", code: sheet.barcode } as const }
+              : {};
       const shoppingItem =
         event.shoppingItem ?? ("shoppingItem" in carried ? carried.shoppingItem : null);
       return done({
@@ -231,12 +321,29 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       );
     case "set_units":
       return done(withDraft(state, (d) => ({ ...d, units: Math.max(1, event.units) })));
+    case "receipt":
+      return done({
+        ...state,
+        queue: event.items,
+        parked: null,
+        sheet:
+          sheet.kind === "empty" || fromReceipt(sheet)
+            ? sheetFor(event.items, null, context)
+            : sheet,
+      });
     case "commit": {
       const { session, send } = commitOpen();
-      return done({ session, sheet: { kind: "empty" } }, send);
+      const rest =
+        sheet.kind === "draft" && sheet.draft.source?.kind === "receipt"
+          ? known(queue, sheet.draft.source.text, sheet.draft.food)
+          : queue;
+      return done(
+        { session, queue: rest, parked: null, sheet: sheetFor(rest, state.parked, context) },
+        send,
+      );
     }
     case "discard":
-      return done({ ...state, sheet: { kind: "empty" } });
+      return done({ ...state, queue, parked: null, sheet: sheetFor(queue, state.parked, context) });
     case "quick_add": {
       const { entry, send } = commit(
         draftFor(event.food, context, {
