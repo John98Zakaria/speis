@@ -20,7 +20,8 @@ from speis.stock.apply import (
 
 FoodName = Annotated[str, Meta(min_length=1, max_length=60)]
 ShoppingText = Annotated[str, Meta(min_length=1, max_length=80)]
-ReceiptText = Annotated[str, Meta(min_length=1, max_length=80)]
+RECEIPT_TEXT_LENGTH = 80
+ReceiptText = Annotated[str, Meta(min_length=1, max_length=RECEIPT_TEXT_LENGTH)]
 
 
 class CreateFood(Struct, tag="create_food", kw_only=True):
