@@ -80,6 +80,10 @@ async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None
         ("Möhren", "carrots"),
         ("hack", "minced_meat"),
         ("Schlagsahne", "cream"),
+        ("Proteinpudding", "protein_pudding"),
+        ("protein joghurt", "protein_yogurt"),
+        ("Hüttenkäse", "cottage_cheese"),
+        ("Gorgonzola", "blue_cheese"),
     ],
 )
 async def test_search_finds_both_languages_and_spellings(

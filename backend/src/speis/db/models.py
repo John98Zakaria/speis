@@ -155,6 +155,7 @@ class Food(Base):
     opened_days: Mapped[int | None]
     date_kind: Mapped[DateKind] = mapped_column(Text())
     off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+    off_name_words: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
 
     @classmethod
     def visible_to(cls, household_id: UUID) -> ColumnElement[bool]:

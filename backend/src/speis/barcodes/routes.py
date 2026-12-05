@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.off import fetch_product
-from speis.barcodes.rules import is_valid_barcode, match_categories
+from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
 
@@ -81,11 +81,13 @@ class BarcodesController(Controller):
             return Unknown(product=None)
         product = Product(name=off.name(request.user.locale), quantity=off.quantity or None)
         foods = await db_session.execute(
-            select(Food.id, Food.off_categories)
+            select(Food.id, Food.off_categories, Food.off_name_words)
             .where(Food.visible_to(household_id))
             .order_by(Food.key)
         )
-        matches = match_categories(off.categories_tags, [(row[0], row[1]) for row in foods])
+        matches = match_categories(
+            off.categories_tags, product.name or "", [OffFood(*row) for row in foods]
+        )
         if matches:
             return Suggested(food_ids=matches, product=product)
         return Unknown(product=product)

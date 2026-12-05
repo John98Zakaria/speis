@@ -5,7 +5,7 @@ import pytest
 import respx
 
 from speis.barcodes.off import PRODUCT_PATH
-from speis.barcodes.rules import is_valid_barcode, match_categories
+from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from tests.conftest import PUBLIC_URL, MakeUser
 from tests.stock_helpers import CREAM, MILK, Home, command
 
@@ -41,10 +41,32 @@ def test_invalid_barcodes(code: str) -> None:
 
 def test_the_most_specific_category_wins() -> None:
     milk, cream, dairy = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-    foods = [(dairy, ["en:dairies"]), (milk, ["en:milks"]), (cream, ["en:creams"])]
+    foods = [
+        OffFood(dairy, ["en:dairies"], []),
+        OffFood(milk, ["en:milks"], []),
+        OffFood(cream, ["en:creams"], []),
+    ]
 
-    assert match_categories(["en:dairies", "en:milks", "en:whole-milks"], foods) == [milk, dairy]
-    assert match_categories(["en:sodas"], foods) == []
+    assert match_categories(["en:dairies", "en:milks", "en:whole-milks"], "", foods) == [
+        milk,
+        dairy,
+    ]
+    assert match_categories(["en:sodas"], "", foods) == []
+
+
+def test_a_word_in_the_product_name_picks_the_variant_of_a_food() -> None:
+    pudding, protein_pudding = uuid.uuid4(), uuid.uuid4()
+    foods = [
+        OffFood(pudding, ["en:puddings"], []),
+        OffFood(protein_pudding, ["en:puddings"], ["protein"]),
+    ]
+    tags = ["en:desserts", "en:puddings"]
+
+    assert match_categories(tags, "High-Protein-Pudding Schoko", foods) == [
+        protein_pudding,
+        pudding,
+    ]
+    assert match_categories(tags, "Schokopudding", foods) == [pudding]
 
 
 async def test_a_new_barcode_suggests_foods_and_shows_the_product(

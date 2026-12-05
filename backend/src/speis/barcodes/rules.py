@@ -1,6 +1,7 @@
 """Barcode rules. Pure: no database, no network."""
 
 from collections.abc import Sequence
+from typing import NamedTuple
 from uuid import UUID
 
 SUGGESTIONS = 3
@@ -41,18 +42,36 @@ def is_valid_barcode(code: str) -> bool:
     )
 
 
+class OffFood(NamedTuple):
+    """What the matcher knows about a food. A food with `name_words` matches only a product whose
+    name holds one of them: Proteinpudding shares Open Food Facts' categories with Pudding and
+    differs only in the name."""
+
+    id: UUID
+    categories: Sequence[str]
+    name_words: Sequence[str]
+
+
 def match_categories(
-    tags: Sequence[str], foods: Sequence[tuple[UUID, Sequence[str]]]
+    tags: Sequence[str], product_name: str, foods: Sequence[OffFood]
 ) -> list[UUID]:
-    """Foods whose Open Food Facts categories appear in `tags`, most specific match first.
-    Open Food Facts lists a product's categories from general to specific."""
+    """Foods whose Open Food Facts categories appear in `tags`. A food matched by a name word comes
+    first, then the most specific category; Open Food Facts lists a product's categories from
+    general to specific."""
     position = {tag: i for i, tag in enumerate(tags)}
+    name = product_name.casefold()
     ranked = sorted(
         (
-            (max(position[tag] for tag in categories if tag in position), i, food_id)
-            for i, (food_id, categories) in enumerate(foods)
-            if any(tag in position for tag in categories)
+            (
+                bool(food.name_words),
+                max(position[tag] for tag in food.categories if tag in position),
+                i,
+                food.id,
+            )
+            for i, food in enumerate(foods)
+            if any(tag in position for tag in food.categories)
+            and (not food.name_words or any(word in name for word in food.name_words))
         ),
-        key=lambda match: (-match[0], match[1]),
+        key=lambda match: (not match[0], -match[1], match[2]),
     )
-    return [food_id for _, _, food_id in ranked[:SUGGESTIONS]]
+    return [food_id for _, _, _, food_id in ranked[:SUGGESTIONS]]

@@ -285,6 +285,7 @@ foods (
   opened_days int,                       -- shelf life once opened, null if opening changes nothing
   date_kind text not null,               -- use_by or best_before, the default for new lots
   off_categories text[] not null default '{}',
+  off_name_words text[] not null default '{}',
   check ((key is null) = (household_id is not null))   -- built-in xor custom
 )
 
@@ -631,7 +632,7 @@ class Unknown(Struct, tag="unknown"):
 ```
 
 1. The backend looks up `barcode_aliases` for the household. A hit returns `Known` at once, without a network call.
-2. Otherwise it fetches `{OFF_URL}/api/v2/product/{code}?fields=product_name,product_name_de,product_name_en,quantity,categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first.
+2. Otherwise it fetches `{OFF_URL}/api/v2/product/{code}?fields=product_name,product_name_de,product_name_en,quantity,categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first. A food with `off_name_words` matches only when the product name holds one of them, and then ranks first: Open Food Facts files "High Protein Pudding" under `en:puddings` like any pudding, so only the name tells Proteinpudding from Pudding.
 3. A match returns `Suggested`. A product without a match returns `Unknown` with the product, so the sheet can still show "Schlagsahne 30 %, 200 ml" while the user picks a food. A timeout, an error, or an unknown product returns `Unknown` without a product.
 
 The resolve endpoint stores nothing, and the product name is never stored. The alias is created by the `link_barcode` command (`barcode`, `food_id`) after the user confirms. Linking a barcode that already has an alias replaces it, which is how **Not this?** fixes a wrong alias. `link_barcode` cannot be undone; linking again fixes it. Offline, the phone resolves known barcodes from its cached alias list (`GET /barcodes`) and treats every other barcode as `Unknown`.
