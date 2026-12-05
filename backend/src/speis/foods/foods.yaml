@@ -25,8 +25,8 @@ categories:
   - {key: snacks, name: {de: Snacks & Süßes, en: Snacks & sweets}, tile: ["#F2E2F0", "#6A2F63"]}
   - {key: drinks, name: {de: Getränke, en: Drinks}, tile: ["#E6EEF0", "#355A63"]}
 
-starter: [milk, butter, eggs, yogurt, cheese_sliced, bread, toast, cream, quark, ham, tomatoes,
-  cucumber, bell_pepper, onions, potatoes, carrots, salad, apples, bananas, chicken_breast,
+starter: [milk, eggs, butter, bread, yogurt, cheese_sliced, tomatoes, cucumber, apples, bananas,
+  onions, potatoes, toast, cream, quark, ham, bell_pepper, carrots, salad, chicken_breast,
   minced_meat, pasta, rice, leftovers]
 
 foods:

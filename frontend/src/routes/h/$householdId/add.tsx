@@ -274,7 +274,11 @@ function Unpack() {
                   {t("add.frequent")}
                 </h2>
                 {foods ? (
-                  <FoodGrid foods={foods} onPick={(food) => step({ type: "pick", food })} />
+                  <FoodGrid
+                    foods={foods}
+                    limit={12}
+                    onPick={(food) => step({ type: "pick", food })}
+                  />
                 ) : (
                   <FoodGridSkeleton />
                 )}

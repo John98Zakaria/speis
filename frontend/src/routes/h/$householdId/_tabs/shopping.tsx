@@ -45,7 +45,7 @@ function Shopping() {
       <header className="mx-1 flex items-center justify-between">
         <div>
           <PageTitle>{t("shopping.title")}</PageTitle>
-          {shopping.data && (
+          {open.length > 0 && (
             <span className="text-[13px] font-bold text-ink-2">
               {t("shopping.openCount", { count: open.length })}
             </span>

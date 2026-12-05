@@ -1,9 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { useStock } from "../data/queries";
 import { Icon } from "./Icon";
 
 export function FridgeCheckLink({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
+  const stock = useStock(householdId).data;
+  if (!stock?.length) return null;
   return (
     <Link
       to="/h/$householdId/check"

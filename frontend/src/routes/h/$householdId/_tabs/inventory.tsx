@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { shoppingAddCommand, shoppingTarget } from "../../../../data/commands";
 import { useCommands, useFoods, useHousehold, useStock } from "../../../../data/queries";
+import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import {
@@ -77,71 +78,77 @@ function Inventory() {
         <PageTitle>{t("inventory.title")}</PageTitle>
         <FridgeCheckLink householdId={householdId} />
       </header>
-      <label className="flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
-        <Icon name="search" />
-        <span className="sr-only">{t("inventory.searchLabel")}</span>
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t("inventory.searchPlaceholder")}
-          className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
-        />
-        {searching && (
-          <button
-            type="button"
-            onClick={() => setQuery("")}
-            aria-label={t("common.clear")}
-            className="-mr-2 flex size-11 items-center justify-center"
-          >
-            <Icon name="close" size={18} />
-          </button>
-        )}
-      </label>
-      <fieldset
-        aria-label={t("inventory.filterLabel")}
-        className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
-      >
-        <FilterChip on={!locationId} onClick={() => setLocationId(null)}>
-          {t("inventory.all")} · {items.length}
-        </FilterChip>
-        {household?.locations.map((location) => (
-          <FilterChip
-            key={location.id}
-            on={locationId === location.id}
-            onClick={() => setLocationId(location.id)}
-          >
-            {location.name} · {items.filter((i) => i.location.id === location.id).length}
-          </FilterChip>
-        ))}
-      </fieldset>
-
-      {stock.isPending ? (
-        <SkeletonList count={6} />
-      ) : shown.length === 0 ? (
-        <NoMatch householdId={householdId} query={query} />
+      {stock.data?.length === 0 ? (
+        <FirstRun householdId={householdId} title={t("firstRun.title")} />
       ) : (
-        sections.map(
-          (section) =>
-            section.items.length > 0 && (
-              <section key={section.key} className="mt-0.5 flex flex-col gap-1.5">
-                <SectionTitle
-                  aside={<span className="text-[13px] font-bold">{section.items.length}</span>}
-                >
-                  {section.title}
-                </SectionTitle>
-                {byFood(section.items)
-                  .sort((a, b) =>
-                    name(a.lots[0]?.names ?? { de: "", en: "" }).localeCompare(
-                      name(b.lots[0]?.names ?? { de: "", en: "" }),
-                    ),
-                  )
-                  .map((group) => (
-                    <FoodCard key={group.foodId} group={group} householdId={householdId} />
-                  ))}
-              </section>
-            ),
-        )
+        <>
+          <label className="flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
+            <Icon name="search" />
+            <span className="sr-only">{t("inventory.searchLabel")}</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("inventory.searchPlaceholder")}
+              className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
+            />
+            {searching && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label={t("common.clear")}
+                className="-mr-2 flex size-11 items-center justify-center"
+              >
+                <Icon name="close" size={18} />
+              </button>
+            )}
+          </label>
+          <fieldset
+            aria-label={t("inventory.filterLabel")}
+            className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
+          >
+            <FilterChip on={!locationId} onClick={() => setLocationId(null)}>
+              {t("inventory.all")} · {items.length}
+            </FilterChip>
+            {household?.locations.map((location) => (
+              <FilterChip
+                key={location.id}
+                on={locationId === location.id}
+                onClick={() => setLocationId(location.id)}
+              >
+                {location.name} · {items.filter((i) => i.location.id === location.id).length}
+              </FilterChip>
+            ))}
+          </fieldset>
+
+          {stock.isPending ? (
+            <SkeletonList count={6} />
+          ) : shown.length === 0 ? (
+            <NoMatch householdId={householdId} query={query} />
+          ) : (
+            sections.map(
+              (section) =>
+                section.items.length > 0 && (
+                  <section key={section.key} className="mt-0.5 flex flex-col gap-1.5">
+                    <SectionTitle
+                      aside={<span className="text-[13px] font-bold">{section.items.length}</span>}
+                    >
+                      {section.title}
+                    </SectionTitle>
+                    {byFood(section.items)
+                      .sort((a, b) =>
+                        name(a.lots[0]?.names ?? { de: "", en: "" }).localeCompare(
+                          name(b.lots[0]?.names ?? { de: "", en: "" }),
+                        ),
+                      )
+                      .map((group) => (
+                        <FoodCard key={group.foodId} group={group} householdId={householdId} />
+                      ))}
+                  </section>
+                ),
+            )
+          )}
+        </>
       )}
     </div>
   );

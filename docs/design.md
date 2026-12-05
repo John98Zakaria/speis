@@ -63,6 +63,10 @@ The add screen is an unpack session, not a single scan:
 - **The app shows what it read.** After a first scan, the sheet shows the product name from Open Food Facts as a hint, for example "Schlagsahne 30 %, 200 ml", next to the food it maps to, "Sahne". **Not this?** picks another food. The app does not store the product name.
 - **A counter shows progress.** "6 items added" at the top confirms that the scans landed. Tapping it lists the session's items, each with undo.
 
+## The first minutes
+
+A new household is empty. Eat soon and Inventory then explain the two ways in, scanning a package or tapping a food without a barcode, with one button, **Unpack shopping**, that opens the add screen. The add grid starts with a mixed starter set (milk, eggs, butter, bread, yogurt, cheese, tomatoes, cucumber, apples, bananas, onions, potatoes) until the household's own habits replace it. Screens that need stock, such as the fridge check, say so instead of showing zeros.
+
 ## Core loop
 
 1. **Add.** Tap **+**. The add screen opens with the camera on top and a grid of the foods this household adds most often below it, with a search field.

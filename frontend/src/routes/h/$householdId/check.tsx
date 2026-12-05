@@ -129,8 +129,12 @@ function FridgeCheck() {
           <span className="flex size-[88px] items-center justify-center rounded-full bg-brand-soft text-brand-ink">
             <Icon name="check" size={44} />
           </span>
-          <h2 className="m-0 text-[26px] font-extrabold">{t("check.doneTitle")}</h2>
-          <p className="m-0 text-[15px] text-ink-2">{t("check.doneBody", { count: total })}</p>
+          <h2 className="m-0 text-[26px] font-extrabold">
+            {total > 0 ? t("check.doneTitle") : t("check.nothingTitle")}
+          </h2>
+          <p className="m-0 text-[15px] text-ink-2">
+            {total > 0 ? t("check.doneBody", { count: total }) : t("check.nothingBody")}
+          </p>
           {total > 0 && (
             <button
               type="button"

@@ -80,16 +80,16 @@
       "title": "Nothing urgent, nice.",
       "goodFor_one": "Everything you have is good for at least {{count}} more day.",
       "goodFor_other": "Everything you have is good for at least {{count}} more days.",
-      "nothingStocked": "Nothing stocked yet. Tap scan below and unpack.",
       "comingUp": "Coming up later",
       "fridgeCheck": "Quick fridge check",
-      "fridgeCheckHint": "Takes about a minute"
+      "fridgeCheckHint": "Takes about a minute",
+      "noDates": "Nothing here has a date that presses."
     }
   },
   "inventory": {
     "title": "Inventory",
     "searchLabel": "Search inventory",
-    "searchPlaceholder": "Search Milch, Spinat…",
+    "searchPlaceholder": "Search milk, spinach…",
     "filterLabel": "Location",
     "all": "All",
     "unsure": "Unsure",
@@ -116,7 +116,9 @@
     "doneBody_other": "{{count}} items confirmed. See you next week.",
     "again": "Start again",
     "addMissing": "Add something not listed",
-    "addedBy": "added by"
+    "addedBy": "added by",
+    "nothingTitle": "Nothing to check yet",
+    "nothingBody": "Once something is stocked, you go through it here in a minute."
   },
   "detail": {
     "inStock_one": "{{count}} in stock",
@@ -161,7 +163,7 @@
     "openCount_one": "{{count}} to buy",
     "openCount_other": "{{count}} to buy",
     "addLabel": "Add an item",
-    "addPlaceholder": "Add item, e.g. Zwiebeln",
+    "addPlaceholder": "Add something, e.g. onions",
     "addButton": "Add to list",
     "empty": "The list is empty. Things that run out land here by themselves.",
     "ranOut": "Ran out",
@@ -372,5 +374,14 @@
     "enterCode": "Join with an invite code",
     "codePlaceholder": "e.g. 4KQ7-M2XD",
     "go": "Continue"
+  },
+  "firstRun": {
+    "title": "Nothing here yet",
+    "body": "Unpack your next shopping with Speis. Then this page shows what to eat first.",
+    "scanTitle": "Scan a package",
+    "scanBody": "Hold the barcode up to the camera. Speis knows milk, yogurt and the like.",
+    "tapTitle": "Or tap it",
+    "tapBody": "Tomatoes, bread or leftovers without a barcode are one tap.",
+    "button": "Unpack shopping"
   }
 }

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHousehold, useStock } from "../../../../data/queries";
+import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import {
   daysBetween,
@@ -71,6 +72,8 @@ function EatSoon() {
 
       {stock.isPending ? (
         <SkeletonList count={5} />
+      ) : stock.data?.length === 0 ? (
+        <FirstRun householdId={householdId} title={t("firstRun.title")} />
       ) : urgent === 0 ? (
         <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
       ) : (
@@ -154,9 +157,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
         </span>
         <h1 className="m-0 text-[30px] font-extrabold leading-[1.15]">{t("home.empty.title")}</h1>
         <p className="m-0 max-w-[300px] text-base text-ink-2">
-          {days === null
-            ? t("home.empty.nothingStocked")
-            : t("home.empty.goodFor", { count: days })}
+          {days === null ? t("home.empty.noDates") : t("home.empty.goodFor", { count: days })}
         </p>
       </div>
       {later.length > 0 && (

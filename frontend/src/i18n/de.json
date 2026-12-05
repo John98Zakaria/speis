@@ -80,10 +80,10 @@
       "title": "Nichts dringend, schön.",
       "goodFor_one": "Alles hält noch mindestens {{count}} Tag.",
       "goodFor_other": "Alles hält noch mindestens {{count}} Tage.",
-      "nothingStocked": "Noch nichts im Vorrat. Tippe unten auf Scannen und pack aus.",
       "comingUp": "Kommt später",
       "fridgeCheck": "Schneller Kühlschrank-Check",
-      "fridgeCheckHint": "Dauert etwa eine Minute"
+      "fridgeCheckHint": "Dauert etwa eine Minute",
+      "noDates": "Nichts davon hat ein Datum, das drängt."
     }
   },
   "inventory": {
@@ -116,7 +116,9 @@
     "doneBody_other": "{{count}} Sachen bestätigt. Bis nächste Woche.",
     "again": "Noch einmal",
     "addMissing": "Etwas Fehlendes hinzufügen",
-    "addedBy": "hinzugefügt von"
+    "addedBy": "hinzugefügt von",
+    "nothingTitle": "Noch nichts zu prüfen",
+    "nothingBody": "Sobald etwas im Vorrat ist, gehst du es hier in einer Minute durch."
   },
   "detail": {
     "inStock_one": "{{count}} auf Lager",
@@ -372,5 +374,14 @@
     "enterCode": "Mit Einladungscode beitreten",
     "codePlaceholder": "z. B. 4KQ7-M2XD",
     "go": "Weiter"
+  },
+  "firstRun": {
+    "title": "Noch nichts im Haus",
+    "body": "Pack den nächsten Einkauf mit Speis aus. Dann siehst du hier, was bald weg muss.",
+    "scanTitle": "Packung scannen",
+    "scanBody": "Barcode vor die Kamera halten. Speis erkennt Milch, Joghurt und Co.",
+    "tapTitle": "Oder antippen",
+    "tapBody": "Tomaten, Brot oder Reste ohne Barcode tippst du einfach an.",
+    "button": "Einkauf auspacken"
   }
 }
