@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
+import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
@@ -85,6 +86,7 @@ function EatSoon() {
       ) : (
         <Groups householdId={householdId} groups={groups} />
       )}
+      {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
     </div>
   );
 }

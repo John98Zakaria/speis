@@ -6,9 +6,14 @@ const FREQUENT = "Häufig";
 async function addMilkFromGrid(page: Page) {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("group", { name: FREQUENT }).getByRole("button", { name: "Milch" }).click();
-  await page.getByRole("button", { name: "+3 Tage" }).click();
+  await page.getByRole("button", { name: /Echtes Datum eintragen/ }).click();
+  const setDate = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
+  await setDate.getByRole("button", { name: "+2 Tage" }).click();
+  await setDate.getByRole("button", { name: /^Speichern/ }).click();
   await page.getByRole("button", { name: "Hinzufügen & weiter" }).click();
-  await expect(page.getByRole("button", { name: "1 hinzugefügt" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^1 (hinzugefügt|von 1 aus deiner Liste)$/ }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
 }
 
@@ -39,7 +44,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
-  const fromList = page.getByRole("group", { name: "Von der Liste" });
+  const fromList = page.getByRole("group", { name: /deiner Liste$/ });
   await fromList.getByRole("button", { name: "Milch" }).click();
   await expect(page.getByText("Milch hinzugefügt")).toBeVisible();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeHidden();
@@ -54,6 +59,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await addMilkFromGrid(page);
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
   await expect(page.getByText("1 noch nicht gesendet")).toBeVisible();
+  await expect(page.getByText("Offline, 1 Änderung wird synchronisiert")).toBeVisible();
 
   await context.setOffline(false);
   await expect(page.getByText("1 noch nicht gesendet")).toBeHidden({ timeout: 35_000 });
@@ -81,6 +87,8 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await guest.getByRole("button", { name: "Dev-Anmeldung" }).click();
   await expect(guest.getByRole("heading", { name: householdName })).toBeVisible();
   await guest.getByRole("button", { name: "Beitreten" }).click();
+  await expect(guest.getByRole("heading", { name: "Ein Hinweis am Tag, nie mehr" })).toBeVisible();
+  await guest.getByRole("button", { name: "Nicht jetzt" }).click();
   await expect(guest).toHaveURL(/\/h\/[0-9a-f-]+$/);
   await guest.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText(householdName);
@@ -93,7 +101,7 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await guest.close();
 });
 
-test("a full page load after signing in elsewhere opens the household", async ({ page }) => {
+test("a full page load after signing in elsewhere opens the welcome steps", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Dev-Anmeldung" })).toBeVisible();
   await page.waitForTimeout(300);
@@ -103,5 +111,5 @@ test("a full page load after signing in elsewhere opens the household", async ({
   });
   expect(response.ok()).toBe(true);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  await expect(page).toHaveURL(/\/welcome\?step=household$/);
 });

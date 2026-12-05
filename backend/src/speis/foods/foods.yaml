@@ -1,7 +1,9 @@
 # The built-in food catalog. `litestar speis sync-foods` upserts it; ids are uuid5 of the key.
 # Changing a key creates a new food. Removing an entry leaves the food in the database.
 #
-# categories: key, name, tile colours (background, foreground). The order is the inventory order.
+# categories: key, name, tile colours (background, foreground), shelf_life_days per location kind
+#   and date_kind for foods without their own (custom foods). The estimates lean short.
+#   The order is the inventory order.
 # foods: key, name {de, en}, aliases (both languages and common spellings), category,
 #   location (fridge, freezer or pantry), shelf_life_days per location kind,
 #   opened_days (shelf life once opened, optional), date_kind (use_by or best_before, default
@@ -10,20 +12,20 @@
 # starter: what the add grid shows a household that has not added anything yet.
 
 categories:
-  - {key: dairy, name: {de: Milchprodukte & Eier, en: Dairy & eggs}, tile: ["#E3EEF4", "#2F5266"]}
-  - {key: cheese, name: {de: Käse, en: Cheese}, tile: ["#FBEBD0", "#7A4A00"]}
-  - {key: meat, name: {de: Fleisch & Wurst, en: Meat & cold cuts}, tile: ["#F6E0D5", "#7A3B22"]}
-  - {key: fish, name: {de: Fisch, en: Fish}, tile: ["#DCEBEE", "#22545E"]}
-  - {key: vegetables, name: {de: Gemüse, en: Vegetables}, tile: ["#DDEBD8", "#2E5A2A"]}
-  - {key: fruit, name: {de: Obst, en: Fruit}, tile: ["#F7DCD6", "#8A2E22"]}
-  - {key: bread, name: {de: Brot & Backwaren, en: Bread & bakery}, tile: ["#F3EBDD", "#6B5530"]}
-  - {key: frozen, name: {de: Tiefkühl, en: Frozen}, tile: ["#E1E8F5", "#2F4A7A"]}
-  - {key: leftovers, name: {de: Reste & Fertiggerichte, en: Leftovers & ready meals}, tile: ["#EEF0EA", "#4A524C"]}
-  - {key: pantry, name: {de: Vorrat, en: Pantry staples}, tile: ["#EFE6D6", "#5E4B2A"]}
-  - {key: spreads, name: {de: Aufstriche, en: Spreads}, tile: ["#F7DCE2", "#7A2E44"]}
-  - {key: sauces, name: {de: Gläser & Saucen, en: Jars & sauces}, tile: ["#F5EBC8", "#6B5410"]}
-  - {key: snacks, name: {de: Snacks & Süßes, en: Snacks & sweets}, tile: ["#F2E2F0", "#6A2F63"]}
-  - {key: drinks, name: {de: Getränke, en: Drinks}, tile: ["#E6EEF0", "#355A63"]}
+  - {key: dairy, name: {de: Milchprodukte & Eier, en: Dairy & eggs}, tile: ["#E3EEF4", "#2F5266"], shelf_life_days: {fridge: 7, freezer: 60, pantry: 30}}
+  - {key: cheese, name: {de: Käse, en: Cheese}, tile: ["#FBEBD0", "#7A4A00"], shelf_life_days: {fridge: 14, freezer: 60}}
+  - {key: meat, name: {de: Fleisch & Wurst, en: Meat & cold cuts}, tile: ["#F6E0D5", "#7A3B22"], shelf_life_days: {fridge: 2, freezer: 90}, date_kind: use_by}
+  - {key: fish, name: {de: Fisch, en: Fish}, tile: ["#DCEBEE", "#22545E"], shelf_life_days: {fridge: 1, freezer: 90}, date_kind: use_by}
+  - {key: vegetables, name: {de: Gemüse, en: Vegetables}, tile: ["#DDEBD8", "#2E5A2A"], shelf_life_days: {fridge: 4, freezer: 180, pantry: 3}}
+  - {key: fruit, name: {de: Obst, en: Fruit}, tile: ["#F7DCD6", "#8A2E22"], shelf_life_days: {fridge: 5, freezer: 180, pantry: 4}}
+  - {key: bread, name: {de: Brot & Backwaren, en: Bread & bakery}, tile: ["#F3EBDD", "#6B5530"], shelf_life_days: {pantry: 3, fridge: 5, freezer: 60}}
+  - {key: frozen, name: {de: Tiefkühl, en: Frozen}, tile: ["#E1E8F5", "#2F4A7A"], shelf_life_days: {freezer: 90, fridge: 2}}
+  - {key: leftovers, name: {de: Reste & Fertiggerichte, en: Leftovers & ready meals}, tile: ["#EEF0EA", "#4A524C"], shelf_life_days: {fridge: 3, freezer: 90}, date_kind: use_by}
+  - {key: pantry, name: {de: Vorrat, en: Pantry staples}, tile: ["#EFE6D6", "#5E4B2A"], shelf_life_days: {pantry: 180, fridge: 30}}
+  - {key: spreads, name: {de: Aufstriche, en: Spreads}, tile: ["#F7DCE2", "#7A2E44"], shelf_life_days: {fridge: 30, pantry: 90}}
+  - {key: sauces, name: {de: Gläser & Saucen, en: Jars & sauces}, tile: ["#F5EBC8", "#6B5410"], shelf_life_days: {fridge: 14, pantry: 180}}
+  - {key: snacks, name: {de: Snacks & Süßes, en: Snacks & sweets}, tile: ["#F2E2F0", "#6A2F63"], shelf_life_days: {pantry: 60}}
+  - {key: drinks, name: {de: Getränke, en: Drinks}, tile: ["#E6EEF0", "#355A63"], shelf_life_days: {pantry: 180, fridge: 7}}
 
 starter: [milk, eggs, butter, bread, yogurt, cheese_sliced, tomatoes, cucumber, apples, bananas,
   onions, potatoes, toast, cream, quark, ham, bell_pepper, carrots, salad, chicken_breast,

@@ -53,7 +53,8 @@ test("a REWE receipt fills the sheet one line after the other", async ({ page })
   await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
 
   await expect(page.getByRole("button", { name: "3 hinzugefügt" })).toBeVisible();
-  await expect(sheet.getByText("Halte einen Barcode vor die Kamera")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^H-Milch ×2/ })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Sahne/ })).toBeVisible();
 });
 
 const MILK_AND_CREAM = receiptPdf("H-MILCH MINUS L     1,89 B", "SCHLAGSAHNE         0,99 B");

@@ -25,6 +25,7 @@ export type Draft = {
   location: Location;
   expiresOn: IsoDate | null;
   dateKind: DateKind;
+  /** Someone set a real date; until then the date is the estimate. */
   expiryTouched: boolean;
   units: number;
   shoppingItem: ShoppingItem | null;
@@ -36,12 +37,20 @@ export type Sheet =
   | { kind: "unknown"; source: Source; productName: string | null; units: number }
   | { kind: "draft"; draft: Draft };
 
+/** One row of "Scanned this unpack": one food added to one place, perhaps a few times. */
 export type SessionEntry = {
-  command: AddCommand;
-  /** Commands that undo must take back with the add: the list entry it ticked off. */
-  alsoUndo: string[];
+  id: string;
+  /** Every command undo takes back, in the order they were sent. */
+  commands: string[];
   food: FoodChoice;
   location: Location;
+  barcode: string | null;
+  expiresOn: IsoDate | null;
+  dateKind: DateKind;
+  estimated: boolean;
+  units: number;
+  /** The food was on the shopping list when it was added. */
+  fromList: boolean;
   undone: boolean;
 };
 
@@ -59,6 +68,8 @@ export type UnpackState = {
   parked: ReceiptSheet | null;
 };
 
+export type Expiry = { expiresOn: IsoDate | null; dateKind: DateKind; estimated: boolean };
+
 export type UnpackEvent =
   | { type: "read"; barcode: string }
   | { type: "resolved"; result: ScanResult }
@@ -70,13 +81,26 @@ export type UnpackEvent =
   | { type: "commit" }
   | { type: "discard" }
   | { type: "quick_add"; food: FoodChoice; shoppingItem: ShoppingItem }
-  | { type: "undo"; commandId: string };
+  | {
+      type: "add_now";
+      food: FoodChoice;
+      units: number;
+      location?: Location;
+      source?: Source;
+      expiry?: Expiry;
+      /** Commands the add depends on, such as creating the food. They go first. */
+      before?: Command[];
+    }
+  | { type: "set_date"; entryId: string; expiresOn: IsoDate; dateKind: DateKind }
+  | { type: "undo"; entryId: string };
 
 export type UnpackContext = {
   locations: readonly Location[];
   today: IsoDate;
   newId: () => string;
   now: () => string;
+  /** Foods on the shopping list, so the session can say how many came off it. */
+  listedFoodIds?: ReadonlySet<string>;
 };
 
 /** What the screen does after a step: send these commands, and give feedback for a bump. */
@@ -98,10 +122,10 @@ export function draftFor(
   food: FoodChoice,
   context: UnpackContext,
   extra: Partial<
-    Pick<Draft, "source" | "linkedFoodId" | "productName" | "units" | "shoppingItem">
+    Pick<Draft, "source" | "linkedFoodId" | "productName" | "units" | "shoppingItem" | "location">
   > = {},
 ): Draft {
-  const location = defaultLocation(food, context.locations);
+  const location = extra.location ?? defaultLocation(food, context.locations);
   return {
     food,
     source: null,
@@ -117,59 +141,111 @@ export function draftFor(
   };
 }
 
+/** The last row, if the next scan of its code should count as one more of it. */
+export function lastEntry(state: UnpackState): SessionEntry | undefined {
+  const last = state.session.at(-1);
+  return last && !last.undone ? last : undefined;
+}
+
+/** A read of the code that is open or was just added: no lookup needed. */
+export function isRepeat(state: UnpackState, barcode: string): boolean {
+  const { sheet } = state;
+  if (sheetBarcode(sheet) === barcode) return true;
+  return sheet.kind === "empty" && lastEntry(state)?.barcode === barcode;
+}
+
+function stamp(context: UnpackContext) {
+  return { id: context.newId(), occurred_at: context.now() };
+}
+
+function addCommand(
+  context: UnpackContext,
+  lot: Pick<SessionEntry, "food" | "location" | "expiresOn" | "dateKind" | "units" | "estimated">,
+): AddCommand {
+  return {
+    type: "add",
+    ...stamp(context),
+    food_id: lot.food.id,
+    location_id: lot.location.id,
+    expires_on: lot.expiresOn,
+    date_kind: lot.dateKind,
+    units: lot.units,
+    estimated: lot.estimated,
+  };
+}
+
 /**
  * The add, plus what the server cannot infer: linking a scanned code or a receipt line to the
  * chosen food, and taking a typed shopping list entry off the list. Food entries leave the list
  * with the add.
  */
-function commit(draft: Draft, context: UnpackContext): { entry: SessionEntry; send: Command[] } {
-  const stamp = () => ({ id: context.newId(), occurred_at: context.now() });
-  const command: AddCommand = {
-    type: "add",
-    ...stamp(),
-    food_id: draft.food.id,
-    location_id: draft.location.id,
-    expires_on: draft.expiresOn,
-    date_kind: draft.dateKind,
-    units: draft.units,
-  };
-  const send: Command[] = [command];
+function commit(
+  draft: Draft,
+  context: UnpackContext,
+  before: Command[] = [],
+): { entry: SessionEntry; send: Command[] } {
+  const estimated = !draft.expiryTouched && draft.expiresOn !== null;
+  const command = addCommand(context, { ...draft, estimated });
+  const send: Command[] = [...before, command];
   const { source } = draft;
   if (source && draft.linkedFoodId !== draft.food.id) {
+    const link = stamp(context);
     send.push(
       source.kind === "barcode"
-        ? { type: "link_barcode", ...stamp(), barcode: source.code, food_id: draft.food.id }
-        : { type: "link_receipt_text", ...stamp(), text: source.text, food_id: draft.food.id },
+        ? { type: "link_barcode", ...link, barcode: source.code, food_id: draft.food.id }
+        : { type: "link_receipt_text", ...link, text: source.text, food_id: draft.food.id },
     );
   }
-  const alsoUndo: string[] = [];
+  const commands = [command.id];
   const listed = draft.shoppingItem;
   if (listed && listed.foodId !== draft.food.id) {
     const target = listed.foodId
       ? { food_id: listed.foodId }
       : { text: listed.text ?? listed.name };
-    const remove: Command = { type: "shopping_remove", ...stamp(), ...target };
+    const remove: Command = { type: "shopping_remove", ...stamp(context), ...target };
     send.push(remove);
-    alsoUndo.push(remove.id);
+    commands.push(remove.id);
   }
   return {
-    entry: { command, alsoUndo, food: draft.food, location: draft.location, undone: false },
+    entry: {
+      id: command.id,
+      commands,
+      food: draft.food,
+      location: draft.location,
+      barcode: source?.kind === "barcode" ? source.code : null,
+      expiresOn: draft.expiresOn,
+      dateKind: draft.dateKind,
+      estimated,
+      units: draft.units,
+      fromList: context.listedFoodIds?.has(draft.food.id) ?? false,
+      undone: false,
+    },
     send,
   };
 }
 
+function sheetSource(sheet: Sheet): Source | null {
+  if (sheet.kind === "resolving") return { kind: "barcode", code: sheet.barcode };
+  return sheet.kind === "draft"
+    ? sheet.draft.source
+    : sheet.kind === "unknown"
+      ? sheet.source
+      : null;
+}
+
+function sameSource(a: Source | null, b: Source): boolean {
+  if (a?.kind === "barcode" && b.kind === "barcode") return a.code === b.code;
+  return a?.kind === "receipt" && b.kind === "receipt" && a.text === b.text;
+}
+
 /** The scanned code the sheet shows or waits for, if any. */
 export function sheetBarcode(sheet: Sheet): string | null {
-  if (sheet.kind === "resolving") return sheet.barcode;
-  const source =
-    sheet.kind === "draft" ? sheet.draft.source : sheet.kind === "unknown" ? sheet.source : null;
+  const source = sheetSource(sheet);
   return source?.kind === "barcode" ? source.code : null;
 }
 
 function fromReceipt(sheet: Sheet): sheet is ReceiptSheet {
-  const source =
-    sheet.kind === "draft" ? sheet.draft.source : sheet.kind === "unknown" ? sheet.source : null;
-  return source?.kind === "receipt";
+  return sheet.kind !== "resolving" && sheetSource(sheet)?.kind === "receipt";
 }
 
 /** What the sheet is about: a scanned code, a receipt line, or nothing yet. */
@@ -219,6 +295,14 @@ function withDraft(state: UnpackState, change: (draft: Draft) => Draft): UnpackS
   return { ...state, sheet: { kind: "draft", draft: change(state.sheet.draft) } };
 }
 
+function withEntry(
+  state: UnpackState,
+  id: string,
+  change: (entry: SessionEntry) => SessionEntry,
+): UnpackState {
+  return { ...state, session: state.session.map((e) => (e.id === id ? change(e) : e)) };
+}
+
 export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackContext): UnpackStep {
   const done = (next: UnpackState, send: Command[] = [], bumped = false): UnpackStep => ({
     state: next,
@@ -232,6 +316,12 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
   };
   const { sheet } = state;
   const queue = fromReceipt(sheet) ? state.queue.slice(1) : state.queue;
+  /** After a sheet item is done: the parked receipt line, or the next one. */
+  const advance = (rest: ReceiptItem[]) => ({
+    queue: rest,
+    parked: null,
+    sheet: sheetFor(rest, state.parked, context),
+  });
 
   switch (event.type) {
     case "read": {
@@ -243,6 +333,19 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
               true,
             )
           : done(state);
+      }
+      const last = lastEntry(state);
+      if (sheet.kind === "empty" && last && last.barcode === event.barcode) {
+        const more = addCommand(context, { ...last, units: 1 });
+        return done(
+          withEntry(state, last.id, (e) => ({
+            ...e,
+            units: e.units + 1,
+            commands: [...e.commands, more.id],
+          })),
+          [more],
+          true,
+        );
       }
       const resolving: Sheet = { kind: "resolving", barcode: event.barcode };
       if (fromReceipt(sheet)) return done({ ...state, sheet: resolving, parked: sheet });
@@ -263,17 +366,20 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
           },
         });
       }
-      return done({
-        ...state,
-        sheet: {
-          kind: "draft",
-          draft: draftFor(result.food, context, {
-            source: { kind: "barcode", code: result.barcode },
-            linkedFoodId: result.kind === "known" ? result.food.id : null,
-            productName: result.productName,
-          }),
-        },
+      const draft = draftFor(result.food, context, {
+        source: { kind: "barcode", code: result.barcode },
+        linkedFoodId: result.kind === "known" ? result.food.id : null,
+        productName: result.productName,
       });
+      if (result.kind === "known") {
+        const { entry, send } = commit(draft, context);
+        return done(
+          { ...state, ...advance(state.queue), session: [...state.session, entry] },
+          send,
+          true,
+        );
+      }
+      return done({ ...state, sheet: { kind: "draft", draft } });
     }
     case "pick": {
       const carried =
@@ -337,13 +443,10 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         sheet.kind === "draft" && sheet.draft.source?.kind === "receipt"
           ? known(queue, sheet.draft.source.text, sheet.draft.food)
           : queue;
-      return done(
-        { session, queue: rest, parked: null, sheet: sheetFor(rest, state.parked, context) },
-        send,
-      );
+      return done({ ...state, ...advance(rest), session }, send);
     }
     case "discard":
-      return done({ ...state, queue, parked: null, sheet: sheetFor(queue, state.parked, context) });
+      return done({ ...state, ...advance(queue) });
     case "quick_add": {
       const { entry, send } = commit(
         draftFor(event.food, context, {
@@ -354,16 +457,58 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       );
       return done({ ...state, session: [...state.session, entry] }, send);
     }
-    case "undo":
-      return done({
-        ...state,
-        session: state.session.map((entry) =>
-          entry.command.id === event.commandId ? { ...entry, undone: true } : entry,
-        ),
+    case "add_now": {
+      const draft = draftFor(event.food, context, {
+        units: event.units,
+        source: event.source ?? null,
+        ...(event.location ? { location: event.location } : {}),
       });
+      const dated = event.expiry
+        ? {
+            ...draft,
+            expiresOn: event.expiry.expiresOn,
+            dateKind: event.expiry.dateKind,
+            expiryTouched: !event.expiry.estimated,
+          }
+        : draft;
+      const { entry, send } = commit(dated, context, event.before);
+      const session = [...state.session, entry];
+      const { source } = event;
+      if (!source || !sameSource(sheetSource(sheet), source))
+        return done({ ...state, session }, send);
+      const rest = source.kind === "receipt" ? known(queue, source.text, event.food) : queue;
+      return done({ ...state, ...advance(rest), session }, send);
+    }
+    case "set_date": {
+      const entry = state.session.find((e) => e.id === event.entryId);
+      if (!entry || entry.undone) return done(state);
+      const command: Command = {
+        type: "set_expiry",
+        ...stamp(context),
+        lot: {
+          food_id: entry.food.id,
+          location_id: entry.location.id,
+          expires_on: entry.expiresOn,
+        },
+        expires_on: event.expiresOn,
+        date_kind: event.dateKind,
+      };
+      return done(
+        withEntry(state, entry.id, (e) => ({
+          ...e,
+          expiresOn: event.expiresOn,
+          dateKind: event.dateKind,
+          estimated: false,
+          commands: [...e.commands, command.id],
+        })),
+        [command],
+      );
+    }
+    case "undo":
+      return done(withEntry(state, event.entryId, (e) => ({ ...e, undone: true })));
   }
 }
 
 export function addedCount(session: readonly SessionEntry[]): number {
-  return session.reduce((sum, entry) => sum + (entry.undone ? 0 : (entry.command.units ?? 1)), 0);
+  return session.reduce((sum, entry) => sum + (entry.undone ? 0 : entry.units), 0);
 }

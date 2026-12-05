@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { keys, meQuery, useData } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { useSettleNewcomer } from "../welcome/join";
 
 export const Route = createFileRoute("/invite/$code")({
   beforeLoad: async ({ context, params }) => {
@@ -19,6 +20,7 @@ function Invite() {
   const data = useData();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const settleNewcomer = useSettleNewcomer();
   const preview = useQuery({
     queryKey: ["invite", code],
     queryFn: () => data.previewInvite(code),
@@ -28,6 +30,10 @@ function Invite() {
     mutationFn: () => data.acceptInvite(code),
     onSuccess: async (household) => {
       await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 });
+      if (await settleNewcomer(household.id)) {
+        await navigate({ to: "/welcome", search: { step: "home" } });
+        return;
+      }
       await navigate({ to: "/h/$householdId", params: { householdId: household.id } });
     },
   });

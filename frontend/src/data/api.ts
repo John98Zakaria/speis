@@ -38,6 +38,12 @@ export function createApiData(baseUrl = ""): SpeisData {
     household: (id) => ok(api.GET("/api/households/{household_id}", household(id))),
     stats: (id) => ok(api.GET("/api/households/{household_id}/stats", household(id))),
     stock: (id) => ok(api.GET("/api/households/{household_id}/stock", household(id))),
+    waste: (id, month) =>
+      ok(
+        api.GET("/api/households/{household_id}/waste", {
+          params: { path: { household_id: id }, query: { month } },
+        }),
+      ),
     foods: (id) => ok(api.GET("/api/households/{household_id}/foods", household(id))),
     barcodes: (id) => ok(api.GET("/api/households/{household_id}/barcodes", household(id))),
     recipes: (id) => ok(api.GET("/api/households/{household_id}/recipes", household(id))),
@@ -75,6 +81,7 @@ export function createApiData(baseUrl = ""): SpeisData {
       await ok(api.PUT("/api/me", { body: { locale: language } }));
     },
     setMainHousehold: (id) => ok(api.PUT("/api/me", { body: { main_household_id: id } })),
+    updateMe: (changes) => ok(api.PUT("/api/me", { body: changes })),
     createHousehold: (name) => ok(api.POST("/api/households", { body: { name } })),
     renameHousehold: (id, name) =>
       ok(api.PATCH("/api/households/{household_id}", { ...household(id), body: { name } })),

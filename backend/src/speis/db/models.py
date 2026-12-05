@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import ClassVar
 from uuid import UUID, uuid4
 
@@ -64,6 +64,8 @@ class User(Base):
     locale: Mapped[Locale] = mapped_column(Text())
     main_household_id: Mapped[UUID]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    onboarded_at: Mapped[datetime | None]
+    digest_time: Mapped[time] = mapped_column(server_default="08:00")
 
 
 class UserSession(Base):
@@ -222,6 +224,7 @@ class LotRow(Base):
     date_kind: Mapped[DateKind] = mapped_column(Text())
     opened_on: Mapped[date | None]
     needs_review: Mapped[bool]
+    estimated: Mapped[bool] = mapped_column(server_default="false")
     added_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     added_at: Mapped[datetime]
     last_confirmed_at: Mapped[datetime]

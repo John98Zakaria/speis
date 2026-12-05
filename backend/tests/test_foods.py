@@ -53,6 +53,8 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "name": {"de": "Milchprodukte & Eier", "en": "Dairy & eggs"},
         "tile_bg": "#E3EEF4",
         "tile_fg": "#2F5266",
+        "shelf_life_days": {"fridge": 7, "freezer": 60, "pantry": 30},
+        "date_kind": "best_before",
     }
 
 

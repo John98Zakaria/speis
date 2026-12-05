@@ -26,6 +26,8 @@ class CatalogCategory(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     key: Category
     name: Names
     tile: tuple[str, str]
+    shelf_life_days: ShelfLife
+    date_kind: DateKind = "best_before"
 
 
 class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
@@ -72,3 +74,12 @@ def tile_label(name: str) -> str:
 @cache
 def load_catalog(path: Path = CATALOG_PATH) -> Catalog:
     return msgspec.yaml.decode(path.read_bytes(), type=Catalog)
+
+
+def catalog_shelf_life(food_days: dict[str, int], category: Category, kind: str) -> int | None:
+    """A built-in food's own shelf life at this kind of location. A custom food has none, so it
+    gets its category's rough estimate."""
+    if food_days:
+        return food_days.get(kind)
+    shelf_life = next(c.shelf_life_days for c in load_catalog().categories if c.key == category)
+    return getattr(shelf_life, kind, None)
