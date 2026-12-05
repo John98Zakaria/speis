@@ -1,0 +1,20 @@
+FROM node:26-slim AS web
+WORKDIR /web
+RUN npm install --global pnpm@12
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/ ./
+RUN pnpm build
+
+FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY backend/ ./
+RUN uv sync --locked --no-dev
+COPY --from=web /web/dist ./static
+ENV PATH="/app/.venv/bin:$PATH" LITESTAR_APP=speis.app:create_app
+EXPOSE 8000
+HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"
+CMD ["sh", "-c", "alembic upgrade head && litestar speis sync-foods && litestar run --host 0.0.0.0 --port 8000"]

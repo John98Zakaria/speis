@@ -44,6 +44,11 @@ dir = "frontend"
 depends = ["install"]
 run = "pnpm dev"
 
+[tasks.build]
+dir = "frontend"
+depends = ["install"]
+run = "pnpm build"
+
 [tasks.gen-api]
 description = "Regenerate the TypeScript API types from the backend"
 depends = ["install"]

@@ -59,19 +59,27 @@ Each half uses the native tool of its language. uv manages the backend. pnpm man
 - It defines the tasks. Every task you run is in one file, and a task can depend on tasks of the other half.
 
 ```toml
-# mise.toml
+# mise.toml (abridged)
 [tools]
 python = "3.13"
-node = "22"
-uv = "latest"
-pnpm = "10"
+node = "26"
+uv = "0.13"
+pnpm = "12"
+lefthook = "2"
+
+[env]
+LITESTAR_APP = "speis.app:create_app"     # the CLI calls the app factory
+DATABASE_URL = "postgresql+asyncpg://speis:speis@localhost:54329/speis"
+PUBLIC_URL = "http://localhost:5173"
+# ... the other settings with development values
+_.file = ".env"                           # git-ignored overrides, such as real Google credentials
 
 [tasks.db]
-run = "docker compose up -d db"
+run = "[ -n \"$CI\" ] || docker compose up -d --wait db"   # CI has its own Postgres service
 
 [tasks.migrate]
 dir = "backend"
-depends = ["db"]
+depends = ["db", "install"]
 run = "uv run alembic upgrade head && uv run litestar speis sync-foods"
 
 [tasks.dev]
@@ -85,34 +93,39 @@ run = "uv run litestar run --reload --port 8000"
 
 [tasks."dev:frontend"]
 dir = "frontend"
+depends = ["install"]
 run = "pnpm dev"
 
 [tasks.gen-api]
 description = "Regenerate the TypeScript API types from the backend"
+depends = ["install"]
 run = [
-  "cd backend && uv run litestar --app speis.app:app schema openapi --output ../frontend/src/api/openapi.json",
+  "cd backend && uv run litestar schema openapi --output ../frontend/src/api/openapi.json",
   "cd frontend && pnpm openapi-typescript src/api/openapi.json -o src/api/schema.d.ts --default-non-nullable false",
 ]
 
 [tasks.lint]
+depends = ["install"]
 run = [
   "cd backend && uv run ruff check && uv run ruff format --check && uv run pyright",
-  "cd frontend && pnpm biome check && pnpm tsc --noEmit",
+  "cd frontend && pnpm biome check && pnpm tsc --noEmit && pnpm check-i18n",
 ]
 
 [tasks.test]
-depends = ["db"]
+depends = ["db", "install"]
 run = ["cd backend && uv run pytest", "cd frontend && pnpm vitest run"]
 
 [tasks.check]
 description = "Everything CI runs"
-depends = ["gen-api", "lint", "test"]
-run = "git diff --exit-code -- frontend/src/api"
+depends = ["gen-api"]
+run = ["git diff --exit-code -- frontend/src/api", { task = "lint" }, { task = "test" }]
 ```
+
+`install` runs `uv sync --locked` and `pnpm install --frozen-lockfile`. `check` regenerates the types before it lints, so `tsc` never reads a half-written `schema.d.ts`. Postgres listens on port 54329 in development, so it does not collide with another local Postgres on 5432. The tests use a second database, `speis_test`.
 
 The Vite dev server proxies `/api` to `localhost:8000`. The browser then sees one origin in development as in production, so cookies and the origin check behave the same.
 
-CI installs mise with `jdx/mise-action` and runs `mise run check`. CI and your machine run the same commands.
+CI installs mise with `jdx/mise-action` and runs `mise run check` and `mise run build`. CI and your machine run the same commands.
 
 ## Keeping types in sync
 
@@ -158,6 +171,8 @@ A prototype with Litestar 2.25, msgspec 0.23, and openapi-typescript 7.13 confir
 - `Literal[...]` fields become string unions. The error codes in `CommandResult.reason` arrive as `"food_not_found" | "location_not_found" | null`.
 - `UUID`, `date`, and `datetime` arrive as `string`, with the format only in a comment.
 - A field with a default value arrives as required unless `openapi-typescript` runs with `--default-non-nullable false`. The `gen-api` task sets that flag, so `units` is optional when the frontend sends a command.
+
+`openapi-typescript` 7 builds its output with the TypeScript compiler API. TypeScript 7 is a native compiler without that API, so the frontend stays on TypeScript 6 until `openapi-typescript` supports 7.
 
 ### Translations checked by the compiler
 
@@ -484,10 +499,12 @@ The backend implements the OpenID Connect authorization code flow with PKCE. It 
 
 1. `GET /api/auth/google/start?next=/h/...` creates `state`, `nonce`, and a PKCE verifier. It stores them in a short-lived signed cookie and redirects to Google.
 2. `GET /api/auth/google/callback` checks `state`, exchanges the code, and verifies the ID token signature, `iss`, `aud`, `exp`, and `nonce`. It also checks that `email_verified` is true.
-3. The backend finds the user by `sub`. If the user is new, it creates the user, a household, the default locations, and an owner membership in one transaction.
+3. The backend finds the user by `sub`. If the user is new, it creates the user, a household, the default locations, and an owner membership in one transaction. A new user's locale comes from the browser's `Accept-Language` header, with German as the default.
 4. The backend creates a session with a 32-byte random token. The session lasts 180 days and extends on use. The backend redirects to `next`.
 
-The backend checks that `next` is a local path before redirecting to it. An absolute URL in `next` would make the app an open redirect.
+The backend checks that `next` is a local path before redirecting to it, and `start` answers `400` otherwise. An absolute URL in `next` would make the app an open redirect.
+
+A callback that fails any check, or that Google sends with an error, redirects to `/login?error=sign_in_failed` and creates no session.
 
 Phase 0 tests this flow in an installed iOS app. If the session cookie lands in Safari instead of the app, the fallback is Google Identity Services. The page then receives the ID token in JavaScript and posts it to `POST /api/auth/google/id-token`. Steps 3 and 4 stay the same.
 
@@ -581,7 +598,7 @@ The language comes from `User.locale` after sign-in, and from `navigator.languag
 
 ## Configuration
 
-`config.py` reads every setting once at startup into a frozen msgspec struct. A missing or malformed variable stops the app before it accepts requests.
+`config.py` reads every setting once at startup into a frozen msgspec struct. A missing or malformed variable stops the app before it accepts requests. In development, `mise.toml` sets every variable to a local value, and a git-ignored `.env` file overrides them.
 
 | Variable | Example | Used for |
 | --- | --- | --- |
@@ -598,28 +615,31 @@ The language comes from `User.locale` after sign-in, and from `navigator.languag
 ### Dockerfile
 
 ```dockerfile
-FROM node:22-slim AS web
+FROM node:26-slim AS web
 WORKDIR /web
-RUN corepack enable
-COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN npm install --global pnpm@12
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
 RUN pnpm build
 
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim
 WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY backend/pyproject.toml backend/uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --locked --no-dev --no-install-project
 COPY backend/ ./
-RUN uv sync --frozen --no-dev
+RUN uv sync --locked --no-dev
 COPY --from=web /web/dist ./static
-ENV PATH="/app/.venv/bin:$PATH"
+ENV PATH="/app/.venv/bin:$PATH" LITESTAR_APP=speis.app:create_app
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"
 CMD ["sh", "-c", "alembic upgrade head && litestar speis sync-foods && litestar run --host 0.0.0.0 --port 8000"]
 ```
 
-Litestar serves `./static` with `create_static_files_router(html_mode=True)`. Unknown paths outside `/api` return `index.html`, so client routes work after a reload. Files with a content hash in the name get `Cache-Control: immutable`. `index.html` and `sw.js` get `no-cache`, so a new deploy reaches the phones.
+Node 25 and later no longer ship corepack, so the build stage installs pnpm with npm.
+
+Litestar serves the built frontend from `./static`. `create_static_files_router(html_mode=True)` alone is not enough: it answers an unknown path with `404.html`, not `index.html`. So `/assets/` uses the static files router, and one catch-all `GET` handler serves every other file from `./static`, or `index.html` for any other path outside `/api`. Client routes then work after a reload, and an unknown `/api` path stays a `404`. Vite puts a content hash in every file name under `/assets/`, so those files get `Cache-Control: immutable`. Every other file gets `no-cache`, among them `index.html` and `sw.js`, so a new deploy reaches the phones.
 
 Both start commands are safe to repeat. Alembic skips migrations that already ran. `sync-foods` upserts. A crash during start therefore needs no cleanup.
 
@@ -654,7 +674,7 @@ GitHub Actions runs on every pull request:
 
 ## Testing
 
-- Backend tests call the HTTP API with Litestar's `AsyncTestClient` against a real Postgres database. Each test runs in a transaction that is rolled back. The tests check what a caller sees: the response and the stock after it. They do not check which SQL ran.
+- Backend tests call the HTTP API with Litestar's `AsyncTestClient` against a real Postgres database. The test session runs the Alembic migrations down and up once, and each test starts with empty tables. Google's token endpoint and keys are mocked with `respx`, and the tests sign ID tokens with a local key. The tests check what a caller sees: the response and the stock after it. They do not check which SQL ran.
 - The command tests cover every convergence rule. Each test sends commands in two different orders and checks that the stock ends the same.
 - Every command is tested twice in a row, and the second call must return `duplicate` and change nothing.
 - Frontend unit tests cover `apply.ts` through the shared cases, the outbox, and the expiry chips.
