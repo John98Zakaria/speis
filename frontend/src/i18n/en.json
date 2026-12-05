@@ -57,7 +57,8 @@
       "eaten": "{{name}} eaten",
       "discarded": "{{name}} thrown away",
       "freeze": "{{name}} frozen",
-      "open": "{{name}} opened"
+      "open": "{{name}} opened",
+      "move": "{{name}}: now in {{place}}"
     }
   },
   "home": {
@@ -127,7 +128,14 @@
     "levelLabel": "Level",
     "confirmed": "Confirmed {{when}}",
     "added": "Added {{when}}",
-    "history": "History"
+    "history": "History",
+    "staple": "Always keep in stock",
+    "stapleOn": "Goes on the shopping list when the last one is gone.",
+    "stapleOff": "Does not go on the shopping list by itself.",
+    "rename": "Rename",
+    "nameLabel": "Name of the food",
+    "moveLabel": "{{place}}: put it somewhere else",
+    "moveTo": "Put it somewhere else"
   },
   "history": {
     "added": "Added",
@@ -137,7 +145,8 @@
     "discarded": "Thrown away",
     "frozen": "Frozen",
     "expiry_set": "Date changed",
-    "confirmed": "Confirmed"
+    "confirmed": "Confirmed",
+    "moved": "Moved"
   },
   "expiry": {
     "label": "Expires",

@@ -240,6 +240,7 @@ const HISTORY_KIND: Partial<Record<ApiEvent["kind"], HistoryKind>> = {
   freeze: "frozen",
   set_expiry: "expiry_set",
   confirm: "confirmed",
+  move: "moved",
 };
 
 function eventLocation(command: Command): string | null {

@@ -10,9 +10,10 @@ import {
 import { Households, Leave } from "../../../../household/Households";
 import { Locations } from "../../../../household/Locations";
 import { Members } from "../../../../household/Members";
-import { NameForm, useServerChange } from "../../../../household/parts";
+import { useServerChange } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
 import type { Household, Language } from "../../../../ui/model";
+import { NameForm } from "../../../../ui/NameForm";
 import { PageTitle, SectionTitle, Segmented, useLanguage } from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/settings")({

@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { useHouseholdAdmin, useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { Household, Location, LocationKind } from "../ui/model";
+import { NameForm } from "../ui/NameForm";
 import { SectionTitle, Segmented } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { NameForm, ROW, SMALL_BUTTON, useServerChange } from "./parts";
+import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
 const KINDS: LocationKind[] = ["fridge", "freezer", "pantry", "other"];
 

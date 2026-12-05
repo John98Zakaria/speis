@@ -122,7 +122,8 @@ export type HistoryKind =
   | "discarded"
   | "frozen"
   | "expiry_set"
-  | "confirmed";
+  | "confirmed"
+  | "moved";
 
 export type HistoryEntry = {
   id: string;

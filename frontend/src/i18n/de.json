@@ -57,7 +57,8 @@
       "eaten": "{{name}} gegessen",
       "discarded": "{{name}} weggeworfen",
       "freeze": "{{name}} eingefroren",
-      "open": "{{name}} geöffnet"
+      "open": "{{name}} geöffnet",
+      "move": "{{name}}: jetzt {{place}}"
     }
   },
   "home": {
@@ -127,7 +128,14 @@
     "levelLabel": "Füllstand",
     "confirmed": "Bestätigt {{when}}",
     "added": "Hinzugefügt am {{when}}",
-    "history": "Verlauf"
+    "history": "Verlauf",
+    "staple": "Immer im Haus",
+    "stapleOn": "Kommt auf die Einkaufsliste, wenn das Letzte weg ist.",
+    "stapleOff": "Kommt nicht von selbst auf die Einkaufsliste.",
+    "rename": "Namen ändern",
+    "nameLabel": "Name des Lebensmittels",
+    "moveLabel": "{{place}}: woanders hinlegen",
+    "moveTo": "Woanders hinlegen"
   },
   "history": {
     "added": "Hinzugefügt",
@@ -137,7 +145,8 @@
     "discarded": "Weggeworfen",
     "frozen": "Eingefroren",
     "expiry_set": "Datum geändert",
-    "confirmed": "Bestätigt"
+    "confirmed": "Bestätigt",
+    "moved": "Umgeräumt"
   },
   "expiry": {
     "label": "Haltbar bis",

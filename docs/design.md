@@ -74,6 +74,8 @@ The add screen is an unpack session, not a single scan:
 3. **Use up.** Swipe an item to reveal **Eaten**, **Thrown away**, **Freeze**, and **Opened**. The level bars on an item change it to full, half, or nearly empty.
 4. **Restock.** A food that runs out goes onto the household's shopping list automatically.
 
+The item page shows every lot of one food. Tapping a lot's place moves it somewhere else; moving it into a freezer freezes it with a freezer date. A switch, **Always keep in stock**, decides whether the food goes on the shopping list when the last one is gone; it is on for every food until someone turns it off. A food the household made itself can be renamed there.
+
 The app tracks generic foods, not branded products. "Weihenstephan H-Milch 1,5 %" and "Milsani Frischmilch" are both "Milch". A generic food answers the questions people ask at home: "Do we have milk?" and "What do I need to buy?". Brand and package size answer neither question, and asking for them slows every add.
 
 Search matches both languages and common spellings: "Joghurt", "Jogurt", and "yogurt" find the same food. A search with no match offers **Add "Hafermilch" as a new food**.

@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next";
 import { useMe, useMyHouseholds } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { Household } from "../ui/model";
+import { NameForm } from "../ui/NameForm";
 import { SectionTitle } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { NameForm, ROW, SMALL_BUTTON, useServerChange } from "./parts";
+import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
 /** Your households: switch, choose the main one, start a new one. */
 export function Households({ current }: { current: Household }) {

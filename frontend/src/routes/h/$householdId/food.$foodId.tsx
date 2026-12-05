@@ -1,18 +1,30 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { setExpiryCommand, setLevelCommand } from "../../../data/commands";
+import {
+  freezeCommand,
+  moveCommand,
+  renameFoodCommand,
+  setExpiryCommand,
+  setLevelCommand,
+  setStapleCommand,
+} from "../../../data/commands";
 import { useCommands, useFoods, useHistory, useHousehold, useStock } from "../../../data/queries";
 import { ExpiryEditor } from "../../../ui/ExpiryEditor";
 import { Icon, type IconName } from "../../../ui/Icon";
 import {
   byExpiry,
+  type FoodChoice,
   formatDayMonth,
   type HistoryKind,
   type Level,
+  type Location,
+  type Names,
   relativeDay,
   type StockItem,
+  type TileHue,
 } from "../../../ui/model";
+import { NameForm } from "../../../ui/NameForm";
 import {
   Avatar,
   ExpiryStack,
@@ -36,7 +48,6 @@ function FoodDetail() {
   const { householdId, foodId } = Route.useParams();
   const router = useRouter();
   const canGoBack = useCanGoBack();
-  const name = useName();
   const foods = useFoods(householdId);
   const stock = useStock(householdId);
   const food = foods.data?.find((f) => f.id === foodId);
@@ -66,16 +77,16 @@ function FoodDetail() {
         <SkeletonList count={3} />
       ) : (
         <>
-          <header className="flex items-center gap-3.5">
-            <Tile name={name(names)} tile={food?.tile ?? first?.tile ?? "grey"} size="hero" />
-            <div>
-              <h1 className="m-0 text-[26px] font-extrabold leading-[1.15]">{name(names)}</h1>
-              <div className="text-sm font-semibold text-ink-2">
-                {t(`category.${food?.category ?? first?.category ?? "pantry"}`)} ·{" "}
-                {units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")}
-              </div>
-            </div>
-          </header>
+          <FoodHeader
+            householdId={householdId}
+            food={food}
+            names={names}
+            tile={food?.tile ?? first?.tile ?? "grey"}
+            subtitle={`${t(`category.${food?.category ?? first?.category ?? "pantry"}`)} · ${
+              units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")
+            }`}
+          />
+          {food && <StapleSwitch householdId={householdId} food={food} />}
 
           {lots.length > 0 && (
             <SectionTitle>{t("detail.batches", { count: lots.length })}</SectionTitle>
@@ -92,6 +103,91 @@ function FoodDetail() {
         </>
       )}
     </div>
+  );
+}
+
+function FoodHeader({
+  householdId,
+  food,
+  names,
+  tile,
+  subtitle,
+}: {
+  householdId: string;
+  food: FoodChoice | undefined;
+  names: Names;
+  tile: TileHue;
+  subtitle: string;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const { send } = useCommands(householdId);
+  const [renaming, setRenaming] = useState(false);
+  if (renaming && food) {
+    return (
+      <NameForm
+        label={t("detail.nameLabel")}
+        initial={name(names)}
+        submitLabel={t("common.save")}
+        onCancel={() => setRenaming(false)}
+        onSubmit={async (next) => {
+          send(renameFoodCommand(food.id, next));
+          setRenaming(false);
+        }}
+      />
+    );
+  }
+  return (
+    <header className="flex items-center gap-3.5">
+      <Tile name={name(names)} tile={tile} size="hero" />
+      <div className="min-w-0 flex-1">
+        <h1 className="m-0 break-words text-[26px] font-extrabold leading-[1.15] hyphens-auto">
+          {name(names)}
+        </h1>
+        <div className="text-sm font-semibold text-ink-2">{subtitle}</div>
+      </div>
+      {food?.custom && (
+        <button
+          type="button"
+          onClick={() => setRenaming(true)}
+          aria-label={t("detail.rename")}
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+        >
+          <Icon name="pencil" size={20} />
+        </button>
+      )}
+    </header>
+  );
+}
+
+function StapleSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
+  const { t } = useTranslation();
+  const { send } = useCommands(householdId);
+  return (
+    <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73]">
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-extrabold">{t("detail.staple")}</span>
+        <span className="block text-[13px] font-semibold text-ink-2">
+          {food.staple ? t("detail.stapleOn") : t("detail.stapleOff")}
+        </span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={food.staple}
+        checked={food.staple}
+        onChange={(event) => send(setStapleCommand(food.id, event.target.checked))}
+        className="sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${food.staple ? "bg-brand" : "bg-bar-off"}`}
+      >
+        <span
+          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm transition-[left] duration-150 ${food.staple ? "left-[23px]" : "left-[3px]"}`}
+        />
+      </span>
+    </label>
   );
 }
 
@@ -114,6 +210,17 @@ function Batch({
   const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
   const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const others = (household?.locations ?? []).filter((l) => l.id !== lot.location.id);
+
+  const moveTo = (to: Location) => {
+    setMoving(false);
+    const command =
+      to.kind === "freezer" && lot.location.kind !== "freezer"
+        ? freezeCommand(lot, to, today)
+        : moveCommand(lot, to);
+    undoable(command, t("actions.done.move", { name: name(lot.names), place: to.name }));
+  };
 
   const act = (action: StockAction) => {
     const next = commandFor(
@@ -128,9 +235,19 @@ function Batch({
   return (
     <article className="flex flex-col gap-3 rounded-[18px] bg-card p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="m-0 text-base font-extrabold">
-          {lot.location.name}
-          {lot.units > 1 && <span className="font-semibold text-ink-2"> ×{lot.units}</span>}
+        <h2 className="m-0 min-w-0 text-base font-extrabold">
+          <button
+            type="button"
+            onClick={() => setMoving(!moving)}
+            aria-expanded={moving}
+            disabled={others.length === 0}
+            aria-label={t("detail.moveLabel", { place: lot.location.name })}
+            className="pressable -my-2 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-left"
+          >
+            <span className="break-words">{lot.location.name}</span>
+            {lot.units > 1 && <span className="font-semibold text-ink-2">×{lot.units}</span>}
+            {others.length > 0 && <Icon name="chevronDown" size={16} className="text-ink-2" />}
+          </button>
         </h2>
         <button
           type="button"
@@ -143,6 +260,32 @@ function Batch({
           <Icon name="pencil" size={16} className="text-ink-2" />
         </button>
       </div>
+
+      {moving && (
+        <fieldset
+          aria-label={t("detail.moveTo")}
+          className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0 motion-safe:animate-[fade-in_150ms_ease-out]"
+        >
+          <legend className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+            {t("detail.moveTo")}
+          </legend>
+          <div className="flex flex-wrap gap-1.5">
+            {others.map((location) => (
+              <button
+                key={location.id}
+                type="button"
+                onClick={() => moveTo(location)}
+                className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-line bg-card px-3.5 text-sm font-bold"
+              >
+                {location.kind === "freezer" && (
+                  <Icon name="snow" size={16} className="text-freeze-ink" />
+                )}
+                {location.name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <fieldset
         aria-label={t("detail.levelLabel")}
@@ -264,6 +407,7 @@ const HISTORY_ICON: Record<HistoryKind, IconName> = {
   frozen: "snow",
   expiry_set: "calendar",
   confirmed: "fridgeCheck",
+  moved: "box",
 };
 
 function History({ householdId, foodId }: { householdId: string; foodId: string }) {
