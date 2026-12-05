@@ -52,14 +52,16 @@ function DevLogin() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    setFailed(!response.ok);
-    if (!response.ok) return;
-    await queryClient.invalidateQueries({ queryKey: ["me"] });
-    await navigate({ to: "/" });
+    const me = response.ok ? await queryClient.fetchQuery({ ...meQuery, staleTime: 0 }) : null;
+    setFailed(!me);
+    if (me) await navigate({ to: "/" });
   }
 
   return (
-    <form onSubmit={submit} className="flex gap-2 border-t border-dashed border-stone-300 pt-6">
+    <form
+      onSubmit={submit}
+      className="flex flex-wrap gap-2 border-t border-dashed border-stone-300 pt-6"
+    >
       <input
         value={name}
         onChange={(event) => setName(event.target.value)}
@@ -69,7 +71,7 @@ function DevLogin() {
       <button type="submit" className="rounded-lg border border-stone-400 px-4 py-2">
         {t("login.devSignIn")}
       </button>
-      {failed && <p className="sr-only">{t("login.signInFailed")}</p>}
+      {failed && <p className="w-full text-red-800">{t("login.signInFailed")}</p>}
     </form>
   );
 }
