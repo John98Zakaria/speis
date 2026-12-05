@@ -5,6 +5,7 @@ from uuid import UUID
 from msgspec import Meta, Struct
 
 from speis.domain import Category, DateKind, LocationKind
+from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.stock.apply import (
     Add,
     Confirm,
@@ -124,6 +125,8 @@ Command = (
     | ShoppingCheck
     | ShoppingSetQuantity
     | ShoppingRemove
+    | SaveRecipe
+    | DeleteRecipe
     | Undo
 )
 ShoppingCommand = ShoppingAdd | ShoppingCheck | ShoppingSetQuantity | ShoppingRemove
@@ -146,6 +149,8 @@ CommandKind = Literal[
     "shopping_check",
     "shopping_set_quantity",
     "shopping_remove",
+    "save_recipe",
+    "delete_recipe",
     "undo",
 ]
 
@@ -156,6 +161,7 @@ RejectReason = Literal[
     "event_not_found",
     "cannot_undo",
     "invalid_barcode",
+    "recipe_not_found",
 ]
 
 UNDOABLE: frozenset[str] = frozenset(
