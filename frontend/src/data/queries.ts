@@ -73,6 +73,7 @@ const stockQuery = ({ data, sync }: Speis, householdId: string) =>
       await sync.settled();
       return data.stock(householdId);
     },
+    refetchOnMount: "always",
   });
 
 const foodsQuery = ({ data }: Speis, householdId: string) =>

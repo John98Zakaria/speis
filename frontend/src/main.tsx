@@ -41,6 +41,7 @@ async function main() {
     persister: createAsyncStoragePersister({
       storage: { getItem: get, setItem: set, removeItem: del },
       key: "speis.cache",
+      throttleTime: 100,
     }),
     maxAge: WEEK_MS,
     buster: "1",
