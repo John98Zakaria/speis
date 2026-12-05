@@ -61,6 +61,7 @@ The add screen is an unpack session, not a single scan:
 - **The user can always get out of the camera.** **Type it** opens search over foods. The "From list" chips show the shopping list; one tap adds that food and checks it off the list. Most fresh food has no barcode, so these two paths are as important as the camera.
 - **The app is honest when the scanner struggles.** After five seconds with a code in view but no read, a hint suggests **Type it**. If the camera permission is denied, the camera area explains how to allow it, and the rest of the screen still works.
 - **The app shows what it read.** After a first scan, the sheet shows the product name from Open Food Facts as a hint, for example "Schlagsahne 30 %, 200 ml", next to the food it maps to, "Sahne". **Not this?** picks another food. The app does not store the product name.
+- **A receipt fills the session.** **Kassenbon einlesen** reads the PDF eBon that REWE sends after a purchase. Each food line becomes one item, in receipt order, with the units printed on the receipt: "2 Stk x" is two. The sheet shows the first line with its food and the receipt text as a hint, "H-MILCH MINUS L" under "H-Milch". One tap on **Add & scan next** adds it and shows the next line; the **×** leaves a line out. Deposits, empties, and discounts never show up. A line the household linked before shows its food at once. Any other line gets the food whose name comes closest, and **Not this?** picks another one, which the household then remembers for that line, the same way it remembers a barcode. A scan still works in between: the package takes the sheet, and the receipt continues after it. "5 more on the receipt" shows what is left. Reading a receipt needs the network.
 - **A counter shows progress.** "6 items added" at the top confirms that the scans landed. Tapping it lists the session's items, each with undo.
 
 ## The first minutes
@@ -398,11 +399,11 @@ These constraints come from the browsers, not from the stack.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
 - Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
 - Live updates when another household member changes the stock.
+- REWE eBon import: a PDF receipt fills the unpack session. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
 
 ### Phase 3: maybe
 
 - "What can I cook with what expires soon?" through an LLM call with the expiring lots as input.
-- Receipt photo import.
 - Waste statistics from `discarded` events.
 
 ### Out of scope

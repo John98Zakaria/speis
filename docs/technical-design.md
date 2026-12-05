@@ -25,6 +25,7 @@ speis/
 │   │   ├── foods/                   # catalog, foods.yaml, search, habits
 │   │   ├── stock/                   # commands, pure apply logic, stock queries
 │   │   ├── barcodes/                # aliases, Open Food Facts client
+│   │   ├── receipts/                # REWE eBon parsing, receipt aliases
 │   │   ├── alexa/                   # phase 2
 │   │   ├── push/                    # phase 2
 │   │   └── cli.py                   # `litestar speis ...` commands
@@ -206,6 +207,7 @@ A new error code in Python without an `errors.<code>` key in `en.json` fails `ts
 | UI components | Tailwind CSS and shadcn/ui | Accessible components that the repo owns as source. |
 | Service worker | `vite-plugin-pwa` (Workbox) | Precaches the app shell and writes the manifest. |
 | Barcode decoding | `barcode-detector` | Native API on Android, ZXing WebAssembly on iOS. |
+| Receipt text | `pypdf` | Pure Python. A REWE eBon is a digital PDF with a text layer, so it needs no OCR. |
 | Translations | `react-i18next` | German and English JSON files. |
 | Tool versions and tasks | mise | One file pins Python, Node, uv, and pnpm, and defines the tasks for both halves. |
 | Git hooks | lefthook | Fast, language-neutral, configured in one YAML file. |
@@ -310,6 +312,13 @@ barcode_aliases (
   primary key (household_id, barcode)
 )
 
+receipt_aliases (
+  household_id uuid references households on delete cascade,
+  text text not null,                    -- a receipt line as receipt_text() normalizes it
+  food_id uuid references foods on delete cascade,
+  primary key (household_id, text)
+)
+
 -- Stock
 locations (
   id uuid pk,
@@ -408,7 +417,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `shopping_remove` | `food_id` or `text` | Removes the entry. |
 | `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
-`link_barcode` (`barcode`, `food_id`) is described in [Barcode resolution](#barcode-resolution).
+`link_barcode` (`barcode`, `food_id`) is described in [Barcode resolution](#barcode-resolution), and `link_receipt_text` (`text`, `food_id`) in [Receipt import](#receipt-import).
 
 The frontend derives its types from the generated schema, for example `components["schemas"]["Add"]`. The `type` values and the error codes reach TypeScript as string unions.
 
@@ -424,7 +433,7 @@ All commands in one request run in one database transaction, in list order. Each
 6. Run the effects:
    - `add` updates `food_habits` and fulfils the shopping list: an entry for the food loses `units` from its quantity and goes away at zero, checked or not.
    - `use_up` or `discard` that removes a food's last lot in the household puts the food on the shopping list with `auto = true`, if it is a staple and not on the list yet.
-7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_staple`, `link_barcode`, and `undo` itself cannot be undone (`cannot_undo`). Undo does not lower `add_count`.
+7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_staple`, `link_barcode`, `link_receipt_text`, and `undo` itself cannot be undone (`cannot_undo`). Undo does not lower `add_count`.
 
 The response has one result per command:
 
@@ -581,7 +590,7 @@ class Known(Struct, tag="known"):
 
 class Suggested(Struct, tag="suggested"):
 	food_ids: list[UUID]                  # best match first, at most 3
-	product: Product
+	product: Product | None               # None for a receipt line
 
 class Unknown(Struct, tag="unknown"):
 	product: Product | None               # None when Open Food Facts has nothing
@@ -594,6 +603,27 @@ class Unknown(Struct, tag="unknown"):
 The resolve endpoint stores nothing, and the product name is never stored. The alias is created by the `link_barcode` command (`barcode`, `food_id`) after the user confirms. Linking a barcode that already has an alias replaces it, which is how **Not this?** fixes a wrong alias. `link_barcode` cannot be undone; linking again fixes it. Offline, the phone resolves known barcodes from its cached alias list (`GET /barcodes`) and treats every other barcode as `Unknown`.
 
 The backend validates the barcode at the boundary. It must be 8, 12, or 13 digits with a correct GS1 check digit, or an 8-digit UPC-E code whose check digit matches its expanded UPC-A form. Anything else answers `422` with the detail `invalid_barcode` before the backend calls Open Food Facts, and `link_barcode` rejects it with `invalid_barcode`. The backend stores codes as scanned and does not convert UPC-A to EAN-13, so the phone's offline lookup needs no conversion either.
+
+## Receipt import
+
+`POST /receipts` takes a multipart upload of a REWE eBon PDF and answers one item per food line:
+
+```python
+class ReceiptItem(Struct):
+	text: str                             # "H-MILCH MINUS L", as receipt_text() normalizes it
+	units: int                            # 2 for a following "2 Stk x 1,89" line
+	match: Known | Suggested | Unknown    # the shapes of barcode resolution, product always None
+```
+
+The route reads the text with `pypdf` and hands it to `parse_rewe(text) -> list[ReceiptLine]` in `receipts/rewe.py`, a pure function. The items are the lines between the `EUR` header and the `----` or `SUMME` line. Each item line ends in an amount and a tax letter. A `2 Stk x 1,89` line under an item sets its units; a weight line such as `0,512 kg x 3,99 EUR/kg` leaves them at 1. The parser drops deposit and empties lines (`PFAND`, `LEERG`, `LEERGUT`), coupons and discounts, and every line with a negative amount. `receipt_text()` strips the text, collapses inner whitespace, and upper-cases it. It is the one alias key: the parser, the route, and `link_receipt_text` all use it.
+
+1. The backend looks up `receipt_aliases` for the household. A hit returns `Known`.
+2. Otherwise it searches `food_terms` with the receipt text, through the same `search_foods()` as `GET /foods/search`, and returns the best three as `Suggested`. Trigram similarity already matches REWE's spelled-out umlauts: "HAEHNCHENBRUST" finds "Hähnchenbrust". Rewriting AE, OE, and UE to A, O, and U before the search matched the same 12 of the 18 lines on a sample receipt and made "GRUENKOHL" match "Tee", so the backend sends the text as printed.
+3. No match returns `Unknown`.
+
+The route stores nothing. A file over 2 MB answers `422` with `receipt_too_large`, a file that is not a PDF with `not_a_pdf`, and a PDF without the `EUR` header and the total with `not_a_rewe_receipt`. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one. Like `link_barcode`, it replaces an earlier link and cannot be undone.
+
+The phone keeps the items in a queue in the unpack reducer. An empty sheet takes the head of the queue: `Known` or `Suggested` becomes a draft with the receipt's units, and `Unknown` the unknown sheet. The draft's `source` is `{kind: "receipt", text}` instead of `{kind: "barcode", code}`, so committing it links the text the way a scan links its code. A scan takes the sheet without adding the receipt line, which stays at the head of the queue. The upload needs the network; offline, the add screen shows a message and keeps its state.
 
 ## Frontend
 
