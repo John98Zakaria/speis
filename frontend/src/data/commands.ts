@@ -102,14 +102,20 @@ export function undoCommand(commandId: string): Command {
   return { type: "undo", ...stamp(), event_id: commandId };
 }
 
-export function createFoodCommand(name: string): Extract<Command, { type: "create_food" }> {
+export type CreateFoodCommand = Extract<Command, { type: "create_food" }>;
+
+export function createFoodCommand(
+  name: string,
+  kind: Partial<Pick<CreateFoodCommand, "category" | "location_kind" | "date_kind">> = {},
+): CreateFoodCommand {
   return {
     type: "create_food",
     ...stamp(),
-    name,
+    name: name.trim(),
     category: "pantry",
     location_kind: "fridge",
     date_kind: "best_before",
+    ...kind,
   };
 }
 

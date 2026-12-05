@@ -320,6 +320,32 @@ export function monthGrid(month: IsoDate): IsoDate[] {
   return days;
 }
 
+/** Where a new food of this category usually goes. */
+export const CATEGORY_KIND: Record<Category, LocationKind> = {
+  dairy: "fridge",
+  cheese: "fridge",
+  meat: "fridge",
+  fish: "fridge",
+  vegetables: "fridge",
+  fruit: "pantry",
+  bread: "pantry",
+  frozen: "freezer",
+  leftovers: "fridge",
+  pantry: "pantry",
+  spreads: "fridge",
+  sauces: "pantry",
+  snacks: "pantry",
+  drinks: "pantry",
+};
+
+/** A category's rough shelf life in this kind of place, if it has one. */
+export function kindDays(
+  days: FoodChoice["kindDays"] | undefined,
+  kind: LocationKind,
+): number | null {
+  return days?.[kind] ?? null;
+}
+
 export function predictedShelfLife(food: FoodChoice, location: Location): number | null {
   return food.predictedDays[location.id] ?? food.kindDays[location.kind] ?? null;
 }

@@ -90,12 +90,15 @@ export function FoodSearch({
   initialQuery,
   title,
   onPick,
+  onCreate,
   onClose,
 }: {
   householdId: string;
   initialQuery: string;
   title: string;
   onPick: (food: FoodChoice) => void;
+  /** Names a new food on its own screen instead of creating it at once. */
+  onCreate?: (text: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -113,6 +116,10 @@ export function FoodSearch({
   useEffect(() => input.current?.focus(), []);
 
   const create = () => {
+    if (onCreate) {
+      onCreate(text);
+      return;
+    }
     const command = createFoodCommand(text);
     send(command);
     onPick(toPendingFood(command));

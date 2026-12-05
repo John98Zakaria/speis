@@ -3,6 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
+import { Homemade, type HomemadeAdd } from "../../../add/Homemade";
+import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
+import { QuickAdd, type QuickPick } from "../../../add/QuickAdd";
 import {
   addedCount,
   type Draft,
@@ -47,6 +50,8 @@ type Search = {
 
 type DateTarget = { kind: "draft" } | { kind: "entry"; id: string };
 
+type Page = { kind: "new"; barcode: string | null; name: string } | { kind: "quick" | "cooked" };
+
 function Unpack() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
@@ -66,13 +71,19 @@ function Unpack() {
   const [search, setSearch] = useState<Search | null>(null);
   const [sessionOpen, setSessionOpen] = useState(false);
   const [dating, setDating] = useState<DateTarget | null>(null);
+  const [page, setPage] = useState<Page | null>(null);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
   const [fromListIds, setFromListIds] = useState<ReadonlySet<string>>(new Set());
   const shoppingRef = useRef(shopping);
   shoppingRef.current = shopping;
   const video = useRef<HTMLVideoElement>(null);
-  const modalOpen = search !== null || sessionOpen || dating !== null;
+  const modalOpen =
+    search !== null ||
+    sessionOpen ||
+    dating !== null ||
+    page !== null ||
+    state.sheet.kind === "unknown";
   const modalRef = useRef(modalOpen);
   modalRef.current = modalOpen;
 
@@ -171,6 +182,72 @@ function Unpack() {
     });
   };
 
+  const toastAdded = (message: string, since: number) => {
+    const added = stateRef.current.session.slice(since);
+    if (added.length === 0) return;
+    toast({
+      message,
+      undo: () => {
+        for (const entry of [...added].reverse()) undoEntry(entry);
+      },
+    });
+  };
+
+  const addNewProduct = ({ food, create, location, expiry }: NewProductAdd) => {
+    const barcode =
+      stateRef.current.sheet.kind === "unknown"
+        ? stateRef.current.sheet.barcode
+        : page?.kind === "new"
+          ? page.barcode
+          : null;
+    if (stateRef.current.sheet.kind === "draft") step({ type: "discard" });
+    step({
+      type: "add_now",
+      food,
+      units: 1,
+      location,
+      ...(barcode ? { barcode } : {}),
+      ...(expiry ? { expiry: { ...expiry, estimated: false } } : {}),
+      before: [create],
+    });
+    setPage(null);
+  };
+
+  const pickExisting = (food: FoodChoice) => {
+    const barcode = page?.kind === "new" ? page.barcode : null;
+    if (barcode && stateRef.current.sheet.kind !== "unknown") {
+      step({ type: "discard" });
+      step({ type: "add_now", food, units: 1, barcode });
+    } else {
+      step({ type: "pick", food });
+    }
+    setPage(null);
+  };
+
+  const addQuick = (picks: QuickPick[]) => {
+    const since = stateRef.current.session.length;
+    for (const { food, units } of picks) step({ type: "add_now", food, units });
+    setPage(null);
+    toastAdded(
+      t("flows.quick.added", { count: picks.reduce((sum, p) => sum + p.units, 0) }),
+      since,
+    );
+  };
+
+  const addCooked = ({ food, create, units, location, expiresOn }: HomemadeAdd) => {
+    const since = stateRef.current.session.length;
+    step({
+      type: "add_now",
+      food,
+      units,
+      location,
+      expiry: { expiresOn, dateKind: "use_by", estimated: true },
+      before: create ? [create] : [],
+    });
+    setPage(null);
+    toastAdded(t("flows.homemade.added", { name: name(food.names) }), since);
+  };
+
   const saveDate = (target: DateTarget, expiresOn: IsoDate, dateKind: DateKind) => {
     if (target.kind === "draft") step({ type: "set_expiry", expiresOn, dateKind });
     else step({ type: "set_date", entryId: target.id, expiresOn, dateKind });
@@ -200,7 +277,7 @@ function Unpack() {
   return (
     <div className="fixed inset-0 mx-auto flex max-w-md flex-col overflow-hidden bg-cam text-white">
       <div
-        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${draft ? "h-[min(310px,40dvh)]" : "h-[min(232px,32dvh)]"}`}
+        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
       >
         <CameraView
           videoRef={video}
@@ -241,7 +318,7 @@ function Unpack() {
           </button>
         </div>
 
-        <p className="absolute inset-x-4 bottom-5 m-0 text-center text-sm font-semibold text-[#e8ece8]">
+        <p className="absolute inset-x-4 bottom-[76px] m-0 text-center text-sm font-semibold text-[#e8ece8]">
           {camera.struggling ? (
             <button
               type="button"
@@ -257,6 +334,38 @@ function Unpack() {
             statusLine(camera.status, t)
           )}
         </p>
+
+        <fieldset
+          aria-label={t("flows.add.modeLabel")}
+          className="absolute inset-x-4 bottom-[18px] m-0 flex min-w-0 gap-1 rounded-2xl border-0 bg-black/40 p-1"
+        >
+          <button
+            type="button"
+            aria-pressed="true"
+            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white text-sm font-extrabold text-[#1f4d36]"
+          >
+            <Icon name="scan" size={18} />
+            {t("flows.add.scan")}
+          </button>
+          <button
+            type="button"
+            aria-pressed="false"
+            onClick={() => setPage({ kind: "quick" })}
+            className="pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold"
+          >
+            <Icon name="leaf" size={18} />
+            {t("flows.add.noBarcode")}
+          </button>
+          <button
+            type="button"
+            aria-pressed="false"
+            onClick={() => setPage({ kind: "cooked" })}
+            className="pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold"
+          >
+            <Icon name="pot" size={18} />
+            {t("flows.add.cooked")}
+          </button>
+        </fieldset>
       </div>
 
       <section
@@ -281,31 +390,13 @@ function Unpack() {
             />
           ) : state.sheet.kind === "resolving" ? (
             <Resolving />
-          ) : state.sheet.kind === "unknown" ? (
-            <>
-              <div className="flex flex-col gap-1">
-                <h2 className="m-0 text-xl font-extrabold">{t("add.unknownTitle")}</h2>
-                <p className="m-0 text-sm font-semibold text-ink-2">
-                  {state.sheet.productName
-                    ? t("add.unknownWithName", { name: state.sheet.productName })
-                    : t("add.unknownHint", { code: state.sheet.barcode })}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSearch({ query: "", title: "unknown" })}
-                className="flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-left text-base font-semibold text-ink-2"
-              >
-                <Icon name="search" />
-                {t("add.searchPlaceholder")}
-              </button>
-            </>
           ) : live.length > 0 ? (
             <UnpackList
               entries={state.session}
               stillOnList={stillOnList}
               onSetDate={(entry) => setDating({ kind: "entry", id: entry.id })}
               onFromList={fromList}
+              onQuickAdd={() => setPage({ kind: "quick" })}
               onDone={close}
             />
           ) : (
@@ -314,7 +405,7 @@ function Unpack() {
               <button
                 type="button"
                 onClick={() => setSearch({ query: "", title: "type" })}
-                className="flex h-12 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-left text-base font-semibold text-ink-2"
+                className="flex h-12 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-left text-base font-semibold text-ink-2"
               >
                 <Icon name="search" />
                 {t("add.searchPlaceholder")}
@@ -347,7 +438,54 @@ function Unpack() {
           initialQuery={search.query}
           title={t(`add.searchTitle.${search.title}`)}
           onPick={pick}
+          onCreate={(text) => {
+            setSearch(null);
+            setPage({ kind: "new", barcode: draft?.barcode ?? null, name: text });
+          }}
           onClose={() => setSearch(null)}
+        />
+      )}
+      {household && (state.sheet.kind === "unknown" || page?.kind === "new") && (
+        <NewProduct
+          key={state.sheet.kind === "unknown" ? state.sheet.barcode : "typed"}
+          householdId={householdId}
+          barcode={
+            state.sheet.kind === "unknown"
+              ? state.sheet.barcode
+              : page?.kind === "new"
+                ? page.barcode
+                : null
+          }
+          initialName={
+            state.sheet.kind === "unknown"
+              ? (state.sheet.productName ?? "")
+              : page?.kind === "new"
+                ? page.name
+                : ""
+          }
+          locations={household.locations}
+          onBack={() => {
+            if (stateRef.current.sheet.kind === "unknown") step({ type: "discard" });
+            setPage(null);
+          }}
+          onPickExisting={pickExisting}
+          onAdd={addNewProduct}
+        />
+      )}
+      {household && page?.kind === "quick" && (
+        <QuickAdd
+          householdId={householdId}
+          locations={household.locations}
+          onBack={() => setPage(null)}
+          onAdd={addQuick}
+        />
+      )}
+      {household && page?.kind === "cooked" && (
+        <Homemade
+          householdId={householdId}
+          locations={household.locations}
+          onBack={() => setPage(null)}
+          onAdd={addCooked}
         />
       )}
       {sessionOpen && (
@@ -742,12 +880,14 @@ function UnpackList({
   stillOnList,
   onSetDate,
   onFromList,
+  onQuickAdd,
   onDone,
 }: {
   entries: readonly SessionEntry[];
   stillOnList: readonly ShoppingItem[];
   onSetDate: (entry: SessionEntry) => void;
   onFromList: (item: ShoppingItem) => void;
+  onQuickAdd: () => void;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -812,7 +952,15 @@ function UnpackList({
         <ListChips title={t("flows.add.stillOnList")} items={stillOnList} onPick={onFromList} />
       )}
       <p className="mx-1 my-0 text-[13px] font-semibold text-ink-2">
-        {t("flows.add.noBarcodeHint")} {t("flows.add.staysOnList")}
+        {t("flows.add.noBarcodeHint")}{" "}
+        <button
+          type="button"
+          onClick={onQuickAdd}
+          className="font-extrabold text-brand-ink underline underline-offset-2"
+        >
+          {t("flows.add.quickAdd")}
+        </button>
+        . {t("flows.add.staysOnList")}
       </p>
       <button
         type="button"

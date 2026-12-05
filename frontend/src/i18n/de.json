@@ -467,7 +467,8 @@
       "fridgeBody": "Gekochtes ist zu verbrauchen bis: ist es vorbei, wirf es weg. Friere ein, was ihr nicht schafft.",
       "freezerBody": "Einfrieren hält die Uhr an. Wir erinnern dich, bevor es zu alt wird.",
       "add": "Hinzufügen",
-      "added": "{{name}} hinzugefügt"
+      "added": "{{name}} hinzugefügt",
+      "change": "Ändern"
     }
   }
 }

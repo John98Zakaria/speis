@@ -467,7 +467,8 @@
       "fridgeBody": "Cooked food is use by: once past, bin it. Freeze what you will not finish.",
       "freezerBody": "Frozen stops the clock. We will remind you before it gets old.",
       "add": "Add",
-      "added": "{{name}} added"
+      "added": "{{name}} added",
+      "change": "Change"
     }
   }
 }
