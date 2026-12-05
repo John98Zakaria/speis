@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { confirmCommand, setLevelCommand, takeOutCommand } from "../../../data/commands";
 import { useCommands, useStock } from "../../../data/queries";
 import { Icon, type IconName } from "../../../ui/Icon";
-import { type Level, relativeDay, type StockItem } from "../../../ui/model";
+import { formatDayMonth, type Level, relativeDay, type StockItem } from "../../../ui/model";
 import {
   Avatar,
   LevelBars,
@@ -184,8 +184,9 @@ function CheckCard({ item }: { item: StockItem }) {
           ? t("stock.openedWhenCap", { when: relativeDay(item.openedOn, today, t, language) })
           : t("stock.sealed")}
         {" · "}
-        {badge.label}
-        {badge.caption && ` (${badge.caption})`}
+        {item.expiresOn && badge.caption
+          ? `${badge.caption} ${formatDayMonth(item.expiresOn, language)}`
+          : badge.label}
       </span>
       {item.addedBy && (
         <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
