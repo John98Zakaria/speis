@@ -4,6 +4,7 @@ import httpx
 import pytest
 import respx
 
+from speis.barcodes import off
 from speis.barcodes.off import PRODUCT_PATH
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.foods.catalog import built_in_food_id, load_catalog
@@ -155,6 +156,28 @@ async def test_open_food_facts_failures_are_unknown(
 
     assert response.status_code == 200
     assert response.json() == {"type": "unknown", "product": None}
+
+
+async def test_open_food_facts_is_asked_once_for_a_barcode_until_the_answer_is_old(
+    anna: Home, make_user: MakeUser, respx_mock: respx.Router, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ben = await Home.of(await make_user("Ben"))
+    missing = open_food_facts(respx_mock).respond(json={"status": 0})
+    found = open_food_facts(respx_mock, "96385074").respond(
+        json={"status": 1, "product": {"product_name": "Space food"}}
+    )
+
+    answers = [await resolve(anna), await resolve(ben), await resolve(anna, "96385074")]
+    answers.append(await resolve(ben, "96385074"))
+    monkeypatch.setattr(off, "CACHE_SECONDS", 0.0)
+    await resolve(anna)
+
+    assert [a.json()["product"] for a in answers] == [
+        None,
+        None,
+        *[{"name": "Space food", "quantity": None}] * 2,
+    ]
+    assert (missing.call_count, found.call_count) == (2, 1)
 
 
 async def test_a_linked_barcode_is_known_without_asking_open_food_facts(

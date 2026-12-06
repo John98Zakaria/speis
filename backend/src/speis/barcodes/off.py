@@ -1,3 +1,4 @@
+import time
 from importlib.metadata import version
 
 import httpx
@@ -8,6 +9,11 @@ from speis.domain import Locale
 PRODUCT_PATH = "/api/v2/product/{code}"
 TIMEOUT_SECONDS = 3.0
 FIELDS = "product_name,product_name_de,product_name_en,quantity,categories_tags"
+# Open Food Facts blocks an IP that asks too often, which would break lookups for everyone, so
+# an answer, a miss included, is kept for a while. The oldest entry goes when the cache is full.
+CACHE_SECONDS = 600.0
+CACHE_SIZE = 10_000
+_cache: dict[tuple[str, str], tuple[float, "OffProduct | None"]] = {}
 
 
 class OffProduct(msgspec.Struct, frozen=True):
@@ -34,6 +40,19 @@ def user_agent(public_url: str) -> str:
 async def fetch_product(code: str, public_url: str, off_url: str) -> OffProduct | None:
     """The product for a barcode, or None when Open Food Facts does not know it, is slow, or
     fails. The caller shows a hint and stores nothing."""
+    key = (off_url, code)
+    now = time.monotonic()
+    if (cached := _cache.get(key)) and now - cached[0] < CACHE_SECONDS:
+        return cached[1]
+    product = await _ask(code, public_url, off_url)
+    _cache.pop(key, None)
+    if len(_cache) >= CACHE_SIZE:
+        del _cache[next(iter(_cache))]
+    _cache[key] = (now, product)
+    return product
+
+
+async def _ask(code: str, public_url: str, off_url: str) -> OffProduct | None:
     try:
         async with httpx.AsyncClient(
             timeout=TIMEOUT_SECONDS, headers={"user-agent": user_agent(public_url)}

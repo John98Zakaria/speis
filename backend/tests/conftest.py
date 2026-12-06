@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.app import create_app
 from speis.auth.google import JWKS_URI, TOKEN_ENDPOINT
+from speis.barcodes import off
 from speis.cli import run_sync_foods
 from speis.config import Settings
 
@@ -72,6 +73,11 @@ async def empty_tables(settings: Settings) -> None:
         await connection.execute(text("insert into foods select * from snapshot.foods"))
         await connection.execute(text("insert into food_terms select * from snapshot.food_terms"))
     await engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def forget_open_food_facts() -> None:
+    off._cache.clear()
 
 
 @pytest.fixture
