@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from speis.domain import normalize_variant
+from speis.foods.catalog import built_in_food_id
 from tests.conftest import MakeUser, main_household
 from tests.stock_helpers import (
     CREAM,
@@ -277,6 +278,17 @@ async def test_create_food_adds_a_searchable_custom_food(anna: Home) -> None:
     )
     assert found[0]["id"] == custom["id"]
     assert (await anna.lots())[0]["food_id"] == custom["id"]
+
+
+async def test_create_food_refuses_an_id_a_built_in_food_could_take(anna: Home) -> None:
+    squat = {
+        **command("create_food", name="Räuchertofu", category="pantry", location_kind="pantry"),
+        "id": str(built_in_food_id("tofu_smoked")),
+    }
+
+    [result] = await anna.send(squat)
+
+    assert (result["status"], result["reason"]) == ("rejected", "invalid_entry")
 
 
 async def test_rename_food_renames_a_custom_food_for_search_too(anna: Home) -> None:

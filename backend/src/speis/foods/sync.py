@@ -48,6 +48,7 @@ async def sync_foods(db: AsyncSession, catalog: Catalog) -> int:
                 for column in rows[0]
                 if column not in ("id", "household_id")
             },
+            where=Food.household_id.is_(None),
         )
     )
     await db.execute(delete(FoodTerm).where(FoodTerm.household_id.is_(None)))
