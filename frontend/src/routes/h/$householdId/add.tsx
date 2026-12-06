@@ -67,6 +67,14 @@ type Page =
   | { kind: "new"; barcode: string | null; name: string; units: number }
   | { kind: "quick" | "cooked" };
 
+/** What covers the scanner. One at a time: opening one closes the one before. */
+type Overlay =
+  | Page
+  | { kind: "review"; review: ReceiptReview }
+  | ({ kind: "search" } & Search)
+  | { kind: "session" }
+  | { kind: "date"; target: DateTarget };
+
 function Unpack() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
@@ -86,11 +94,7 @@ function Unpack() {
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
-  const [review, setReview] = useState<ReceiptReview | null>(null);
-  const [search, setSearch] = useState<Search | null>(null);
-  const [sessionOpen, setSessionOpen] = useState(false);
-  const [dating, setDating] = useState<DateTarget | null>(null);
-  const [page, setPage] = useState<Page | null>(null);
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [importing, setImporting] = useState(false);
   const latestImport = useRef(0);
   const [flash, setFlash] = useState(0);
@@ -100,20 +104,17 @@ function Unpack() {
     [shopping],
   );
   const video = useRef<HTMLVideoElement>(null);
+  const review = overlay?.kind === "review" ? overlay.review : null;
+  const search = overlay?.kind === "search" ? overlay : null;
+  const dating = overlay?.kind === "date" ? overlay.target : null;
   /** A receipt list in place of the camera: the camera pauses and nothing reads. */
   const covered = review !== null;
-  const modalOpen =
-    covered ||
-    search !== null ||
-    sessionOpen ||
-    dating !== null ||
-    page !== null ||
-    state.sheet.kind === "unknown";
+  const modalOpen = overlay !== null || state.sheet.kind === "unknown";
   const newProduct =
     state.sheet.kind === "unknown"
       ? { barcode: state.sheet.barcode, name: state.sheet.productName ?? "", units: 1 }
-      : page?.kind === "new"
-        ? page
+      : overlay?.kind === "new"
+        ? overlay
         : null;
   const modalRef = useRef(modalOpen);
   modalRef.current = modalOpen;
@@ -192,15 +193,17 @@ function Unpack() {
     else void router.navigate({ to: "/h/$householdId", params: { householdId } });
   };
 
+  const typeIt = () => setOverlay({ kind: "search", query: "", title: "type" });
+
   const pick = (food: FoodChoice) => {
     step({ type: "pick", food, shoppingItem: search?.shoppingItem });
-    setSearch(null);
+    setOverlay(null);
   };
 
   const fromList = (item: ShoppingItem) => {
     const food = item.foodId ? foods?.find((f) => f.id === item.foodId) : undefined;
     if (!food) {
-      setSearch({ query: item.name, shoppingItem: item, title: "type" });
+      setOverlay({ kind: "search", query: item.name, shoppingItem: item, title: "type" });
       return;
     }
     step({ type: "quick_add", food, shoppingItem: item });
@@ -229,7 +232,7 @@ function Unpack() {
       const items = await readReceipt(pdf);
       if (ticket !== latestImport.current) return;
       if (items.length === 0) toast({ message: t("add.receipt.empty") });
-      else if (context) setReview(receiptReview(items, context));
+      else if (context) setOverlay({ kind: "review", review: receiptReview(items, context) });
     } catch (error) {
       if (ticket !== latestImport.current) return;
       toast({
@@ -243,7 +246,12 @@ function Unpack() {
   };
 
   const changeReceipt = (event: ReceiptEvent) => {
-    if (context) setReview((current) => current && receipt(current, event, context));
+    if (!context) return;
+    setOverlay((current) =>
+      current?.kind === "review"
+        ? { kind: "review", review: receipt(current.review, event, context) }
+        : current,
+    );
   };
 
   const addReceipt = () => {
@@ -252,7 +260,7 @@ function Unpack() {
     const { entries, send: commands } = commitReceipt(review, context);
     send(...commands);
     step({ type: "added", entries });
-    setReview(null);
+    setOverlay(null);
     toastAdded(t("flows.quick.added", { count: addedCount(entries) }), since);
   };
 
@@ -269,23 +277,24 @@ function Unpack() {
       ...(expiry ? { expiry: { ...expiry, estimated: false } } : {}),
       before: [create],
     });
-    setPage(null);
+    setOverlay(null);
   };
 
   const pickExisting = (food: FoodChoice) => {
-    const barcode = page?.kind === "new" ? page.barcode : null;
+    const page = overlay?.kind === "new" ? overlay : null;
+    const barcode = page?.barcode ?? null;
     if (barcode && stateRef.current.sheet.kind !== "unknown") {
-      step({ type: "add_now", food, units: page?.kind === "new" ? page.units : 1, barcode });
+      step({ type: "add_now", food, units: page?.units ?? 1, barcode });
     } else {
       step({ type: "pick", food });
     }
-    setPage(null);
+    setOverlay(null);
   };
 
   const addQuick = (picks: QuickPick[]) => {
     const since = stateRef.current.session.length;
     for (const { food, units } of picks) step({ type: "add_now", food, units });
-    setPage(null);
+    setOverlay(null);
     toastAdded(
       t("flows.quick.added", { count: picks.reduce((sum, p) => sum + p.units, 0) }),
       since,
@@ -302,14 +311,14 @@ function Unpack() {
       expiry: { expiresOn, dateKind: "use_by", estimated: true },
       before: create ? [create] : [],
     });
-    setPage(null);
+    setOverlay(null);
     toastAdded(t("flows.homemade.added", { name: name(food.names) }), since);
   };
 
   const saveDate = (target: DateTarget, expiresOn: IsoDate, dateKind: DateKind) => {
     if (target.kind === "draft") step({ type: "set_expiry", expiresOn, dateKind });
     else step({ type: "set_date", entryId: target.id, expiresOn, dateKind });
-    setDating(null);
+    setOverlay(null);
   };
 
   const live = state.session.filter((e) => !e.undone);
@@ -342,7 +351,7 @@ function Unpack() {
         locations={household.locations}
         onChange={changeReceipt}
         onAdd={addReceipt}
-        onClose={() => setReview(null)}
+        onClose={() => setOverlay(null)}
       />
     );
   }
@@ -371,7 +380,7 @@ function Unpack() {
           </button>
           <button
             type="button"
-            onClick={() => setSessionOpen(true)}
+            onClick={() => setOverlay({ kind: "session" })}
             disabled={state.session.length === 0}
             aria-live="polite"
             className={`pressable inline-flex h-9 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold text-[#1f4d36] transition-opacity duration-150 ${state.session.length === 0 ? "invisible opacity-0" : "opacity-100"}`}
@@ -383,7 +392,7 @@ function Unpack() {
           </button>
           <button
             type="button"
-            onClick={() => setSearch({ query: "", title: "type" })}
+            onClick={typeIt}
             className={`pressable inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition-colors duration-150 ${camera.struggling ? "bg-white text-[#1f4d36]" : "bg-black/40"}`}
           >
             <Icon name="keyboard" size={18} />
@@ -395,7 +404,7 @@ function Unpack() {
           {camera.struggling ? (
             <button
               type="button"
-              onClick={() => setSearch({ query: "", title: "type" })}
+              onClick={typeIt}
               className="inline-flex min-h-8 items-center gap-1 rounded-full bg-black/45 px-3 font-bold"
             >
               {t("add.struggling")}
@@ -423,7 +432,7 @@ function Unpack() {
               key={mode.icon}
               type="button"
               aria-pressed={mode.page === null}
-              onClick={mode.page ? () => setPage(mode.page) : undefined}
+              onClick={mode.page ? () => setOverlay(mode.page) : undefined}
               className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold ${mode.page ? "pressable" : "bg-white text-[#1f4d36]"}`}
             >
               <Icon name={mode.icon} size={18} />
@@ -474,8 +483,8 @@ function Unpack() {
               bump={bump}
               onList={onList(draft.food)}
               onEdit={step}
-              onNotThis={() => setSearch({ query: "", title: "notThis" })}
-              onSetDate={() => setDating({ kind: "draft" })}
+              onNotThis={() => setOverlay({ kind: "search", query: "", title: "notThis" })}
+              onSetDate={() => setOverlay({ kind: "date", target: { kind: "draft" } })}
               actions={
                 <>
                   <div className="flex gap-2">
@@ -507,9 +516,11 @@ function Unpack() {
             <UnpackList
               entries={state.session}
               stillOnList={stillOnList}
-              onSetDate={(entry) => setDating({ kind: "entry", id: entry.id })}
+              onSetDate={(entry) =>
+                setOverlay({ kind: "date", target: { kind: "entry", id: entry.id } })
+              }
               onFromList={fromList}
-              onQuickAdd={() => setPage({ kind: "quick" })}
+              onQuickAdd={() => setOverlay({ kind: "quick" })}
               onDone={close}
             />
           ) : (
@@ -517,7 +528,7 @@ function Unpack() {
               <p className="m-0 text-[15px] font-semibold text-ink-2">{t("add.emptyHint")}</p>
               <button
                 type="button"
-                onClick={() => setSearch({ query: "", title: "type" })}
+                onClick={typeIt}
                 className="flex h-12 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-left text-base font-semibold text-ink-2"
               >
                 <Icon name="search" />
@@ -553,15 +564,14 @@ function Unpack() {
           onPick={pick}
           newName={search.title === "notThis" ? (draft?.productName ?? undefined) : undefined}
           onCreate={(text) => {
-            setSearch(null);
-            setPage({
+            setOverlay({
               kind: "new",
               barcode: draft?.barcode ?? null,
               name: text,
               units: draft?.units ?? 1,
             });
           }}
-          onClose={() => setSearch(null)}
+          onClose={() => setOverlay(null)}
         />
       )}
       {household && newProduct && (
@@ -573,34 +583,30 @@ function Unpack() {
           locations={household.locations}
           onBack={() => {
             if (stateRef.current.sheet.kind === "unknown") step({ type: "discard" });
-            setPage(null);
+            setOverlay(null);
           }}
           onPickExisting={pickExisting}
           onAdd={addNewProduct}
         />
       )}
-      {household && page?.kind === "quick" && (
+      {household && overlay?.kind === "quick" && (
         <QuickAdd
           householdId={householdId}
           locations={household.locations}
-          onBack={() => setPage(null)}
+          onBack={() => setOverlay(null)}
           onAdd={addQuick}
         />
       )}
-      {household && page?.kind === "cooked" && (
+      {household && overlay?.kind === "cooked" && (
         <Homemade
           householdId={householdId}
           locations={household.locations}
-          onBack={() => setPage(null)}
+          onBack={() => setOverlay(null)}
           onAdd={addCooked}
         />
       )}
-      {sessionOpen && (
-        <SessionList
-          entries={state.session}
-          onUndo={undoEntry}
-          onClose={() => setSessionOpen(false)}
-        />
+      {overlay?.kind === "session" && (
+        <SessionList entries={state.session} onUndo={undoEntry} onClose={() => setOverlay(null)} />
       )}
       {dating && dated && (
         <SetDateSheet
@@ -608,7 +614,7 @@ function Unpack() {
           current={{ expiresOn: dated.expiresOn, dateKind: dated.dateKind }}
           estimated={dated.estimated}
           onSave={(choice) => saveDate(dating, choice.expiresOn, choice.dateKind)}
-          onClose={() => setDating(null)}
+          onClose={() => setOverlay(null)}
         />
       )}
     </div>
