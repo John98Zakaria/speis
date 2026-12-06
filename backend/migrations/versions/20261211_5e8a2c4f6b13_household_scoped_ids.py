@@ -33,6 +33,8 @@ def upgrade() -> None:
     op.drop_constraint("uq_recipe_ingredients_food", "recipe_ingredients", type_="unique")
     op.drop_constraint("pk_recipes", "recipes", type_="primary")
     op.create_primary_key("pk_recipes", "recipes", ["household_id", "id"])
+    # The new primary key leads with household_id, so it serves every lookup this index did.
+    op.drop_index("ix_recipes_household_id", table_name="recipes")
     op.create_primary_key(
         "pk_recipe_ingredients", "recipe_ingredients", ["household_id", "recipe_id", "position"]
     )
@@ -65,6 +67,7 @@ def downgrade() -> None:
     op.drop_constraint("pk_recipe_ingredients", "recipe_ingredients", type_="primary")
     op.drop_constraint("pk_recipes", "recipes", type_="primary")
     op.create_primary_key("pk_recipes", "recipes", ["id"])
+    op.create_index("ix_recipes_household_id", "recipes", ["household_id"])
     op.create_primary_key("pk_recipe_ingredients", "recipe_ingredients", ["recipe_id", "position"])
     op.create_unique_constraint(
         "uq_recipe_ingredients_food", "recipe_ingredients", ["recipe_id", "food_id"]

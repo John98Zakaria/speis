@@ -122,9 +122,7 @@ class Location(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    household_id: Mapped[UUID] = mapped_column(
-        ForeignKey("households.id", ondelete="CASCADE"), index=True
-    )
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
     name: Mapped[str]
     kind: Mapped[LocationKind] = mapped_column(Text())
     sort_order: Mapped[int]
