@@ -83,11 +83,65 @@ def test_a_word_in_the_product_name_picks_the_variant_of_a_food() -> None:
 def test_the_catalog_names_a_product_by_its_most_specific_category(
     tags: list[str], key: str
 ) -> None:
+    assert match_categories(tags, "", _catalog_foods())[0] == built_in_food_id(key)
+
+
+def test_a_food_never_matches_a_product_in_its_excluded_categories() -> None:
+    chili, spices = uuid.uuid4(), uuid.uuid4()
     foods = [
-        OffFood(food.id, food.off_categories, food.off_name_words) for food in load_catalog().foods
+        OffFood(chili, ["en:chili-peppers"], [], ["en:spices"]),
+        OffFood(spices, ["en:spices"], []),
     ]
 
-    assert match_categories(tags, "", foods)[0] == built_in_food_id(key)
+    assert match_categories(["en:spices", "en:chili-peppers"], "Piment", foods) == [spices]
+    assert match_categories(["en:vegetables", "en:chili-peppers"], "Chili", foods) == [chili]
+
+
+def test_fallback_words_name_a_product_only_when_no_category_matches() -> None:
+    spices, salt = uuid.uuid4(), uuid.uuid4()
+    foods = [
+        OffFood(spices, ["en:spices"], [], [], ["gewürz", "koriander"]),
+        OffFood(salt, ["en:salts"], []),
+    ]
+
+    assert match_categories([], "Koriander", foods) == [spices]
+    assert match_categories(["en:salts"], "Gewürzsalz", foods) == [salt]
+    assert match_categories([], "Apfelsaft", foods) == []
+
+
+def _catalog_foods() -> list[OffFood]:
+    return [
+        OffFood(
+            food.id,
+            food.off_categories,
+            food.off_name_words,
+            food.off_not_categories,
+            food.off_fallback_words,
+        )
+        for food in load_catalog().foods
+    ]
+
+
+@pytest.mark.parametrize(
+    ("tags", "name"),
+    [
+        (["en:condiments", "en:herbs-and-spices", "en:spices", "en:nutmeg"], "Muskatnuss"),
+        (["en:condiments", "en:spices", "en:chili-peppers", "en:groceries"], "Piment gemahlen"),
+        (["en:Gewürze"], "Nelken ganz"),
+        ([], "Koriander"),
+        ([], "Chili Mix"),
+        ([], "Garam Masala Gewürzmischung"),
+    ],
+)
+def test_spice_jars_are_spices(tags: list[str], name: str) -> None:
+    assert match_categories(tags, name, _catalog_foods())[0] == built_in_food_id("spices")
+
+
+@pytest.mark.parametrize(
+    "name", ["Pfefferminztee", "Currywurst", "Zimtschnecken", "Chili con Carne", "Pfefferbeißer"]
+)
+def test_products_that_only_sound_like_spices_are_not_spices(name: str) -> None:
+    assert built_in_food_id("spices") not in match_categories([], name, _catalog_foods())
 
 
 async def test_a_new_barcode_suggests_foods_and_shows_the_product(

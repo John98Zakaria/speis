@@ -45,11 +45,16 @@ def is_valid_barcode(code: str) -> bool:
 class OffFood(NamedTuple):
     """What the matcher knows about a food. A food with `name_words` matches only a product whose
     name holds one of them: Proteinpudding shares Open Food Facts' categories with Pudding and
-    differs only in the name."""
+    differs only in the name. A product in one of `not_categories` never matches: ground allspice
+    is filed under `en:chili-peppers` as well as `en:spices`, and is no fresh chili.
+    `fallback_words` name the food when no food matches by category: many spice jars on Open
+    Food Facts have no categories at all, only a name such as "Koriander"."""
 
     id: UUID
     categories: Sequence[str]
     name_words: Sequence[str]
+    not_categories: Sequence[str] = ()
+    fallback_words: Sequence[str] = ()
 
 
 def match_categories(
@@ -57,7 +62,8 @@ def match_categories(
 ) -> list[UUID]:
     """Foods whose Open Food Facts categories appear in `tags`. A food matched by a name word comes
     first, then the most specific category; Open Food Facts lists a product's categories from
-    general to specific."""
+    general to specific. When no food matches by category, the foods whose fallback words appear
+    in the product name, in catalog order."""
     position = {tag: i for i, tag in enumerate(tags)}
     name = product_name.casefold()
     ranked = sorted(
@@ -70,8 +76,13 @@ def match_categories(
             )
             for i, food in enumerate(foods)
             if any(tag in position for tag in food.categories)
+            and not any(tag in position for tag in food.not_categories)
             and (not food.name_words or any(word in name for word in food.name_words))
         ),
         key=lambda match: (not match[0], -match[1], match[2]),
     )
-    return [food_id for _, _, _, food_id in ranked[:SUGGESTIONS]]
+    if ranked:
+        return [food_id for _, _, _, food_id in ranked[:SUGGESTIONS]]
+    return [food.id for food in foods if any(word in name for word in food.fallback_words)][
+        :SUGGESTIONS
+    ]

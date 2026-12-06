@@ -156,6 +156,8 @@ class Food(Base):
     date_kind: Mapped[DateKind] = mapped_column(Text())
     off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     off_name_words: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+    off_not_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+    off_fallback_words: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     variants: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     # Set for a food counted by the piece, such as eggs: the pieces in a usual pack.
     pack_size: Mapped[int | None]

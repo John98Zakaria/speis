@@ -105,6 +105,8 @@ class BarcodesController(Controller):
                     Food.id,
                     Food.off_categories,
                     Food.off_name_words,
+                    Food.off_not_categories,
+                    Food.off_fallback_words,
                     Food.name_de,
                     Food.name_en,
                     Food.variants,
@@ -114,9 +116,9 @@ class BarcodesController(Controller):
             )
         ).all()
         name = product.name or ""
-        matches = match_categories(off.categories_tags, name, [OffFood(*row[:3]) for row in foods])
+        matches = match_categories(off.categories_tags, name, [OffFood(*row[:5]) for row in foods])
         if not matches:
             return Unknown(product=product)
-        _, _, _, name_de, name_en, variants = next(row for row in foods if row[0] == matches[0])
+        *_, name_de, name_en, variants = next(row for row in foods if row[0] == matches[0])
         guessed = guess_variant(name, [name_de, name_en], variants, load_catalog().flavors)
         return Suggested(food_ids=matches, product=product, guessed_variant=guessed)

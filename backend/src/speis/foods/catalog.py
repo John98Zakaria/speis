@@ -40,6 +40,8 @@ class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     shelf_life_days: ShelfLife
     off_categories: list[str]
     off_name_words: list[str] = msgspec.field(default_factory=list)
+    off_not_categories: list[str] = msgspec.field(default_factory=list)
+    off_fallback_words: list[str] = msgspec.field(default_factory=list)
     variants: list[Variant] = msgspec.field(default_factory=list)
     opened_days: int | None = None
     date_kind: DateKind = "best_before"

@@ -9,7 +9,9 @@
 #   opened_days (shelf life once opened, optional), date_kind (use_by or best_before, default
 #   best_before), off_categories (Open Food Facts category tags), off_name_words (optional:
 #   the food matches a scanned product only when its name holds one of these words, and then
-#   ranks first), short {de, en} (optional two-letter tile label; defaults to the first two
+#   ranks first), off_not_categories (optional: the food never matches a product in one of these
+#   categories), off_fallback_words (optional, lower case: when no food matches a product by
+#   category, the food matches if the product name holds one of these words), short {de, en} (optional two-letter tile label; defaults to the first two
 #   letters of the name), variants (optional: varieties the add sheet suggests as chips, such
 #   as a flour's type; never set on their own), pack_size (optional: the food is counted by the
 #   piece, and this many pieces come in a usual pack).
@@ -124,7 +126,7 @@ foods:
   - {key: pumpkin, name: {de: Kürbis, en: Pumpkin}, aliases: [Hokkaido, Butternut, squash], category: vegetables, location: pantry, shelf_life_days: {pantry: 60}, off_categories: ["en:pumpkins", "en:squashes"]}
   - {key: herbs, name: {de: Frische Kräuter, en: Fresh herbs}, aliases: [Kräuter, Petersilie, Schnittlauch, Basilikum, Koriander, Dill, parsley, basil, chives], category: vegetables, location: fridge, shelf_life_days: {fridge: 5, freezer: 180}, off_categories: ["en:aromatic-plants", "en:fresh-herbs"]}
   - {key: ginger, name: {de: Ingwer, en: Ginger}, aliases: [Ingwerwurzel], category: vegetables, location: fridge, shelf_life_days: {fridge: 21}, off_categories: ["en:gingers"]}
-  - {key: chili, name: {de: Chili, en: Chili}, aliases: [Chilischote, Peperoni, Jalapeño, chilli], category: vegetables, location: fridge, shelf_life_days: {fridge: 14}, off_categories: ["en:chili-peppers"]}
+  - {key: chili, name: {de: Chili, en: Chili}, aliases: [Chilischote, Peperoni, Jalapeño, chilli], category: vegetables, location: fridge, shelf_life_days: {fridge: 14}, off_categories: ["en:chili-peppers"], off_not_categories: ["en:spices"]}
   # Fruit
   - {key: apples, name: {de: Äpfel, en: Apples}, aliases: [Apfel, Aepfel, apple], category: fruit, location: pantry, shelf_life_days: {pantry: 14, fridge: 30}, off_categories: ["en:apples"]}
   - {key: bananas, name: {de: Bananen, en: Bananas}, aliases: [Banane, banana], category: fruit, location: pantry, shelf_life_days: {pantry: 6}, off_categories: ["en:bananas"]}
@@ -178,7 +180,7 @@ foods:
   - {key: oats, name: {de: Haferflocken, en: Oats}, aliases: [Hafer, Porridge, Overnight Oats, rolled oats], category: pantry, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:rolled-oats", "en:oat-flakes"]}
   - {key: muesli, name: {de: Müsli, en: Muesli}, aliases: [Muesli, Granola, Cornflakes, Cerealien, Knuspermüsli, cereal], category: pantry, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:mueslis", "en:breakfast-cereals"]}
   - {key: stock_cubes, name: {de: Brühwürfel, en: Stock cubes}, aliases: [Gemüsebrühe, Hühnerbrühe, Instantbrühe, Bouillon, bouillon], category: pantry, location: pantry, shelf_life_days: {pantry: 540}, off_categories: ["en:stock-cubes", "en:broths"]}
-  - {key: spices, name: {de: Gewürze, en: Spices}, aliases: [Pfeffer, Paprikapulver, Curry, Zimt, Oregano, Kreuzkümmel, pepper, cinnamon], category: pantry, location: pantry, shelf_life_days: {pantry: 1460}, off_categories: ["en:spices"]}
+  - {key: spices, name: {de: Gewürze, en: Spices}, aliases: [Pfeffer, Paprikapulver, Curry, Zimt, Oregano, Kreuzkümmel, pepper, cinnamon], category: pantry, location: pantry, shelf_life_days: {pantry: 1460}, off_categories: ["en:spices", "en:herbs-and-spices", "en:Gewürze"], off_fallback_words: ["gewürz", "koriander", "nelken", "masala", "kurkuma", "kardamom", "zimt gemahlen", "zimtstangen", "kümmel", "muskat", "piment", "pfeffer schwarz", "pfeffer weiß", "pfeffer bunt", "pfefferkörner", "pfeffer gemahlen", "paprika edelsüß", "paprika rosenscharf", "paprikapulver", "currypulver", "curry madras", "chili mix", "chilipulver", "chiliflocken", "cayenne", "oregano", "thymian", "majoran", "rosmarin", "lorbeer", "sternanis", "sumach", "sumac", "za'atar", "ras el hanout", "spice", "seasoning", "coriander", "cloves", "nutmeg", "turmeric", "ground cinnamon", "cardamom", "cumin", "allspice", "black pepper"]}
   - {key: baking_powder, name: {de: Backpulver, en: Baking powder}, aliases: [Natron, Hefe, Trockenhefe, yeast, baking soda], category: pantry, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:baking-powders", "en:yeasts"]}
   - {key: nuts, name: {de: Nüsse, en: Nuts}, aliases: [Walnüsse, Haselnüsse, Mandeln, Cashews, Erdnüsse, Studentenfutter, almonds, peanuts], category: pantry, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:nuts"]}
   - {key: coffee, name: {de: Kaffee, en: Coffee}, aliases: [Kaffeebohnen, Kaffeepulver, Espresso, Kaffeepads, Kapseln, coffee beans], category: pantry, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 30, off_categories: ["en:coffees"]}
