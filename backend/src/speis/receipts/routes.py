@@ -24,6 +24,8 @@ from speis.receipts.stores import parse_receipt
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
+# Each distinct line is one search. A big shop fills well under a hundred.
+MAX_LINES = 200
 
 
 @dataclass
@@ -64,8 +66,8 @@ class ReceiptsController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> list[ReceiptItem]:
         """The receipt's items, each with the food it most likely is. Stores nothing. A body over
-        2 MB answers 413 before it is read, and so does a PDF with more pages than a receipt
-        or one that takes too long to read."""
+        2 MB answers 413 before it is read, and so does a PDF with more pages or distinct
+        lines than a receipt, or one that takes too long to read."""
         content = await data.file.read()
         text = await read_pdf(content)
         if not text.strip():
@@ -74,15 +76,18 @@ class ReceiptsController(Controller):
             lines = parse_receipt(text)
         except NotAReceipt as error:
             raise ClientException("unsupported_receipt", status_code=422) from error
+        texts = list(dict.fromkeys(line.text for line in lines))
+        if len(texts) > MAX_LINES:
+            raise ClientException("receipt_too_large", status_code=413)
         rows = await db_session.execute(
             select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
                 ReceiptAlias.household_id == household_id,
-                ReceiptAlias.text.in_([line.text for line in lines]),
+                ReceiptAlias.text.in_(texts),
             )
         )
         aliases = {text: (food_id, variant) for text, food_id, variant in rows}
         matches: dict[str, Resolution | NotFood] = {}
-        for text in dict.fromkeys(line.text for line in lines):
+        for text in texts:
             if text in aliases:
                 food_id, variant = aliases[text]
                 matches[text] = NotFood() if food_id is None else Known(food_id, variant)

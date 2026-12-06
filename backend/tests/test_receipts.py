@@ -393,6 +393,27 @@ async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
     assert time.monotonic() - started < 3
 
 
+async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    searched: list[str] = []
+
+    async def counted(session: object, household_id: object, text: str, limit: int) -> list:
+        searched.append(text)
+        return []
+
+    monkeypatch.setattr(routes, "search_foods", counted)
+    items = [f"A{n:04d}  1,00 B" for n in range(routes.MAX_LINES + 1)]
+
+    response = await anna.read_receipt(receipt_pdf(*items))
+    fits = await anna.read_receipt(receipt_pdf(*items[: routes.MAX_LINES]))
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"
+    assert fits.status_code == 200
+    assert len(searched) == routes.MAX_LINES
+
+
 async def test_an_upload_over_the_limit_is_refused_as_too_large(anna: Home) -> None:
     response = await anna.read_receipt(b"%PDF-" + b"0" * MAX_BYTES)
 
