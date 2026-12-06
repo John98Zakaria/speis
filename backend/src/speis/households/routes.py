@@ -218,24 +218,22 @@ async def new_household(
     return await household_detail(db_session, household_id, "owner")
 
 
-async def _drop_open_invites(db: AsyncSession, household_id: UUID, user_id: UUID) -> None:
-    """An owner's unused invites end when they stop being an owner, so a removed owner cannot
-    rejoin with a code they kept."""
-    await db.execute(
-        sql_delete(Invite).where(
-            Invite.household_id == household_id,
-            Invite.created_by == user_id,
-            Invite.used_at.is_(None),
-        )
-    )
-
-
 async def _open_invite(db: AsyncSession, code: str, now: datetime, *, lock: bool) -> Invite:
     normalized = normalize_code(code)
     if normalized is None:
         raise NotFoundException()
-    statement = select(Invite).where(Invite.code_hash == hash_code(normalized))
-    invite = await db.scalar(statement.with_for_update() if lock else statement)
+    # An invite lasts only while its maker is an owner, so a removed or demoted owner cannot
+    # rejoin with a code they kept.
+    statement = (
+        select(Invite)
+        .join(
+            Membership,
+            (Membership.household_id == Invite.household_id)
+            & (Membership.user_id == Invite.created_by),
+        )
+        .where(Invite.code_hash == hash_code(normalized), Membership.role == "owner")
+    )
+    invite = await db.scalar(statement.with_for_update(of=Invite) if lock else statement)
     if invite is None or invite.used_at is not None or invite.expires_at <= now:
         raise NotFoundException()
     return invite
@@ -442,8 +440,6 @@ class HouseholdController(Controller):
         if data.role == "member" and owners == [target]:
             raise ClientException("last_owner", status_code=409)
         target.role = data.role
-        if data.role == "member":
-            await _drop_open_invites(db_session, household_id, user_id)
         await db_session.flush()
         role = target.role if user_id == membership.user_id else membership.role
         return await household_detail(db_session, household_id, role)
@@ -485,7 +481,6 @@ class HouseholdController(Controller):
             .where(User.id == user_id, User.main_household_id == household_id)
             .values(main_household_id=others[0])
         )
-        await _drop_open_invites(db_session, household_id, user_id)
         await db_session.delete(target)
         if len(members) == 1:
             await db_session.execute(sql_delete(Household).where(Household.id == household_id))
