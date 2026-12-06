@@ -1,3 +1,4 @@
+import re
 import uuid
 
 import pytest
@@ -6,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
+from speis.households.invites import hash_code
 from tests.conftest import FakeGoogle, MakeUser, main_household, sign_in
 from tests.stock_helpers import Home, command
 
@@ -127,6 +129,25 @@ async def test_an_invite_code_is_forgiving_about_case_and_dashes(make_user: Make
     assert response.status_code == 201
 
 
+async def test_an_invite_code_has_80_random_bits_and_older_short_codes_still_work(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    code = await invite(anna)
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("update invites set code_hash = :old"), {"old": hash_code("4KQ7M2XD")}
+        )
+    await engine.dispose()
+
+    accepted = await ben.post("/api/invites/4kq7-m2xd/accept")
+
+    assert re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}", code)
+    assert accepted.status_code == 201
+
+
 async def test_an_invite_works_only_once(make_user: MakeUser) -> None:
     anna = await make_user("Anna")
     ben = await make_user("Ben")
@@ -231,6 +252,39 @@ async def test_a_new_household_belongs_to_its_creator(make_user: MakeUser) -> No
     assert len(created.json()["locations"]) == 3
     me = (await anna.get("/api/me")).json()
     assert [h["name"] for h in me["households"]] == ["Haushalt von Anna", "Ferienhaus"]
+
+
+async def test_an_owner_who_is_removed_or_demoted_loses_their_unused_invites(
+    make_user: MakeUser,
+) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    carol = await make_user("Carol")
+    household_id = await main_household(anna)
+    await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    await carol.post(f"/api/invites/{await invite(anna)}/accept")
+    ids = {
+        m["display_name"]: m["user_id"]
+        for m in (await anna.get(f"/api/households/{household_id}")).json()["members"]
+    }
+    codes = {}
+    for name in ("Ben", "Carol"):
+        await anna.patch(
+            f"/api/households/{household_id}/members/{ids[name]}", json={"role": "owner"}
+        )
+        client = ben if name == "Ben" else carol
+        codes[name] = (await client.post(f"/api/households/{household_id}/invites")).json()["code"]
+    annas_code = await invite(anna)
+
+    removed = await anna.delete(f"/api/households/{household_id}/members/{ids['Ben']}")
+    demoted = await anna.patch(
+        f"/api/households/{household_id}/members/{ids['Carol']}", json={"role": "member"}
+    )
+
+    assert (removed.status_code, demoted.status_code) == (204, 200)
+    assert (await ben.post(f"/api/invites/{codes['Ben']}/accept")).status_code == 404
+    assert (await ben.post(f"/api/invites/{codes['Carol']}/accept")).status_code == 404
+    assert (await ben.post(f"/api/invites/{annas_code}/accept")).status_code == 201
 
 
 async def test_members_add_rename_and_reorder_locations(make_user: MakeUser) -> None:

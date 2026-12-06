@@ -177,7 +177,7 @@ export function CreateOrJoin({
           <input
             id="welcome-code"
             value={code}
-            placeholder="4KQ7-M2XD"
+            placeholder="4KQ7-M2XD-9HBF-T3WC"
             autoCapitalize="characters"
             autoComplete="off"
             onChange={(event) => setCode(event.target.value)}

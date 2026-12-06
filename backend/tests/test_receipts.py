@@ -1,11 +1,11 @@
-import asyncio
 import random
+import time
 from pathlib import Path
 
 import pytest
 
 from speis.foods.catalog import built_in_food_id
-from speis.receipts import routes
+from speis.receipts import pdf, routes
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import NotAReceipt, ReceiptLine, receipt_text
 from speis.receipts.rewe import parse_rewe
@@ -357,40 +357,61 @@ async def test_a_damaged_pdf_is_not_a_pdf(anna: Home, seed: int) -> None:
 @pytest.mark.parametrize(
     "error", [KeyError, IndexError, NotImplementedError, TypeError, AttributeError, ValueError]
 )
-async def test_any_error_while_reading_a_pdf_is_not_a_pdf(
-    anna: Home, monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+def test_any_error_while_reading_a_pdf_is_not_a_pdf(
+    monkeypatch: pytest.MonkeyPatch, error: type[Exception]
 ) -> None:
     def broken(_: object) -> None:
         raise error
 
-    monkeypatch.setattr(routes, "PdfReader", broken)
+    monkeypatch.setattr(pdf, "PdfReader", broken)
 
-    response = await anna.read_receipt(receipt_pdf())
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == "not_a_pdf"
+    with pytest.raises(pdf.NotAPdf):
+        pdf.pdf_text(receipt_pdf())
 
 
-async def test_a_receipt_is_read_off_the_event_loop(
+async def test_a_pdf_with_more_pages_than_a_receipt_is_too_large(anna: Home) -> None:
+    started = time.monotonic()
+    response = await anna.read_receipt(text_pdf("A", pages=pdf.MAX_PAGES + 1))
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"
+    assert time.monotonic() - started < 5
+
+
+async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    read = routes.pdf_text
-    loops: list[bool] = []
+    monkeypatch.setattr(routes, "READ_SECONDS", 1)
+    assert (await anna.read_receipt(receipt_pdf("MILCH  1,19 B"))).status_code == 200
+    slow = text_pdf(*["A"] * 400_000, compress=True)
 
-    def watched(content: bytes) -> str:
-        try:
-            asyncio.get_running_loop()
-            loops.append(True)
-        except RuntimeError:
-            loops.append(False)
-        return read(content)
+    started = time.monotonic()
+    response = await anna.read_receipt(slow)
 
-    monkeypatch.setattr(routes, "pdf_text", watched)
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"
+    assert time.monotonic() - started < 3
 
-    response = await anna.read_receipt(receipt_pdf("MILCH  1,19 B"))
 
-    assert response.status_code == 200
-    assert loops == [False]
+async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    searched: list[str] = []
+
+    async def counted(session: object, household_id: object, text: str, limit: int) -> list:
+        searched.append(text)
+        return []
+
+    monkeypatch.setattr(routes, "search_foods", counted)
+    items = [f"A{n:04d}  1,00 B" for n in range(routes.MAX_LINES + 1)]
+
+    response = await anna.read_receipt(receipt_pdf(*items))
+    fits = await anna.read_receipt(receipt_pdf(*items[: routes.MAX_LINES]))
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"
+    assert fits.status_code == 200
+    assert len(searched) == routes.MAX_LINES
 
 
 async def test_an_upload_over_the_limit_is_refused_as_too_large(anna: Home) -> None:

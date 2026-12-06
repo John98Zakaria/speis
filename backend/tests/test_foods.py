@@ -1,11 +1,13 @@
+import msgspec
 import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
+from speis.foods.sync import sync_foods
 from tests.conftest import MakeUser, main_household
 
 MILK = str(built_in_food_id("milk"))
@@ -135,3 +137,40 @@ async def test_syncing_the_catalog_again_changes_nothing(settings: Settings) -> 
     await engine.dispose()
     assert tuple(after) == tuple(before) == (len(load_catalog().foods),) * 2
     assert terms and terms > len(load_catalog().foods) * 2
+
+
+async def test_syncing_skips_a_custom_food_that_holds_a_new_built_in_id(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    """A custom food made before ids were checked may hold the id of a food a later catalog adds."""
+    household_id = await main_household(await make_user("Anna"))
+    squatted = built_in_food_id("tofu_smoked")
+    catalog = load_catalog()
+    newer = msgspec.structs.replace(
+        catalog,
+        foods=[*catalog.foods, msgspec.structs.replace(catalog.foods[0], key="tofu_smoked")],
+    )
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "insert into foods (id, household_id, name_de, name_en, short_de, short_en,"
+                " aliases, category, location_kind, shelf_life_days, date_kind, off_categories)"
+                " values (:id, :household, 'Tofu', 'Tofu', 'To', 'To', '{}', 'pantry', 'pantry',"
+                " '{}', 'best_before', '{}')"
+            ),
+            {"id": squatted, "household": household_id},
+        )
+
+    async with AsyncSession(engine) as db, db.begin():
+        await sync_foods(db, newer)
+
+    async with engine.connect() as connection:
+        row = (
+            await connection.execute(
+                text("select key, household_id::text, name_de from foods where id = :id"),
+                {"id": squatted},
+            )
+        ).one()
+    await engine.dispose()
+    assert tuple(row) == (None, household_id, "Tofu")

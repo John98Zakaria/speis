@@ -222,8 +222,18 @@ async def _open_invite(db: AsyncSession, code: str, now: datetime, *, lock: bool
     normalized = normalize_code(code)
     if normalized is None:
         raise NotFoundException()
-    statement = select(Invite).where(Invite.code_hash == hash_code(normalized))
-    invite = await db.scalar(statement.with_for_update() if lock else statement)
+    # An invite lasts only while its maker is an owner, so a removed or demoted owner cannot
+    # rejoin with a code they kept.
+    statement = (
+        select(Invite)
+        .join(
+            Membership,
+            (Membership.household_id == Invite.household_id)
+            & (Membership.user_id == Invite.created_by),
+        )
+        .where(Invite.code_hash == hash_code(normalized), Membership.role == "owner")
+    )
+    invite = await db.scalar(statement.with_for_update(of=Invite) if lock else statement)
     if invite is None or invite.used_at is not None or invite.expires_at <= now:
         raise NotFoundException()
     return invite
