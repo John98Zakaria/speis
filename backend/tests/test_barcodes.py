@@ -180,6 +180,20 @@ async def test_open_food_facts_is_asked_once_for_a_barcode_until_the_answer_is_o
     assert (missing.call_count, found.call_count) == (2, 1)
 
 
+async def test_open_food_facts_is_asked_again_after_a_failure(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    route = open_food_facts(respx_mock)
+    route.side_effect = [
+        httpx.TimeoutException("slow"),
+        httpx.Response(200, json={"status": 1, "product": {"product_name": "Space food"}}),
+    ]
+
+    answers = [(await resolve(anna)).json()["product"] for _ in range(2)]
+
+    assert answers == [None, {"name": "Space food", "quantity": None}]
+
+
 async def test_a_linked_barcode_is_known_without_asking_open_food_facts(
     anna: Home, respx_mock: respx.Router
 ) -> None:
