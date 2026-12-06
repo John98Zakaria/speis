@@ -1,3 +1,4 @@
+import re
 import uuid
 
 import pytest
@@ -6,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
+from speis.households.invites import hash_code
 from tests.conftest import FakeGoogle, MakeUser, main_household, sign_in
 from tests.stock_helpers import Home, command
 
@@ -125,6 +127,25 @@ async def test_an_invite_code_is_forgiving_about_case_and_dashes(make_user: Make
     response = await ben.post(f"/api/invites/{code.replace('-', '').lower()}/accept")
 
     assert response.status_code == 201
+
+
+async def test_an_invite_code_has_80_random_bits_and_older_short_codes_still_work(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    code = await invite(anna)
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("update invites set code_hash = :old"), {"old": hash_code("4KQ7M2XD")}
+        )
+    await engine.dispose()
+
+    accepted = await ben.post("/api/invites/4kq7-m2xd/accept")
+
+    assert re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}", code)
+    assert accepted.status_code == 201
 
 
 async def test_an_invite_works_only_once(make_user: MakeUser) -> None:
