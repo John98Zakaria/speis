@@ -1,4 +1,4 @@
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -63,16 +63,16 @@ async def search_foods(db: AsyncSession, household_id: UUID, q: str, limit: int)
     return list(await db.scalars(_SEARCH, {"q": q, "household_id": household_id, "limit": limit}))
 
 
-async def guess_variants(db: AsyncSession, named: Sequence[tuple[str, UUID]]) -> list[str | None]:
+async def guess_variants(db: AsyncSession, named: Mapping[str, UUID]) -> dict[str, str | None]:
     """For each product name or receipt line and the food it was matched to, the variety it
     names, from the food's own varieties and the catalog's flavors."""
-    ids = {food_id for _, food_id in named}
+    if not named:
+        return {}
     rows = await db.execute(
-        select(Food.id, Food.name_de, Food.name_en, Food.variants).where(Food.id.in_(ids))
+        select(Food.id, Food.name_de, Food.name_en, Food.variants).where(
+            Food.id.in_(set(named.values()))
+        )
     )
     foods = {food_id: ([de, en], variants) for food_id, de, en, variants in rows}
     flavors = load_catalog().flavors
-    return [
-        guess_variant(name, *foods[food_id], flavors) if food_id in foods else None
-        for name, food_id in named
-    ]
+    return {name: guess_variant(name, *foods[food_id], flavors) for name, food_id in named.items()}

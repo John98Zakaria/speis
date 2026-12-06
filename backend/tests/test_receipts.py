@@ -299,10 +299,15 @@ async def test_a_line_suggests_the_variety_it_names(anna: Home) -> None:
     await anna.send(command("link_receipt_text", text="ALMIGHURT ERD.", food_id=YOGURT))
     yogurt, strawberries = (await anna.read_receipt(pdf)).json()
 
-    assert (suggested["food_ids"][0], suggested["variant"]) == (YOGURT, "Erdbeere")
-    assert yogurt["match"] == {"type": "known", "food_id": YOGURT, "variant": "Erdbeere"}
+    assert (suggested["food_ids"][0], suggested["guessed_variant"]) == (YOGURT, "Erdbeere")
+    assert yogurt["match"] == {
+        "type": "known",
+        "food_id": YOGURT,
+        "variant": None,
+        "guessed_variant": "Erdbeere",
+    }
     assert strawberries["match"]["food_ids"][0] == str(built_in_food_id("strawberries"))
-    assert strawberries["match"]["variant"] is None
+    assert "guessed_variant" not in strawberries["match"]
 
 
 async def test_a_linked_line_remembers_its_variant(anna: Home) -> None:

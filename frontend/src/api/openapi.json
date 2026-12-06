@@ -3238,6 +3238,16 @@
                             }
                         ]
                     },
+                    "guessed_variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "known"
@@ -4712,7 +4722,7 @@
                             }
                         ]
                     },
-                    "variant": {
+                    "guessed_variant": {
                         "oneOf": [
                             {
                                 "type": "string"

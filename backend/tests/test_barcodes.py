@@ -110,7 +110,6 @@ async def test_a_new_barcode_suggests_foods_and_shows_the_product(
         "type": "suggested",
         "food_ids": [CREAM],
         "product": {"name": "Schlagsahne 30 %", "quantity": "200 ml"},
-        "variant": None,
     }
     request = route.calls.last.request
     assert request.headers["user-agent"] == f"Speis/0.1.0 ({PUBLIC_URL})"
@@ -133,7 +132,7 @@ async def test_a_new_barcode_suggests_the_variety_its_product_name_names(
     match = (await resolve(anna)).json()
 
     assert match["food_ids"][0] == str(built_in_food_id("yogurt"))
-    assert match["variant"] == "Erdbeere"
+    assert match["guessed_variant"] == "Erdbeere"
 
 
 async def test_a_product_without_a_matching_category_is_unknown_with_a_hint(

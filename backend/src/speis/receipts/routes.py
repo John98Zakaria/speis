@@ -40,22 +40,6 @@ class ReceiptItem(Struct):
     match: Resolution | NotFood
 
 
-async def _guess_variants(db: AsyncSession, matches: dict[str, Resolution | NotFood]) -> None:
-    """Fills in the variety a line names, such as "Erdbeere" for "ALMIGHURT ERD.", on a suggested
-    line and on a known line whose link remembers none."""
-    open_lines = [
-        (text, match)
-        for text, match in matches.items()
-        if isinstance(match, Suggested) or (isinstance(match, Known) and match.variant is None)
-    ]
-    named = [
-        (text, match.food_ids[0] if isinstance(match, Suggested) else match.food_id)
-        for text, match in open_lines
-    ]
-    for (_, match), variant in zip(open_lines, await guess_variants(db, named), strict=True):
-        match.variant = variant
-
-
 def pdf_text(content: bytes) -> str:
     """The text of every page. pypdf raises many kinds of errors on a damaged file, not only
     its own, so any error here means the upload is not a PDF we can read."""
@@ -94,16 +78,35 @@ class ReceiptsController(Controller):
             )
         )
         aliases = {text: (food_id, variant) for text, food_id, variant in rows}
+        found = {
+            text: await search_foods(db_session, household_id, text, SUGGESTIONS)
+            for text in dict.fromkeys(line.text for line in lines)
+            if text not in aliases
+        }
+        # The variety a line names, such as "Erdbeere" for "ALMIGHURT ERD.", for a suggested
+        # line and for a known line whose link remembers none.
+        guesses = await guess_variants(
+            db_session,
+            {text: ids[0] for text, ids in found.items() if ids}
+            | {
+                text: food_id
+                for text, (food_id, variant) in aliases.items()
+                if food_id is not None and variant is None
+            },
+        )
         matches: dict[str, Resolution | NotFood] = {}
-        for text in dict.fromkeys(line.text for line in lines):
-            if text in aliases:
-                food_id, variant = aliases[text]
-                matches[text] = NotFood() if food_id is None else Known(food_id, variant)
-            elif found := await search_foods(db_session, household_id, text, SUGGESTIONS):
-                matches[text] = Suggested(food_ids=found, product=None)
-            else:
-                matches[text] = Unknown(product=None)
-        await _guess_variants(db_session, matches)
+        for text, (food_id, variant) in aliases.items():
+            matches[text] = (
+                NotFood()
+                if food_id is None
+                else Known(food_id, variant, guessed_variant=guesses.get(text))
+            )
+        for text, ids in found.items():
+            matches[text] = (
+                Suggested(food_ids=ids, product=None, guessed_variant=guesses.get(text))
+                if ids
+                else Unknown(product=None)
+            )
         return [
             ReceiptItem(text=line.text, units=line.units, match=matches[line.text])
             for line in lines

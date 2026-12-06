@@ -311,16 +311,16 @@ function matchedFood(
   resolution: Resolution,
   foods: ReadonlyMap<string, FoodChoice>,
 ): FoodMatch | null {
-  const foodId =
-    resolution.type === "known"
-      ? resolution.food_id
-      : resolution.type === "suggested"
-        ? resolution.food_ids[0]
-        : undefined;
-  const food = foodId ? foods.get(foodId) : undefined;
+  if (resolution.type === "unknown") return null;
+  const known = resolution.type === "known";
+  const food = foods.get(known ? resolution.food_id : (resolution.food_ids[0] ?? ""));
   if (!food) return null;
-  const kind = resolution.type === "known" ? "known" : "suggested";
-  return { kind, food, variant: "variant" in resolution ? (resolution.variant ?? null) : null };
+  return {
+    kind: resolution.type,
+    food,
+    variant: known ? resolution.variant : null,
+    guess: resolution.guessed_variant ?? null,
+  };
 }
 
 /** "10 Stück" or "6 pcs" on a package: how many pieces it holds. Weights and volumes say nothing. */

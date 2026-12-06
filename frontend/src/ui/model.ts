@@ -138,8 +138,10 @@ export type ShoppingItem = {
 export type FoodMatch = {
   kind: "known" | "suggested";
   food: FoodChoice;
-  /** The variety a known code or line remembers, or the one its product name or line names. */
+  /** The variety a known code or line remembers. */
   variant: string | null;
+  /** The variety its product name or line names, to fill in when it remembers none. */
+  guess?: string | null;
 };
 
 /** `packSize` is what the code's package holds, when the link or the product says so. */
