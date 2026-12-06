@@ -197,7 +197,6 @@ RejectReason = Literal[
     "event_not_found",
     "cannot_undo",
     "invalid_barcode",
-    "recipe_not_found",
 ]
 
 

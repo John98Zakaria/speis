@@ -9,17 +9,11 @@ from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.stock.commands import Rejected
 
 
-async def _owner(db: AsyncSession, recipe_id: UUID) -> UUID | None:
-    return await db.scalar(select(Recipe.household_id).where(Recipe.id == recipe_id))
-
-
 async def save_recipe(db: AsyncSession, household_id: UUID, command: SaveRecipe) -> None:
     name = command.name.strip()
     food_ids = [ingredient.food_id for ingredient in command.ingredients]
     if not name or len(set(food_ids)) != len(food_ids):
         raise Rejected("invalid_entry")
-    if await _owner(db, command.recipe_id) not in (None, household_id):
-        raise Rejected("recipe_not_found")
     if food_ids:
         visible = await db.scalar(
             select(func.count())
@@ -42,16 +36,20 @@ async def save_recipe(db: AsyncSession, household_id: UUID, command: SaveRecipe)
             created_at=command.occurred_at,
             **values,
         )
-        .on_conflict_do_update(index_elements=[Recipe.id], set_=values)
+        .on_conflict_do_update(index_elements=[Recipe.household_id, Recipe.id], set_=values)
     )
     await db.execute(
-        delete(RecipeIngredient).where(RecipeIngredient.recipe_id == command.recipe_id)
+        delete(RecipeIngredient).where(
+            RecipeIngredient.household_id == household_id,
+            RecipeIngredient.recipe_id == command.recipe_id,
+        )
     )
     if command.ingredients:
         await db.execute(
             insert(RecipeIngredient),
             [
                 {
+                    "household_id": household_id,
                     "recipe_id": command.recipe_id,
                     "position": position,
                     "food_id": ingredient.food_id,
@@ -64,8 +62,6 @@ async def save_recipe(db: AsyncSession, household_id: UUID, command: SaveRecipe)
 
 
 async def delete_recipe(db: AsyncSession, household_id: UUID, command: DeleteRecipe) -> None:
-    if await _owner(db, command.recipe_id) not in (None, household_id):
-        raise Rejected("recipe_not_found")
     await db.execute(
         delete(Recipe).where(Recipe.id == command.recipe_id, Recipe.household_id == household_id)
     )

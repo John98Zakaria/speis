@@ -257,6 +257,21 @@ async def test_another_households_food_and_location_are_rejected(
     assert [r["reason"] for r in results] == ["food_not_found", "location_not_found"]
 
 
+async def test_a_command_id_another_household_used_is_new_here(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await Home.of(await make_user("Ben"))
+    bens = anna.add()
+    await ben.send({**bens, "location_id": ben.fridge})
+
+    [result] = await anna.send(bens)
+    [again] = await anna.send(bens)
+
+    assert (result["status"], again["status"]) == ("applied", "duplicate")
+    assert [lot["units"] for lot in await anna.lots()] == [1]
+    assert [lot["units"] for lot in await ben.lots()] == [1]
+
+
 async def test_create_food_adds_a_searchable_custom_food(anna: Home) -> None:
     custom = command(
         "create_food", name="Hafermilch Barista", category="dairy", location_kind="pantry"

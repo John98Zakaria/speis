@@ -355,7 +355,7 @@ lots (
 )
 
 events (
-  id uuid pk,                            -- the command id, generated on the client
+  id uuid,                               -- the command id, generated on the client
   seq bigint generated always as identity,   -- insertion order, for history and paging
   household_id uuid not null references households on delete cascade,
   user_id uuid references users,
@@ -367,7 +367,8 @@ events (
   food_id uuid references foods,         -- the food the command is about, for item history
   units int not null default 0,          -- units the command acted on; 0 for a clamped no-op
   lot_expires_on date,                   -- the date of the lot it acted on, for statistics
-  undone_by uuid                         -- the undo event, if any
+  undone_by uuid,                        -- the undo event, if any
+  primary key (household_id, id)         -- ids are the client's, so another household's id is new here
 )
 -- index: (household_id, seq), (household_id, food_id, seq)
 
@@ -388,23 +389,25 @@ shopping_entries (
 -- unique (household_id, lower(text)) where text is not null
 
 recipes (
-  id uuid pk,                            -- generated on the phone, like a command id
+  id uuid,                               -- generated on the phone, like a command id
   household_id uuid not null references households on delete cascade,
   name text not null,
   servings int not null check (servings > 0),
   steps text not null default '',
   created_at timestamptz not null,
-  updated_at timestamptz not null
+  updated_at timestamptz not null,
+  primary key (household_id, id)         -- like events
 )
 
 recipe_ingredients (
-  recipe_id uuid references recipes on delete cascade,
+  household_id uuid,
+  recipe_id uuid,                        -- (household_id, recipe_id) references recipes on delete cascade
   position int,                          -- order on the recipe page
   food_id uuid not null references foods on delete cascade,
   amount text not null default '',       -- free text: "500 g", "1 Dose", "4"
   staple boolean not null default false, -- always at home, not counted as missing
-  primary key (recipe_id, position),
-  unique (recipe_id, food_id)
+  primary key (household_id, recipe_id, position),
+  unique (household_id, recipe_id, food_id)
 )
 ```
 
@@ -448,7 +451,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock. |
 | `shopping_set_quantity` | `food_id` or `text`, `quantity` | Sets how many to buy. An entry that is not on the list stays off it. |
 | `shopping_remove` | `food_id` or `text` | Removes the entry. |
-| `save_recipe` | `recipe_id`, `name`, `servings`, `steps = ""`, `ingredients` (`food_id`, `amount = ""`, `staple = false`) | Creates the recipe or replaces it entirely, ingredients included. The last save wins. A food listed twice is `invalid_entry`, a recipe of another household `recipe_not_found`. |
+| `save_recipe` | `recipe_id`, `name`, `servings`, `steps = ""`, `ingredients` (`food_id`, `amount = ""`, `staple = false`) | Creates the recipe or replaces it entirely, ingredients included. The last save wins. A food listed twice is `invalid_entry`. Recipe ids are unique per household, so an id another household uses makes a new recipe here. |
 | `delete_recipe` | `recipe_id` | Deletes the recipe. A recipe that is already gone is a no-op. |
 | `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
@@ -460,7 +463,7 @@ The frontend derives its types from the generated schema, for example `component
 
 All commands in one request run in one database transaction, in list order. Each command runs in its own savepoint:
 
-1. Insert the event with `on conflict (id) do nothing`. If no row was inserted, the server has seen the command before. The result is `duplicate`, and nothing else happens.
+1. Insert the event with `on conflict (household_id, id) do nothing`. If no row was inserted, the household has sent the command before; the same id from another household is a new command. The result is `duplicate`, and nothing else happens.
 2. Validate what the command names: a food must be built in or belong to the household, and a location must belong to the household. A failure rolls the savepoint back, so a rejected command leaves no event and a retry is rejected again.
 3. Lock every lot the command can touch, `touched_keys(command)`, with `select ... for update`.
 4. Call the pure function `apply(lots, command, actor, needs_review) -> Outcome(stock, units)`. It has no database or framework code. `needs_review` is true for an `add` without a date when the household and the catalog predict none either.
@@ -476,7 +479,7 @@ The response has one result per command:
 class CommandResult(Struct):
 	id: UUID
 	status: Literal["applied", "duplicate", "rejected"]
-	reason: Literal["food_not_found", "location_not_found", "invalid_entry", "event_not_found", "cannot_undo", "invalid_barcode", "recipe_not_found"] | None
+	reason: Literal["food_not_found", "location_not_found", "invalid_entry", "event_not_found", "cannot_undo", "invalid_barcode"] | None
 ```
 
 `rejected` is only for commands that can never succeed, for example a `food_id` that does not exist in this household, or a shopping command with both or neither of `food_id` and `text` (`invalid_entry`). The phone drops rejected commands from its outbox and shows a short message. A malformed body, for example `units: 0`, answers `400` for the whole request.

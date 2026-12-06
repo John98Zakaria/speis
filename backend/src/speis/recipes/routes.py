@@ -38,7 +38,10 @@ class RecipesController(Controller):
         )
         rows = await db_session.scalars(
             select(RecipeIngredient)
-            .where(RecipeIngredient.recipe_id.in_([recipe.id for recipe in recipes]))
+            .where(
+                RecipeIngredient.household_id == household_id,
+                RecipeIngredient.recipe_id.in_([recipe.id for recipe in recipes]),
+            )
             .order_by(RecipeIngredient.recipe_id, RecipeIngredient.position)
         )
         ingredients: dict[UUID, list[Ingredient]] = {}

@@ -136,7 +136,7 @@ async def run_commands(
             continue
         await db.execute(
             update(EventRow)
-            .where(EventRow.id == command.id)
+            .where(EventRow.household_id == household_id, EventRow.id == command.id)
             .values(
                 payload=msgspec.to_builtins(
                     {"command": command, "lots": record.lots, "shopping": record.shopping}
