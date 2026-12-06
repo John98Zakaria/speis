@@ -1,8 +1,12 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from speis.db.models import Food
+from speis.foods.catalog import load_catalog
+from speis.foods.flavors import guess_variant
 
 _INSERT_TERMS = text(
     "insert into food_terms (food_id, household_id, term)"
@@ -57,3 +61,18 @@ async def search_foods(db: AsyncSession, household_id: UUID, q: str, limit: int)
     first word names the product and the rest its variety, so "YOPRO BLAUBEERE" and "Gouda jung"
     find YoPro and Gouda, not Blaubeeren and Joghurt."""
     return list(await db.scalars(_SEARCH, {"q": q, "household_id": household_id, "limit": limit}))
+
+
+async def guess_variants(db: AsyncSession, named: Sequence[tuple[str, UUID]]) -> list[str | None]:
+    """For each product name or receipt line and the food it was matched to, the variety it
+    names, from the food's own varieties and the catalog's flavors."""
+    ids = {food_id for _, food_id in named}
+    rows = await db.execute(
+        select(Food.id, Food.name_de, Food.name_en, Food.variants).where(Food.id.in_(ids))
+    )
+    foods = {food_id: ([de, en], variants) for food_id, de, en, variants in rows}
+    flavors = load_catalog().flavors
+    return [
+        guess_variant(name, *foods[food_id], flavors) if food_id in foods else None
+        for name, food_id in named
+    ]

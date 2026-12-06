@@ -138,7 +138,7 @@ export type ShoppingItem = {
 export type FoodMatch = {
   kind: "known" | "suggested";
   food: FoodChoice;
-  /** Only a known code or line remembers a variety. */
+  /** The variety a known code or line remembers, or the one its product name or line names. */
   variant: string | null;
 };
 

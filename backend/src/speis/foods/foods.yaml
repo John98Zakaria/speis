@@ -14,6 +14,8 @@
 #   as a flour's type; never set on their own), pack_size (optional: the food is counted by the
 #   piece, and this many pieces come in a usual pack).
 # starter: what the add grid shows a household that has not added anything yet.
+# flavors: name, words. A scanned product or receipt line that holds one of the words, written
+#   out or abbreviated to at least three letters ("ERD."), suggests the name as its variety.
 
 categories:
   - {key: dairy, name: {de: Milchprodukte & Eier, en: Dairy & eggs}, tile: ["#E3EEF4", "#2F5266"], shelf_life_days: {fridge: 7, freezer: 60, pantry: 30}}
@@ -45,7 +47,7 @@ foods:
   - {key: buttermilk, name: {de: Buttermilch, en: Buttermilk}, aliases: [], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, off_categories: ["en:buttermilks"]}
   - {key: cream, name: {de: Sahne, en: Cream}, aliases: [Schlagsahne, Kochsahne, Schlagrahm, Rahm, whipping cream, heavy cream], category: dairy, location: fridge, shelf_life_days: {fridge: 7, freezer: 90}, opened_days: 3, date_kind: use_by, off_categories: ["en:creams", "en:whipping-creams"]}
   - {key: sour_cream, name: {de: Saure Sahne, en: Sour cream}, aliases: [Schmand, Sauerrahm, Creme fraiche, Crème fraîche, creme fraiche], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:sour-creams", "en:creme-fraiche"]}
-  - {key: yogurt, name: {de: Joghurt, en: Yogurt}, aliases: [Jogurt, Yoghurt, Yogurt, Naturjoghurt, Joghurt Natur, Fruchtjoghurt, griechischer Joghurt, yoghurt, greek yogurt], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:yogurts"]}
+  - {key: yogurt, name: {de: Joghurt, en: Yogurt}, aliases: [Almighurt, Jogurt, Yoghurt, Yogurt, Naturjoghurt, Joghurt Natur, Fruchtjoghurt, griechischer Joghurt, yoghurt, greek yogurt], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:yogurts"]}
   - {key: protein_yogurt, name: {de: Proteinjoghurt, en: Protein yogurt}, aliases: [Protein Joghurt, High Protein Joghurt, Eiweißjoghurt, protein yoghurt, high protein yogurt], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 4, off_categories: ["en:yogurts"], off_name_words: [protein], short: {de: PJ, en: PY}}
   - {key: protein_drink, name: {de: Proteindrink, en: Protein drink}, aliases: [YoPro, Proteinshake, Protein Shake, Eiweißshake, Proteinmilch, High Protein Drink, protein shake], category: dairy, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 2, off_categories: ["en:protein-shakes"], short: {de: PD, en: PD}}
   - {key: quark, name: {de: Quark, en: Quark}, aliases: [Magerquark, Speisequark, Topfen, curd cheese], category: dairy, location: fridge, shelf_life_days: {fridge: 14}, opened_days: 3, off_categories: ["en:quarks", "en:fresh-cheeses"]}
@@ -222,3 +224,22 @@ foods:
   - {key: soft_drinks, name: {de: Limonade, en: Soft drinks}, aliases: [Limo, Cola, Spezi, Fanta, Eistee, iced tea, soda], category: drinks, location: pantry, shelf_life_days: {pantry: 270}, opened_days: 3, off_categories: ["en:sodas", "en:soft-drinks", "en:colas"]}
   - {key: beer, name: {de: Bier, en: Beer}, aliases: [Pils, Weizen, Helles, Radler, alkoholfreies Bier], category: drinks, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:beers"]}
   - {key: wine, name: {de: Wein, en: Wine}, aliases: [Rotwein, Weißwein, Rosé, Sekt, Prosecco, red wine, white wine], category: drinks, location: pantry, shelf_life_days: {pantry: 1095}, opened_days: 4, off_categories: ["en:wines", "en:sparkling-wines"]}
+
+flavors:
+  - {name: Erdbeere, words: [erdbeer, strawberr]}
+  - {name: Himbeere, words: [himbeer, raspberr]}
+  - {name: Blaubeere, words: [blaubeer, heidelbeer, blueberr]}
+  - {name: Kirsche, words: [kirsch, cherr]}
+  - {name: Pfirsich, words: [pfirsich, peach]}
+  - {name: Aprikose, words: [aprikos, apricot]}
+  - {name: Mango, words: [mango]}
+  - {name: Banane, words: [banane, banana]}
+  - {name: Waldfrucht, words: [waldfrucht]}
+  - {name: Zitrone, words: [zitron, lemon]}
+  - {name: Kokos, words: [kokos, coconut]}
+  - {name: Haselnuss, words: [haselnuss, hazelnut]}
+  - {name: Stracciatella, words: [stracciatella]}
+  - {name: Karamell, words: [karamel, caramel]}
+  - {name: Vanille, words: [vanill]}
+  - {name: Schoko, words: [schoko, chocolat]}
+  - {name: Natur, words: [natur, plain]}

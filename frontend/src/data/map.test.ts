@@ -334,6 +334,18 @@ describe("toScanResult", () => {
       ),
     ).toMatchObject({ kind: "suggested", food: { id: "cream" }, productName: "Schlagsahne" });
     expect(
+      toScanResult(
+        {
+          type: "suggested",
+          food_ids: ["cream"],
+          product: { name: "Sahne Vanille", quantity: null },
+          variant: "Vanille",
+        },
+        "5",
+        foods,
+      ),
+    ).toMatchObject({ kind: "suggested", food: { id: "cream" }, variant: "Vanille" });
+    expect(
       toScanResult({ type: "known", food_id: "milk", variant: null, pack_size: 6 }, "4", foods),
     ).toMatchObject({ packSize: 6 });
     expect(

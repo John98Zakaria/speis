@@ -319,9 +319,8 @@ function matchedFood(
         : undefined;
   const food = foodId ? foods.get(foodId) : undefined;
   if (!food) return null;
-  return resolution.type === "known"
-    ? { kind: "known", food, variant: resolution.variant }
-    : { kind: "suggested", food, variant: null };
+  const kind = resolution.type === "known" ? "known" : "suggested";
+  return { kind, food, variant: "variant" in resolution ? (resolution.variant ?? null) : null };
 }
 
 /** "10 Stück" or "6 pcs" on a package: how many pieces it holds. Weights and volumes say nothing. */

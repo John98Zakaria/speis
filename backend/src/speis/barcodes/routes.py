@@ -14,6 +14,7 @@ from speis.barcodes.off import fetch_product
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
+from speis.foods.terms import guess_variants
 
 
 class Alias(Struct):
@@ -40,6 +41,9 @@ class Known(Struct, tag="known", omit_defaults=True):
 class Suggested(Struct, tag="suggested"):
     food_ids: list[UUID]
     product: Product | None
+    variant: str | None = None
+    """The variety the product name or receipt line names for the first food, such as
+    "Erdbeere" for "ALMIGHURT ERD."."""
 
 
 class Unknown(Struct, tag="unknown"):
@@ -101,5 +105,6 @@ class BarcodesController(Controller):
             off.categories_tags, product.name or "", [OffFood(*row) for row in foods]
         )
         if matches:
-            return Suggested(food_ids=matches, product=product)
+            [variant] = await guess_variants(db_session, [(product.name or "", matches[0])])
+            return Suggested(food_ids=matches, product=product, variant=variant)
         return Unknown(product=product)

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias
-from speis.foods.terms import search_foods
+from speis.foods.terms import guess_variants, search_foods
 from speis.receipts.lines import NotAReceipt
 from speis.receipts.stores import parse_receipt
 
@@ -38,6 +38,22 @@ class ReceiptItem(Struct):
     text: str
     units: int
     match: Resolution | NotFood
+
+
+async def _guess_variants(db: AsyncSession, matches: dict[str, Resolution | NotFood]) -> None:
+    """Fills in the variety a line names, such as "Erdbeere" for "ALMIGHURT ERD.", on a suggested
+    line and on a known line whose link remembers none."""
+    open_lines = [
+        (text, match)
+        for text, match in matches.items()
+        if isinstance(match, Suggested) or (isinstance(match, Known) and match.variant is None)
+    ]
+    named = [
+        (text, match.food_ids[0] if isinstance(match, Suggested) else match.food_id)
+        for text, match in open_lines
+    ]
+    for (_, match), variant in zip(open_lines, await guess_variants(db, named), strict=True):
+        match.variant = variant
 
 
 def pdf_text(content: bytes) -> str:
@@ -87,6 +103,7 @@ class ReceiptsController(Controller):
                 matches[text] = Suggested(food_ids=found, product=None)
             else:
                 matches[text] = Unknown(product=None)
+        await _guess_variants(db_session, matches)
         return [
             ReceiptItem(text=line.text, units=line.units, match=matches[line.text])
             for line in lines
