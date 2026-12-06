@@ -355,7 +355,7 @@ lots (
 )
 
 events (
-  id uuid pk,                            -- the command id, generated on the client
+  id uuid,                               -- the command id, generated on the client
   seq bigint generated always as identity,   -- insertion order, for history and paging
   household_id uuid not null references households on delete cascade,
   user_id uuid references users,
@@ -367,7 +367,8 @@ events (
   food_id uuid references foods,         -- the food the command is about, for item history
   units int not null default 0,          -- units the command acted on; 0 for a clamped no-op
   lot_expires_on date,                   -- the date of the lot it acted on, for statistics
-  undone_by uuid                         -- the undo event, if any
+  undone_by uuid,                        -- the undo event, if any
+  primary key (household_id, id)         -- ids are the client's, so another household's id is new here
 )
 -- index: (household_id, seq), (household_id, food_id, seq)
 
@@ -388,23 +389,25 @@ shopping_entries (
 -- unique (household_id, lower(text)) where text is not null
 
 recipes (
-  id uuid pk,                            -- generated on the phone, like a command id
+  id uuid,                               -- generated on the phone, like a command id
   household_id uuid not null references households on delete cascade,
   name text not null,
   servings int not null check (servings > 0),
   steps text not null default '',
   created_at timestamptz not null,
-  updated_at timestamptz not null
+  updated_at timestamptz not null,
+  primary key (household_id, id)         -- like events
 )
 
 recipe_ingredients (
-  recipe_id uuid references recipes on delete cascade,
+  household_id uuid,
+  recipe_id uuid,                        -- (household_id, recipe_id) references recipes on delete cascade
   position int,                          -- order on the recipe page
   food_id uuid not null references foods on delete cascade,
   amount text not null default '',       -- free text: "500 g", "1 Dose", "4"
   staple boolean not null default false, -- always at home, not counted as missing
-  primary key (recipe_id, position),
-  unique (recipe_id, food_id)
+  primary key (household_id, recipe_id, position),
+  unique (household_id, recipe_id, food_id)
 )
 ```
 
@@ -448,7 +451,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock. |
 | `shopping_set_quantity` | `food_id` or `text`, `quantity` | Sets how many to buy. An entry that is not on the list stays off it. |
 | `shopping_remove` | `food_id` or `text` | Removes the entry. |
-| `save_recipe` | `recipe_id`, `name`, `servings`, `steps = ""`, `ingredients` (`food_id`, `amount = ""`, `staple = false`) | Creates the recipe or replaces it entirely, ingredients included. The last save wins. A food listed twice is `invalid_entry`, a recipe of another household `recipe_not_found`. |
+| `save_recipe` | `recipe_id`, `name`, `servings`, `steps = ""`, `ingredients` (`food_id`, `amount = ""`, `staple = false`) | Creates the recipe or replaces it entirely, ingredients included. The last save wins. A food listed twice is `invalid_entry`. Recipe ids are unique per household, so an id another household uses makes a new recipe here. |
 | `delete_recipe` | `recipe_id` | Deletes the recipe. A recipe that is already gone is a no-op. |
 | `undo` | `event_id` | Restores the lots and list entries that event changed to their state before it. |
 
@@ -460,7 +463,7 @@ The frontend derives its types from the generated schema, for example `component
 
 All commands in one request run in one database transaction, in list order. Each command runs in its own savepoint:
 
-1. Insert the event with `on conflict (id) do nothing`. If no row was inserted, the server has seen the command before. The result is `duplicate`, and nothing else happens.
+1. Insert the event with `on conflict (household_id, id) do nothing`. If no row was inserted, the household has sent the command before; the same id from another household is a new command. The result is `duplicate`, and nothing else happens.
 2. Validate what the command names: a food must be built in or belong to the household, and a location must belong to the household. A failure rolls the savepoint back, so a rejected command leaves no event and a retry is rejected again.
 3. Lock every lot the command can touch, `touched_keys(command)`, with `select ... for update`.
 4. Call the pure function `apply(lots, command, actor, needs_review) -> Outcome(stock, units)`. It has no database or framework code. `needs_review` is true for an `add` without a date when the household and the catalog predict none either.
@@ -476,7 +479,7 @@ The response has one result per command:
 class CommandResult(Struct):
 	id: UUID
 	status: Literal["applied", "duplicate", "rejected"]
-	reason: Literal["food_not_found", "location_not_found", "invalid_entry", "event_not_found", "cannot_undo", "invalid_barcode", "recipe_not_found"] | None
+	reason: Literal["food_not_found", "location_not_found", "invalid_entry", "event_not_found", "cannot_undo", "invalid_barcode"] | None
 ```
 
 `rejected` is only for commands that can never succeed, for example a `food_id` that does not exist in this household, or a shopping command with both or neither of `food_id` and `text` (`invalid_entry`). The phone drops rejected commands from its outbox and shows a short message. A malformed body, for example `units: 0`, answers `400` for the whole request.
@@ -550,7 +553,7 @@ Locations, household names, and members change rarely and need a signal. They us
 
 The server creates a user together with a household named after them ("Haushalt von Anna", "Anna's household"), three default locations named in the user's locale (Kühlschrank, Gefrierfach, Vorratskammer, or Fridge, Freezer, Pantry), and an owner membership, in one transaction. Google sign-in and the dev sign-in share this path. The migration that added households gave every existing user a household the same way.
 
-An invite is a single-use code such as `4KQ7-M2XD`: eight Crockford base32 characters, 40 random bits, valid for seven days. The household screen shows it to copy and as a link, `/invite/<code>`. People type codes, so the server ignores case and dashes and reads `O` as `0` and `I` and `L` as `1`. `GET /api/invites/{code}` shows the household name and the inviter before joining. An unknown, used, or expired code answers `404`. Accepting an invite for a household you are already in changes nothing and does not use up the code.
+An invite is a single-use code such as `4KQ7-M2XD-9HBF-T3WC`: sixteen Crockford base32 characters, 80 random bits, valid for seven days. That is far past guessing by request, and still short enough to type; codes of eight characters minted before still work until they expire. The household screen shows it to copy and as a link, `/invite/<code>`. People type codes, so the server ignores case and dashes and reads `O` as `0` and `I` and `L` as `1`. `GET /api/invites/{code}` shows the household name and the inviter before joining. An unknown, used, or expired code answers `404`. Accepting an invite for a household you are already in changes nothing and does not use up the code. An invite works only while its maker is an owner of the household, so an owner who is removed, leaves, or is made a member cannot rejoin with a code they kept.
 
 Leaving or removing a member follows three rules:
 
@@ -645,7 +648,7 @@ class Unknown(Struct, tag="unknown"):
 ```
 
 1. The backend looks up `barcode_aliases` for the household. A hit returns `Known` at once, without a network call.
-2. Otherwise it fetches `{OFF_URL}/api/v2/product/{code}?fields=product_name,product_name_de,product_name_en,quantity,categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first. A food with `off_name_words` matches only when the product name holds one of them, and then ranks first: Open Food Facts files "High Protein Pudding" under `en:puddings` like any pudding, so only the name tells Proteinpudding from Pudding. `Suggested.guessed_variant` is the variety the product name names for the first food (see [Varieties from text](#varieties-from-text)).
+2. Otherwise it fetches `{OFF_URL}/api/v2/product/{code}?fields=product_name,product_name_de,product_name_en,quantity,categories_tags`. The request has a 3-second timeout and a `User-Agent` of `Speis/<version> (<PUBLIC_URL>)`. The process keeps every answer, a miss included, for ten minutes; a timeout or error is not an answer and is not kept (`CACHE_SECONDS`, at most 10,000 barcodes), so asking again for the same barcode does not reach Open Food Facts, which blocks an IP that asks too often. The backend matches `categories_tags` against `foods.off_categories`. Open Food Facts lists categories from general to specific, so the backend ranks the most specific match first. A food with `off_name_words` matches only when the product name holds one of them, and then ranks first: Open Food Facts files "High Protein Pudding" under `en:puddings` like any pudding, so only the name tells Proteinpudding from Pudding. `Suggested.guessed_variant` is the variety the product name names for the first food (see [Varieties from text](#varieties-from-text)).
 3. A match returns `Suggested`. A product without a match returns `Unknown` with the product, so the sheet can still show "Schlagsahne 30 %, 200 ml" while the user picks a food. A timeout, an error, or an unknown product returns `Unknown` without a product.
 
 The resolve endpoint stores nothing, and the product name is never stored. The alias is created by the `link_barcode` command (`barcode`, `food_id`, `variant`, `pack_size`) after the user confirms. For a food counted by the piece, `pack_size` is the pieces in that package; `Known` and `GET /barcodes` return it, and the phone links the code again when the user changes the pack size in the scan sheet. Linking a barcode that already has an alias replaces it, which is how **Not this?** fixes a wrong alias. A known barcode is added at once with its variety. The phone sends `link_barcode` again when the user adds it with another food or another variety, so the next scan brings the last variety. `link_barcode` cannot be undone; linking again fixes it. Offline, the phone resolves known barcodes from its cached alias list (`GET /barcodes`) and treats every other barcode as `Unknown`.
@@ -666,7 +669,7 @@ class NotFood(Struct, tag="not_food"):
 	pass                                  # the household marked this line as not food
 ```
 
-The route reads the text with `pypdf` in a worker thread, so a slow PDF does not hold up other requests, and hands it to `parse_receipt(text) -> list[ReceiptLine]` in `receipts/stores.py`, a pure function. It tries each store's parser in `PARSERS` and takes the first whose header and total the text has; a parser raises `NotAReceipt` otherwise. `parse_rewe` in `receipts/rewe.py` reads a REWE eBon. Its items are the lines between the `EUR` header and the total line, `SUMME` and `EUR` followed by the amount. A divider or a page footer in between does not end them, and neither does an item called `SUMMER ROLLS`. Each item line ends in an amount and a tax letter. A `2 Stk x 1,89` line sets the units of the item line above it, even with other lines such as a page break or a weight in between, within the 1 to 999 that `add` accepts; a weight line such as `0,512 kg x 3,99 EUR/kg` leaves them at 1. The parser drops deposit and empties lines (`PFAND`, `LEERG`, `LEERGUT`), coupons and discounts, and every line with a negative amount; a `Stk` line under one of them sets nothing. `parse_kaufland` in `receipts/kaufland.py` reads a Kaufland receipt. Its items are the lines between the `Preis EUR` header and the `Summe` total. Each item line ends in an amount and a tax letter, and a count such as `2 * 7,79` sits on the item line or, under a name too long to share it, on the next line, which carries the amount. Discount lines such as `K Card XTRA Rabatt` have no tax letter and add nothing. Both parsers share `bought()` in `receipts/lines.py`, which drops deposits (`PFAND`, `PFANDARTIKEL`), empties (`LEERG`, `LEERGUT`), coupons, discounts, and every negative amount. `receipt_text()` strips the text, collapses inner whitespace, upper-cases it, and cuts it to the 80 characters that `link_receipt_text` accepts (`RECEIPT_TEXT_LENGTH`). It is the one alias key: the parser, the route, and `link_receipt_text` all use it.
+The route reads the text with `pypdf` in a worker process (`receipts/pdf.py`) and kills it after 10 seconds (`READ_SECONDS`), so a crafted PDF can neither hold up other requests nor keep a CPU busy, and hands it to `parse_receipt(text) -> list[ReceiptLine]` in `receipts/stores.py`, a pure function. It tries each store's parser in `PARSERS` and takes the first whose header and total the text has; a parser raises `NotAReceipt` otherwise. `parse_rewe` in `receipts/rewe.py` reads a REWE eBon. Its items are the lines between the `EUR` header and the total line, `SUMME` and `EUR` followed by the amount. A divider or a page footer in between does not end them, and neither does an item called `SUMMER ROLLS`. Each item line ends in an amount and a tax letter. A `2 Stk x 1,89` line sets the units of the item line above it, even with other lines such as a page break or a weight in between, within the 1 to 999 that `add` accepts; a weight line such as `0,512 kg x 3,99 EUR/kg` leaves them at 1. The parser drops deposit and empties lines (`PFAND`, `LEERG`, `LEERGUT`), coupons and discounts, and every line with a negative amount; a `Stk` line under one of them sets nothing. `parse_kaufland` in `receipts/kaufland.py` reads a Kaufland receipt. Its items are the lines between the `Preis EUR` header and the `Summe` total. Each item line ends in an amount and a tax letter, and a count such as `2 * 7,79` sits on the item line or, under a name too long to share it, on the next line, which carries the amount. Discount lines such as `K Card XTRA Rabatt` have no tax letter and add nothing. Both parsers share `bought()` in `receipts/lines.py`, which drops deposits (`PFAND`, `PFANDARTIKEL`), empties (`LEERG`, `LEERGUT`), coupons, discounts, and every negative amount. `receipt_text()` strips the text, collapses inner whitespace, upper-cases it, and cuts it to the 80 characters that `link_receipt_text` accepts (`RECEIPT_TEXT_LENGTH`). It is the one alias key: the parser, the route, and `link_receipt_text` all use it.
 
 1. The backend looks up `receipt_aliases` for the household. A hit returns `Known`, or `NotFood` when its `food_id` is null.
 2. Otherwise it searches `food_terms` with the receipt text, once for each distinct text, through the same `search_foods()` as `GET /foods/search`, and returns the best three as `Suggested`. Trigram similarity already matches REWE's spelled-out umlauts: "HAEHNCHENBRUST" finds "Hähnchenbrust". Rewriting AE, OE, and UE to A, O, and U before the search matched the same 12 of the 18 lines on a sample receipt and made "GRUENKOHL" match "Tee", so the backend sends the text as printed.
@@ -677,7 +680,7 @@ The route reads the text with `pypdf` in a worker thread, so a slow PDF does not
 
 `guess_variant()` in `foods/flavors.py` reads the variety a product name or receipt line names for the food it matched, so "ALMIGHURT ERD." and "Almighurt Erdbeere" both pre-fill **Erdbeere**. It lowercases the text, spells out umlauts as receipts do ("Käse" is "kaese"), and splits it into words. One of the food's own `variants` counts when its words appear in order ("WEIZENMEHL TYPE 405" is 405). Otherwise the first word that names one of the catalog's `flavors` wins. A word names a flavor when it starts with one of the flavor's `words` ("erdbeerjoghurt") or, at three letters or more, starts one ("erd"). A word that is the food's own name does not count, so "ERDBEEREN" is the fruit and not a strawberry variety of it. The phone pre-fills the remembered `variant` first, then `guessed_variant`. The guess is only a pre-filled value: the user can change or clear it, and adding the line links the code or text with what the user kept.
 
-The route stores nothing. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and the phone shows it as too large. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, a PDF without a text layer, such as a scan or a photo saved as PDF, with `scanned_receipt`, and a PDF that no store's parser reads with `unsupported_receipt`. Speis has no OCR yet, so the add screen says under **Kassenbon einlesen** that only the digital eBon works. The add screen names the stores it reads next to **Kassenbon einlesen**, with their logos, and the `unsupported_receipt` message lists them too; both come from `RECEIPT_STORES` in `add/ReceiptStores.tsx`, which follows `PARSERS`. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one, and by `link_receipt_text` with a null `food_id` when the user marks a line as not food. Like `link_barcode`, it replaces an earlier link and cannot be undone.
+The route stores nothing. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and so does a PDF with more than 10 pages (`MAX_PAGES`; an eBon has one to three) or one that takes longer than `READ_SECONDS` to read, and a receipt with more than 200 distinct lines (`MAX_LINES`), since each is one search, with `receipt_too_large`; the phone shows them as too large. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, a PDF without a text layer, such as a scan or a photo saved as PDF, with `scanned_receipt`, and a PDF that no store's parser reads with `unsupported_receipt`. Speis has no OCR yet, so the add screen says under **Kassenbon einlesen** that only the digital eBon works. The add screen names the stores it reads next to **Kassenbon einlesen**, with their logos, and the `unsupported_receipt` message lists them too; both come from `RECEIPT_STORES` in `add/ReceiptStores.tsx`, which follows `PARSERS`. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one, and by `link_receipt_text` with a null `food_id` when the user marks a line as not food. Like `link_barcode`, it replaces an earlier link and cannot be undone.
 
 The phone shows the answer as a review list, kept in its own reducer in `add/receipt.ts`, apart from the unpack reducer. Each line is one row, and its state is a union, so a checked row always has a food:
 

@@ -136,7 +136,7 @@ async def run_commands(
             continue
         await db.execute(
             update(EventRow)
-            .where(EventRow.id == command.id)
+            .where(EventRow.household_id == household_id, EventRow.id == command.id)
             .values(
                 payload=msgspec.to_builtins(
                     {"command": command, "lots": record.lots, "shopping": record.shopping}
@@ -542,7 +542,9 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
 
 async def _create_food(db: AsyncSession, ctx: Context, command: CreateFood) -> Record:
     name = command.name.strip()
-    if not name:
+    # Built-in foods have UUIDv5 ids. A client-chosen v5 id could squat a food a later
+    # catalog adds, and that food's sync would then fail.
+    if not name or command.id.version != 4:
         raise Rejected("invalid_entry")
     await db.execute(
         insert(Food).values(

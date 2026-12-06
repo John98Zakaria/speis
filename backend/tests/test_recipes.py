@@ -144,18 +144,20 @@ async def test_recipes_stay_in_their_household(anna: Home, make_user: MakeUser) 
     await ben.send(bens_food, bens)
 
     results = await anna.send(
-        save(bens["recipe_id"], name="Taken"),
         command("delete_recipe", recipe_id=bens["recipe_id"]),
+        save(bens["recipe_id"], name="Annas"),
         save(ingredients=[{"food_id": bens_food["id"]}]),
     )
 
-    assert [r["reason"] for r in results] == [
-        "recipe_not_found",
-        "recipe_not_found",
-        "food_not_found",
+    assert [(r["status"], r["reason"]) for r in results] == [
+        ("applied", None),
+        ("applied", None),
+        ("rejected", "food_not_found"),
     ]
-    assert await recipes(anna) == []
-    assert [r["name"] for r in await recipes(ben)] == ["Bolognese"]
+    assert [(r["id"], r["name"]) for r in await recipes(anna)] == [(bens["recipe_id"], "Annas")]
+    assert [(r["name"], len(r["ingredients"])) for r in await recipes(ben)] == [
+        ("Bolognese", len(bens["ingredients"]))
+    ]
     other = await anna.client.get(f"/api/households/{ben.id}/recipes")
     assert other.status_code == 404
 

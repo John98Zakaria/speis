@@ -485,7 +485,7 @@ export interface components {
             /** @enum {string} */
             status: "applied" | "duplicate" | "rejected";
             /** @enum {null|string} */
-            reason?: "food_not_found" | "location_not_found" | "invalid_entry" | "event_not_found" | "cannot_undo" | "invalid_barcode" | "recipe_not_found" | null;
+            reason?: "food_not_found" | "location_not_found" | "invalid_entry" | "event_not_found" | "cannot_undo" | "invalid_barcode" | null;
         };
         /** Confirm */
         Confirm: {

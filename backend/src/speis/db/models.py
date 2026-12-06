@@ -15,6 +15,7 @@ from sqlalchemy import (
     Integer,
     LargeBinary,
     MetaData,
+    PrimaryKeyConstraint,
     Text,
     UniqueConstraint,
     func,
@@ -121,9 +122,7 @@ class Location(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    household_id: Mapped[UUID] = mapped_column(
-        ForeignKey("households.id", ondelete="CASCADE"), index=True
-    )
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
     name: Mapped[str]
     kind: Mapped[LocationKind] = mapped_column(Text())
     sort_order: Mapped[int]
@@ -249,9 +248,12 @@ class EventRow(Base):
         CheckConstraint("source in ('app', 'alexa')", name="source"),
         Index("ix_events_household_seq", "household_id", "seq"),
         Index("ix_events_household_food", "household_id", "food_id", "seq"),
+        # The client picks event ids, so they are unique per household: another household's
+        # id is as new as any other.
+        PrimaryKeyConstraint("household_id", "id"),
     )
 
-    id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID]
     seq: Mapped[int] = mapped_column(BigInteger(), Identity(always=True), unique=True)
     household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
     user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
@@ -326,9 +328,13 @@ class ReceiptAlias(Base):
 
 class Recipe(Base):
     __tablename__ = "recipes"
-    __table_args__ = (CheckConstraint("servings > 0", name="servings"),)
+    __table_args__ = (
+        CheckConstraint("servings > 0", name="servings"),
+        # The client picks recipe ids, so they are unique per household, like event ids.
+        PrimaryKeyConstraint("household_id", "id"),
+    )
 
-    id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID]
     household_id: Mapped[UUID] = mapped_column(
         ForeignKey("households.id", ondelete="CASCADE"), index=True
     )
@@ -341,12 +347,19 @@ class Recipe(Base):
 
 class RecipeIngredient(Base):
     __tablename__ = "recipe_ingredients"
-    __table_args__ = (UniqueConstraint("recipe_id", "food_id", name="uq_recipe_ingredients_food"),)
-
-    recipe_id: Mapped[UUID] = mapped_column(
-        ForeignKey("recipes.id", ondelete="CASCADE"), primary_key=True
+    __table_args__ = (
+        PrimaryKeyConstraint("household_id", "recipe_id", "position"),
+        ForeignKeyConstraint(
+            ["household_id", "recipe_id"],
+            ["recipes.household_id", "recipes.id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("household_id", "recipe_id", "food_id", name="uq_recipe_ingredients_food"),
     )
-    position: Mapped[int] = mapped_column(primary_key=True)
+
+    household_id: Mapped[UUID]
+    recipe_id: Mapped[UUID]
+    position: Mapped[int]
     food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
     amount: Mapped[str] = mapped_column(server_default="")
     staple: Mapped[bool] = mapped_column(server_default="false")

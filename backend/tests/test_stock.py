@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from speis.domain import normalize_variant
+from speis.foods.catalog import built_in_food_id
 from tests.conftest import MakeUser, main_household
 from tests.stock_helpers import (
     CREAM,
@@ -256,6 +257,21 @@ async def test_another_households_food_and_location_are_rejected(
     assert [r["reason"] for r in results] == ["food_not_found", "location_not_found"]
 
 
+async def test_a_command_id_another_household_used_is_new_here(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await Home.of(await make_user("Ben"))
+    bens = anna.add()
+    await ben.send({**bens, "location_id": ben.fridge})
+
+    [result] = await anna.send(bens)
+    [again] = await anna.send(bens)
+
+    assert (result["status"], again["status"]) == ("applied", "duplicate")
+    assert [lot["units"] for lot in await anna.lots()] == [1]
+    assert [lot["units"] for lot in await ben.lots()] == [1]
+
+
 async def test_create_food_adds_a_searchable_custom_food(anna: Home) -> None:
     custom = command(
         "create_food", name="Hafermilch Barista", category="dairy", location_kind="pantry"
@@ -277,6 +293,17 @@ async def test_create_food_adds_a_searchable_custom_food(anna: Home) -> None:
     )
     assert found[0]["id"] == custom["id"]
     assert (await anna.lots())[0]["food_id"] == custom["id"]
+
+
+async def test_create_food_refuses_an_id_a_built_in_food_could_take(anna: Home) -> None:
+    squat = {
+        **command("create_food", name="Räuchertofu", category="pantry", location_kind="pantry"),
+        "id": str(built_in_food_id("tofu_smoked")),
+    }
+
+    [result] = await anna.send(squat)
+
+    assert (result["status"], result["reason"]) == ("rejected", "invalid_entry")
 
 
 async def test_rename_food_renames_a_custom_food_for_search_too(anna: Home) -> None:
