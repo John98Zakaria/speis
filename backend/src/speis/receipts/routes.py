@@ -1,9 +1,9 @@
 from dataclasses import dataclass
-from io import BytesIO
 from typing import Annotated
 from uuid import UUID
 
 import anyio
+import anyio.to_process
 from litestar import Controller, post
 from litestar.datastructures import UploadFile
 from litestar.di import NamedDependency
@@ -11,7 +11,6 @@ from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException
 from litestar.params import Body, FromPath
 from msgspec import Struct
-from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,9 +19,11 @@ from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias
 from speis.foods.terms import search_foods
 from speis.receipts.lines import NotAReceipt
+from speis.receipts.pdf import NotAPdf, TooManyPages, pdf_text
 from speis.receipts.stores import parse_receipt
 
 MAX_BYTES = 2 * 1024 * 1024
+READ_SECONDS = 10
 
 
 @dataclass
@@ -40,15 +41,16 @@ class ReceiptItem(Struct):
     match: Resolution | NotFood
 
 
-def pdf_text(content: bytes) -> str:
-    """The text of every page. pypdf raises many kinds of errors on a damaged file, not only
-    its own, so any error here means the upload is not a PDF we can read."""
-    if not content.startswith(b"%PDF-"):
-        raise ClientException("not_a_pdf", status_code=422)
+async def read_pdf(content: bytes) -> str:
+    """The receipt's text. A crafted PDF can keep pypdf busy for days, so it is read in a
+    worker process that is killed after READ_SECONDS. Waiting for a free worker counts too."""
     try:
-        return "\n".join(page.extract_text() for page in PdfReader(BytesIO(content)).pages)
-    except Exception as error:
+        with anyio.fail_after(READ_SECONDS):
+            return await anyio.to_process.run_sync(pdf_text, content, cancellable=True)
+    except NotAPdf as error:
         raise ClientException("not_a_pdf", status_code=422) from error
+    except (TooManyPages, TimeoutError) as error:
+        raise ClientException("receipt_too_large", status_code=413) from error
 
 
 class ReceiptsController(Controller):
@@ -62,9 +64,10 @@ class ReceiptsController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> list[ReceiptItem]:
         """The receipt's items, each with the food it most likely is. Stores nothing. A body over
-        2 MB answers 413 before it is read."""
+        2 MB answers 413 before it is read, and so does a PDF with more pages than a receipt
+        or one that takes too long to read."""
         content = await data.file.read()
-        text = await anyio.to_thread.run_sync(pdf_text, content)
+        text = await read_pdf(content)
         if not text.strip():
             raise ClientException("scanned_receipt", status_code=422)
         try:

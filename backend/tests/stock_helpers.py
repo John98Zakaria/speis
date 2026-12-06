@@ -1,4 +1,5 @@
 import uuid
+import zlib
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,22 +25,29 @@ def kaufland_pdf(*items: str) -> bytes:
     return text_pdf("Kaufland", "Preis EUR", *items, "Summe 0,00")
 
 
-def text_pdf(*lines: str) -> bytes:
-    """A one-page PDF with one line of text for each of these."""
-    stream = "BT /F1 9 Tf 11 TL 20 800 Td " + " ".join(f"({line}) '" for line in lines) + " ET"
+def text_pdf(*lines: str, pages: int = 1, compress: bool = False) -> bytes:
+    """A PDF with one line of text for each of these. More pages repeat the first page, and
+    a compressed content stream lets a small file hold many lines."""
+    stream = (
+        "BT /F1 9 Tf 11 TL 20 800 Td " + " ".join(f"({line}) '" for line in lines) + " ET"
+    ).encode()
+    contents = f"<< /Length {len(stream)} >>".encode()
+    if compress:
+        stream = zlib.compress(stream)
+        contents = f"<< /Length {len(stream)} /Filter /FlateDecode >>".encode()
     objects = [
-        "<< /Type /Catalog /Pages 2 0 R >>",
-        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 842] /Contents 4 0 R"
-        " /Resources << /Font << /F1 5 0 R >> >> >>",
-        f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream",
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{' '.join(['3 0 R'] * pages)}] /Count {pages} >>".encode(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 842] /Contents 4 0 R"
+        b" /Resources << /Font << /F1 5 0 R >> >> >>",
+        contents + b"\nstream\n" + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
     ]
     pdf = b"%PDF-1.4\n"
     offsets: list[int] = []
     for number, body in enumerate(objects, 1):
         offsets.append(len(pdf))
-        pdf += f"{number} 0 obj\n{body}\nendobj\n".encode()
+        pdf += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
     xref = len(pdf)
     pdf += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
     pdf += "".join(f"{offset:010d} 00000 n \n" for offset in offsets).encode()
