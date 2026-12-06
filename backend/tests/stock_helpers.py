@@ -31,10 +31,9 @@ def text_pdf(*lines: str, pages: int = 1, compress: bool = False) -> bytes:
     stream = (
         "BT /F1 9 Tf 11 TL 20 800 Td " + " ".join(f"({line}) '" for line in lines) + " ET"
     ).encode()
-    contents = f"<< /Length {len(stream)} >>".encode()
     if compress:
         stream = zlib.compress(stream)
-        contents = f"<< /Length {len(stream)} /Filter /FlateDecode >>".encode()
+    contents = f"<< /Length {len(stream)}{' /Filter /FlateDecode' if compress else ''} >>".encode()
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         f"<< /Type /Pages /Kids [{' '.join(['3 0 R'] * pages)}] /Count {pages} >>".encode(),
