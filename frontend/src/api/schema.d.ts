@@ -679,6 +679,7 @@ export interface components {
             food_id: string;
             variant: string | null;
             pack_size?: number | null;
+            guessed_variant?: string | null;
             /** @constant */
             type: "known";
         };
@@ -1046,6 +1047,7 @@ export interface components {
         Suggested: {
             food_ids: string[];
             product: components["schemas"]["Product"] | null;
+            guessed_variant?: string | null;
             /** @constant */
             type: "suggested";
         };

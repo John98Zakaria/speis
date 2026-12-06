@@ -3237,6 +3237,16 @@
                             }
                         ]
                     },
+                    "guessed_variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "known"
@@ -4705,6 +4715,16 @@
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/Product"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "guessed_variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
                             },
                             {
                                 "type": "null"

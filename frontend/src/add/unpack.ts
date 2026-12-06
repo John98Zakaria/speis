@@ -359,7 +359,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         barcode: result.barcode,
         linkedFoodId: result.kind === "known" ? result.food.id : null,
         linkedVariant: result.variant,
-        variant: result.variant ?? "",
+        variant: result.variant ?? result.guess ?? "",
         productName: result.productName,
         scannedPackSize: result.packSize,
       });

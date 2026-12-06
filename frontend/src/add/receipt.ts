@@ -58,7 +58,10 @@ export function receiptReview(
       return { text, units, line: { kind: "not_food" } };
     }
     if (match.kind === "known") linked.set(text, { foodId: match.food.id, variant: match.variant });
-    const draft = draftFor(match.food, context, { units, variant: match.variant ?? "" });
+    const draft = draftFor(match.food, context, {
+      units,
+      variant: match.variant ?? match.guess ?? "",
+    });
     return {
       text,
       units,

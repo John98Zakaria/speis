@@ -14,6 +14,8 @@ from speis.barcodes.off import fetch_product
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
+from speis.foods.catalog import load_catalog
+from speis.foods.flavors import guess_variant
 
 
 class Alias(Struct):
@@ -35,11 +37,16 @@ class Known(Struct, tag="known", omit_defaults=True):
     variant: str | None
     pack_size: int | None = None
     """The pieces in this package, remembered for a food counted by the piece."""
+    guessed_variant: str | None = None
+    """The variety a receipt line names when its link remembers none."""
 
 
-class Suggested(Struct, tag="suggested"):
+class Suggested(Struct, tag="suggested", omit_defaults=True):
     food_ids: list[UUID]
     product: Product | None
+    guessed_variant: str | None = None
+    """The variety the product name or receipt line names for the first food, such as
+    "Erdbeere" for "ALMIGHURT ERD."."""
 
 
 class Unknown(Struct, tag="unknown"):
@@ -92,14 +99,24 @@ class BarcodesController(Controller):
         if off is None:
             return Unknown(product=None)
         product = Product(name=off.name(request.user.locale), quantity=off.quantity or None)
-        foods = await db_session.execute(
-            select(Food.id, Food.off_categories, Food.off_name_words)
-            .where(Food.visible_to(household_id))
-            .order_by(Food.key)
-        )
-        matches = match_categories(
-            off.categories_tags, product.name or "", [OffFood(*row) for row in foods]
-        )
-        if matches:
-            return Suggested(food_ids=matches, product=product)
-        return Unknown(product=product)
+        foods = (
+            await db_session.execute(
+                select(
+                    Food.id,
+                    Food.off_categories,
+                    Food.off_name_words,
+                    Food.name_de,
+                    Food.name_en,
+                    Food.variants,
+                )
+                .where(Food.visible_to(household_id))
+                .order_by(Food.key)
+            )
+        ).all()
+        name = product.name or ""
+        matches = match_categories(off.categories_tags, name, [OffFood(*row[:3]) for row in foods])
+        if not matches:
+            return Unknown(product=product)
+        _, _, _, name_de, name_en, variants = next(row for row in foods if row[0] == matches[0])
+        guessed = guess_variant(name, [name_de, name_en], variants, load_catalog().flavors)
+        return Suggested(food_ids=matches, product=product, guessed_variant=guessed)

@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias
-from speis.foods.terms import search_foods
+from speis.foods.terms import guess_variants, search_foods
 from speis.receipts.lines import NotAReceipt
 from speis.receipts.pdf import NotAPdf, TooManyPages, pdf_text
 from speis.receipts.stores import parse_receipt
@@ -86,15 +86,35 @@ class ReceiptsController(Controller):
             )
         )
         aliases = {text: (food_id, variant) for text, food_id, variant in rows}
+        found = {
+            text: await search_foods(db_session, household_id, text, SUGGESTIONS)
+            for text in texts
+            if text not in aliases
+        }
+        # The variety a line names, such as "Erdbeere" for "ALMIGHURT ERD.", for a suggested
+        # line and for a known line whose link remembers none.
+        guesses = await guess_variants(
+            db_session,
+            {text: ids[0] for text, ids in found.items() if ids}
+            | {
+                text: food_id
+                for text, (food_id, variant) in aliases.items()
+                if food_id is not None and variant is None
+            },
+        )
         matches: dict[str, Resolution | NotFood] = {}
-        for text in texts:
-            if text in aliases:
-                food_id, variant = aliases[text]
-                matches[text] = NotFood() if food_id is None else Known(food_id, variant)
-            elif found := await search_foods(db_session, household_id, text, SUGGESTIONS):
-                matches[text] = Suggested(food_ids=found, product=None)
-            else:
-                matches[text] = Unknown(product=None)
+        for text, (food_id, variant) in aliases.items():
+            matches[text] = (
+                NotFood()
+                if food_id is None
+                else Known(food_id, variant, guessed_variant=guesses.get(text))
+            )
+        for text, ids in found.items():
+            matches[text] = (
+                Suggested(food_ids=ids, product=None, guessed_variant=guesses.get(text))
+                if ids
+                else Unknown(product=None)
+            )
         return [
             ReceiptItem(text=line.text, units=line.units, match=matches[line.text])
             for line in lines

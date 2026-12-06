@@ -117,6 +117,25 @@ async def test_a_new_barcode_suggests_foods_and_shows_the_product(
     assert "categories_tags" in request.url.params["fields"]
 
 
+async def test_a_new_barcode_suggests_the_variety_its_product_name_names(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name_de": "Almighurt Erdbeere",
+                "categories_tags": ["en:dairies", "en:yogurts", "en:fruit-yogurts"],
+            },
+        }
+    )
+
+    match = (await resolve(anna)).json()
+
+    assert match["food_ids"][0] == str(built_in_food_id("yogurt"))
+    assert match["guessed_variant"] == "Erdbeere"
+
+
 async def test_a_product_without_a_matching_category_is_unknown_with_a_hint(
     anna: Home, respx_mock: respx.Router
 ) -> None:

@@ -307,3 +307,21 @@ test("a receipt line takes a variety, and the next receipt remembers it", async 
     list.getByRole("checkbox", { name: "Proteinpudding · Schoko · PROTEINPUDD SCHOKO" }),
   ).toBeChecked();
 });
+
+test("a receipt line suggests the variety it names", async ({ page }) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", receiptPdf("ALMIGHURT ERD.      0,79 B"));
+  const list = page.getByRole("region", { name: "Kassenbon" });
+
+  await expect(
+    list.getByRole("checkbox", { name: "Joghurt · Erdbeere · ALMIGHURT ERD." }),
+  ).toBeChecked();
+  await list.getByRole("button", { name: /^Joghurt · Erdbeere/ }).click();
+  await expect(
+    page.getByRole("dialog", { name: "ALMIGHURT ERD." }).getByLabel("Sorte", { exact: true }),
+  ).toHaveValue("Erdbeere");
+  if (process.env.RECEIPT_VARIANT_SCREENSHOT) {
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: process.env.RECEIPT_VARIANT_SCREENSHOT });
+  }
+});
