@@ -233,6 +233,39 @@ async def test_a_new_household_belongs_to_its_creator(make_user: MakeUser) -> No
     assert [h["name"] for h in me["households"]] == ["Haushalt von Anna", "Ferienhaus"]
 
 
+async def test_an_owner_who_is_removed_or_demoted_loses_their_unused_invites(
+    make_user: MakeUser,
+) -> None:
+    anna = await make_user("Anna")
+    ben = await make_user("Ben")
+    carol = await make_user("Carol")
+    household_id = await main_household(anna)
+    await ben.post(f"/api/invites/{await invite(anna)}/accept")
+    await carol.post(f"/api/invites/{await invite(anna)}/accept")
+    ids = {
+        m["display_name"]: m["user_id"]
+        for m in (await anna.get(f"/api/households/{household_id}")).json()["members"]
+    }
+    codes = {}
+    for name in ("Ben", "Carol"):
+        await anna.patch(
+            f"/api/households/{household_id}/members/{ids[name]}", json={"role": "owner"}
+        )
+        client = ben if name == "Ben" else carol
+        codes[name] = (await client.post(f"/api/households/{household_id}/invites")).json()["code"]
+    annas_code = await invite(anna)
+
+    removed = await anna.delete(f"/api/households/{household_id}/members/{ids['Ben']}")
+    demoted = await anna.patch(
+        f"/api/households/{household_id}/members/{ids['Carol']}", json={"role": "member"}
+    )
+
+    assert (removed.status_code, demoted.status_code) == (204, 200)
+    assert (await ben.post(f"/api/invites/{codes['Ben']}/accept")).status_code == 404
+    assert (await ben.post(f"/api/invites/{codes['Carol']}/accept")).status_code == 404
+    assert (await ben.post(f"/api/invites/{annas_code}/accept")).status_code == 201
+
+
 async def test_members_add_rename_and_reorder_locations(make_user: MakeUser) -> None:
     anna = await make_user("Anna")
     ben = await make_user("Ben")
