@@ -2,11 +2,12 @@
 
 from collections.abc import Callable
 
+from speis.receipts.aldi import parse_aldi
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import NotAReceipt, ParsedReceipt
 from speis.receipts.rewe import parse_rewe
 
-PARSERS: tuple[Callable[[str], ParsedReceipt], ...] = (parse_kaufland, parse_rewe)
+PARSERS: tuple[Callable[[str], ParsedReceipt], ...] = (parse_kaufland, parse_rewe, parse_aldi)
 
 
 def parse_receipt(text: str) -> ParsedReceipt:
