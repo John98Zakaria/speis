@@ -237,7 +237,10 @@ async def test_only_readable_pdfs_wait_and_at_most_three(
     )
     four = receipt_mail(*[(f"{n}.pdf", receipt_pdf(f"MILCH{n}  1,19 B")) for n in range(4)])
 
+    only_deposit = receipt_mail(("deposit.pdf", receipt_pdf("PFAND 0,25 EURO  0,25 B *")))
+
     await deliver(client, unreadable, address)
+    await deliver(client, only_deposit, address)
     assert await waiting(anna) == []
     await deliver(client, four, address)
 

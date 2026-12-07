@@ -1,4 +1,5 @@
-import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,15 +28,19 @@ import {
   unpack,
 } from "../../../add/unpack";
 import { type CameraStatus, useCamera } from "../../../add/useCamera";
+import { useWaitingCards, WaitingReceipts } from "../../../add/WaitingReceipts";
 import { ApiError } from "../../../data/api";
 import { newId, nowIso } from "../../../data/commands";
 import {
+  keys,
+  type ReceiptSource,
   useCommands,
   useFoods,
   useHousehold,
   useReadReceipt,
   useResolveBarcode,
   useShopping,
+  useThrowAwayReceipt,
 } from "../../../data/queries";
 import { Icon } from "../../../ui/Icon";
 import type { DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
@@ -43,8 +48,13 @@ import { PrimaryButton, Tile, useLanguage, useName, useToday } from "../../../ui
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useToast } from "../../../ui/toast";
 
+/** `receipt` opens a receipt that arrived by email for review, as **Review** on Eat soon does. */
+type AddSearch = { receipt?: string };
+
 export const Route = createFileRoute("/h/$householdId/add")({
   component: Unpack,
+  validateSearch: (search: Record<string, unknown>): AddSearch =>
+    typeof search.receipt === "string" ? { receipt: search.receipt } : {},
 });
 
 const RECEIPT_ERRORS = ["unsupported_receipt", "scanned_receipt", "not_a_pdf"] as const;
@@ -70,7 +80,7 @@ type Page =
 /** What covers the scanner. One at a time: opening one closes the one before. */
 type Overlay =
   | Page
-  | { kind: "review"; review: ReceiptReview }
+  | { kind: "review"; review: ReceiptReview; waitingId?: string }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
   | { kind: "date"; target: DateTarget };
@@ -78,6 +88,9 @@ type Overlay =
 function Unpack() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
+  const { receipt: receiptToOpen } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const queryClient = useQueryClient();
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const toast = useToast();
@@ -89,6 +102,8 @@ function Unpack() {
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
   const readReceipt = useReadReceipt(householdId);
+  const waitingCards = useWaitingCards(householdId);
+  const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const language = useLanguage();
   const receiptHint = useId();
 
@@ -225,16 +240,24 @@ function Unpack() {
     });
   };
 
-  const importReceipt = async (pdf: File) => {
+  const importReceipt = async (source: ReceiptSource) => {
     const ticket = ++latestImport.current;
     setImporting(true);
+    const waitingId = "waitingId" in source ? source.waitingId : undefined;
     try {
-      const items = await readReceipt({ pdf });
+      const items = await readReceipt(source);
       if (ticket !== latestImport.current) return;
       if (items.length === 0) toast({ message: t("add.receipt.empty") });
-      else if (context) setOverlay({ kind: "review", review: receiptReview(items, context) });
+      else if (context) {
+        setOverlay({ kind: "review", review: receiptReview(items, context), waitingId });
+      }
     } catch (error) {
       if (ticket !== latestImport.current) return;
+      if (waitingId && error instanceof ApiError && error.status === 404) {
+        toast({ message: t("add.waiting.gone") });
+        void queryClient.invalidateQueries({ queryKey: keys.waitingReceipts(householdId) });
+        return;
+      }
       toast({
         message: t(`add.receipt.errors.${receiptError(error)}`, {
           stores: storeList(language),
@@ -245,20 +268,31 @@ function Unpack() {
     }
   };
 
+  const importLatest = useRef(importReceipt);
+  importLatest.current = importReceipt;
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!receiptToOpen || !context || opened.current === receiptToOpen) return;
+    opened.current = receiptToOpen;
+    void importLatest.current({ waitingId: receiptToOpen });
+    void navigate({ search: {}, replace: true });
+  }, [receiptToOpen, context, navigate]);
+
   const changeReceipt = (event: ReceiptEvent) => {
     if (!context) return;
     setOverlay((current) =>
       current?.kind === "review"
-        ? { kind: "review", review: receipt(current.review, event, context) }
+        ? { ...current, review: receipt(current.review, event, context) }
         : current,
     );
   };
 
   const addReceipt = () => {
-    if (!review || !context) return;
+    if (overlay?.kind !== "review" || !context) return;
     const since = stateRef.current.session.length;
-    const { entries, send: commands } = commitReceipt(review, context);
+    const { entries, send: commands } = commitReceipt(overlay.review, context);
     send(...commands);
+    if (overlay.waitingId) void throwAwayReceipt(overlay.waitingId).catch(() => undefined);
     step({ type: "added", entries });
     setOverlay(null);
     toastAdded(t("flows.quick.added", { count: addedCount(entries) }), since);
@@ -358,6 +392,14 @@ function Unpack() {
 
   return (
     <div className="fixed inset-0 mx-auto flex max-w-md flex-col overflow-hidden bg-cam text-white">
+      {waitingCards.shown.length > 0 && !draft && (
+        <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
+          <WaitingReceipts
+            cards={waitingCards}
+            onReview={(waiting) => void importReceipt({ waitingId: waiting.id })}
+          />
+        </div>
+      )}
       <div
         className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
       >
@@ -466,7 +508,7 @@ function Unpack() {
                   onChange={(event) => {
                     const pdf = event.currentTarget.files?.[0];
                     event.currentTarget.value = "";
-                    if (pdf) void importReceipt(pdf);
+                    if (pdf) void importReceipt({ pdf });
                   }}
                 />
               </label>

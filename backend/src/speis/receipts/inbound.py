@@ -113,6 +113,8 @@ async def inbound_receipts(
             receipt = await read_receipt(content)
         except UnreadableReceipt:
             continue
+        if not receipt.lines:
+            continue
         db_session.add(
             WaitingReceipt(
                 household_id=household_id,

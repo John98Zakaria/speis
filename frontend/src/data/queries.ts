@@ -347,6 +347,7 @@ export function useWaitingReceipts(householdId: string) {
         receivedAt: r.received_at,
         lines: r.lines,
       })),
+    refetchOnMount: "always",
   });
 }
 
@@ -378,7 +379,7 @@ export function useReceiptAddress(householdId: string) {
   const address = useQuery({
     queryKey: keys.receiptAddress(householdId),
     queryFn: () => data.receiptAddress(householdId),
-    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnMount: "always",
   });
   const replace = useMutation({
     mutationFn: () => data.newReceiptAddress(householdId),
