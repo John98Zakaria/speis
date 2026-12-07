@@ -157,7 +157,7 @@ export function setPackSizeCommand(foodId: string, packSize: number | null): Com
   return { type: "set_pack_size", ...stamp(), food_id: foodId, pack_size: packSize };
 }
 
-type ShoppingTarget = { food_id: string } | { text: string };
+export type ShoppingTarget = { food_id: string } | { text: string };
 
 /** A typed name that matches a food exactly goes on the list as that food. */
 export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {

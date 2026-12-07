@@ -1,18 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  shoppingAddCommand,
   shoppingCheckCommand,
   shoppingQuantityCommand,
   shoppingRemoveCommand,
-  shoppingTarget,
 } from "../../../../data/commands";
-import { useCommands, useFoods, useShopping } from "../../../../data/queries";
+import { useCommands, useShopping } from "../../../../data/queries";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import type { ShoppingItem } from "../../../../ui/model";
 import { Avatar, Checkbox, PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
+import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
 import { useUndoable } from "../../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/shopping")({
@@ -23,22 +22,11 @@ function Shopping() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const shopping = useShopping(householdId);
-  const { send } = useCommands(householdId);
-  const foods = useFoods(householdId).data;
-  const [text, setText] = useState("");
   const items = shopping.data ?? [];
   const open = items.filter((item) => !item.checked);
   const auto = open.filter((item) => item.source === "auto");
   const manual = open.filter((item) => item.source === "manual");
   const basket = items.filter((item) => item.checked);
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const name = text.trim();
-    if (!name) return;
-    send(shoppingAddCommand(shoppingTarget(name, foods ?? [])));
-    setText("");
-  };
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-[max(24px,env(safe-area-inset-top))]">
@@ -53,25 +41,7 @@ function Shopping() {
         </div>
         <FridgeCheckLink householdId={householdId} />
       </header>
-      <form onSubmit={submit} className="flex gap-2">
-        <label className="flex h-[50px] flex-1 items-center rounded-[14px] border border-line bg-card px-3.5 focus-within:border-brand">
-          <span className="sr-only">{t("shopping.addLabel")}</span>
-          <input
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={t("shopping.addPlaceholder")}
-            enterKeyHint="done"
-            className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
-          />
-        </label>
-        <button
-          type="submit"
-          aria-label={t("shopping.addButton")}
-          className="pressable flex size-[50px] items-center justify-center rounded-[14px] bg-brand text-white"
-        >
-          <Icon name="plus" size={24} />
-        </button>
-      </form>
+      <ShoppingAdd householdId={householdId} items={items} />
 
       {shopping.isPending ? (
         <SkeletonList count={5} />
