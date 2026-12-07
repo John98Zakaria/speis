@@ -93,6 +93,8 @@ async def inbound_receipts(
     if settings.inbound_secret is None or not hmac.compare_digest(expected, given):
         raise NotAuthorizedException()
     local_part = recipient_local_part(recipient, settings.receipt_mail_domain or "")
+    if local_part is None:
+        return
     household_id = await db_session.scalar(
         select(Household.id).where(Household.receipt_address == local_part)
     )

@@ -160,6 +160,19 @@ async def test_mail_to_an_unknown_or_replaced_address_is_dropped(
     assert await waiting(anna) == []
 
 
+async def test_mail_to_another_domain_reaches_no_household(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    response = await anna.client.post("/api/households", json={"name": "Ferienwohnung"})
+    without_address = Home(anna.client, response.json()["id"], "", "", "")
+    local_part = (await receipt_address(anna)).split("@")[0]
+
+    await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), f"{local_part}@elsewhere.test")
+
+    assert await waiting(anna) == []
+    assert await waiting(without_address) == []
+
+
 async def test_an_address_matches_in_any_case(anna: Home, client: AsyncTestClient) -> None:
     address = await receipt_address(anna)
 
