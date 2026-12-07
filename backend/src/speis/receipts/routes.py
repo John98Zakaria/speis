@@ -20,10 +20,17 @@ from speis.db.models import ReceiptAlias
 from speis.foods.terms import guess_variants, search_foods
 from speis.receipts.lines import NotAReceipt
 from speis.receipts.pdf import NotAPdf, TooManyPages, pdf_text
+from speis.receipts.photo import NotAnImage, TooLarge, photo_text
 from speis.receipts.stores import parse_receipt
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
+# The phone sends a photo shrunk to 2000 px as JPEG, well under 1 MB.
+MAX_PHOTO_BYTES = 4 * 1024 * 1024
+# OCR of a receipt photo takes about 3 s on one core.
+OCR_SECONDS = 30
+# OCR holds about 600 MB, so one photo is read at a time and the others wait their turn.
+OCR_LIMITER = anyio.CapacityLimiter(1)
 # Each distinct line is one search. A big shop fills well under a hundred.
 MAX_LINES = 200
 
@@ -65,6 +72,20 @@ async def read_pdf(content: bytes) -> str:
         raise ClientException("receipt_too_large", status_code=413) from error
 
 
+async def read_photo(content: bytes) -> str:
+    """The photo's text, read in a worker process like a PDF. Waiting for the photo ahead of it
+    counts towards OCR_SECONDS."""
+    try:
+        with anyio.fail_after(OCR_SECONDS):
+            return await anyio.to_process.run_sync(
+                photo_text, content, cancellable=True, limiter=OCR_LIMITER
+            )
+    except NotAnImage as error:
+        raise ClientException("not_an_image", status_code=422) from error
+    except (TooLarge, TimeoutError) as error:
+        raise ClientException("receipt_too_large", status_code=413) from error
+
+
 class ReceiptsController(Controller):
     path = "/receipts"
 
@@ -82,6 +103,19 @@ class ReceiptsController(Controller):
         text = await read_pdf(content)
         if not text.strip():
             raise ClientException("scanned_receipt", status_code=422)
+        return await match_receipt(db_session, household_id, text)
+
+    @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
+    async def photo(
+        self,
+        household_id: FromPath[UUID],
+        data: Annotated[ReceiptUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        db_session: NamedDependency[AsyncSession],
+    ) -> Receipt:
+        """The items of a photo of a paper receipt, like a PDF's. Stores nothing and keeps no
+        photo. A body over 4 MB answers 413 before it is read, and so does an image with more
+        pixels than a phone photo, or one that takes too long to read."""
+        text = await read_photo(await data.file.read())
         return await match_receipt(db_session, household_id, text)
 
 

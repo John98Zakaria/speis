@@ -44,6 +44,8 @@ def photo_text(content: bytes) -> str:
         image = ImageOps.exif_transpose(image).convert("RGB")
     except TooLarge:
         raise
+    except Image.DecompressionBombError as error:
+        raise TooLarge from error
     except (UnidentifiedImageError, OSError, ValueError) as error:
         raise NotAnImage from error
     image.thumbnail((LONG_EDGE, LONG_EDGE))

@@ -88,6 +88,12 @@ class Home:
             files={"file": ("ebon.pdf", content, "application/pdf")},
         )
 
+    async def read_receipt_photo(self, content: bytes) -> Any:
+        return await self.client.post(
+            f"/api/households/{self.id}/receipts/photo",
+            files={"file": ("bon.jpg", content, "image/jpeg")},
+        )
+
     async def stock(self) -> dict[str, Any]:
         response = await self.client.get(f"/api/households/{self.id}/stock")
         assert response.status_code == 200

@@ -1,13 +1,19 @@
+import time
 from difflib import SequenceMatcher
+from io import BytesIO
 from pathlib import Path
 
 import msgspec
 import pytest
+from PIL import Image
 
+from speis.receipts import routes
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import NotAReceipt, ReceiptLine
 from speis.receipts.photo import Word, rows
 from speis.receipts.stores import parse_receipt
+from tests.conftest import MakeUser
+from tests.stock_helpers import Home
 
 PHOTOS = Path(__file__).parent / "receipts" / "photos"
 # What OCR found on aldi-sued.jpg.
@@ -119,3 +125,68 @@ def test_an_aldi_receipt_without_a_count_has_nothing_unread() -> None:
 def test_text_that_is_not_an_aldi_receipt(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_aldi(text)
+
+
+def png(width: int, height: int) -> bytes:
+    """A blank black and white PNG: small as a file however many pixels it has."""
+    out = BytesIO()
+    Image.new("1", (width, height), 1).save(out, "PNG")
+    return out.getvalue()
+
+
+@pytest.fixture
+async def anna(make_user: MakeUser) -> Home:
+    return await Home.of(await make_user("Anna"))
+
+
+async def test_a_photo_of_an_aldi_receipt_lists_its_items(anna: Home) -> None:
+    """Runs the real OCR: about 3 s on one core, plus loading the models in a new worker."""
+    response = await anna.read_receipt_photo((PHOTOS / "aldi-sued.jpg").read_bytes())
+
+    assert response.status_code == 200, response.text
+    receipt = response.json()
+    assert [(item["text"], item["units"]) for item in receipt["items"]] == [
+        (f"ALDI {number}", units) for number, _, units in PRINTED
+    ]
+    assert receipt["unread"] == 0
+    assert receipt["items"][0]["name"] == "MEERSALZSCHINKEN"
+
+
+@pytest.mark.parametrize(
+    ("content", "detail"),
+    [(b"%PDF-1.4 not a photo", "not_an_image"), (png(200, 100), "unsupported_receipt")],
+    ids=["pdf", "blank"],
+)
+async def test_an_upload_that_is_not_a_receipt_photo(
+    anna: Home, content: bytes, detail: str
+) -> None:
+    response = await anna.read_receipt_photo(content)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == detail
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"0" * (routes.MAX_PHOTO_BYTES + 1), png(8000, 7000), png(15000, 15000)],
+    ids=["bytes", "pixels", "decompression-bomb"],
+)
+async def test_a_photo_too_large_for_a_receipt(anna: Home, content: bytes) -> None:
+    response = await anna.read_receipt_photo(content)
+
+    assert response.status_code == 413
+    if len(content) <= routes.MAX_PHOTO_BYTES:
+        assert response.json()["detail"] == "receipt_too_large"
+
+
+async def test_a_photo_that_takes_too_long_to_read_is_too_large(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routes, "OCR_SECONDS", 0.2)
+
+    started = time.monotonic()
+    response = await anna.read_receipt_photo((PHOTOS / "aldi-sued.jpg").read_bytes())
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"
+    assert time.monotonic() - started < 2
