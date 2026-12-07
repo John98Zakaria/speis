@@ -17,9 +17,11 @@ class NotAReceipt(Exception):
 
 class ReceiptLine(Struct, frozen=True):
     """`text` is the alias key that `link_receipt_text` stores. `name` is the printed name, to
-    show and to search foods with. They differ where the store prints an article number."""
+    show and to search foods with. They differ where the store prints an article number. A line
+    that names no product, such as EDEKA's counter goods by category, has no key: it is never
+    linked, so no food it once was comes back for the next receipt."""
 
-    text: str
+    text: str | None
     name: str
     units: int
 
@@ -64,14 +66,18 @@ def cents(amount: str) -> int:
 
 def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
     """Lines with the same text as one, with their units summed, in the order they first
-    appear."""
-    found: dict[str, ReceiptLine] = {}
+    appear. A line without a key stays on its own."""
+    found: list[ReceiptLine] = []
+    at: dict[str, int] = {}
     for line in lines:
-        first = found.get(line.text)
-        found[line.text] = (
-            replace(first, units=units(str(first.units + line.units))) if first else line
-        )
-    return list(found.values())
+        if line.text is not None and line.text in at:
+            first = found[at[line.text]]
+            found[at[line.text]] = replace(first, units=units(str(first.units + line.units)))
+            continue
+        if line.text is not None:
+            at[line.text] = len(found)
+        found.append(line)
+    return found
 
 
 def units(printed: str) -> int:

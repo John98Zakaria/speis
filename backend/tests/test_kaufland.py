@@ -26,6 +26,6 @@ def test_a_weighed_item_keeps_its_name_without_its_weight(
     lines = parse_kaufland((FIXTURES / fixture).read_text()).lines
     units = {line.text: line.units for line in lines}
 
-    assert [line.text for line in lines if WEIGHT.search(line.text)] == []
+    assert [line.name for line in lines if WEIGHT.search(line.name)] == []
     assert {name: units.get(name) for name in weighed} == dict.fromkeys(weighed, 1)
     assert (len(lines), sum(line.units for line in lines)) == (rows, total)

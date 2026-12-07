@@ -55,9 +55,10 @@ class NotFood(Struct, tag="not_food"):
 
 
 class ReceiptItem(Struct):
-    """`text` is the key to link, `name` what the receipt printed."""
+    """`text` is the key to link, `name` what the receipt printed. A line without a key, such as
+    a category of counter goods, is never linked and always needs a food picked."""
 
-    text: str
+    text: str | None
     name: str
     units: int
     match: Resolution | NotFood
@@ -141,7 +142,7 @@ async def match_receipt(
         parsed = parse_receipt(text, parsers)
     except NotAReceipt as error:
         raise ClientException("unsupported_receipt", status_code=422) from error
-    names = {line.text: line.name for line in parsed.lines}
+    names = {line.text: line.name for line in parsed.lines if line.text is not None}
     if len(names) > MAX_LINES:
         raise ClientException("receipt_too_large", status_code=413)
     rows = await db.execute(
@@ -182,7 +183,12 @@ async def match_receipt(
         )
     return Receipt(
         items=[
-            ReceiptItem(text=line.text, name=line.name, units=line.units, match=matches[line.text])
+            ReceiptItem(
+                text=line.text,
+                name=line.name,
+                units=line.units,
+                match=Unknown(product=None) if line.text is None else matches[line.text],
+            )
             for line in parsed.lines
         ],
         missing=parsed.missing,
