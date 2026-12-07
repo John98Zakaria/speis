@@ -762,6 +762,23 @@ The add screen calls `getUserMedia` with `facingMode: "environment"` when it ope
 
 The language comes from `User.locale` after sign-in, and from `navigator.language` before sign-in. All strings live in `de.json` and `en.json`. A CI check fails if a key exists in one file but not in the other. The backend sends error codes such as `food_not_found`, and the frontend translates them. Food names come from the API with both languages, and the frontend picks one.
 
+## Next features
+
+How the features in [the design's Next features](design.md#next-features) are built.
+
+### Receipts by email
+
+Mail reaches the server through Cloudflare Email Routing on `RECEIPT_MAIL_DOMAIN`, a subdomain of a zone that Cloudflare already serves. A catch-all rule sends every address to an Email Worker of about twenty lines in `mail/worker.js`. The worker rejects mail over 5 MB and posts the raw message to `POST /api/inbound/receipts` with `Authorization: Bearer <INBOUND_SECRET>` and the recipient in `X-Speis-To`. The worker parses nothing; the backend does.
+
+- `households` gains `receipt_address: str | None`, unique: `bon-` and 12 Crockford base32 characters (60 bits), made on first view of the Household screen. `POST .../receipt-address` replaces it.
+- The inbound route compares the secret in constant time and answers `401` otherwise. An unknown address answers `204` and stores nothing, so the route does not tell which addresses exist.
+- It parses the mail with `email.message_from_bytes(raw, policy=email.policy.default)`, takes at most three attachments that are `application/pdf` or end in `.pdf`, and runs each through the same worker-process reader and `parse_receipt()` as `POST /receipts`. A PDF that fails any check is dropped. A mail with no readable receipt stores nothing.
+- Each receipt becomes a row of `waiting_receipts`: `id`, `household_id`, `store` (the key of the parser that read it), `lines` (the `ReceiptLine`s as JSON: `text` and `units`), and `received_at`. The mail and the PDF are not kept.
+- Matching happens when someone opens it, not when it arrives, so links made in between count. `POST /receipts` is split into reading and `match_lines(db, household_id, lines) -> list[ReceiptItem]`, and both routes use the second half.
+- `GET /api/households/{id}/receipts/waiting` lists `{id, store, received_at, lines: int}`. `GET .../receipts/waiting/{receipt_id}` answers `list[ReceiptItem]` like `POST /receipts`. `DELETE .../receipts/waiting/{receipt_id}` throws it away. **Add** in the review list deletes it after the add commands are in the outbox.
+- The reminder task deletes waiting receipts older than 14 days.
+- Speis never answers a mail, so a forged sender cannot use it to send mail to someone else.
+
 ## Configuration
 
 `config.py` reads every setting once at startup into a frozen msgspec struct. A missing or malformed variable stops the app before it accepts requests. In development, `mise.toml` sets every variable to a local value, and a git-ignored `.env` file overrides them.
@@ -775,6 +792,8 @@ The language comes from `User.locale` after sign-in, and from `navigator.languag
 | `COOKIE_SECRET` | 32 random bytes, base64 | Signs the short-lived OAuth state cookie |
 | `OFF_URL` | `https://world.openfoodfacts.org` (the default) | Open Food Facts server; tests point it at a stub |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Phase 2, push |
+| `INBOUND_SECRET` | 32 random bytes, base64 | The Cloudflare Email Worker sends it with each receipt mail |
+| `RECEIPT_MAIL_DOMAIN` | `speis.jsorial.com` | The domain of the household receipt addresses |
 | `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |
 
 ## Build and deployment
