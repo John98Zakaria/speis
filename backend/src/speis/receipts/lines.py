@@ -47,14 +47,20 @@ def units(printed: str) -> int:
     return min(max(int(printed), 1), MAX_UNITS)
 
 
-def body(text: str, header: re.Pattern[str], total: re.Pattern[str]) -> list[str]:
-    """The stripped lines after the first header line and before the first total line after
-    it. Without either it is not this store's receipt."""
+def after(text: str, header: re.Pattern[str]) -> list[str]:
+    """The stripped lines after the first header line. Without one it is not this store's
+    receipt."""
     lines = [line.strip() for line in text.splitlines()]
     start = next((i for i, line in enumerate(lines) if header.fullmatch(line)), None)
     if start is None:
         raise NotAReceipt
-    rest = lines[start + 1 :]
+    return lines[start + 1 :]
+
+
+def body(text: str, header: re.Pattern[str], total: re.Pattern[str]) -> list[str]:
+    """The stripped lines after the first header line and before the first total line after
+    it. Without either it is not this store's receipt."""
+    rest = after(text, header)
     end = next((i for i, line in enumerate(rest) if total.fullmatch(line)), None)
     if end is None:
         raise NotAReceipt

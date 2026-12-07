@@ -9,7 +9,7 @@ from PIL import Image
 
 from speis.receipts import routes
 from speis.receipts.aldi import parse_aldi
-from speis.receipts.lines import NotAReceipt, ReceiptLine
+from speis.receipts.lines import NotAReceipt, ParsedReceipt, ReceiptLine
 from speis.receipts.photo import Word, rows
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 from tests.conftest import MakeUser
@@ -98,6 +98,35 @@ def test_rows_put_a_price_a_few_pixels_off_on_its_name_and_not_on_the_next_line(
     assert rows(words) == "317329 Meersalzschinken  2,49 A\n203713 Ital. Salami 100g  1,99 A"
 
 
+@pytest.mark.parametrize(
+    "end",
+    ["S u m m e  4,97", "Summe  4,97", "K-U-N-D-E-N-B-E-L-E-G", "K--N-D-E-N", "Bezahlung VISA", ""],
+)
+def test_aldi_items_end_at_the_total_the_banner_the_payment_or_the_photo(end: str) -> None:
+    text = f"""
+    ALDI SÜD
+    665935 Schmand LF 24%  0,99 A
+    {end}
+    477931 Flammkuchenteig  1,99 A
+    """
+    expected = [ReceiptLine("ALDI 665935", "SCHMAND LF 24%", 1)]
+    if not end:
+        expected.append(ReceiptLine("ALDI 477931", "FLAMMKUCHENTEIG", 1))
+
+    assert parse_aldi(text).lines == expected
+
+
+def test_an_aldi_line_whose_name_ocr_lost_is_named_by_its_number() -> None:
+    text = "ALDI SÜD\n662480\n598226 Brieffach und Müll  2,79 B\nSumme  2,79\n2 Artikel"
+
+    assert parse_aldi(text) == ParsedReceipt(
+        [
+            ReceiptLine("ALDI 662480", "662480", 1),
+            ReceiptLine("ALDI 598226", "BRIEFFACH UND MÜLL", 1),
+        ]
+    )
+
+
 def test_an_aldi_line_without_a_readable_price_is_an_item() -> None:
     text = """
     ALDI SÜD
@@ -119,9 +148,7 @@ def test_an_aldi_receipt_without_a_count_has_nothing_unread() -> None:
     assert parse_aldi("ALDI\n665935 Schmand  0,99 A\nSumme 0,99").unread == 0
 
 
-@pytest.mark.parametrize(
-    "text", ["", "665935 Schmand  0,99 A\nSumme 0,99", "ALDI SÜD\n665935 Schmand  0,99 A"]
-)
+@pytest.mark.parametrize("text", ["", "665935 Schmand  0,99 A\nSumme 0,99"])
 def test_text_that_is_not_an_aldi_receipt(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_aldi(text)

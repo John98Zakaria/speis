@@ -2,31 +2,37 @@
 
 import re
 from collections import Counter
+from itertools import takewhile
 
-from speis.receipts.lines import ParsedReceipt, ReceiptLine, body, bought, receipt_text, units
+from speis.receipts.lines import ParsedReceipt, ReceiptLine, after, bought, receipt_text, units
 
-# The number, the name up to the first gap between columns, and the price when OCR read it.
-_ITEM = re.compile(r"(?P<number>\d{6})\s+(?P<name>\S+(?: \S+)*)(?P<rest>.*)")
+# The number, then the name up to the first gap between columns and the price when OCR read
+# them.
+_ITEM = re.compile(r"(?P<number>\d{6})(?:\s+(?P<name>\S+(?: \S+)*)(?P<rest>.*))?")
 _AMOUNT = re.compile(r"-?\d+,\d\d")
 _HEADER = re.compile(r"ALDI\b.*")
-# Aldi prints the total letter-spaced, "S u m m e".
-_TOTAL = re.compile(r"S ?u ?m ?m ?e\b.*")
+# The total, printed letter-spaced as "S u m m e", or what follows the items when the photo
+# stops above it: the "K-U-N-D-E-N-B-E-L-E-G" banner, which OCR reads as "K--" at times, and
+# the payment.
+_END = re.compile(r"S\s*u\s*m\s*m\s*e\b.*|K-U-N.*|K--.*|Bezahlung\b.*")
 _COUNT = re.compile(r"(?P<count>\d+)\s+Artikel\b.*")
 
 
 def parse_aldi(text: str) -> ParsedReceipt:
-    """The items between the `ALDI` header and the `Summe` total, keyed by article number, with
-    one unit for every line that prints the number. A line whose price OCR could not read is
-    still an item. `unread` is how many of the `35 Artikel` under the total no line was read for."""
+    """The items after the `ALDI` header, up to the `Summe` total, the banner or the payment
+    under them, or the end of the photo. They are keyed by article number, with one unit for
+    every line that prints the number. A line whose price or name OCR could not read is still
+    an item, named by its number when the name is lost. `unread` is how many of the
+    `35 Artikel` under the total no line was read for, 0 when the photo shows no count."""
     names: dict[str, str] = {}
     printed: Counter[str] = Counter()
     read = 0
-    for line in body(text, _HEADER, _TOTAL):
+    for line in takewhile(lambda line: not _END.fullmatch(line), after(text, _HEADER)):
         if (item := _ITEM.fullmatch(line)) is None:
             continue
         read += 1
-        name = receipt_text(item["name"])
-        amount = _AMOUNT.search(item["rest"])
+        name = receipt_text(item["name"] or item["number"])
+        amount = _AMOUNT.search(item["rest"] or "")
         if bought(name, amount[0] if amount else ""):
             names.setdefault(item["number"], name)
             printed[item["number"]] += 1
