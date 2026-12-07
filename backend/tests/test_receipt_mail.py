@@ -6,9 +6,13 @@ from typing import Any
 import pytest
 from httpx import Response
 from litestar.testing import AsyncTestClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from speis.config import Settings
+from speis.receipts.inbound import forget_old_receipts
 from tests.conftest import INBOUND_SECRET, MakeUser
-from tests.stock_helpers import Home, kaufland_pdf, receipt_pdf, text_pdf
+from tests.stock_helpers import MILK, Home, command, kaufland_pdf, receipt_pdf, text_pdf
 
 
 @pytest.fixture
@@ -238,3 +242,89 @@ async def test_only_readable_pdfs_wait_and_at_most_three(
     await deliver(client, four, address)
 
     assert len(await waiting(anna)) == 3
+
+
+async def test_reviewing_a_waiting_receipt_matches_its_lines_now(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), await receipt_address(anna))
+    [waiting_receipt] = await waiting(anna)
+    url = f"/api/households/{anna.id}/receipts/waiting/{waiting_receipt['id']}"
+    await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
+
+    items = (await anna.client.get(url)).json()
+
+    assert [(item["text"], item["units"]) for item in items][:6] == [
+        ("HA-BRUSTFILET", 1),
+        ("UNGAR. SALAMI", 1),
+        ("HAEHNCHENSALAMI", 1),
+        ("HAEHNCHENBRUST", 1),
+        ("EIER FH WEISS", 1),
+        ("H-MILCH MINUS L", 2),
+    ]
+    assert len(items) == 18
+    assert items[5]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert items[0]["match"]["type"] == "suggested"
+
+
+async def test_a_waiting_receipt_stays_in_its_household(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser
+) -> None:
+    ben = await Home.of(await make_user("Ben"))
+    await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), await receipt_address(anna))
+    [waiting_receipt] = await waiting(anna)
+    url = f"/api/households/{ben.id}/receipts/waiting/{waiting_receipt['id']}"
+
+    opened = await ben.client.get(url)
+    await ben.client.delete(url)
+
+    assert opened.status_code == 404
+    assert await waiting(ben) == []
+    assert len(await waiting(anna)) == 1
+
+
+async def test_a_thrown_away_receipt_is_gone_for_everyone(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    address = await receipt_address(anna)
+    for _ in range(2):
+        await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+    newest, oldest = await waiting(anna)
+    url = f"/api/households/{anna.id}/receipts/waiting/{newest['id']}"
+
+    first = await anna.client.delete(url)
+    again = await anna.client.delete(url)
+
+    assert (first.status_code, again.status_code) == (204, 204)
+    assert await waiting(anna) == [oldest]
+    assert (await anna.client.get(url)).status_code == 404
+
+
+async def test_a_receipt_nobody_reviewed_in_14_days_goes_away(
+    anna: Home, client: AsyncTestClient, settings: Settings
+) -> None:
+    address = await receipt_address(anna)
+    for _ in range(2):
+        await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+    newest, oldest = await waiting(anna)
+    engine = create_async_engine(settings.database_url)
+    async with AsyncSession(engine) as db, db.begin():
+        await db.execute(
+            text(
+                "update waiting_receipts set received_at = now() - interval '14 days 1 minute'"
+                " where id = :id"
+            ),
+            {"id": oldest["id"]},
+        )
+        await forget_old_receipts(db)
+    await engine.dispose()
+
+    assert await waiting(anna) == [newest]
+
+
+async def test_waiting_receipts_list_newest_first(anna: Home, client: AsyncTestClient) -> None:
+    address = await receipt_address(anna)
+    await deliver(client, receipt_mail(("k.pdf", kaufland_pdf("Milch  1,19 B"))), address)
+    await deliver(client, receipt_mail(("r.pdf", REWE_EBON)), address)
+
+    assert [r["store"] for r in await waiting(anna)] == ["rewe", "kaufland"]

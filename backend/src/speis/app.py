@@ -24,7 +24,11 @@ from speis.households.routes import (
     new_household,
     update_me,
 )
-from speis.receipts.inbound import ReceiptAddressController, inbound_receipts
+from speis.receipts.inbound import (
+    ReceiptAddressController,
+    forget_old_receipts_hourly,
+    inbound_receipts,
+)
 from speis.receipts.routes import ReceiptsController
 from speis.recipes.routes import RecipesController
 from speis.stock.routes import StockController
@@ -78,6 +82,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
         route_handlers=[public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],
         before_send=[refresh_session_cookie],
+        lifespan=[forget_old_receipts_hourly(alchemy)],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={"settings": Provide(lambda: settings, sync_to_thread=False)},
         openapi_config=OpenAPIConfig(title="Speis", version="0.1.0", path="/api/schema"),

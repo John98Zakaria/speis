@@ -1,16 +1,22 @@
 import email
 import email.policy
 import hmac
+import logging
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
 
+import anyio
 import msgspec
-from litestar import Controller, Request, get, post
+from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
+from litestar import Controller, Litestar, Request, get, post
 from litestar.di import NamedDependency
 from litestar.exceptions import NotAuthorizedException, NotFoundException
 from litestar.params import FromPath, HeaderParameter
 from msgspec import Struct
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.config import Settings
@@ -20,6 +26,10 @@ from speis.receipts.routes import MAX_BYTES, UnreadableReceipt, read_receipt
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
+KEEP_WAITING = timedelta(days=14)
+CLEANUP_SECONDS = 60 * 60
+
+logger = logging.getLogger(__name__)
 
 
 class ReceiptAddress(Struct):
@@ -110,3 +120,35 @@ async def inbound_receipts(
                 lines=msgspec.to_builtins(receipt.lines),
             )
         )
+
+
+async def forget_old_receipts(db: AsyncSession) -> None:
+    """Receipts nobody reviewed in KEEP_WAITING go away."""
+    await db.execute(
+        delete(WaitingReceipt).where(WaitingReceipt.received_at < func.now() - KEEP_WAITING)
+    )
+
+
+def forget_old_receipts_hourly(
+    alchemy: SQLAlchemyAsyncConfig,
+) -> Callable[[Litestar], AbstractAsyncContextManager[None]]:
+    """Runs forget_old_receipts at start and every hour while the app runs. Every worker runs
+    it, which is harmless, and a failed run waits for the next."""
+
+    async def run() -> None:
+        while True:
+            try:
+                async with alchemy.get_session() as db, db.begin():
+                    await forget_old_receipts(db)
+            except Exception:
+                logger.exception("Forgetting old waiting receipts failed")
+            await anyio.sleep(CLEANUP_SECONDS)
+
+    @asynccontextmanager
+    async def lifespan(_: Litestar) -> AsyncIterator[None]:
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(run)
+            yield
+            tasks.cancel_scope.cancel()
+
+    return lifespan

@@ -5,13 +5,15 @@ from uuid import UUID
 
 import anyio
 import anyio.to_process
-from litestar import Controller, get, post
+import msgspec
+from litestar import Controller, delete, get, post
 from litestar.datastructures import UploadFile
 from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import ClientException
+from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import Body, FromPath
 from msgspec import Struct
+from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -172,3 +174,37 @@ class ReceiptsController(Controller):
             .order_by(WaitingReceipt.received_at.desc(), WaitingReceipt.id)
         )
         return [WaitingReceiptSummary(*row) for row in rows]
+
+    @get("/waiting/{receipt_id:uuid}")
+    async def open_waiting(
+        self,
+        household_id: FromPath[UUID],
+        receipt_id: FromPath[UUID],
+        db_session: NamedDependency[AsyncSession],
+    ) -> list[ReceiptItem]:
+        """The waiting receipt's items like `POST /receipts`, matched now, so links made since
+        it arrived count."""
+        lines = await db_session.scalar(
+            select(WaitingReceipt.lines).where(
+                WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id
+            )
+        )
+        if lines is None:
+            raise NotFoundException()
+        return await match_lines(
+            db_session, household_id, msgspec.convert(lines, list[ReceiptLine])
+        )
+
+    @delete("/waiting/{receipt_id:uuid}", status_code=204)
+    async def throw_away(
+        self,
+        household_id: FromPath[UUID],
+        receipt_id: FromPath[UUID],
+        db_session: NamedDependency[AsyncSession],
+    ) -> None:
+        """Gone for everyone. A receipt that is already gone answers the same."""
+        await db_session.execute(
+            sql_delete(WaitingReceipt).where(
+                WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id
+            )
+        )
