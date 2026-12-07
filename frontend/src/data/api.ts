@@ -71,6 +71,32 @@ export function createApiData(baseUrl = ""): SpeisData {
           },
         }),
       ),
+    async receiptAddress(id) {
+      const { data, response } = await api.GET(
+        "/api/households/{household_id}/receipt-address",
+        household(id),
+      );
+      if (response.status === 404) return null;
+      if (!data) throw new ApiError(response.status, null);
+      return data.address;
+    },
+    newReceiptAddress: async (id) =>
+      (await ok(api.POST("/api/households/{household_id}/receipt-address", household(id)))).address,
+    waitingReceipts: (id) =>
+      ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
+    openWaitingReceipt: (id, receiptId) =>
+      ok(
+        api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {
+          params: { path: { household_id: id, receipt_id: receiptId } },
+        }),
+      ),
+    throwAwayReceipt: async (id, receiptId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/receipts/waiting/{receipt_id}", {
+          params: { path: { household_id: id, receipt_id: receiptId } },
+        }),
+      );
+    },
     send: (id, commands: Command[]) =>
       ok(api.POST("/api/households/{household_id}/commands", { ...household(id), body: commands })),
     createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),

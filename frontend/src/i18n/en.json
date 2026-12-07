@@ -284,6 +284,18 @@
       "last_location": "One place has to stay.",
       "failed": "That did not work. Please try again.",
       "offline": "This needs an internet connection."
+    },
+    "receiptMail": {
+      "title": "Receipts by email",
+      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with. The receipt then waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
+      "address": "Your household's receipt address",
+      "copied": "Address copied",
+      "newAddress": "New address",
+      "replaced": "New address. Mail to the old one is dropped.",
+      "guide": {
+        "rewe": "Turn on the eBon in the REWE app. REWE then mails each receipt to you, and you forward that mail here.",
+        "kaufland": "Have the Kaufland app send your receipt by email, and forward that mail here."
+      }
     }
   },
   "add": {
@@ -364,7 +376,19 @@
         "failed": "That did not work. Try again."
       }
     },
-    "perPack": "Per pack"
+    "perPack": "Per pack",
+    "waiting": {
+      "label": "Receipts waiting for review",
+      "title": "{{store}} receipt",
+      "arrived": "arrived {{when}}",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "review": "Review",
+      "notNow": "Not now",
+      "throwAway": "Throw away",
+      "thrownAway": "Receipt thrown away",
+      "gone": "This receipt is gone. Someone else took care of it."
+    }
   },
   "login": {
     "tagline": "Your household's pantry, fridge, and freezer.",

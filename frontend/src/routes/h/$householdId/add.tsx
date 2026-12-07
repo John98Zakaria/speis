@@ -229,7 +229,7 @@ function Unpack() {
     const ticket = ++latestImport.current;
     setImporting(true);
     try {
-      const items = await readReceipt(pdf);
+      const items = await readReceipt({ pdf });
       if (ticket !== latestImport.current) return;
       if (items.length === 0) toast({ message: t("add.receipt.empty") });
       else if (context) setOverlay({ kind: "review", review: receiptReview(items, context) });

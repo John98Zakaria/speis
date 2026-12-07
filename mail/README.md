@@ -13,4 +13,4 @@ When Speis does not answer with a 2xx status, the worker throws. Cloudflare then
 5. In **Email Routing → Routing rules**, set the **Catch-all address** action to **Send to a Worker** and pick `speis-mail`.
 6. Check it: copy the address from the Household screen in Speis and forward an eBon mail to it from the address you sign in with. The receipt appears on Eat soon.
 
-Speis takes mail only from members' sign-in addresses, so a store cannot send there directly. Forward the eBon by hand, or with a forwarding rule in your own mailbox.
+Speis takes mail only from members' sign-in addresses, so a store cannot send there directly. Forward the eBon from the address you sign in with. An automatic forwarding rule usually keeps the store as the sender, and Speis drops that mail.

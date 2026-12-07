@@ -41,6 +41,8 @@ export type Me = {
   id: string;
   name: string;
   language: Language;
+  /** The Google sign-in address, the only one Speis takes receipt mail from. */
+  email: string;
   mainHouseholdId: string;
   households: HouseholdRef[];
   onboarded: boolean;

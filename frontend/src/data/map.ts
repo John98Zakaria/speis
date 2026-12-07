@@ -62,6 +62,7 @@ export function toMe(me: ApiMe): Me {
     id: me.id,
     name: me.display_name,
     language: me.locale,
+    email: me.email,
     mainHouseholdId: me.main_household_id,
     households: me.households.map((h) => ({
       id: h.id,

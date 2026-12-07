@@ -12,6 +12,7 @@ import { InstallRow } from "../../../../household/InstallRow";
 import { Locations } from "../../../../household/Locations";
 import { Members } from "../../../../household/Members";
 import { useServerChange } from "../../../../household/parts";
+import { ReceiptMail } from "../../../../household/ReceiptMail";
 import { Reminder } from "../../../../household/Reminder";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
@@ -99,6 +100,7 @@ function HouseholdSettings() {
         <>
           <Members household={household} />
           <Locations household={household} />
+          <ReceiptMail householdId={household.id} />
           <Households current={household} />
         </>
       )}
