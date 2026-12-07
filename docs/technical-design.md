@@ -777,7 +777,7 @@ Mail reaches the server through Cloudflare Email Routing on `RECEIPT_MAIL_DOMAIN
 - Each receipt becomes a row of `waiting_receipts`: `id`, `household_id`, `store` (the key of the parser that read it), `lines` (the `ReceiptLine`s as JSON: `text` and `units`), and `received_at`. The mail and the PDF are not kept.
 - Matching happens when someone opens it, not when it arrives, so links made in between count. `POST /receipts` is split into reading and `match_lines(db, household_id, lines) -> list[ReceiptItem]`, and both routes use the second half.
 - `GET /api/households/{id}/receipts/waiting` lists `{id, store, received_at, lines: int}`. `GET .../receipts/waiting/{receipt_id}` answers `list[ReceiptItem]` like `POST /receipts`. `DELETE .../receipts/waiting/{receipt_id}` throws it away. **Add** in the review list deletes it after the add commands are in the outbox.
-- The reminder task deletes waiting receipts older than 14 days.
+- An hourly loop that starts with the app deletes waiting receipts older than 14 days. It needs no scheduled task, and each worker running it is harmless.
 - Speis never answers a mail, so a forged sender cannot use it to send mail to someone else.
 
 ## Configuration

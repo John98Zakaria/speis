@@ -1,0 +1,24 @@
+// Cloudflare Email Worker: posts every mail to Speis as it came. Speis parses it.
+const MAX_BYTES = 5 * 1024 * 1024;
+
+export default {
+  async email(message, env) {
+    if (message.rawSize > MAX_BYTES) {
+      message.setReject("Message too large");
+      return;
+    }
+    const response = await fetch(`${env.SPEIS_URL}/api/inbound/receipts`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${env.INBOUND_SECRET}`,
+        "content-type": "message/rfc822",
+        "x-speis-to": message.to,
+        "x-speis-from": message.from,
+      },
+      body: await new Response(message.raw).arrayBuffer(),
+    });
+    if (!response.ok) {
+      throw new Error(`Speis answered ${response.status}`);
+    }
+  },
+};

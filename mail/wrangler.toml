@@ -1,0 +1,9 @@
+name = "speis-mail"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+SPEIS_URL = "https://speis.jsorial.com"
+
+# Secret, set with `wrangler secret put INBOUND_SECRET`, never in this file:
+# INBOUND_SECRET

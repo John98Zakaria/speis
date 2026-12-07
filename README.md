@@ -52,4 +52,4 @@ It writes `frontend/src/api/openapi.json` and `frontend/src/api/schema.d.ts`. Co
 docker build -t speis .
 ```
 
-The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`.
+The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`. Receipts by email also needs `INBOUND_SECRET` and `RECEIPT_MAIL_DOMAIN`, and the mail worker in [`mail/`](mail/README.md).
