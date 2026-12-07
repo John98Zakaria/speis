@@ -18,6 +18,7 @@ import {
   type StockItem,
   searchFoods,
   shortLabel,
+  splitQuantity,
   suggestFoods,
 } from "./model";
 
@@ -205,22 +206,58 @@ describe("search and labels", () => {
     expect(searchFoods(foods, "milch").map((f) => f.names.de)).toEqual(["Milch", "H-Milch"]);
   });
 
-  it("suggests foods whose name starts with the text first, in the household's order", () => {
+  it("suggests foods whose shown name starts with the text first, in the household's order", () => {
     const foods = [
       { names: { de: "Speiseeis", en: "Ice cream" } },
+      { names: { de: "Buttermilch", en: "Buttermilk" } },
+      { names: { de: "Rindfleisch", en: "Beef" } },
       { names: { de: "H-Milch", en: "UHT milk" } },
       { names: { de: "Eier", en: "Eggs" } },
       { names: { de: "Milch", en: "Milk" } },
+      { names: { de: "Käse", en: "Cheese" } },
       { names: { de: "Eisbergsalat", en: "Iceberg lettuce" } },
+      { names: { de: "Beeren", en: "Berries" } },
     ];
-    const names = (query: string, limit?: number) =>
-      suggestFoods(foods, query, limit).map((f) => f.names.de);
-    expect(names("ei")).toEqual(["Eier", "Eisbergsalat", "Speiseeis"]);
-    expect(names("milch")).toEqual(["Milch", "H-Milch"]);
+    const names = (query: string, language: Language = "de", limit?: number) =>
+      suggestFoods(foods, query, language, limit).map((f) => f.names[language]);
+    expect(names("ei")).toEqual(["Eier", "Eisbergsalat", "Speiseeis", "Rindfleisch"]);
+    // A word that starts with the text beats one that only holds it.
+    expect(names("milch")).toEqual(["Milch", "H-Milch", "Buttermilch"]);
+    expect(names("ei", "de", 2)).toEqual(["Eier", "Eisbergsalat"]);
+    // A match only in the other language comes after every match in the shown name.
+    expect(names("be")).toEqual(["Beeren", "Eisbergsalat", "Rindfleisch"]);
+    expect(names("be", "en")).toEqual(["Beef", "Berries", "Iceberg lettuce"]);
     expect(names("ice")).toEqual(["Speiseeis", "Eisbergsalat"]);
-    expect(names("ei", 2)).toEqual(["Eier", "Eisbergsalat"]);
+    expect(names("ice", "en")).toEqual(["Ice cream", "Iceberg lettuce"]);
+    expect(names("kase")).toEqual(["Käse"]);
     expect(names("  ")).toEqual([]);
     expect(names("Milch vom Bauern")).toEqual(["Milch"]);
+  });
+
+  it("reads how many to buy from the typed text", () => {
+    for (const text of [
+      "2x Milch",
+      "2 x Milch",
+      "2× Milch",
+      "2×Milch",
+      "2 Milch",
+      "Milch 2x",
+      "Milch x2",
+      " 2X  Milch ",
+    ]) {
+      expect(splitQuantity(text), text).toEqual({ quantity: 2, name: "Milch" });
+    }
+    expect(splitQuantity("12 Eier")).toEqual({ quantity: 12, name: "Eier" });
+    expect(splitQuantity("2 Gänsekeulen")).toEqual({ quantity: 2, name: "Gänsekeulen" });
+    expect(splitQuantity("2x 500 g Mehl")).toEqual({ quantity: 2, name: "500 g Mehl" });
+    for (const text of ["500 g Mehl", "1 l Milch", "250 ml Sahne", "1 kg Kartoffeln"]) {
+      expect(splitQuantity(text), text).toEqual({ quantity: 1, name: text });
+    }
+    for (const text of ["Milch", "7up", "1,5 % Milch", "2x", "0 Milch", "2 xylitol"]) {
+      expect(splitQuantity(text).quantity, text).toBe(text === "2 xylitol" ? 2 : 1);
+    }
+    expect(splitQuantity("2 xylitol").name).toBe("xylitol");
+    expect(splitQuantity("Milch vom Bauern")).toEqual({ quantity: 1, name: "Milch vom Bauern" });
   });
 
   it("derives a two-letter tile label", () => {
