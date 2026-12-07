@@ -36,6 +36,10 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await fromList.getByRole("button", { name: "Milch" }).click();
   await expect(page.getByText("Milch hinzugefügt")).toBeVisible();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeHidden();
+  // The offline count below needs the undo on the server first, which a busy run can delay.
+  const undone = page.waitForResponse(
+    (r) => r.url().endsWith("/commands") && (r.request().postData() ?? "").includes('"undo"'),
+  );
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeVisible();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
@@ -43,6 +47,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Bald essen" }).click();
+  await undone;
   await context.setOffline(true);
   await addMilkFromGrid(page);
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
@@ -63,7 +68,7 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await page.getByRole("button", { name: "Jemanden einladen" }).click();
   const householdName = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
-  const code = (await page.getByText(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/).textContent()) ?? "";
+  const code = (await page.getByText(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/).textContent()) ?? "";
   await page.goto(`/invite/${code}`);
   await expect(page.getByText("Du bist schon dabei.")).toBeVisible();
 

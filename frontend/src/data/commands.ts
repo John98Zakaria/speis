@@ -157,7 +157,7 @@ export function setPackSizeCommand(foodId: string, packSize: number | null): Com
   return { type: "set_pack_size", ...stamp(), food_id: foodId, pack_size: packSize };
 }
 
-type ShoppingTarget = { food_id: string } | { text: string };
+export type ShoppingTarget = { food_id: string } | { text: string };
 
 /** A typed name that matches a food exactly goes on the list as that food. */
 export function shoppingTarget(name: string, foods: readonly FoodChoice[]): ShoppingTarget {
@@ -170,8 +170,8 @@ function targetOf(item: ShoppingItem): ShoppingTarget {
   return item.foodId ? { food_id: item.foodId } : { text: item.text ?? item.name };
 }
 
-export function shoppingAddCommand(target: ShoppingTarget): Command {
-  return { type: "shopping_add", ...stamp(), ...target };
+export function shoppingAddCommand(target: ShoppingTarget, quantity = 1): Command {
+  return { type: "shopping_add", ...stamp(), ...target, quantity };
 }
 
 export function shoppingCheckCommand(item: ShoppingItem, checked: boolean): Command {

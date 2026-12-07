@@ -241,6 +241,8 @@ A lot with `units: 3` and `level: "half"` reads as "three jars, one of them half
 
 The shopping list is a separate table of entries per household. An entry points to a `Food` or holds free text.
 
+The field on top of the list suggests foods while someone types. The name in the app's language decides the order: one that starts with the text, then one with a word that does (H-Milch for "milch"), then any other match, and among those the foods the household adds most come first. Foods that match only in the other language come last. A tap puts that food on the list. A food already listed says what a tap does: "Steht drauf · +1" adds one more, and "Im Korb · zurück auf die Liste" takes it back out of the basket. Enter or **+** takes the highlighted suggestion, or else adds the food with exactly that name, or the text as written, such as "Milch vom Bauern". A number in front or behind sets how many: "2x Milch", "2 Milch" and "Milch 2x" put two on the list. The suggestions come from the foods on the phone, so they work offline.
+
 On the list, the **⋯** next to an entry sets how many to buy and takes it off the list, with undo. A typed entry such as "Milch vom Bauern" that is unpacked as Milch leaves the list with the add, and undoing the add puts it back.
 
 ### Varieties

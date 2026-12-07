@@ -460,6 +460,52 @@ export function searchFoods<T extends { names: Names }>(foods: readonly T[], que
     .map(({ food }) => food);
 }
 
+/**
+ * What the shopping list suggests while someone types. The name shown in `language` decides
+ * first: one that starts with the text, then one with a word that does ("H-Milch" for "milch"),
+ * then one that holds it. A food that matches only in the other language comes after those.
+ * Within each group the order of `foods` stays, so the foods the household adds most come first.
+ */
+export function suggestFoods<T extends { names: Names }>(
+  foods: readonly T[],
+  query: string,
+  language: Language,
+  limit = 5,
+): T[] {
+  const q = fold(query.trim());
+  if (q === "") return [];
+  const tier = (name: string) => {
+    const n = fold(name);
+    if (n.startsWith(q)) return 0;
+    if (n.split(/[\s\-/]+/).some((word) => word.startsWith(q))) return 1;
+    return n.includes(q) ? 2 : 3;
+  };
+  const rank = (food: T) => {
+    const shown = tier(food.names[language] || food.names.de);
+    return shown < 3 ? shown : 3 + Math.min(...Object.values(food.names).map(tier));
+  };
+  return searchFoods(foods, query)
+    .map((food, index) => ({ food, index, rank: rank(food) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .slice(0, limit)
+    .map(({ food }) => food);
+}
+
+/**
+ * How many to buy and of what, from "2x Milch", "2 × Milch", "2 Milch", "Milch 2x" or "Milch x2".
+ * Anything else is one of the whole text, so "7up", "1,5 % Milch" and "500 g Mehl" keep their
+ * numbers.
+ */
+export function splitQuantity(text: string): { quantity: number; name: string } {
+  const trimmed = text.trim();
+  const before =
+    /^(\d{1,3})\s*(?:[x×]\s+|×|\s+(?!(?:k?g|m?l|[cd]l|gramm|liter)(?:\s|$)))(\S.*)$/i.exec(trimmed);
+  const after = /^(.*\S)\s+(?:(\d{1,3})\s*[x×]|[x×]\s*(\d{1,3}))$/i.exec(trimmed);
+  const quantity = Number(before?.[1] ?? after?.[2] ?? after?.[3]);
+  const name = (before?.[2] ?? after?.[1] ?? "").trim();
+  return quantity >= 1 && name ? { quantity, name } : { quantity: 1, name: trimmed };
+}
+
 export function matchesQuery(names: Names, query: string): boolean {
   const q = fold(query.trim());
   if (q === "") return true;
