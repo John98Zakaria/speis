@@ -21,7 +21,7 @@ from speis.foods.terms import guess_variants, search_foods
 from speis.receipts.lines import NotAReceipt
 from speis.receipts.pdf import NotAPdf, TooManyPages, pdf_text
 from speis.receipts.photo import NotAnImage, TooLarge, photo_text
-from speis.receipts.stores import parse_receipt
+from speis.receipts.stores import PARSERS, PHOTO_PARSERS, Parser, parse_receipt
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
@@ -103,7 +103,7 @@ class ReceiptsController(Controller):
         text = await read_pdf(content)
         if not text.strip():
             raise ClientException("scanned_receipt", status_code=422)
-        return await match_receipt(db_session, household_id, text)
+        return await match_receipt(db_session, household_id, text, PARSERS)
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
     async def photo(
@@ -116,13 +116,16 @@ class ReceiptsController(Controller):
         photo. A body over 4 MB answers 413 before it is read, and so does an image with more
         pixels than a phone photo, or one that takes too long to read."""
         text = await read_photo(await data.file.read())
-        return await match_receipt(db_session, household_id, text)
+        return await match_receipt(db_session, household_id, text, PHOTO_PARSERS)
 
 
-async def match_receipt(db: AsyncSession, household_id: UUID, text: str) -> Receipt:
-    """The receipt's items, each with the food its alias links or a search on its name finds."""
+async def match_receipt(
+    db: AsyncSession, household_id: UUID, text: str, parsers: tuple[Parser, ...]
+) -> Receipt:
+    """The receipt's items as the first of `parsers` that knows the store reads them, each with
+    the food its alias links or a search on its name finds."""
     try:
-        parsed = parse_receipt(text)
+        parsed = parse_receipt(text, parsers)
     except NotAReceipt as error:
         raise ClientException("unsupported_receipt", status_code=422) from error
     names = {line.text: line.name for line in parsed.lines}

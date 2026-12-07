@@ -11,7 +11,7 @@ from speis.receipts import routes
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import NotAReceipt, ReceiptLine
 from speis.receipts.photo import Word, rows
-from speis.receipts.stores import parse_receipt
+from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import Home
 
@@ -58,7 +58,7 @@ PRINTED = [
 
 
 def test_the_items_of_an_aldi_photo_by_article_number() -> None:
-    receipt = parse_receipt(rows(WORDS))
+    receipt = parse_receipt(rows(WORDS), PHOTO_PARSERS)
 
     assert [(line.text, line.units) for line in receipt.lines] == [
         (f"ALDI {number}", units) for number, _, units in PRINTED
@@ -69,7 +69,7 @@ def test_the_items_of_an_aldi_photo_by_article_number() -> None:
 def test_the_names_of_an_aldi_photo_are_close_to_what_is_printed() -> None:
     """OCR misreads a letter here and there, `Epi` as `Ep1`. The name is only shown and
     searched, so close is enough, and the price never joins it."""
-    receipt = parse_receipt(rows(WORDS))
+    receipt = parse_receipt(rows(WORDS), PHOTO_PARSERS)
 
     for line, (_, name, _) in zip(receipt.lines, PRINTED, strict=True):
         assert SequenceMatcher(None, line.name, name.upper()).ratio() > 0.85, line
@@ -81,7 +81,7 @@ def test_the_names_of_an_aldi_photo_are_close_to_what_is_printed() -> None:
 def test_an_item_that_ocr_missed_is_counted_as_unread() -> None:
     without = [word for word in WORDS if not word.text.startswith("187409")]
 
-    receipt = parse_receipt(rows(without))
+    receipt = parse_receipt(rows(without), PHOTO_PARSERS)
 
     assert receipt.unread == 1
     assert "ALDI 187409" not in [line.text for line in receipt.lines]

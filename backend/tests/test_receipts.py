@@ -10,7 +10,7 @@ from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import NotAReceipt, ReceiptLine, receipt_text
 from speis.receipts.rewe import parse_rewe
 from speis.receipts.routes import MAX_BYTES
-from speis.receipts.stores import parse_receipt
+from speis.receipts.stores import PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -176,7 +176,7 @@ def test_a_kaufland_count_under_a_line_without_a_price_belongs_to_that_line() ->
 
 @pytest.mark.parametrize("text", [ITEMS, KAUFLAND_ITEMS], ids=["rewe", "kaufland"])
 def test_every_store_reads_through_one_parser(text: str) -> None:
-    assert parse_receipt(text)
+    assert parse_receipt(text, PARSERS)
 
 
 @pytest.mark.parametrize("text", ["", "Hello", "EUR\nMILCH  1,19 B\n", "MILCH 1,19 B\nSUMME 1,19"])
@@ -195,7 +195,7 @@ def test_text_that_is_not_a_kaufland_receipt(text: str) -> None:
 
 def test_text_of_no_store_we_read_is_not_a_receipt() -> None:
     with pytest.raises(NotAReceipt):
-        parse_receipt("LIDL\nMilch 1,19 A\nzu zahlen 1,19")
+        parse_receipt("LIDL\nMilch 1,19 A\nzu zahlen 1,19", PARSERS)
 
 
 def test_one_key_for_every_spelling_of_a_line() -> None:

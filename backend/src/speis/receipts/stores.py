@@ -7,12 +7,16 @@ from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import NotAReceipt, ParsedReceipt
 from speis.receipts.rewe import parse_rewe
 
-PARSERS: tuple[Callable[[str], ParsedReceipt], ...] = (parse_kaufland, parse_rewe, parse_aldi)
+type Parser = Callable[[str], ParsedReceipt]
+
+# A PDF's text is exact. A photo's prices are not, so a photo reads with rules that ignore them.
+PARSERS: tuple[Parser, ...] = (parse_kaufland, parse_rewe)
+PHOTO_PARSERS: tuple[Parser, ...] = (parse_aldi,)
 
 
-def parse_receipt(text: str) -> ParsedReceipt:
+def parse_receipt(text: str, parsers: tuple[Parser, ...]) -> ParsedReceipt:
     """The items of the first store whose header and total the text has."""
-    for parse in PARSERS:
+    for parse in parsers:
         try:
             return parse(text)
         except NotAReceipt:
