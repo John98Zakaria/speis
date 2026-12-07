@@ -4,6 +4,7 @@ the OCR engine: it holds about 600 MB while it reads."""
 import re
 from collections.abc import Iterable
 from io import BytesIO
+from statistics import median
 from typing import Any
 
 from msgspec import Struct
@@ -27,12 +28,14 @@ class TooLarge(Exception):
 
 
 class Word(Struct, frozen=True):
-    """A box of text that OCR found: its left edge, its vertical middle and its height."""
+    """A box of text that OCR found: its middle, its height, and how far its top edge falls per
+    pixel to the right, 0 on a level photo."""
 
     text: str
     x: float
     y: float
     height: float
+    slope: float = 0.0
 
 
 def photo_text(content: bytes) -> str:
@@ -105,24 +108,32 @@ def upside_down(text: str) -> bool:
 def box_word(text: str, box: Any) -> Word:
     """A word from its box's corners, clockwise from the top left. A tilted box is taller than
     its text, so the height is that of its left and right edges."""
-    (x0, y0), (_, y1), (_, y2), (x3, y3) = box
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = box
     return Word(
         text,
-        x=float(min(x0, x3)),
+        x=float(x0 + x1 + x2 + x3) / 4,
         y=float(y0 + y1 + y2 + y3) / 4,
         height=float(y3 - y0 + y2 - y1) / 2,
+        slope=float(y1 - y0) / max(float(x1 - x0), 1),
     )
 
 
 def rows(words: Iterable[Word]) -> str:
     """The words as lines, top to bottom, each left to right with two spaces between boxes like
-    the columns of a PDF. A word is on a line when its middle is less than half the shorter
-    height from the line's first word: on a tilted photo a price sits a few pixels off its name,
-    and the next line is almost a whole height away."""
+    the columns of a PDF. On a tilted photo a line runs at a slant, so a word's level is its
+    middle with the slant of the photo's median box taken out. A word is on a line when its
+    level is less than half the shorter height from the line's first word: a price sits a few
+    pixels off its name, and the next line is almost a whole height away."""
+    words = list(words)
+    slope = median(word.slope for word in words) if words else 0
+
+    def level(word: Word) -> float:
+        return word.y - slope * word.x
+
     lines: list[list[Word]] = []
-    for word in sorted(words, key=lambda word: word.y):
+    for word in sorted(words, key=level):
         first = lines[-1][0] if lines else None
-        if first and abs(word.y - first.y) < min(word.height, first.height) / 2:
+        if first and abs(level(word) - level(first)) < min(word.height, first.height) / 2:
             lines[-1].append(word)
         else:
             lines.append([word])
