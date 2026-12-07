@@ -18,7 +18,9 @@ test("the shopping list suggests foods while typing", async ({ page }) => {
 
   // A food already on the list says so.
   await field.fill("zwi");
-  await expect(suggestions.getByRole("option", { name: /Zwiebeln.*Steht schon drauf/ })).toBeVisible();
+  await expect(
+    suggestions.getByRole("option", { name: /Zwiebeln.*Steht schon drauf/ }),
+  ).toBeVisible();
 
   // Escape hides the suggestions, and typing brings them back.
   await field.press("Escape");
