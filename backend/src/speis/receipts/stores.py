@@ -3,13 +3,13 @@
 from collections.abc import Callable
 
 from speis.receipts.kaufland import parse_kaufland
-from speis.receipts.lines import NotAReceipt, ReceiptLine
+from speis.receipts.lines import NotAReceipt, ParsedReceipt
 from speis.receipts.rewe import parse_rewe
 
-PARSERS: tuple[Callable[[str], list[ReceiptLine]], ...] = (parse_kaufland, parse_rewe)
+PARSERS: tuple[Callable[[str], ParsedReceipt], ...] = (parse_kaufland, parse_rewe)
 
 
-def parse_receipt(text: str) -> list[ReceiptLine]:
+def parse_receipt(text: str) -> ParsedReceipt:
     """The items of the first store whose header and total the text has."""
     for parse in PARSERS:
         try:

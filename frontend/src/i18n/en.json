@@ -355,6 +355,8 @@
       "add_one": "Add {{count}} item",
       "add_other": "Add {{count}} items",
       "nothingChecked": "Nothing checked",
+      "unread_one": "{{count}} item on the receipt was not read. Please check it.",
+      "unread_other": "{{count}} items on the receipt were not read. Please check them.",
       "errors": {
         "unsupported_receipt": "Speis reads receipts from {{stores}}.",
         "scanned_receipt": "That looks like a scan or photo. Speis reads only the digital eBon PDF for now.",

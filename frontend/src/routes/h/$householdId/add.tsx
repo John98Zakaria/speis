@@ -229,10 +229,10 @@ function Unpack() {
     const ticket = ++latestImport.current;
     setImporting(true);
     try {
-      const items = await readReceipt(pdf);
+      const read = await readReceipt(pdf);
       if (ticket !== latestImport.current) return;
-      if (items.length === 0) toast({ message: t("add.receipt.empty") });
-      else if (context) setOverlay({ kind: "review", review: receiptReview(items, context) });
+      if (read.items.length === 0) toast({ message: t("add.receipt.empty") });
+      else if (context) setOverlay({ kind: "review", review: receiptReview(read, context) });
     } catch (error) {
       if (ticket !== latestImport.current) return;
       toast({
@@ -347,6 +347,7 @@ function Unpack() {
     return (
       <ReceiptList
         rows={review.rows}
+        unread={review.unread}
         householdId={householdId}
         locations={household.locations}
         onChange={changeReceipt}

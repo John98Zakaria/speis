@@ -1,6 +1,6 @@
 import { normalizeVariant } from "../data/apply";
 import type { Command } from "../data/speis";
-import type { FoodChoice, ReceiptItem } from "../ui/model";
+import type { FoodChoice, Receipt } from "../ui/model";
 import {
   commit,
   type Draft,
@@ -25,6 +25,8 @@ function sameChoice(a: Choice | undefined, b: Choice): boolean {
 export type ReceiptRow = {
   /** The alias key. */
   text: string;
+  /** What the receipt printed. */
+  name: string;
   /** A food line's draft has the same units. */
   units: number;
   line:
@@ -37,6 +39,8 @@ export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
   linked: ReadonlyMap<string, Choice>;
+  /** Items the receipt says it has that no row was read for. */
+  unread: number;
 };
 
 export type ReceiptEvent =
@@ -46,16 +50,13 @@ export type ReceiptEvent =
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
 
-export function receiptReview(
-  items: readonly ReceiptItem[],
-  context: UnpackContext,
-): ReceiptReview {
+export function receiptReview({ items, unread }: Receipt, context: UnpackContext): ReceiptReview {
   const linked = new Map<string, Choice>();
-  const rows = items.map(({ text, units, match }): ReceiptRow => {
-    if (match.kind === "unknown") return { text, units, line: { kind: "needs_food" } };
+  const rows = items.map(({ text, name, units, match }): ReceiptRow => {
+    if (match.kind === "unknown") return { text, name, units, line: { kind: "needs_food" } };
     if (match.kind === "not_food") {
       linked.set(text, NOT_FOOD);
-      return { text, units, line: { kind: "not_food" } };
+      return { text, name, units, line: { kind: "not_food" } };
     }
     if (match.kind === "known") linked.set(text, { foodId: match.food.id, variant: match.variant });
     const draft = draftFor(match.food, context, {
@@ -64,11 +65,12 @@ export function receiptReview(
     });
     return {
       text,
+      name,
       units,
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked };
+  return { rows, linked, unread };
 }
 
 export function receipt(

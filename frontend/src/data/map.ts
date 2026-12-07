@@ -10,7 +10,7 @@ import {
   type Member,
   type MemberHue,
   type MemberRef,
-  type ReceiptItem,
+  type Receipt,
   type ScanResult,
   type ShoppingItem,
   type StockItem,
@@ -25,7 +25,7 @@ import type {
   ApiFood,
   ApiHousehold,
   ApiMe,
-  ApiReceiptItem,
+  ApiReceipt,
   ApiShoppingEntry,
   ApiStats,
   Command,
@@ -346,16 +346,20 @@ export function toScanResult(
   return { ...match, barcode, productName, packSize };
 }
 
-export function toReceiptItems(
-  items: readonly ApiReceiptItem[],
+export function toReceipt(
+  { items, unread }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
-): ReceiptItem[] {
-  return items.map(({ text, units, match }) => ({
-    text,
-    units,
-    match:
-      match.type === "not_food"
-        ? { kind: "not_food" }
-        : (matchedFood(match, foods) ?? { kind: "unknown" }),
-  }));
+): Receipt {
+  return {
+    items: items.map(({ text, name, units, match }) => ({
+      text,
+      name,
+      units,
+      match:
+        match.type === "not_food"
+          ? { kind: "not_food" }
+          : (matchedFood(match, foods) ?? { kind: "unknown" }),
+    })),
+    unread,
+  };
 }

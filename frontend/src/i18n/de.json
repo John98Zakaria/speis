@@ -355,6 +355,8 @@
       "add_one": "{{count}} hinzufügen",
       "add_other": "{{count}} hinzufügen",
       "nothingChecked": "Nichts ausgewählt",
+      "unread_one": "{{count}} Artikel auf dem Bon wurde nicht gelesen. Bitte prüfen.",
+      "unread_other": "{{count}} Artikel auf dem Bon wurden nicht gelesen. Bitte prüfen.",
       "errors": {
         "unsupported_receipt": "Speis liest Kassenbons von {{stores}}.",
         "scanned_receipt": "Das sieht nach einem Scan oder Foto aus. Speis liest bisher nur den digitalen eBon als PDF.",

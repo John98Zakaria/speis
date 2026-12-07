@@ -38,9 +38,19 @@ class NotFood(Struct, tag="not_food"):
 
 
 class ReceiptItem(Struct):
+    """`text` is the key to link, `name` what the receipt printed."""
+
     text: str
+    name: str
     units: int
     match: Resolution | NotFood
+
+
+class Receipt(Struct):
+    """`unread` counts the items the receipt says it has that were not read."""
+
+    items: list[ReceiptItem]
+    unread: int
 
 
 async def read_pdf(content: bytes) -> str:
@@ -64,7 +74,7 @@ class ReceiptsController(Controller):
         household_id: FromPath[UUID],
         data: Annotated[ReceiptUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
         db_session: NamedDependency[AsyncSession],
-    ) -> list[ReceiptItem]:
+    ) -> Receipt:
         """The receipt's items, each with the food it most likely is. Stores nothing. A body over
         2 MB answers 413 before it is read, and so does a PDF with more pages or distinct
         lines than a receipt, or one that takes too long to read."""
@@ -72,50 +82,58 @@ class ReceiptsController(Controller):
         text = await read_pdf(content)
         if not text.strip():
             raise ClientException("scanned_receipt", status_code=422)
-        try:
-            lines = parse_receipt(text)
-        except NotAReceipt as error:
-            raise ClientException("unsupported_receipt", status_code=422) from error
-        texts = list(dict.fromkeys(line.text for line in lines))
-        if len(texts) > MAX_LINES:
-            raise ClientException("receipt_too_large", status_code=413)
-        rows = await db_session.execute(
-            select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
-                ReceiptAlias.household_id == household_id,
-                ReceiptAlias.text.in_(texts),
-            )
+        return await match_receipt(db_session, household_id, text)
+
+
+async def match_receipt(db: AsyncSession, household_id: UUID, text: str) -> Receipt:
+    """The receipt's items, each with the food its alias links or a search on its name finds."""
+    try:
+        parsed = parse_receipt(text)
+    except NotAReceipt as error:
+        raise ClientException("unsupported_receipt", status_code=422) from error
+    names = {line.text: line.name for line in parsed.lines}
+    if len(names) > MAX_LINES:
+        raise ClientException("receipt_too_large", status_code=413)
+    rows = await db.execute(
+        select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
+            ReceiptAlias.household_id == household_id,
+            ReceiptAlias.text.in_(names),
         )
-        aliases = {text: (food_id, variant) for text, food_id, variant in rows}
-        found = {
-            text: await search_foods(db_session, household_id, text, SUGGESTIONS)
-            for text in texts
-            if text not in aliases
-        }
-        # The variety a line names, such as "Erdbeere" for "ALMIGHURT ERD.", for a suggested
-        # line and for a known line whose link remembers none.
-        guesses = await guess_variants(
-            db_session,
-            {text: ids[0] for text, ids in found.items() if ids}
-            | {
-                text: food_id
-                for text, (food_id, variant) in aliases.items()
-                if food_id is not None and variant is None
-            },
+    )
+    aliases = {text: (food_id, variant) for text, food_id, variant in rows}
+    found = {
+        text: await search_foods(db, household_id, name, SUGGESTIONS)
+        for text, name in names.items()
+        if text not in aliases
+    }
+    # The variety a line names, such as "Erdbeere" for "ALMIGHURT ERD.", for a suggested
+    # line and for a known line whose link remembers none.
+    guesses = await guess_variants(
+        db,
+        {names[text]: ids[0] for text, ids in found.items() if ids}
+        | {
+            names[text]: food_id
+            for text, (food_id, variant) in aliases.items()
+            if food_id is not None and variant is None
+        },
+    )
+    matches: dict[str, Resolution | NotFood] = {}
+    for text, (food_id, variant) in aliases.items():
+        matches[text] = (
+            NotFood()
+            if food_id is None
+            else Known(food_id, variant, guessed_variant=guesses.get(names[text]))
         )
-        matches: dict[str, Resolution | NotFood] = {}
-        for text, (food_id, variant) in aliases.items():
-            matches[text] = (
-                NotFood()
-                if food_id is None
-                else Known(food_id, variant, guessed_variant=guesses.get(text))
-            )
-        for text, ids in found.items():
-            matches[text] = (
-                Suggested(food_ids=ids, product=None, guessed_variant=guesses.get(text))
-                if ids
-                else Unknown(product=None)
-            )
-        return [
-            ReceiptItem(text=line.text, units=line.units, match=matches[line.text])
-            for line in lines
-        ]
+    for text, ids in found.items():
+        matches[text] = (
+            Suggested(food_ids=ids, product=None, guessed_variant=guesses.get(names[text]))
+            if ids
+            else Unknown(product=None)
+        )
+    return Receipt(
+        items=[
+            ReceiptItem(text=line.text, name=line.name, units=line.units, match=matches[line.text])
+            for line in parsed.lines
+        ],
+        unread=parsed.unread,
+    )

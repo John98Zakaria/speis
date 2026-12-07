@@ -15,8 +15,20 @@ class NotAReceipt(Exception):
 
 
 class ReceiptLine(Struct, frozen=True):
+    """`text` is the alias key that `link_receipt_text` stores. `name` is the printed name, to
+    show and to search foods with. They differ where the store prints an article number."""
+
     text: str
+    name: str
     units: int
+
+
+class ParsedReceipt(Struct, frozen=True):
+    """`unread` is how many items the store says it printed that no line was read for, 0 when
+    it prints no count."""
+
+    lines: list[ReceiptLine]
+    unread: int = 0
 
 
 def receipt_text(text: str) -> str:

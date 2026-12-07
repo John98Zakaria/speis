@@ -2089,10 +2089,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "items": {
-                                        "$ref": "#/components/schemas/ReceiptItem"
-                                    },
-                                    "type": "array"
+                                    "$ref": "#/components/schemas/Receipt"
                                 }
                             }
                         }
@@ -3956,9 +3953,31 @@
                 ],
                 "title": "Product"
             },
+            "Receipt": {
+                "properties": {
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/ReceiptItem"
+                        },
+                        "type": "array"
+                    },
+                    "unread": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "items",
+                    "unread"
+                ],
+                "title": "Receipt"
+            },
             "ReceiptItem": {
                 "properties": {
                     "text": {
+                        "type": "string"
+                    },
+                    "name": {
                         "type": "string"
                     },
                     "units": {
@@ -3984,6 +4003,7 @@
                 "type": "object",
                 "required": [
                     "match",
+                    "name",
                     "text",
                     "units"
                 ],

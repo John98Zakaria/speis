@@ -51,7 +51,8 @@ function context() {
 
 function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
   const ctx = context();
-  return events.reduce((state, event) => receipt(state, event, ctx), receiptReview(items, ctx));
+  const start = receiptReview({ items, unread: 0 }, ctx);
+  return events.reduce((state, event) => receipt(state, event, ctx), start);
 }
 
 /** The commands Add sends, as short strings. */
@@ -67,16 +68,28 @@ function added(state: ReceiptReview): string[] {
 
 const milkLine: ReceiptItem = {
   text: "H-MILCH",
+  name: "H-MILCH",
   units: 2,
   match: { kind: "known", food: milk, variant: null },
 };
 const creamLine: ReceiptItem = {
   text: "SAHNE",
+  name: "SAHNE",
   units: 1,
   match: { kind: "suggested", food: cream, variant: null },
 };
-const waterLine: ReceiptItem = { text: "NATURELLE", units: 2, match: { kind: "unknown" } };
-const bagLine: ReceiptItem = { text: "TRAGETASCHE", units: 1, match: { kind: "not_food" } };
+const waterLine: ReceiptItem = {
+  text: "NATURELLE",
+  name: "NATURELLE",
+  units: 2,
+  match: { kind: "unknown" },
+};
+const bagLine: ReceiptItem = {
+  text: "TRAGETASCHE",
+  name: "TRAGETASCHE",
+  units: 1,
+  match: { kind: "not_food" },
+};
 
 describe("receipt review list", () => {
   it("checks every line with a food and leaves the others out", () => {
@@ -99,6 +112,20 @@ describe("receipt review list", () => {
     });
     expect(state.rows[1]?.line).toMatchObject({ checked: true, suggested: true });
     expect(added(state)).toEqual(["add milk×2 fridge", "add cream×1 fridge", "link SAHNE=cream"]);
+  });
+
+  it("shows the printed name and links by the key", () => {
+    const aldi: ReceiptItem = {
+      text: "ALDI 665935",
+      name: "SCHMAND LF 24%",
+      units: 1,
+      match: { kind: "suggested", food: cream, variant: null },
+    };
+    const state = receiptReview({ items: [aldi], unread: 2 }, context());
+
+    expect(state.rows[0]).toMatchObject({ text: "ALDI 665935", name: "SCHMAND LF 24%" });
+    expect(state.unread).toBe(2);
+    expect(added(state)).toEqual(["add cream×1 fridge", "link ALDI 665935=cream"]);
   });
 
   it("adds nothing for an unchecked line and does not remember its suggestion", () => {
@@ -159,7 +186,12 @@ describe("receipt review list", () => {
   it("takes a not food line back as a line that needs a food", () => {
     const state = review([bagLine], [{ type: "is_food", index: 0 }]);
 
-    expect(state.rows[0]).toEqual({ text: "TRAGETASCHE", units: 1, line: { kind: "needs_food" } });
+    expect(state.rows[0]).toEqual({
+      text: "TRAGETASCHE",
+      name: "TRAGETASCHE",
+      units: 1,
+      line: { kind: "needs_food" },
+    });
     expect(added(state)).toEqual([]);
     expect(
       added(
@@ -190,6 +222,7 @@ describe("receipt review list", () => {
   it("fills in the variety a line was linked with, and links a new one", () => {
     const pudding: ReceiptItem = {
       text: "PROTEINPUDD. SCH",
+      name: "PROTEINPUDD. SCH",
       units: 1,
       match: { kind: "known", food: milk, variant: "Schoko" },
     };

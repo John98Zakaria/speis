@@ -149,11 +149,16 @@ export type ScanResult =
   | (FoodMatch & { barcode: string; productName: string | null; packSize: number | null })
   | { kind: "unknown"; barcode: string; productName: string | null };
 
+/** `text` is the key a line is linked by, `name` what the receipt printed. */
 export type ReceiptItem = {
   text: string;
+  name: string;
   units: number;
   match: FoodMatch | { kind: "unknown" } | { kind: "not_food" };
 };
+
+/** `unread` counts the items the receipt says it has that no line was read for. */
+export type Receipt = { items: ReceiptItem[]; unread: number };
 
 /** "Proteinpudding · Schoko": how every screen names a lot. */
 export function withVariant(name: string, variant: string | null | undefined): string {

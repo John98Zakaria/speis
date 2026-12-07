@@ -850,9 +850,15 @@ export interface components {
             name: string | null;
             quantity: string | null;
         };
+        /** Receipt */
+        Receipt: {
+            items: components["schemas"]["ReceiptItem"][];
+            unread: number;
+        };
         /** ReceiptItem */
         ReceiptItem: {
             text: string;
+            name: string;
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
         };
@@ -2140,7 +2146,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReceiptItem"][];
+                    "application/json": components["schemas"]["Receipt"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

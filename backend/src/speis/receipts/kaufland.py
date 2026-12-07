@@ -2,7 +2,7 @@
 
 import re
 
-from speis.receipts.lines import ReceiptLine, body, bought, receipt_text, units
+from speis.receipts.lines import ParsedReceipt, ReceiptLine, body, bought, receipt_text, units
 
 _COUNT = r"(?P<units>\d+)\s+\*\s+\d+,\d\d"
 _PRICE = r"(?P<amount>-?\d+,\d\d)\s+[A-Z]"
@@ -12,7 +12,7 @@ _HEADER = re.compile(r"Preis\s+EUR")
 _TOTAL = re.compile(r"Summe\s+-?\d+,\d\d")
 
 
-def parse_kaufland(text: str) -> list[ReceiptLine]:
+def parse_kaufland(text: str) -> ParsedReceipt:
     """The bought items between the `Preis EUR` header and the `Summe` total. A count sits on
     the item line, `Gerolst.Medium 2 * 7,79 15,58 A`, or on the line under a name too long to
     share it, `Volvic Naturelle` then `2 * 8,10 16,20 A`."""
@@ -29,5 +29,5 @@ def parse_kaufland(text: str) -> list[ReceiptLine]:
         above = None
         name = receipt_text(name)
         if bought(name, amount):
-            items.append(ReceiptLine(name, units(printed)))
-    return items
+            items.append(ReceiptLine(name, name, units(printed)))
+    return ParsedReceipt(items)
