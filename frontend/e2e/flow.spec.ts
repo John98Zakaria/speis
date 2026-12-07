@@ -63,7 +63,7 @@ test("a signed-out person follows an invite link, signs in and joins", async ({
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
   await page.getByRole("button", { name: "Jemanden einladen" }).click();
   const householdName = (await page.getByRole("heading", { level: 1 }).textContent()) ?? "";
-  const code = (await page.getByText(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/).textContent()) ?? "";
+  const code = (await page.getByText(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/).textContent()) ?? "";
   await page.goto(`/invite/${code}`);
   await expect(page.getByText("Du bist schon dabei.")).toBeVisible();
 
