@@ -36,6 +36,10 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await fromList.getByRole("button", { name: "Milch" }).click();
   await expect(page.getByText("Milch hinzugefügt")).toBeVisible();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeHidden();
+  // The offline count below needs the undo on the server first, which a busy run can delay.
+  const undone = page.waitForResponse(
+    (r) => r.url().endsWith("/commands") && (r.request().postData() ?? "").includes('"undo"'),
+  );
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeVisible();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
@@ -43,6 +47,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Bald essen" }).click();
+  await undone;
   await context.setOffline(true);
   await addMilkFromGrid(page);
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
