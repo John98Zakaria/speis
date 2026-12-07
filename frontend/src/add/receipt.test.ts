@@ -51,7 +51,7 @@ function context() {
 
 function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
   const ctx = context();
-  const start = receiptReview({ items, unread: 0 }, ctx);
+  const start = receiptReview({ items, missing: null }, ctx);
   return events.reduce((state, event) => receipt(state, event, ctx), start);
 }
 
@@ -121,10 +121,13 @@ describe("receipt review list", () => {
       units: 1,
       match: { kind: "suggested", food: cream, variant: null },
     };
-    const state = receiptReview({ items: [aldi], unread: 2 }, context());
+    const state = receiptReview(
+      { items: [aldi], missing: { type: "items_missing", count: 2 } },
+      context(),
+    );
 
     expect(state.rows[0]).toMatchObject({ text: "ALDI 665935", name: "SCHMAND LF 24%" });
-    expect(state.unread).toBe(2);
+    expect(state.missing).toEqual({ type: "items_missing", count: 2 });
     expect(added(state)).toEqual(["add cream×1 fridge", "link ALDI 665935=cream"]);
   });
 

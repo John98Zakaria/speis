@@ -297,8 +297,8 @@ export function useResolveBarcode(householdId: string) {
   );
 }
 
-/** A receipt to read: a PDF, or a photo of a paper receipt. */
-export type ReceiptUpload = { kind: "pdf" | "photo"; file: Blob };
+/** A receipt to read: a PDF, or a photo of a paper receipt or screenshots of one, in order. */
+export type ReceiptUpload = { kind: "pdf"; file: Blob } | { kind: "photo"; files: Blob[] };
 
 /**
  * Reads a receipt on the server once the outbox has been sent, so the server has applied every
@@ -309,12 +309,12 @@ export function useReadReceipt(householdId: string) {
   const speis = useSpeis();
   const queryClient = useQueryClient();
   return useCallback(
-    async ({ kind, file }: ReceiptUpload): Promise<Receipt> => {
+    async (upload: ReceiptUpload): Promise<Receipt> => {
       await speis.sync.flush();
       const answer =
-        kind === "pdf"
-          ? await speis.data.readReceipt(householdId, file)
-          : await speis.data.readReceiptPhoto(householdId, file);
+        upload.kind === "pdf"
+          ? await speis.data.readReceipt(householdId, upload.file)
+          : await speis.data.readReceiptPhoto(householdId, upload.files);
       const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
       const pending = speis.sync
         .entries()
@@ -322,7 +322,7 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      const { items, unread } = toReceipt(answer, map);
+      const { items, missing } = toReceipt(answer, map);
       const withPending = items.map((item): ReceiptItem => {
         const linked = links.findLast((link) => link.text === item.text);
         if (!linked) return item;
@@ -331,7 +331,7 @@ export function useReadReceipt(householdId: string) {
         const variant = linked.variant ?? null;
         return food ? { ...item, match: { kind: "known", food, variant } } : item;
       });
-      return { items: withPending, unread };
+      return { items: withPending, missing };
     },
     [speis, queryClient, householdId],
   );

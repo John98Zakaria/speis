@@ -7,8 +7,9 @@ export const RECEIPT_STORES = [
   { name: "REWE", logo: "/stores/rewe.svg" },
 ] as const;
 
-/** The stores whose paper receipts the backend reads from a photo, in `PHOTO_PARSERS` order. */
-export const PHOTO_STORES = [{ name: "Aldi" }, { name: "REWE" }] as const;
+/** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`
+ * order. */
+export const PHOTO_STORES = [{ name: "Aldi" }, { name: "REWE" }, { name: "EDEKA" }] as const;
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */
 export function storeList(language: Language, stores: readonly { name: string }[]) {

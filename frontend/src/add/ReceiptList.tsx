@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { normalizeVariant } from "../data/apply";
 import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import type { FoodChoice, Location } from "../ui/model";
+import type { FoodChoice, Location, Missing } from "../ui/model";
 import { Checkbox, PrimaryButton, SectionTitle, Tile, useName } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine } from "./DraftForm";
@@ -34,7 +34,7 @@ function sections(rows: readonly ReceiptRow[]) {
  */
 export function ReceiptList({
   rows,
-  unread,
+  missing,
   householdId,
   locations,
   onChange,
@@ -42,7 +42,7 @@ export function ReceiptList({
   onClose,
 }: {
   rows: readonly ReceiptRow[];
-  unread: number;
+  missing: Missing | null;
   householdId: string;
   locations: readonly Location[];
   onChange: (event: ReceiptEvent) => void;
@@ -99,12 +99,12 @@ export function ReceiptList({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
-        {unread > 0 && (
+        {missing && (
           <p
             role="status"
             className="m-0 rounded-2xl bg-amber-fill px-3.5 py-3 text-sm font-bold text-amber-fill-ink"
           >
-            {t("add.receipt.unread", { count: unread })}
+            <MissingNotice missing={missing} />
           </p>
         )}
         {needsFood.length > 0 && (
@@ -364,4 +364,12 @@ function FoodRow({
       </button>
     </li>
   );
+}
+
+/** "2 Artikel auf dem Bon wurden nicht gelesen", or the amount the total has over the rows. */
+function MissingNotice({ missing }: { missing: Missing }) {
+  const { t, i18n } = useTranslation();
+  if (missing.type === "items_missing") return t("add.receipt.unread", { count: missing.count });
+  const amount = new Intl.NumberFormat(i18n.language, { style: "currency", currency: "EUR" });
+  return t("add.receipt.amountMissing", { amount: amount.format(missing.cents / 100) });
 }

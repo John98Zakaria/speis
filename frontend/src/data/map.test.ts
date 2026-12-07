@@ -372,7 +372,7 @@ describe("piecesIn", () => {
 });
 
 describe("toReceipt", () => {
-  it("keeps each line's key, name and units, takes its best match, and keeps the unread count", () => {
+  it("keeps each line's key, name and units, takes its best match, and keeps what is missing", () => {
     expect(
       toReceipt(
         {
@@ -397,7 +397,7 @@ describe("toReceipt", () => {
             },
             { text: "TRAGETASCHE", name: "TRAGETASCHE", units: 1, match: { type: "not_food" } },
           ],
-          unread: 1,
+          missing: { type: "items_missing", count: 1 },
         },
         foods,
       ),
@@ -413,7 +413,7 @@ describe("toReceipt", () => {
         { text: "NATURELLE", units: 1, match: { kind: "unknown" } },
         { text: "TRAGETASCHE", units: 1, match: { kind: "not_food" } },
       ],
-      unread: 1,
+      missing: { type: "items_missing", count: 1 },
     });
   });
 });

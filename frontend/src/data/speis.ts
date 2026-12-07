@@ -34,7 +34,7 @@ export interface SpeisData {
   events(householdId: string, foodId: string): Promise<Schemas["EventPage"]>;
   resolveBarcode(householdId: string, barcode: string): Promise<Resolution>;
   readReceipt(householdId: string, pdf: Blob): Promise<ApiReceipt>;
-  readReceiptPhoto(householdId: string, photo: Blob): Promise<ApiReceipt>;
+  readReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiReceipt>;
   send(householdId: string, commands: Command[]): Promise<CommandResult[]>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;
   previewInvite(code: string): Promise<Schemas["InvitePreview"]>;

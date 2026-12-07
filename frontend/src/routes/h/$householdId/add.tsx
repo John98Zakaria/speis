@@ -233,14 +233,15 @@ function Unpack() {
     });
   };
 
-  const importReceipt = async (kind: ReceiptUpload["kind"], file: File) => {
+  const importReceipt = async (kind: ReceiptUpload["kind"], files: File[]) => {
     const ticket = ++latestImport.current;
     setImporting(true);
     try {
-      const read = await readReceipt({
-        kind,
-        file: kind === "photo" ? await shrinkPhoto(file) : file,
-      });
+      const read = await readReceipt(
+        kind === "pdf"
+          ? { kind, file: files[0] as File }
+          : { kind, files: await Promise.all(files.map(shrinkPhoto)) },
+      );
       if (ticket !== latestImport.current) return;
       if (read.items.length === 0) toast({ message: t("add.receipt.empty") });
       else if (context) setOverlay({ kind: "review", review: receiptReview(read, context) });
@@ -358,7 +359,7 @@ function Unpack() {
     return (
       <ReceiptList
         rows={review.rows}
-        unread={review.unread}
+        missing={review.missing}
         householdId={householdId}
         locations={household.locations}
         onChange={changeReceipt}
@@ -955,7 +956,7 @@ function ReceiptInput({
   label: string;
   hint: string;
   disabled: boolean;
-  onFile: (kind: ReceiptUpload["kind"], file: File) => void;
+  onFile: (kind: ReceiptUpload["kind"], files: File[]) => void;
 }) {
   return (
     <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
@@ -965,14 +966,15 @@ function ReceiptInput({
         type="file"
         {...(kind === "pdf"
           ? { accept: "application/pdf" }
-          : { accept: "image/*", capture: "environment" })}
+          : // No `capture`: the picker offers the gallery for screenshots next to the camera.
+            { accept: "image/*", multiple: true })}
         aria-describedby={hint}
         disabled={disabled}
         className="sr-only"
         onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
+          const files = [...(event.currentTarget.files ?? [])];
           event.currentTarget.value = "";
-          if (file) onFile(kind, file);
+          if (files.length > 0) onFile(kind, files);
         }}
       />
     </label>

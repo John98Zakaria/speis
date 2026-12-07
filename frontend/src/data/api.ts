@@ -24,9 +24,10 @@ async function ok<T>(call: Promise<{ data?: T; error?: unknown; response: Respon
 }
 
 /** One file as the `file` field of a form, the way the receipt routes take it. */
-function upload(file: Blob, name: string): FormData {
+/** Every file in one `file` field, in order. */
+function upload(files: Blob[], name: string): FormData {
   const form = new FormData();
-  form.append("file", file, name);
+  for (const file of files) form.append("file", file, name);
   return form;
 }
 
@@ -71,15 +72,15 @@ export function createApiData(baseUrl = ""): SpeisData {
         api.POST("/api/households/{household_id}/receipts", {
           ...household(id),
           body: { file: "receipt.pdf" },
-          bodySerializer: () => upload(pdf, "receipt.pdf"),
+          bodySerializer: () => upload([pdf], "receipt.pdf"),
         }),
       ),
-    readReceiptPhoto: (id, photo) =>
+    readReceiptPhoto: (id, images) =>
       ok(
         api.POST("/api/households/{household_id}/receipts/photo", {
           ...household(id),
-          body: { file: "receipt.jpg" },
-          bodySerializer: () => upload(photo, "receipt.jpg"),
+          body: { file: ["receipt.jpg"] },
+          bodySerializer: () => upload(images, "receipt.jpg"),
         }),
       ),
     send: (id, commands: Command[]) =>

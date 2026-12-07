@@ -98,10 +98,10 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   await expect(stores.getByRole("img", { name: "REWE" })).toBeVisible();
   await expect(stores.getByRole("img", { name: "Kaufland" })).toBeVisible();
   await expect(page.getByLabel("Kassenbon einlesen")).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
   );
-  await expect(page.getByLabel("Foto vom Bon")).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto.",
+  await expect(page.getByLabel("Foto oder Screenshots vom Bon")).toHaveAccessibleDescription(
+    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
   );
 });
 
@@ -144,7 +144,7 @@ test("a PDF without text is named a scan, not another store", async ({ page }) =
 
   await expect(
     page.getByText(
-      "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF und einen Bon von Aldi oder REWE als Foto.",
+      "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto und den Bon in der EDEKA-App als Screenshots.",
     ),
   ).toBeVisible();
 });
@@ -335,12 +335,12 @@ test("a receipt line suggests the variety it names", async ({ page }) => {
   }
 });
 
-function uploadPhoto(page: Page, buffer: Buffer) {
-  return page.getByLabel("Foto vom Bon").setInputFiles({
-    name: "bon.jpg",
-    mimeType: "image/jpeg",
-    buffer,
-  });
+function uploadPhoto(page: Page, ...buffers: Buffer[]) {
+  return page
+    .getByLabel("Foto oder Screenshots vom Bon")
+    .setInputFiles(
+      buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
+    );
 }
 
 test("a photo of an Aldi receipt opens as a list of its items", async ({ page }) => {
@@ -362,7 +362,10 @@ test("a photo of an Aldi receipt opens as a list of its items", async ({ page })
 test("a photo with items it could not read says how many", async ({ page }) => {
   await page.route("**/receipts/photo", async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), unread: 2 } });
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), missing: { type: "items_missing", count: 2 } },
+    });
   });
   await openAdd(page);
 
@@ -388,9 +391,38 @@ test("a photo of no receipt names the stores it reads from a photo", async ({ pa
     ),
   );
 
-  await expect(page.getByText("Speis liest Fotos von Kassenbons von Aldi und REWE.")).toBeVisible({
+  await expect(
+    page.getByText("Speis liest Fotos und Screenshots von Kassenbons von Aldi, REWE und EDEKA."),
+  ).toBeVisible({
     timeout: 30_000,
   });
+});
+
+test("the screenshots of an EDEKA receipt open as one list that names what is missing", async ({
+  page,
+}) => {
+  await openAdd(page);
+
+  await uploadPhoto(
+    page,
+    ...[1, 2, 3, 4, 5].map((n) =>
+      readFileSync(
+        new URL(`../../backend/tests/receipts/photos/edeka-c-${n}.jpg`, import.meta.url),
+      ),
+    ),
+  );
+
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 60_000 });
+  await expect(
+    list
+      .getByRole("status")
+      .getByText("Artikel für 1,29 € fehlen in den Screenshots. Bitte prüfen."),
+  ).toBeVisible();
+  if (process.env.EDEKA_SCREENSHOT) {
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: process.env.EDEKA_SCREENSHOT });
+  }
 });
 
 test("a file that is not a photo is named so", async ({ page }) => {

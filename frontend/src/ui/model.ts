@@ -157,8 +157,13 @@ export type ReceiptItem = {
   match: FoodMatch | { kind: "unknown" } | { kind: "not_food" };
 };
 
-/** `unread` counts the items the receipt says it has that no line was read for. */
-export type Receipt = { items: ReceiptItem[]; unread: number };
+/** What the receipt itself shows was not read: items it counts, or an amount its total has
+ * over the lines read. */
+export type Missing =
+  | { type: "items_missing"; count: number }
+  | { type: "amount_missing"; cents: number };
+
+export type Receipt = { items: ReceiptItem[]; missing: Missing | null };
 
 /** "Proteinpudding · Schoko": how every screen names a lot. */
 export function withVariant(name: string, variant: string | null | undefined): string {

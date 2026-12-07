@@ -1,6 +1,6 @@
 import { normalizeVariant } from "../data/apply";
 import type { Command } from "../data/speis";
-import type { FoodChoice, Receipt } from "../ui/model";
+import type { FoodChoice, Missing, Receipt } from "../ui/model";
 import {
   commit,
   type Draft,
@@ -39,8 +39,8 @@ export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
   linked: ReadonlyMap<string, Choice>;
-  /** Items the receipt says it has that no row was read for. */
-  unread: number;
+  /** What the receipt itself shows was not read. */
+  missing: Missing | null;
 };
 
 export type ReceiptEvent =
@@ -50,7 +50,7 @@ export type ReceiptEvent =
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
 
-export function receiptReview({ items, unread }: Receipt, context: UnpackContext): ReceiptReview {
+export function receiptReview({ items, missing }: Receipt, context: UnpackContext): ReceiptReview {
   const linked = new Map<string, Choice>();
   const rows = items.map(({ text, name, units, match }): ReceiptRow => {
     if (match.kind === "unknown") return { text, name, units, line: { kind: "needs_food" } };
@@ -70,7 +70,7 @@ export function receiptReview({ items, unread }: Receipt, context: UnpackContext
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked, unread };
+  return { rows, linked, missing };
 }
 
 export function receipt(

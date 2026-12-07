@@ -2076,7 +2076,7 @@
                     "content": {
                         "multipart/form-data": {
                             "schema": {
-                                "$ref": "#/components/schemas/ReceiptUpload"
+                                "$ref": "#/components/schemas/PhotoUpload"
                             }
                         }
                     },
@@ -2416,6 +2416,23 @@
                     "variant"
                 ],
                 "title": "Alias"
+            },
+            "AmountMissing": {
+                "properties": {
+                    "cents": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "amount_missing"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "cents",
+                    "type"
+                ],
+                "title": "AmountMissing"
             },
             "CategoryOut": {
                 "properties": {
@@ -3288,6 +3305,23 @@
                 ],
                 "title": "InvitePreview"
             },
+            "ItemsMissing": {
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "items_missing"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "count",
+                    "type"
+                ],
+                "title": "ItemsMissing"
+            },
             "Known": {
                 "properties": {
                     "food_id": {
@@ -4003,6 +4037,23 @@
                 ],
                 "title": "Open"
             },
+            "PhotoUpload": {
+                "properties": {
+                    "file": {
+                        "items": {
+                            "type": "string",
+                            "format": "binary",
+                            "contentMediaType": "application/octet-stream"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "file"
+                ],
+                "title": "PhotoUpload"
+            },
             "Product": {
                 "properties": {
                     "name": {
@@ -4041,14 +4092,24 @@
                         },
                         "type": "array"
                     },
-                    "unread": {
-                        "type": "integer"
+                    "missing": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ItemsMissing"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AmountMissing"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
                 "required": [
                     "items",
-                    "unread"
+                    "missing"
                 ],
                 "title": "Receipt"
             },

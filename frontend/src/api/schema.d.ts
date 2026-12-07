@@ -484,6 +484,12 @@ export interface components {
             variant: string | null;
             pack_size: number | null;
         };
+        /** AmountMissing */
+        AmountMissing: {
+            cents: number;
+            /** @constant */
+            type: "amount_missing";
+        };
         /** CategoryOut */
         CategoryOut: {
             /** @enum {string} */
@@ -690,6 +696,12 @@ export interface components {
             expires_at: string;
             already_member: boolean;
         };
+        /** ItemsMissing */
+        ItemsMissing: {
+            count: number;
+            /** @constant */
+            type: "items_missing";
+        };
         /** Known */
         Known: {
             /** Format: uuid */
@@ -862,6 +874,10 @@ export interface components {
             /** @constant */
             type: "open";
         };
+        /** PhotoUpload */
+        PhotoUpload: {
+            file: string[];
+        };
         /** Product */
         Product: {
             name: string | null;
@@ -870,7 +886,7 @@ export interface components {
         /** Receipt */
         Receipt: {
             items: components["schemas"]["ReceiptItem"][];
-            unread: number;
+            missing: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
         };
         /** ReceiptItem */
         ReceiptItem: {
@@ -2153,7 +2169,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["ReceiptUpload"];
+                "multipart/form-data": components["schemas"]["PhotoUpload"];
             };
         };
         responses: {
