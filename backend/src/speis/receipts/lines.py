@@ -3,6 +3,7 @@
 import re
 
 from msgspec import Struct
+from msgspec.structs import replace
 
 from speis.stock.apply import MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
@@ -23,12 +24,26 @@ class ReceiptLine(Struct, frozen=True):
     units: int
 
 
+class ItemsMissing(Struct, frozen=True, tag="items_missing"):
+    """The store printed how many items it sold, such as Aldi's `35 Artikel`, and `count` of
+    them had no line read."""
+
+    count: int
+
+
+class AmountMissing(Struct, frozen=True, tag="amount_missing"):
+    """The printed total is `cents` more than the amounts read, such as the price of an item
+    that no screenshot shows."""
+
+    cents: int
+
+
 class ParsedReceipt(Struct, frozen=True):
-    """`unread` is how many items the store says it printed that no line was read for, 0 when
-    it prints no count."""
+    """`missing` says what the receipt itself shows was not read, None when nothing was or the
+    receipt prints nothing to check against."""
 
     lines: list[ReceiptLine]
-    unread: int = 0
+    missing: ItemsMissing | AmountMissing | None = None
 
 
 def receipt_text(text: str) -> str:
@@ -40,6 +55,23 @@ def receipt_text(text: str) -> str:
 def bought(name: str, amount: str) -> bool:
     """False for deposits, empties, coupons, discounts, and every negative amount."""
     return not amount.startswith("-") and not name.startswith(_SKIPPED)
+
+
+def cents(amount: str) -> int:
+    """`-1,29` as -129."""
+    return int(amount.replace(",", ""))
+
+
+def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
+    """Lines with the same text as one, with their units summed, in the order they first
+    appear."""
+    found: dict[str, ReceiptLine] = {}
+    for line in lines:
+        first = found.get(line.text)
+        found[line.text] = (
+            replace(first, units=units(str(first.units + line.units))) if first else line
+        )
+    return list(found.values())
 
 
 def units(printed: str) -> int:

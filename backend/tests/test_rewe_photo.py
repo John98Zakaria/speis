@@ -4,7 +4,7 @@ import msgspec
 import pytest
 
 from speis.receipts.lines import ReceiptLine
-from speis.receipts.photo import Word, rows, upside_down
+from speis.receipts.photo import Word, rows
 from speis.receipts.rewe import parse_rewe_photo
 from tests.conftest import MakeUser
 from tests.stock_helpers import Home
@@ -12,7 +12,6 @@ from tests.stock_helpers import Home
 PHOTOS = Path(__file__).parent / "receipts" / "photos"
 # What OCR found on rewe-sideways.jpg turned upright.
 WORDS = msgspec.json.decode((PHOTOS / "rewe-sideways-words.json").read_bytes(), type=list[Word])
-ALDI_WORDS = msgspec.json.decode((PHOTOS / "aldi-sued-words.json").read_bytes(), type=list[Word])
 
 # The items of the eBon PDF of the shop on rewe-sideways.jpg.
 EBON = [
@@ -42,19 +41,13 @@ def unspaced(items: list[tuple[str, int]]) -> list[tuple[str, int]]:
     return [(name.replace(" ", ""), units) for name, units in items]
 
 
-def upside_down_words(words: list[Word]) -> list[Word]:
-    """The words as OCR finds them on the photo turned upside down: each box still reads, but
-    bottom to top and right to left."""
-    return [Word(word.text, x=-word.x, y=-word.y, height=word.height) for word in words]
-
-
 def test_a_rewe_photo_reads_the_items_of_its_ebon() -> None:
     receipt = parse_rewe_photo(rows(WORDS))
 
     assert [(line.text, line.units) for line in receipt.lines] == [
         ("W. SUESS SCHOKO" if name == "W.SUESS SCHOKO" else name, units) for name, units in EBON
     ]
-    assert receipt.unread == 0
+    assert receipt.missing is None
 
 
 def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
@@ -84,12 +77,6 @@ def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
     ]
 
 
-@pytest.mark.parametrize("words", [WORDS, ALDI_WORDS], ids=["rewe", "aldi"])
-def test_a_photo_upside_down_is_told_from_an_upright_one(words: list[Word]) -> None:
-    assert not upside_down(rows(words))
-    assert upside_down(rows(upside_down_words(words)))
-
-
 @pytest.fixture
 async def anna(make_user: MakeUser) -> Home:
     return await Home.of(await make_user("Anna"))
@@ -105,4 +92,4 @@ async def test_a_sideways_photo_of_a_rewe_receipt_lists_the_items_of_its_ebon(
     receipt = response.json()
     items = [(item["name"], item["units"]) for item in receipt["items"]]
     assert unspaced(items) == unspaced(EBON)
-    assert receipt["unread"] == 0
+    assert receipt["missing"] is None

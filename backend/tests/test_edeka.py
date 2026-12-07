@@ -1,0 +1,165 @@
+from pathlib import Path
+
+import pytest
+
+from speis.receipts import routes
+from speis.receipts.edeka import parse_edeka
+from speis.receipts.lines import AmountMissing, ReceiptLine
+from speis.receipts.photo import Word, page_lines, stitch
+from tests.conftest import MakeUser
+from tests.stock_helpers import Home
+
+PHOTOS = Path(__file__).parent / "receipts" / "photos"
+
+
+def printed(spec: str) -> list[tuple[str, int]]:
+    """`DE CEC.CAPELLINI *2, AEPFEL` as rows with their units."""
+    rows = []
+    for item in spec.split(", "):
+        name, _, units = item.partition(" *")
+        rows.append((name, int(units or 1)))
+    return rows
+
+
+# The items of three receipts in the EDEKA app, typed off the screenshots.
+A = printed(
+    "HOHES C MULTI 1L, HERZ.TRAUB.KL.MIX, HERZ.MANGOS, HERZ.EIER FLH, AEPFEL, EGEN MANDARINEN, "
+    "MINI ROMANASALAT, HERZ.BRIOCHE BUN, KOEL.MUES.JOG.HIM., AURORA WEIZENMEHL, "
+    "G&G BBM DI.VO.BROT, DE CEC.CAPELLINI *2, DE CEC.GALLETTI, GAEA GR.OLIVEN, "
+    "HERZ.SALAMI SAU. *2, HERZ.SER.SCHINK., HERZ.LFR H-MILCH *3, HERZ.CHORIZO EX., "
+    "SEITEN.PROT.PULVER, MINUSL SAHNE Z.K. *4, GUTFR.HAEHN.BRUST *2, HENGLEIN GNOCCHI, "
+    "FALA OMA'S HEFE, B.L.FRUCHT&KNUSPER, G&G MUELLBEUTEL, PERWOLL RENEW, RAID MUECKENABWEHR, "
+    "OHROP.WACHSSTOEPS., PREP.BUTTER CHICK., PREP.PROT.PASTA, IGLO RAHM-SPINAT, BUND-ZWIEBELN, "
+    "KERRYG.BURG.CHEDD., LANDL.MISCHSTREI., HACK RIND ZU GAREN, LEBERW KALBFL GOLD, "
+    "FLEISCHWURST RING"
+)
+B = printed(
+    "CHAR RUMPSTEAK, HOFGLUEC BRATW Z G, G&G BRILLENPUTZT., HEINZ TOMA.KETCHUP, SALAME MILANO, "
+    "PAUL.SPEZI Z.0,33L, BIO AEPFEL, SALAKIS LEICHT"
+)
+# The scroll hid a fourth G&G THUNFISCHFILET: no screenshot shows its name, only a cut 1,29 €.
+C = printed(
+    "RAPPS SCHORLE 1L, SELTERS MED.12X1L *2, HERZ.MANDARINEN, MINI ROMANASALAT, G&G GURKEN, "
+    "G&G CHAMPIGNONS, G&G PAPRIKA MIX, HERZ.TRAUBEN, PFLAUMEN ROT, SL ERDBEEREN, "
+    "OETK.VIT.KNUSPER *2, DEPOT STUMPENKERZE, BARILLA SPAGHETTO., G&G THUNFISCHFILET *3, "
+    "G&G MOZZARELLA, HERZ.SALAMI TRA., HERZ.PROSCIUTTO, HOFGL.F.STREIFEN, G&G L.F.H-MILCH 1L, "
+    "YOUC.MANGO CHICKEN, YOUCOOK PASTA, AQUASALE MEERSALZ, HERZ.BURGER BUNS, CASTELLO CHEDDAR, "
+    "MINUSL SAHNE Z.K. *2, EHRM.H.PROT.PUDD. *3, B.L.FRUCHT&KNUSPER *2, HERZ.MORTADELLA *2, "
+    "GUTF.ROAST CHICKEN, GUTFR.ROAST TURKEY, LEGO 11508, FRISCHKAESE, HACK RIND ZU GAREN"
+)
+
+
+def word(text: str, y: float) -> Word:
+    return Word(text, x=100, y=y, height=40)
+
+
+def test_lines_cut_where_screenshots_meet_are_dropped() -> None:
+    """The name stays clear of the top edge, but its price touches it, so the whole line goes."""
+    words = [
+        word("GUTER HAEHN BRUST", y=26),
+        Word("2,99€", x=900, y=20, height=40),
+        word("AEPFEL  2,99€", y=500),
+        word("MINI ROMANASALAT", y=985),
+    ]
+
+    assert page_lines(words, 1000, cut_top=True, cut_bottom=True) == ["AEPFEL  2,99€"]
+    assert page_lines(words, 1000, cut_top=False, cut_bottom=False) == [
+        "GUTER HAEHN BRUST  2,99€",
+        "AEPFEL  2,99€",
+        "MINI ROMANASALAT",
+    ]
+
+
+def test_screenshots_stitch_at_the_lines_they_share() -> None:
+    first = ["Einkauf vom 08.10.2026", "AEPFEL  2,99€", "HERZ.MANGOS  2,99€"]
+    second = ["HERZ.MANGOS  2,99€", "MINI ROMANASALAT  0,66€"]
+
+    assert stitch([first, second, ["Summe  6,64 €"]]) == [
+        "Einkauf vom 08.10.2026",
+        "AEPFEL  2,99€",
+        "HERZ.MANGOS  2,99€",
+        "MINI ROMANASALAT  0,66€",
+        "Summe  6,64 €",
+    ]
+
+
+def test_an_item_bought_twice_across_a_seam_keeps_both_lines() -> None:
+    first = ["AEPFEL  2,99€", "MINUSL SAHNE Z.K.  1,59€"]
+    second = ["MINUSL SAHNE Z.K.  1,59€", "MINUSL SAHNE Z.K.  1,59€", "BUND-ZWIEBELN  0,99€"]
+
+    assert stitch([first, second]) == [
+        "AEPFEL  2,99€",
+        "MINUSL SAHNE Z.K.  1,59€",
+        "MINUSL SAHNE Z.K.  1,59€",
+        "BUND-ZWIEBELN  0,99€",
+    ]
+
+
+def test_a_negative_line_cancels_the_weighed_goods_it_names() -> None:
+    text = """
+    Einkauf vom 08.10.2026, 19:05 Uhr
+    EDEKA
+    Eschollbrücker Straße 44, 64295 Darmstadt
+    HOHES C MULTI 1L  2,89€
+    Pfand  0,25€
+    DE CEC.CAPELLINI  1,29€
+    App Preis / Rabatt  -0,18€
+    FRISCHFLEISCH ERM.  8,43€
+    DE CEC.CAPELLINI  1,29€
+    FRISCHFLEISCH ERM.  -8,43€
+    HACK RIND ZU GAREN  8,43€
+    LEERGUT EINW.ALLG.  -0,25€
+    Summe  13,72 €
+    SALAKIS LEICHT  3,99€
+    """
+
+    receipt = parse_edeka(text)
+
+    assert receipt.lines == [
+        ReceiptLine("HOHES C MULTI 1L", "HOHES C MULTI 1L", 1),
+        ReceiptLine("DE CEC.CAPELLINI", "DE CEC.CAPELLINI", 2),
+        ReceiptLine("HACK RIND ZU GAREN", "HACK RIND ZU GAREN", 1),
+    ]
+    assert receipt.missing is None
+
+
+def test_a_total_above_the_amounts_read_names_what_is_missing() -> None:
+    text = "Einkauf vom 10.02.2026\nG&G THUNFISCHFILET  1,29€\nLEGO 11508  12,99€\nSumme  15,57 €"
+
+    assert parse_edeka(text).missing == AmountMissing(129)
+
+
+@pytest.fixture
+async def anna(make_user: MakeUser) -> Home:
+    return await Home.of(await make_user("Anna"))
+
+
+@pytest.mark.parametrize(
+    ("receipt", "screenshots", "rows", "missing"),
+    [
+        ("a", 5, A, None),
+        ("b", 3, B, None),
+        ("c", 5, C, {"type": "amount_missing", "cents": 129}),
+    ],
+)
+async def test_the_screenshots_of_an_edeka_receipt_list_its_items(
+    anna: Home, receipt: str, screenshots: int, rows: list[tuple[str, int]], missing: object
+) -> None:
+    """Runs the real OCR on every screenshot, about 1.5 s each."""
+    images = [(PHOTOS / f"edeka-{receipt}-{n}.jpg").read_bytes() for n in range(1, screenshots + 1)]
+
+    response = await anna.read_receipt_photo(*images)
+
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    assert [(item["text"], item["units"]) for item in answer["items"]] == rows
+    assert answer["missing"] == missing
+
+
+async def test_more_images_than_a_receipt_has_screenshots(anna: Home) -> None:
+    image = (PHOTOS / "edeka-b-3.jpg").read_bytes()
+
+    response = await anna.read_receipt_photo(*[image] * (routes.MAX_IMAGES + 1))
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"

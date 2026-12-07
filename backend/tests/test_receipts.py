@@ -243,7 +243,7 @@ async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
 
     assert response.status_code == 200, response.text
     chicken, milk, nothing = response.json()["items"]
-    assert response.json()["unread"] == 0
+    assert response.json()["missing"] is None
     assert chicken["text"] == "HAEHNCHENBRUST"
     assert chicken["match"]["type"] == "suggested"
     assert chicken["match"]["food_ids"][0] == CHICKEN

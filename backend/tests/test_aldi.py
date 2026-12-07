@@ -9,7 +9,7 @@ from PIL import Image
 
 from speis.receipts import routes
 from speis.receipts.aldi import parse_aldi
-from speis.receipts.lines import NotAReceipt, ParsedReceipt, ReceiptLine
+from speis.receipts.lines import ItemsMissing, NotAReceipt, ParsedReceipt, ReceiptLine
 from speis.receipts.photo import Word, rows
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 from tests.conftest import MakeUser
@@ -55,7 +55,7 @@ PRINTED = [
 ]
 
 # The items printed on the other photos, typed off the paper, with numbers printed twice merged.
-# A photo that shows no `N Artikel` count has nothing unread.
+# A photo that shows no `N Artikel` count has nothing missing.
 CUT_AT_BANNER = [
     ("667906", "Glücksblatt HHP 3l", 1),
     ("730086", "Wonder Spieße", 1),
@@ -112,7 +112,7 @@ def test_the_items_of_an_aldi_photo_by_article_number() -> None:
     receipt = parse_receipt(rows(words("aldi-sued")), PHOTO_PARSERS)
 
     assert [(line.text, line.units) for line in receipt.lines] == numbers(PRINTED)
-    assert receipt.unread == 0
+    assert receipt.missing is None
 
 
 def test_the_names_of_an_aldi_photo_are_close_to_what_is_printed() -> None:
@@ -127,12 +127,12 @@ def test_the_names_of_an_aldi_photo_are_close_to_what_is_printed() -> None:
     ]
 
 
-def test_an_item_that_ocr_missed_is_counted_as_unread() -> None:
+def test_an_item_that_ocr_missed_is_counted_as_missing() -> None:
     without = [word for word in words("aldi-sued") if not word.text.startswith("187409")]
 
     receipt = parse_receipt(rows(without), PHOTO_PARSERS)
 
-    assert receipt.unread == 1
+    assert receipt.missing == ItemsMissing(1)
     assert "ALDI 187409" not in [line.text for line in receipt.lines]
 
 
@@ -212,11 +212,11 @@ def test_an_aldi_line_without_a_readable_price_is_an_item() -> None:
         ReceiptLine("ALDI 665935", "SCHMAND LF 24%", 1),
         ReceiptLine("ALDI 477931", "FLAMMKUCHENTEIG", 1),
     ]
-    assert parse_aldi(text).unread == 0
+    assert parse_aldi(text).missing is None
 
 
-def test_an_aldi_receipt_without_a_count_has_nothing_unread() -> None:
-    assert parse_aldi("ALDI\n665935 Schmand  0,99 A\nSumme 0,99").unread == 0
+def test_an_aldi_receipt_without_a_count_has_nothing_missing() -> None:
+    assert parse_aldi("ALDI\n665935 Schmand  0,99 A\nSumme 0,99").missing is None
 
 
 @pytest.mark.parametrize("text", ["", "665935 Schmand  0,99 A\nSumme 0,99"])
@@ -238,17 +238,17 @@ async def anna(make_user: MakeUser) -> Home:
 
 
 @pytest.mark.parametrize(
-    ("photo", "printed", "unread"),
+    ("photo", "printed"),
     [
-        ("aldi-sued", PRINTED, 0),
-        ("aldi-cut-at-banner", CUT_AT_BANNER, 0),
-        ("aldi-dark", DARK, 0),
-        ("aldi-angled", ANGLED, 0),
-        ("aldi-tilted", TILTED, 0),
+        ("aldi-sued", PRINTED),
+        ("aldi-cut-at-banner", CUT_AT_BANNER),
+        ("aldi-dark", DARK),
+        ("aldi-angled", ANGLED),
+        ("aldi-tilted", TILTED),
     ],
 )
 async def test_a_photo_of_an_aldi_receipt_lists_its_items(
-    anna: Home, photo: str, printed: list[tuple[str, str, int]], unread: int
+    anna: Home, photo: str, printed: list[tuple[str, str, int]]
 ) -> None:
     """Runs the real OCR: about 2 s on one core, plus loading the models in a new worker. Names
     carry OCR slips such as `BRUZZ1KRACHER`, so only the numbers and units are exact."""
@@ -257,7 +257,7 @@ async def test_a_photo_of_an_aldi_receipt_lists_its_items(
     assert response.status_code == 200, response.text
     receipt = response.json()
     assert [(item["text"], item["units"]) for item in receipt["items"]] == numbers(printed)
-    assert receipt["unread"] == unread
+    assert receipt["missing"] is None
 
 
 async def test_a_photo_of_an_aldi_receipt_upside_down_lists_its_items(anna: Home) -> None:

@@ -4,7 +4,15 @@ import re
 from collections import Counter
 from itertools import takewhile
 
-from speis.receipts.lines import ParsedReceipt, ReceiptLine, after, bought, receipt_text, units
+from speis.receipts.lines import (
+    ItemsMissing,
+    ParsedReceipt,
+    ReceiptLine,
+    after,
+    bought,
+    receipt_text,
+    units,
+)
 
 # The number, then the name up to the first gap between columns and the price when OCR read
 # them.
@@ -22,8 +30,8 @@ def parse_aldi(text: str) -> ParsedReceipt:
     """The items after the `ALDI` header, up to the `Summe` total, the banner or the payment
     under them, or the end of the photo. They are keyed by article number, with one unit for
     every line that prints the number. A line whose price or name OCR could not read is still
-    an item, named by its number when the name is lost. `unread` is how many of the
-    `35 Artikel` under the total no line was read for, 0 when the photo shows no count."""
+    an item, named by its number when the name is lost. `missing` counts the `35 Artikel`
+    under the total that no line was read for, and is None when the photo shows no count."""
     names: dict[str, str] = {}
     printed: Counter[str] = Counter()
     read = 0
@@ -42,5 +50,5 @@ def parse_aldi(text: str) -> ParsedReceipt:
             ReceiptLine(f"ALDI {number}", name, units(str(printed[number])))
             for number, name in names.items()
         ],
-        unread=max(count - read, 0),
+        missing=ItemsMissing(count - read) if count > read else None,
     )

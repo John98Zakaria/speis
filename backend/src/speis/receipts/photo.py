@@ -1,11 +1,10 @@
-"""A receipt photo as text. Runs in a worker process like `pdf.py`, and only the worker imports
-the OCR engine: it holds about 600 MB while it reads."""
+"""Receipt photos and screenshots as text. Runs in a worker process like `pdf.py`, and only the
+worker imports the OCR engine: it holds about 600 MB while it reads."""
 
-import re
 from collections.abc import Iterable
 from io import BytesIO
 from statistics import median
-from typing import Any
+from typing import Any, NamedTuple
 
 from msgspec import Struct
 from PIL import Image, ImageOps
@@ -14,7 +13,11 @@ from PIL import Image, ImageOps
 MAX_PIXELS = 50_000_000
 # The long edge OCR reads. A receipt line of a whole-receipt photo stays about 20 px tall.
 LONG_EDGE = 2000
-_AMOUNT = re.compile(r"-?\d+,\d\d")
+# Upright, OCR is sure of nearly every box: the median score is 0.98 or more on every sample.
+# Upside down it reads junk at 0.79 or less.
+SURE = 0.9
+# A box this close to where one screenshot meets the next was cut by it.
+EDGE = 4
 
 _engine: Any = None
 
@@ -38,10 +41,32 @@ class Word(Struct, frozen=True):
     slope: float = 0.0
 
 
-def photo_text(content: bytes) -> str:
-    """The receipt's lines as text, upright however the photo was taken. The engine loads its
-    models once per worker process. An upright photo is read once, a turned one up to three
-    times."""
+class Read(NamedTuple):
+    """One OCR pass: each box's text and corners, and the median score of the boxes."""
+
+    boxes: list[tuple[str, Any]]
+    score: float
+
+
+def photo_text(images: list[bytes]) -> str:
+    """The receipt's lines as text, from one photo or from screenshots scrolled down it in
+    order. The engine loads its models once per worker process."""
+    pages = [upright(image) for image in images]
+    last = len(pages) - 1
+    return "\n".join(
+        stitch(
+            [
+                page_lines(words, height, cut_top=i > 0, cut_bottom=i < last)
+                for i, (words, height) in enumerate(pages)
+            ]
+        )
+    )
+
+
+def upright(content: bytes) -> tuple[list[Word], int]:
+    """What OCR finds on the image turned upright, and its height. An upright image is read
+    once, a turned one up to three times. OCR's own classifier stays off: it turns a box that
+    it doubts upside down, and `0,99€` reads `366'0`."""
     try:
         image = Image.open(BytesIO(content))
         if image.width * image.height > MAX_PIXELS:
@@ -53,32 +78,28 @@ def photo_text(content: bytes) -> str:
     except (OSError, ValueError) as error:
         raise NotAnImage from error
     image.thumbnail((LONG_EDGE, LONG_EDGE))
-    boxes = ocr(image)
-    if sideways(boxes):
+    read = ocr(image)
+    if sideways(read.boxes):
         # A quarter turn counter-clockwise: a receipt whose top pointed right is upright now,
         # one whose top pointed left is upside down.
         image = image.rotate(90, expand=True)
-        boxes = ocr(image)
-    text = lines(boxes)
-    return lines(ocr(image.rotate(180))) if upside_down(text) else text
+        read = ocr(image)
+    if read.score < SURE:
+        image = image.rotate(180)
+        read = max(read, ocr(image), key=lambda read: read.score)
+    return [box_word(text, box) for text, box in read.boxes], image.height
 
 
-def ocr(image: Image.Image) -> list[tuple[str, Any]]:
-    """Each box of text that OCR found, with its corners."""
+def ocr(image: Image.Image) -> Read:
     global _engine
     if _engine is None:
         from rapidocr import RapidOCR
 
         _engine = RapidOCR()
-    result = _engine(image)
+    result = _engine(image, use_cls=False)
     if result.boxes is None:
-        return []
-    return list(zip(result.txts, result.boxes, strict=True))
-
-
-def lines(boxes: list[tuple[str, Any]]) -> str:
-    """The boxes as the receipt's lines."""
-    return rows(box_word(text, box) for text, box in boxes)
+        return Read([], 0)
+    return Read(list(zip(result.txts, result.boxes, strict=True)), median(result.scores))
 
 
 def sideways(boxes: list[tuple[str, Any]]) -> bool:
@@ -91,18 +112,6 @@ def sideways(boxes: list[tuple[str, Any]]) -> bool:
         if len(text) >= 3
     ]
     return sum(tall) * 2 > len(tall)
-
-
-def upside_down(text: str) -> bool:
-    """True when more lines start with an amount than end with one. Upside down, OCR still turns
-    each box to read it, but the lines come bottom to top and right to left, so the price that
-    ends a line starts it."""
-    score = 0
-    for line in text.splitlines():
-        boxes = line.split("  ")
-        if len(boxes) > 1:
-            score += bool(_AMOUNT.search(boxes[0])) - bool(_AMOUNT.search(boxes[-1]))
-    return score > 0
 
 
 def box_word(text: str, box: Any) -> Word:
@@ -118,25 +127,63 @@ def box_word(text: str, box: Any) -> Word:
     )
 
 
-def rows(words: Iterable[Word]) -> str:
-    """The words as lines, top to bottom, each left to right with two spaces between boxes like
-    the columns of a PDF. On a tilted photo a line runs at a slant, so a word's level is its
-    middle with the slant of the photo's median box taken out. A word is on a line when its
-    level is less than half the shorter height from the line's first word: a price sits a few
-    pixels off its name, and the next line is almost a whole height away."""
+def lines(words: Iterable[Word]) -> list[list[Word]]:
+    """The words as lines, top to bottom, each left to right. On a tilted photo a line runs at
+    a slant, so a word's level is its middle with the slant of the photo's median box taken
+    out. A word is on a line when its level is less than half the shorter height from the
+    line's first word: a price sits a few pixels off its name, and the next line is almost a
+    whole height away."""
     words = list(words)
     slope = median(word.slope for word in words) if words else 0
 
     def level(word: Word) -> float:
         return word.y - slope * word.x
 
-    lines: list[list[Word]] = []
+    found: list[list[Word]] = []
     for word in sorted(words, key=level):
-        first = lines[-1][0] if lines else None
+        first = found[-1][0] if found else None
         if first and abs(level(word) - level(first)) < min(word.height, first.height) / 2:
-            lines[-1].append(word)
+            found[-1].append(word)
         else:
-            lines.append([word])
-    return "\n".join(
-        "  ".join(word.text for word in sorted(line, key=lambda word: word.x)) for line in lines
-    )
+            found.append([word])
+    return [sorted(line, key=lambda word: word.x) for line in found]
+
+
+def text(line: list[Word]) -> str:
+    """A line with two spaces between boxes, like the columns of a PDF."""
+    return "  ".join(word.text for word in line)
+
+
+def rows(words: Iterable[Word]) -> str:
+    """The words as text lines."""
+    return "\n".join(map(text, lines(words)))
+
+
+def page_lines(words: list[Word], height: int, *, cut_top: bool, cut_bottom: bool) -> list[str]:
+    """A screenshot's lines without those cut where it meets the screenshot before or after.
+    A cut line reads as junk, such as a lone `2,99€` without its name, and the next screenshot
+    shows it whole."""
+
+    def cut(word: Word) -> bool:
+        return (cut_top and word.y - word.height / 2 <= EDGE) or (
+            cut_bottom and word.y + word.height / 2 >= height - EDGE
+        )
+
+    return [text(line) for line in lines(words) if not any(map(cut, line))]
+
+
+def stitch(pages: list[list[str]]) -> list[str]:
+    """The pages as one receipt: each page without the lines that the receipt so far ends with.
+    Screenshots overlap by a line or so, and the longest overlap wins, so an item bought twice
+    keeps its second line when only the first is on both screenshots."""
+    receipt: list[str] = []
+    for page in pages:
+        overlap = max(
+            (
+                n
+                for n in range(min(len(receipt), len(page)) + 1)
+                if receipt[len(receipt) - n :] == page[:n]
+            ),
+        )
+        receipt += page[overlap:]
+    return receipt

@@ -88,10 +88,10 @@ class Home:
             files={"file": ("ebon.pdf", content, "application/pdf")},
         )
 
-    async def read_receipt_photo(self, content: bytes) -> Any:
+    async def read_receipt_photo(self, *images: bytes) -> Any:
         return await self.client.post(
             f"/api/households/{self.id}/receipts/photo",
-            files={"file": ("bon.jpg", content, "image/jpeg")},
+            files=[("file", ("bon.jpg", image, "image/jpeg")) for image in images],
         )
 
     async def stock(self) -> dict[str, Any]:
