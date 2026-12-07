@@ -25,39 +25,15 @@ from tests.stock_helpers import (
 )
 
 CHICKEN = str(built_in_food_id("chicken_breast"))
-FIXTURES = Path(__file__).parent / "fixtures"
-ITEMS = (FIXTURES / "rewe-items.txt").read_text()
-KAUFLAND_ITEMS = (FIXTURES / "kaufland-items.txt").read_text()
+CORPUS = Path(__file__).parent / "receipts" / "corpus"
+ITEMS = (CORPUS / "rewe-ebon" / "receipt.txt").read_text()
 # An EDEKA eBon: the same `EUR` header and a `SUMME` line as REWE.
-EDEKA_ITEMS = (FIXTURES / "edeka-items.txt").read_text()
+EDEKA_ITEMS = (CORPUS / "edeka-b-ebon" / "receipt.txt").read_text()
 
 
 def line(text: str, units: int) -> ReceiptLine:
     """A line of a store that prints no article number: its key is its name."""
     return ReceiptLine(text, text, units)
-
-
-def test_the_items_of_a_rewe_receipt() -> None:
-    assert [(line.text, line.units) for line in parse_rewe(ITEMS).lines] == [
-        ("HA-BRUSTFILET", 1),
-        ("UNGAR. SALAMI", 1),
-        ("HAEHNCHENSALAMI", 1),
-        ("HAEHNCHENBRUST", 1),
-        ("EIER FH WEISS", 1),
-        ("H-MILCH MINUS L", 2),
-        ("ALMIGHURT ERD.", 1),
-        ("YOPRO BLAUBEERE", 1),
-        ("YOPRO STRACI", 1),
-        ("PROTEINPUDD. SCH", 1),
-        ("PROTEINPUDD. VAN", 1),
-        ("BIO TK KAISERG.", 1),
-        ("LINGUINE NO.7", 1),
-        ("SPAGHETTI NO.12", 2),
-        ("FUSILLI NR.34", 1),
-        ("W.SUESS SCHOKO", 1),
-        ("GEROLST. MEDIUM", 2),
-        ("NATURELLE", 2),
-    ]
 
 
 def test_weight_discounts_and_coupons() -> None:
@@ -131,38 +107,6 @@ def test_a_long_line_is_cut_to_what_a_link_accepts() -> None:
     assert receipt_text("a" * 79 + " b") == "A" * 79
 
 
-def test_the_items_of_a_kaufland_receipt() -> None:
-    assert [(line.text, line.units) for line in parse_kaufland(KAUFLAND_ITEMS).lines] == [
-        ("MEHRWEGTASCHE", 1),
-        ("VOLVIC NATURELLE", 2),
-        ("GEROLST.MEDIUM", 2),
-        ("KPUR.H.BRUSTFILET", 1),
-        ("GRIESSKLÖSSCHEN", 1),
-        ("PROTEIN SCHEIBEN", 1),
-        ("HE. WINTERMÜTZE SZ", 1),
-        ("DA. HANDSCHUHE SZ", 1),
-        ("BACKPINSEL SILIKON", 1),
-        ("TATSY BACKFÖRMCHEN", 1),
-        ("TEIGSCHABER", 1),
-        ("KGOLD.SPIAN.PICC.", 1),
-        ("KBIOROHRZUCKER 1KG", 1),
-        ("KNOBLAUCH 200G ST", 1),
-        ("TCH.DA. THERMOSTRU", 1),
-        ("TCH.KK.JU. PYJAMAL", 1),
-        ("ZWIEBELBAGUETTE", 1),
-        ("KABA 400G", 1),
-        ("DANONE YOPRO", 1),
-        ("MA.GAT STERNCHENS.", 1),
-        ("MA.GAT HÜHNERSUPPE", 1),
-        ("MAXI MIX KALENDER", 2),
-        ("DANONE YOPRO", 1),
-        ("MELONEN HONIG ST.", 1),
-        ("KLC STUFU EXOTIC", 1),
-        ("BARILLA PESTO GENO", 1),
-        ("PESTO GENOVESE", 1),
-    ]
-
-
 def test_a_kaufland_count_under_a_line_without_a_price_belongs_to_that_line() -> None:
     text = """
                                 Preis EUR
@@ -179,11 +123,6 @@ def test_a_kaufland_count_under_a_line_without_a_price_belongs_to_that_line() ->
         line("MILCH 3,5%", 1),
         line("VOLVIC NATURELLE", 3),
     ]
-
-
-@pytest.mark.parametrize("text", [ITEMS, KAUFLAND_ITEMS], ids=["rewe", "kaufland"])
-def test_every_store_reads_through_one_parser(text: str) -> None:
-    assert parse_receipt(text, PARSERS)
 
 
 @pytest.mark.parametrize("text", ["", "Hello", "EUR\nMILCH  1,19 B\n", "MILCH 1,19 B\nSUMME 1,19"])
@@ -213,26 +152,21 @@ def test_a_rewe_layout_without_rewe_above_it_is_not_a_rewe_receipt() -> None:
         parse_rewe(ITEMS.replace("REWE", "EDEKA"))
 
 
-@pytest.mark.parametrize(
-    ("fixture", "rows", "units", "merged"),
-    [
-        ("kaufland-1.txt", 35, 40, {}),
-        ("kaufland-2.txt", 60, 92, {"EHRM.PROTEIN PUDD.": 5}),
-        ("kaufland-3.txt", 30, 34, {}),
-        ("kaufland-4.txt", 39, 52, {"EHR.PROTEIN JOGH.": 3}),
-        ("kaufland-5.txt", 29, 33, {}),
-    ],
-)
-def test_lines_with_the_same_text_are_one_row_with_their_units(
-    fixture: str, rows: int, units: int, merged: dict[str, int]
-) -> None:
+def test_lines_with_the_same_text_are_one_row_with_their_units() -> None:
     """Kaufland prints `EHRM.PROTEIN PUDD.` as 1, then 3, then 1 further down."""
-    lines = parse_receipt((FIXTURES / fixture).read_text(), PARSERS).lines
-    found = {line.text: line.units for line in lines}
+    text = """
+                                Preis EUR
+     Ehrm.Protein Pudd.                1,29 B
+     Milch 3,5%                        1,19 B
+     Ehrm.Protein Pudd. 3 * 1,29       3,87 B
+     Ehrm.Protein Pudd.                1,29 B
+     Summe                             7,64
+    """
 
-    assert (len(lines), sum(line.units for line in lines)) == (rows, units)
-    assert len(found) == len(lines)
-    assert {text: found[text] for text in merged} == merged
+    assert parse_receipt(text, PARSERS).lines == [
+        line("EHRM.PROTEIN PUDD.", 5),
+        line("MILCH 3,5%", 1),
+    ]
 
 
 def test_text_of_no_store_we_read_is_not_a_receipt() -> None:

@@ -13,6 +13,3 @@ BIO AEPFEL 3,99 A
 SALAKIS LEICHT 3,99 A
 ----------Posten: 9
 Summe 37,62
-Coupon Heinz 0,30€
-----------
-SUMME € 37,32

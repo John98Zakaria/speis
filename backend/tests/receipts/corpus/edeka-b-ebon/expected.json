@@ -1,0 +1,12 @@
+{
+  "rows": [
+    {"text": null, "name": "BELEG FRISCHFLEISCH + GEFLÜGEL", "units": 1},
+    {"text": "G&G BRILLENPUTZT.", "name": "G&G BRILLENPUTZT.", "units": 1},
+    {"text": "HEINZ TOMA.KETCHUP", "name": "HEINZ TOMA.KETCHUP", "units": 1},
+    {"text": null, "name": "BELEG WURST/SCHINKEN", "units": 1},
+    {"text": "PAUL.SPEZI Z.0,33L", "name": "PAUL.SPEZI Z.0,33L", "units": 1},
+    {"text": "BIO AEPFEL", "name": "BIO AEPFEL", "units": 1},
+    {"text": "SALAKIS LEICHT", "name": "SALAKIS LEICHT", "units": 1}
+  ],
+  "missing": null
+}

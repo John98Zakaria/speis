@@ -4,7 +4,7 @@ import { signIn } from "./support";
 
 /** A redacted photo of a paper Aldi receipt with 35 lines, two of them printed twice. */
 const ALDI_PHOTO = readFileSync(
-  new URL("../../backend/tests/receipts/photos/aldi-sued.jpg", import.meta.url),
+  new URL("../../backend/tests/receipts/corpus/aldi-sued/1.jpg", import.meta.url),
 );
 
 /** A one-page PDF whose text is a REWE receipt with these item lines. */
@@ -410,7 +410,7 @@ test("the screenshots of an EDEKA receipt open as one list that names what is mi
     page,
     ...[1, 2, 3, 4, 5].map((n) =>
       readFileSync(
-        new URL(`../../backend/tests/receipts/photos/edeka-c-${n}.jpg`, import.meta.url),
+        new URL(`../../backend/tests/receipts/corpus/edeka-c/${n}.jpg`, import.meta.url),
       ),
     ),
   );
