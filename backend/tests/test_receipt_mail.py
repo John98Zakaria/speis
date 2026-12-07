@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from speis.config import Settings
 from speis.receipts.inbound import forget_old_receipts
-from tests.conftest import INBOUND_SECRET, MakeUser
+from tests.conftest import EMAIL_INGEST_SECRET, MakeUser
 from tests.stock_helpers import MILK, Home, command, kaufland_pdf, receipt_pdf, text_pdf
 
 
@@ -83,7 +83,7 @@ async def deliver(
     raw: bytes,
     to: str,
     envelope_from: str = "bounce@mail.example.net",
-    secret: str = INBOUND_SECRET,
+    secret: str = EMAIL_INGEST_SECRET,
 ) -> Response:
     return await client.post(
         "/api/inbound/receipts",

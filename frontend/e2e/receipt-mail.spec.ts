@@ -36,7 +36,7 @@ async function forward(page: Page, householdId: string, ...items: string[]) {
   }, householdId);
   const response = await page.request.post("/api/inbound/receipts", {
     headers: {
-      authorization: `Bearer ${process.env.INBOUND_SECRET}`,
+      authorization: `Bearer ${process.env.EMAIL_INGEST_SECRET}`,
       "x-speis-to": address,
       "x-speis-from": email,
     },

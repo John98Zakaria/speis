@@ -14,8 +14,8 @@ GOOGLE_CLIENT_ID = "set-in-.env"
 GOOGLE_CLIENT_SECRET = "set-in-.env"
 COOKIE_SECRET = "ZGV2LW9ubHktY29va2llLXNlY3JldC0zMi1ieXRlcyE="
 DEV_LOGIN = "true"
-INBOUND_SECRET = "dev-only-inbound-secret-for-the-mail-worker"
-RECEIPT_MAIL_DOMAIN = "bon.localhost"
+EMAIL_INGEST_SECRET = "dev-only-email-ingest-secret-for-the-mail-worker"
+EMAIL_INGEST_MAIL_DOMAIN = "bon.localhost"
 _.file = ".env"
 
 [tasks.install]

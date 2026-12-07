@@ -10,7 +10,7 @@ export default {
     const response = await fetch(`${env.SPEIS_URL}/api/inbound/receipts`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${env.INBOUND_SECRET}`,
+        authorization: `Bearer ${env.EMAIL_INGEST_SECRET}`,
         "content-type": "message/rfc822",
         "x-speis-to": message.to,
         "x-speis-from": message.from,

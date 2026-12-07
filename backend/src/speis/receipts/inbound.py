@@ -37,9 +37,9 @@ class ReceiptAddress(Struct):
 
 
 def _mail_domain(settings: Settings) -> str:
-    if settings.receipt_mail_domain is None:
+    if settings.email_ingest_mail_domain is None:
         raise NotFoundException()
-    return settings.receipt_mail_domain
+    return settings.email_ingest_mail_domain
 
 
 class ReceiptAddressController(Controller):
@@ -88,11 +88,11 @@ async def inbound_receipts(
     in the household that owns the recipient address, when a member sent it. Any other mail
     answers 204 too and stores nothing, so the answer tells nothing about addresses or members.
     Speis never replies to a mail."""
-    expected = f"Bearer {settings.inbound_secret}".encode()
+    expected = f"Bearer {settings.email_ingest_secret}".encode()
     given = request.headers.get("authorization", "").encode()
-    if settings.inbound_secret is None or not hmac.compare_digest(expected, given):
+    if settings.email_ingest_secret is None or not hmac.compare_digest(expected, given):
         raise NotAuthorizedException()
-    local_part = recipient_local_part(recipient, settings.receipt_mail_domain or "")
+    local_part = recipient_local_part(recipient, settings.email_ingest_mail_domain or "")
     if local_part is None:
         return
     household_id = await db_session.scalar(
