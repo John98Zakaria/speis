@@ -340,7 +340,7 @@
       "import": "Import receipt",
       "photo": "Photo of receipt",
       "stores": "Receipts from",
-      "hint": "The digital eBon as a PDF, an Aldi receipt as a photo.",
+      "hint": "The digital eBon as a PDF, an Aldi or REWE receipt as a photo.",
       "empty": "No food found on this receipt.",
       "title": "Receipt",
       "close": "Close receipt",
@@ -361,7 +361,7 @@
       "errors": {
         "unsupported_receipt": "Speis reads receipts from {{stores}}.",
         "unsupported_photo": "Speis reads photos of receipts from {{stores}}.",
-        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF and an Aldi receipt as a photo.",
+        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF and an Aldi or REWE receipt as a photo.",
         "not_a_pdf": "That is not a PDF.",
         "not_an_image": "That is not a photo.",
         "receipt_too_large": "That file is too big for a receipt.",

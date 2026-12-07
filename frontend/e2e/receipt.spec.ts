@@ -98,10 +98,10 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   await expect(stores.getByRole("img", { name: "REWE" })).toBeVisible();
   await expect(stores.getByRole("img", { name: "Kaufland" })).toBeVisible();
   await expect(page.getByLabel("Kassenbon einlesen")).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi als Foto.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto.",
   );
   await expect(page.getByLabel("Foto vom Bon")).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi als Foto.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto.",
   );
 });
 
@@ -144,7 +144,7 @@ test("a PDF without text is named a scan, not another store", async ({ page }) =
 
   await expect(
     page.getByText(
-      "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF und einen Bon von Aldi als Foto.",
+      "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF und einen Bon von Aldi oder REWE als Foto.",
     ),
   ).toBeVisible();
 });
@@ -374,6 +374,23 @@ test("a photo with items it could not read says how many", async ({ page }) => {
       .getByRole("status")
       .getByText("2 Artikel auf dem Bon wurden nicht gelesen. Bitte prüfen."),
   ).toBeVisible({ timeout: 30_000 });
+});
+
+test("a photo of no receipt names the stores it reads from a photo", async ({ page }) => {
+  await openAdd(page);
+
+  // A white pixel.
+  await uploadPhoto(
+    page,
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  );
+
+  await expect(page.getByText("Speis liest Fotos von Kassenbons von Aldi und REWE.")).toBeVisible({
+    timeout: 30_000,
+  });
 });
 
 test("a file that is not a photo is named so", async ({ page }) => {
