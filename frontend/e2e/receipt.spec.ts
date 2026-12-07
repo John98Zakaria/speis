@@ -97,6 +97,7 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   const stores = page.getByRole("list", { name: "Kassenbons von" });
   await expect(stores.getByRole("img", { name: "REWE" })).toBeVisible();
   await expect(stores.getByRole("img", { name: "Kaufland" })).toBeVisible();
+  await expect(stores.getByText("EDEKA")).toBeVisible();
   await expect(page.getByLabel("Kassenbon einlesen")).toHaveAccessibleDescription(
     "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
   );
@@ -134,7 +135,9 @@ test("a receipt from another store names the stores it reads", async ({ page }) 
 
   await upload(page, "lidl.pdf", textPdf("LIDL", "Milch 1,19 A", "zu zahlen 1,19"));
 
-  await expect(page.getByText("Speis liest Kassenbons von Kaufland und REWE.")).toBeVisible();
+  await expect(
+    page.getByText("Speis liest Kassenbons von Kaufland, REWE und EDEKA."),
+  ).toBeVisible();
 });
 
 test("a PDF without text is named a scan, not another store", async ({ page }) => {

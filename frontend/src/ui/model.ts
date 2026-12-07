@@ -151,7 +151,8 @@ export type ScanResult =
 
 /** `text` is the key a line is linked by, `name` what the receipt printed. */
 export type ReceiptItem = {
-  text: string;
+  /** The alias key, null for a line that is never linked, such as a category of counter goods. */
+  text: string | null;
   name: string;
   units: number;
   match: FoodMatch | { kind: "unknown" } | { kind: "not_food" };

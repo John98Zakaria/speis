@@ -890,7 +890,7 @@ export interface components {
         };
         /** ReceiptItem */
         ReceiptItem: {
-            text: string;
+            text: string | null;
             name: string;
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];

@@ -156,6 +156,26 @@ describe("receipt review list", () => {
     ]);
   });
 
+  it("links nothing for a line without a key and picks its food for it alone", () => {
+    const meat: ReceiptItem = {
+      text: null,
+      name: "BELEG FRISCHFLEISCH + GEFLÜGEL",
+      units: 1,
+      match: { kind: "unknown" },
+    };
+    const sausage: ReceiptItem = { ...meat, name: "BELEG WURST/SCHINKEN" };
+    const state = review(
+      [meat, sausage],
+      [
+        { type: "pick", index: 0, food: milk },
+        { type: "not_food", index: 1 },
+      ],
+    );
+
+    expect(state.rows.map((row) => row.line.kind)).toEqual(["food", "not_food"]);
+    expect(added(state)).toEqual(["add milk×1 fridge"]);
+  });
+
   it("does not link a line again to the food it is linked to", () => {
     const state = review([milkLine], [{ type: "pick", index: 0, food: milk }]);
 
