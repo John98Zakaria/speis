@@ -6,7 +6,7 @@ from io import BytesIO
 from typing import Any
 
 from msgspec import Struct
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
 MAX_PIXELS = 50_000_000
@@ -42,11 +42,9 @@ def photo_text(content: bytes) -> str:
             raise TooLarge
         image.draft("RGB", (LONG_EDGE, LONG_EDGE))
         image = ImageOps.exif_transpose(image).convert("RGB")
-    except TooLarge:
-        raise
     except Image.DecompressionBombError as error:
         raise TooLarge from error
-    except (UnidentifiedImageError, OSError, ValueError) as error:
+    except (OSError, ValueError) as error:
         raise NotAnImage from error
     image.thumbnail((LONG_EDGE, LONG_EDGE))
     if _engine is None:
@@ -56,10 +54,10 @@ def photo_text(content: bytes) -> str:
     result = _engine(image)
     if result.boxes is None:
         return ""
-    return rows(word(text, box) for text, box in zip(result.txts, result.boxes, strict=True))
+    return rows(box_word(text, box) for text, box in zip(result.txts, result.boxes, strict=True))
 
 
-def word(text: str, box: Any) -> Word:
+def box_word(text: str, box: Any) -> Word:
     """A word from its box's corners, clockwise from the top left. A tilted box is taller than
     its text, so the height is that of its left and right edges."""
     (x0, y0), (_, y1), (_, y2), (x3, y3) = box
