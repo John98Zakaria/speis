@@ -152,6 +152,19 @@ async def test_a_photo_of_an_aldi_receipt_lists_its_items(anna: Home) -> None:
     assert receipt["items"][0]["name"] == "MEERSALZSCHINKEN"
 
 
+async def test_a_photo_of_an_aldi_receipt_upside_down_lists_its_items(anna: Home) -> None:
+    """Runs the real OCR twice: upside down, and again turned upright, which reads better."""
+    out = BytesIO()
+    Image.open(PHOTOS / "aldi-sued.jpg").rotate(180).save(out, "JPEG", quality=92)
+
+    response = await anna.read_receipt_photo(out.getvalue())
+
+    assert response.status_code == 200, response.text
+    assert [(item["text"], item["units"]) for item in response.json()["items"]] == [
+        (f"ALDI {number}", units) for number, _, units in PRINTED
+    ]
+
+
 @pytest.mark.parametrize(
     ("content", "detail"),
     [(b"%PDF-1.4 not a photo", "not_an_image"), (png(200, 100), "unsupported_receipt")],

@@ -27,7 +27,8 @@ MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
 # The phone sends a photo shrunk to 2000 px as JPEG, well under 1 MB.
 MAX_PHOTO_BYTES = 4 * 1024 * 1024
-# OCR of a receipt photo takes about 3 s on one core.
+# OCR of a receipt photo takes about 3 s on one core, and a photo taken sideways or upside
+# down is read up to three times.
 OCR_SECONDS = 30
 # OCR holds about 600 MB, so one photo is read at a time and the others wait their turn.
 OCR_LIMITER = anyio.CapacityLimiter(1)

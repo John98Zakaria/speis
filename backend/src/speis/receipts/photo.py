@@ -1,6 +1,7 @@
 """A receipt photo as text. Runs in a worker process like `pdf.py`, and only the worker imports
 the OCR engine: it holds about 600 MB while it reads."""
 
+import re
 from collections.abc import Iterable
 from io import BytesIO
 from typing import Any
@@ -12,6 +13,7 @@ from PIL import Image, ImageOps
 MAX_PIXELS = 50_000_000
 # The long edge OCR reads. A receipt line of a whole-receipt photo stays about 20 px tall.
 LONG_EDGE = 2000
+_AMOUNT = re.compile(r"-?\d+,\d\d")
 
 _engine: Any = None
 
@@ -34,8 +36,9 @@ class Word(Struct, frozen=True):
 
 
 def photo_text(content: bytes) -> str:
-    """The receipt's lines as text. The engine loads its models once per worker process."""
-    global _engine
+    """The receipt's lines as text, upright however the photo was taken. The engine loads its
+    models once per worker process. An upright photo is read once, a turned one up to three
+    times."""
     try:
         image = Image.open(BytesIO(content))
         if image.width * image.height > MAX_PIXELS:
@@ -47,14 +50,56 @@ def photo_text(content: bytes) -> str:
     except (OSError, ValueError) as error:
         raise NotAnImage from error
     image.thumbnail((LONG_EDGE, LONG_EDGE))
+    boxes = ocr(image)
+    if sideways(boxes):
+        # A quarter turn counter-clockwise: a receipt whose top pointed right is upright now,
+        # one whose top pointed left is upside down.
+        image = image.rotate(90, expand=True)
+        boxes = ocr(image)
+    text = lines(boxes)
+    return lines(ocr(image.rotate(180))) if upside_down(text) else text
+
+
+def ocr(image: Image.Image) -> list[tuple[str, Any]]:
+    """Each box of text that OCR found, with its corners."""
+    global _engine
     if _engine is None:
         from rapidocr import RapidOCR
 
         _engine = RapidOCR()
     result = _engine(image)
     if result.boxes is None:
-        return ""
-    return rows(box_word(text, box) for text, box in zip(result.txts, result.boxes, strict=True))
+        return []
+    return list(zip(result.txts, result.boxes, strict=True))
+
+
+def lines(boxes: list[tuple[str, Any]]) -> str:
+    """The boxes as the receipt's lines."""
+    return rows(box_word(text, box) for text, box in boxes)
+
+
+def sideways(boxes: list[tuple[str, Any]]) -> bool:
+    """True when most boxes of three characters or more are taller than wide. OCR cuts text
+    that runs down the photo into a box per letter or two, so short boxes say nothing."""
+    tall = [
+        max(y for _, y in box) - min(y for _, y in box)
+        > max(x for x, _ in box) - min(x for x, _ in box)
+        for text, box in boxes
+        if len(text) >= 3
+    ]
+    return sum(tall) * 2 > len(tall)
+
+
+def upside_down(text: str) -> bool:
+    """True when more lines start with an amount than end with one. Upside down, OCR still turns
+    each box to read it, but the lines come bottom to top and right to left, so the price that
+    ends a line starts it."""
+    score = 0
+    for line in text.splitlines():
+        boxes = line.split("  ")
+        if len(boxes) > 1:
+            score += bool(_AMOUNT.search(boxes[0])) - bool(_AMOUNT.search(boxes[-1]))
+    return score > 0
 
 
 def box_word(text: str, box: Any) -> Word:
