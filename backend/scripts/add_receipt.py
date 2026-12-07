@@ -1,0 +1,107 @@
+"""Add a real receipt to the regression corpus, tests/receipts/corpus/<store>-<name>/.
+
+    uv run python scripts/add_receipt.py <store>-<name> <file>...
+
+A PDF becomes `receipt.txt`: its text, cut after the total, so the payment lines under it stay
+out of the repo, and the PDF itself never goes in. Images are copied as 1.jpg, 2.jpg … in the
+order given, as they are: crop or blank a photo below the items first. Then the script writes
+`expected.json` from what Speis reads today and prints the rows to check against the receipt.
+With no files it reads the folder's inputs again and rewrites `expected.json`, after a rule
+changed on purpose.
+"""
+
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+import msgspec
+
+from speis.receipts.lines import NotAReceipt, ParsedReceipt
+from speis.receipts.pdf import pdf_text
+from speis.receipts.photo import photo_text
+from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
+
+CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
+_NAME = re.compile(r"[a-z]+-[a-z0-9-]+")
+# REWE's `SUMME EUR 67,86`, Kaufland's and EDEKA's `Summe 37,62`, but not `Zwischensumme`.
+_TOTAL = re.compile(r"\s*summe\b.*", re.IGNORECASE)
+
+
+def main(name: str, paths: list[Path]) -> None:
+    folder = CORPUS / name
+    if not _NAME.fullmatch(name):
+        sys.exit(f"{name}: name it <store>-<name>, such as aldi-sued")
+    if paths and folder.exists():
+        sys.exit(f"{folder} exists: give no files to read it again")
+    if not paths and not folder.is_dir():
+        sys.exit(f"{folder} does not exist: give the receipt's files")
+    inputs = given(paths) if paths else {p.name: p.read_bytes() for p in inputs_of(folder)}
+    started = time.monotonic()
+    parsed = read(inputs)
+    seconds = time.monotonic() - started
+    folder.mkdir(exist_ok=True)
+    for file, content in inputs.items():
+        (folder / file).write_bytes(content)
+    (folder / "expected.json").write_text(expected(parsed))
+    for line in parsed.lines:
+        print(f"{line.units:>3}  {line.name}  [{line.text}]")
+    units = sum(line.units for line in parsed.lines)
+    print(f"{len(parsed.lines)} rows, {units} units, missing {parsed.missing}, {seconds:.1f} s")
+
+
+def given(paths: list[Path]) -> dict[str, bytes]:
+    if any(path.suffix.lower() == ".pdf" for path in paths):
+        if len(paths) > 1:
+            sys.exit("a receipt is one PDF")
+        return {"receipt.txt": cut(pdf_text(paths[0].read_bytes())).encode()}
+    return {f"{n}{path.suffix.lower()}": path.read_bytes() for n, path in enumerate(paths, 1)}
+
+
+def cut(text: str) -> str:
+    """The text up to and with the first total line. Refuses a text without one, or one whose
+    rows the cut would change."""
+    lines = text.splitlines()
+    end = next((i for i, line in enumerate(lines) if _TOTAL.fullmatch(line)), None)
+    if end is None:
+        sys.exit("no `Summe` line to cut the text at: nothing added")
+    head = "\n".join(lines[: end + 1]) + "\n"
+    if parse(head, PARSERS) != parse(text, PARSERS):
+        sys.exit("cut at the first `Summe` line, the receipt reads differently: nothing added")
+    return head
+
+
+def inputs_of(folder: Path) -> list[Path]:
+    """A receipt's text, or its images in upload order."""
+    if (folder / "receipt.txt").exists():
+        return [folder / "receipt.txt"]
+    return sorted((p for p in folder.iterdir() if p.stem.isdigit()), key=lambda p: int(p.stem))
+
+
+def read(inputs: dict[str, bytes]) -> ParsedReceipt:
+    if text := inputs.get("receipt.txt"):
+        return parse(text.decode(), PARSERS)
+    return parse(photo_text(list(inputs.values())), PHOTO_PARSERS)
+
+
+def parse(text: str, parsers: tuple) -> ParsedReceipt:
+    try:
+        return parse_receipt(text, parsers)
+    except NotAReceipt:
+        sys.exit("no store's parser reads it: nothing added")
+
+
+def expected(parsed: ParsedReceipt) -> str:
+    """One row per line, so a diff shows which row changed."""
+    rows = ",\n".join(
+        f"    {json.dumps(msgspec.to_builtins(line), ensure_ascii=False)}" for line in parsed.lines
+    )
+    missing = json.dumps(msgspec.to_builtins(parsed.missing))
+    return f'{{\n  "rows": [\n{rows}\n  ],\n  "missing": {missing}\n}}\n'
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    main(sys.argv[1], [Path(arg) for arg in sys.argv[2:]])
