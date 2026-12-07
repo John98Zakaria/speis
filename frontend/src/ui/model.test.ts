@@ -18,6 +18,7 @@ import {
   type StockItem,
   searchFoods,
   shortLabel,
+  suggestFoods,
 } from "./model";
 
 function translator(language: Language) {
@@ -202,6 +203,24 @@ describe("search and labels", () => {
     expect(searchFoods(foods, "Milch vom Bauern").map((f) => f.names.de)).toEqual(["Milch"]);
     expect(searchFoods(foods, "Bio-Eier 10er").map((f) => f.names.de)).toEqual(["Eier"]);
     expect(searchFoods(foods, "milch").map((f) => f.names.de)).toEqual(["Milch", "H-Milch"]);
+  });
+
+  it("suggests foods whose name starts with the text first, in the household's order", () => {
+    const foods = [
+      { names: { de: "Speiseeis", en: "Ice cream" } },
+      { names: { de: "H-Milch", en: "UHT milk" } },
+      { names: { de: "Eier", en: "Eggs" } },
+      { names: { de: "Milch", en: "Milk" } },
+      { names: { de: "Eisbergsalat", en: "Iceberg lettuce" } },
+    ];
+    const names = (query: string, limit?: number) =>
+      suggestFoods(foods, query, limit).map((f) => f.names.de);
+    expect(names("ei")).toEqual(["Eier", "Eisbergsalat", "Speiseeis"]);
+    expect(names("milch")).toEqual(["Milch", "H-Milch"]);
+    expect(names("ice")).toEqual(["Speiseeis", "Eisbergsalat"]);
+    expect(names("ei", 2)).toEqual(["Eier", "Eisbergsalat"]);
+    expect(names("  ")).toEqual([]);
+    expect(names("Milch vom Bauern")).toEqual(["Milch"]);
   });
 
   it("derives a two-letter tile label", () => {

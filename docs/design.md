@@ -241,6 +241,8 @@ A lot with `units: 3` and `level: "half"` reads as "three jars, one of them half
 
 The shopping list is a separate table of entries per household. An entry points to a `Food` or holds free text.
 
+The field on top of the list suggests foods while someone types: names that start with the text first, then the foods the household adds most. A tap puts that food on the list, and a food already listed says so. Enter takes the highlighted suggestion, or else adds the food with exactly that name, or the text as written, such as "Milch vom Bauern". The suggestions come from the foods on the phone, so they work offline.
+
 On the list, the **⋯** next to an entry sets how many to buy and takes it off the list, with undo. A typed entry such as "Milch vom Bauern" that is unpacked as Milch leaves the list with the add, and undoing the add puts it back.
 
 ### Varieties

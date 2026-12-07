@@ -460,6 +460,31 @@ export function searchFoods<T extends { names: Names }>(foods: readonly T[], que
     .map(({ food }) => food);
 }
 
+/**
+ * What the shopping list suggests while someone types: a name that starts with the text first,
+ * then a word in a name that does ("H-Milch" for "milch"), then any other match. Within each
+ * group the order of `foods` stays, so the foods the household adds most come first.
+ */
+export function suggestFoods<T extends { names: Names }>(
+  foods: readonly T[],
+  query: string,
+  limit = 5,
+): T[] {
+  const q = fold(query.trim());
+  if (q === "") return [];
+  const rank = (food: T) => {
+    const names = Object.values(food.names).map(fold);
+    if (names.some((name) => name.startsWith(q))) return 0;
+    if (names.some((name) => name.split(/[\s\-/]+/).some((word) => word.startsWith(q)))) return 1;
+    return 2;
+  };
+  return searchFoods(foods, query)
+    .map((food, index) => ({ food, index, rank: rank(food) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .slice(0, limit)
+    .map(({ food }) => food);
+}
+
 export function matchesQuery(names: Names, query: string): boolean {
   const q = fold(query.trim());
   if (q === "") return true;
