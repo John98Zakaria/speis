@@ -293,8 +293,7 @@
       "newAddress": "New address",
       "replaced": "New address. Mail to the old one is dropped.",
       "guide": {
-        "rewe": "Turn on the eBon in the REWE app. REWE then mails each receipt to you, and you forward that mail here.",
-        "kaufland": "Have the Kaufland app send your receipt by email, and forward that mail here."
+        "rewe": "Turn on the eBon in the REWE app. REWE then mails each receipt to you, and you forward that mail here."
       }
     }
   },

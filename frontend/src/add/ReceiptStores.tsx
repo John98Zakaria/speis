@@ -1,11 +1,22 @@
 import { useTranslation } from "react-i18next";
 import type { Language } from "../ui/model";
 
-/** The stores whose PDF receipts the backend parses, keyed like `PARSERS` in `receipts/stores.py`. */
+/**
+ * The stores whose PDF receipts the backend parses, keyed like `PARSERS` in `receipts/stores.py`.
+ * `byEmail`: the store mails the eBon, so it can be forwarded to the household's receipt address.
+ * Kaufland keeps it in its app.
+ */
 export const RECEIPT_STORES = [
-  { key: "kaufland", name: "Kaufland", logo: "/stores/kaufland.svg" },
-  { key: "rewe", name: "REWE", logo: "/stores/rewe.svg" },
+  { key: "kaufland", name: "Kaufland", logo: "/stores/kaufland.svg", byEmail: false },
+  { key: "rewe", name: "REWE", logo: "/stores/rewe.svg", byEmail: true },
 ] as const;
+
+type ReceiptStore = (typeof RECEIPT_STORES)[number];
+
+/** The stores that mail their eBon, each with a forwarding guide on the Household screen. */
+export const EMAIL_STORES = RECEIPT_STORES.filter(
+  (store): store is Extract<ReceiptStore, { byEmail: true }> => store.byEmail,
+);
 
 /** "REWE" for the backend's store key `rewe`. */
 export function storeName(key: string): string {

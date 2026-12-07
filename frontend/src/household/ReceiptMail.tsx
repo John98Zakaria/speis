@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { RECEIPT_STORES } from "../add/ReceiptStores";
+import { EMAIL_STORES } from "../add/ReceiptStores";
 import { useMe, useReceiptAddress } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { SectionTitle } from "../ui/parts";
@@ -61,7 +61,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
           </p>
         </div>
         <ul className="m-0 list-none p-0">
-          {RECEIPT_STORES.map((store) => (
+          {EMAIL_STORES.map((store) => (
             <li
               key={store.key}
               className="flex items-start gap-3 border-divider border-t px-3.5 py-3"

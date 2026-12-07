@@ -293,8 +293,7 @@
       "newAddress": "Neue Adresse",
       "replaced": "Neue Adresse. Mails an die alte kommen nicht mehr an.",
       "guide": {
-        "rewe": "Schalte in der REWE-App den eBon ein. REWE schickt dir dann jeden Kassenbon per Mail, und du leitest die Mail hierher weiter.",
-        "kaufland": "Lass dir den Kassenbon in der Kaufland-App per Mail schicken und leite die Mail hierher weiter."
+        "rewe": "Schalte in der REWE-App den eBon ein. REWE schickt dir dann jeden Kassenbon per Mail, und du leitest die Mail hierher weiter."
       }
     }
   },
