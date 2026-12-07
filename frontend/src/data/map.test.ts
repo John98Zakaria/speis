@@ -7,7 +7,7 @@ import {
   toFoods,
   toHistory,
   toHousehold,
-  toReceiptItems,
+  toReceipt,
   toScanResult,
   toShopping,
   toStockItems,
@@ -371,27 +371,49 @@ describe("piecesIn", () => {
   });
 });
 
-describe("toReceiptItems", () => {
-  it("keeps each line's text and units and takes its best match", () => {
+describe("toReceipt", () => {
+  it("keeps each line's key, name and units, takes its best match, and keeps what is missing", () => {
     expect(
-      toReceiptItems(
-        [
-          { text: "H-MILCH", units: 2, match: { type: "known", food_id: "milk", variant: null } },
-          {
-            text: "SAHNE",
-            units: 1,
-            match: { type: "suggested", food_ids: ["cream", "milk"], product: null },
-          },
-          { text: "NATURELLE", units: 1, match: { type: "unknown", product: null } },
-          { text: "TRAGETASCHE", units: 1, match: { type: "not_food" } },
-        ],
+      toReceipt(
+        {
+          items: [
+            {
+              text: "H-MILCH",
+              name: "H-MILCH",
+              units: 2,
+              match: { type: "known", food_id: "milk", variant: null },
+            },
+            {
+              text: "ALDI 665935",
+              name: "SCHMAND LF 24%",
+              units: 1,
+              match: { type: "suggested", food_ids: ["cream", "milk"], product: null },
+            },
+            {
+              text: "NATURELLE",
+              name: "NATURELLE",
+              units: 1,
+              match: { type: "unknown", product: null },
+            },
+            { text: "TRAGETASCHE", name: "TRAGETASCHE", units: 1, match: { type: "not_food" } },
+          ],
+          missing: { type: "items_missing", count: 1 },
+        },
         foods,
       ),
-    ).toMatchObject([
-      { text: "H-MILCH", units: 2, match: { kind: "known", food: { id: "milk" } } },
-      { text: "SAHNE", units: 1, match: { kind: "suggested", food: { id: "cream" } } },
-      { text: "NATURELLE", units: 1, match: { kind: "unknown" } },
-      { text: "TRAGETASCHE", units: 1, match: { kind: "not_food" } },
-    ]);
+    ).toMatchObject({
+      items: [
+        { text: "H-MILCH", units: 2, match: { kind: "known", food: { id: "milk" } } },
+        {
+          text: "ALDI 665935",
+          name: "SCHMAND LF 24%",
+          units: 1,
+          match: { kind: "suggested", food: { id: "cream" } },
+        },
+        { text: "NATURELLE", units: 1, match: { kind: "unknown" } },
+        { text: "TRAGETASCHE", units: 1, match: { kind: "not_food" } },
+      ],
+      missing: { type: "items_missing", count: 1 },
+    });
   });
 });

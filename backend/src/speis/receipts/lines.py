@@ -3,11 +3,14 @@
 import re
 
 from msgspec import Struct
+from msgspec.structs import replace
 
 from speis.stock.apply import MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
 _SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
+# An amount as every store prints it: `-1,29`.
+AMOUNT = r"-?\d+,\d\d"
 
 
 class NotAReceipt(Exception):
@@ -15,8 +18,36 @@ class NotAReceipt(Exception):
 
 
 class ReceiptLine(Struct, frozen=True):
-    text: str
+    """`text` is the alias key that `link_receipt_text` stores. `name` is the printed name, to
+    show and to search foods with. They differ where the store prints an article number. A line
+    that names no product, such as EDEKA's counter goods by category, has no key: it is never
+    linked, so no food it once was comes back for the next receipt."""
+
+    text: str | None
+    name: str
     units: int
+
+
+class ItemsMissing(Struct, frozen=True, tag="items_missing"):
+    """The store printed how many items it sold, such as Aldi's `35 Artikel`, and `count` of
+    them had no line read."""
+
+    count: int
+
+
+class AmountMissing(Struct, frozen=True, tag="amount_missing"):
+    """The printed total is `cents` more than the amounts read, such as the price of an item
+    that no screenshot shows."""
+
+    cents: int
+
+
+class ParsedReceipt(Struct, frozen=True):
+    """`missing` says what the receipt itself shows was not read, None when nothing was or the
+    receipt prints nothing to check against."""
+
+    lines: list[ReceiptLine]
+    missing: ItemsMissing | AmountMissing | None = None
 
 
 def receipt_text(text: str) -> str:
@@ -30,19 +61,46 @@ def bought(name: str, amount: str) -> bool:
     return not amount.startswith("-") and not name.startswith(_SKIPPED)
 
 
-def units(printed: str) -> int:
-    """The printed count, within the 1 to 999 that `add` accepts."""
-    return min(max(int(printed), 1), MAX_UNITS)
+def cents(amount: str) -> int:
+    """`-1,29` as -129."""
+    return int(amount.replace(",", ""))
+
+
+def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
+    """Lines with the same text as one, with their units summed, in the order they first
+    appear. A line without a key stays on its own."""
+    found: list[ReceiptLine] = []
+    at: dict[str, int] = {}
+    for line in lines:
+        if line.text is not None and line.text in at:
+            first = found[at[line.text]]
+            found[at[line.text]] = replace(first, units=units(first.units + line.units))
+            continue
+        if line.text is not None:
+            at[line.text] = len(found)
+        found.append(line)
+    return found
+
+
+def units(count: int) -> int:
+    """A count within the 1 to 999 that `add` accepts."""
+    return min(max(count, 1), MAX_UNITS)
+
+
+def after(text: str, header: re.Pattern[str]) -> list[str]:
+    """The stripped lines after the first header line. Without one it is not this store's
+    receipt."""
+    lines = [line.strip() for line in text.splitlines()]
+    start = next((i for i, line in enumerate(lines) if header.fullmatch(line)), None)
+    if start is None:
+        raise NotAReceipt
+    return lines[start + 1 :]
 
 
 def body(text: str, header: re.Pattern[str], total: re.Pattern[str]) -> list[str]:
     """The stripped lines after the first header line and before the first total line after
     it. Without either it is not this store's receipt."""
-    lines = [line.strip() for line in text.splitlines()]
-    start = next((i for i, line in enumerate(lines) if header.fullmatch(line)), None)
-    if start is None:
-        raise NotAReceipt
-    rest = lines[start + 1 :]
+    rest = after(text, header)
     end = next((i for i, line in enumerate(rest) if total.fullmatch(line)), None)
     if end is None:
         raise NotAReceipt

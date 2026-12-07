@@ -23,6 +23,13 @@ async function ok<T>(call: Promise<{ data?: T; error?: unknown; response: Respon
   return data as T;
 }
 
+/** Every file in one `file` field, in order. */
+function upload(files: Blob[], name: string): FormData {
+  const form = new FormData();
+  for (const file of files) form.append("file", file, name);
+  return form;
+}
+
 /** The Speis API on openapi-fetch. Answers come back in the API's own shapes. */
 export function createApiData(baseUrl = ""): SpeisData {
   const api = createClient<paths>({ baseUrl });
@@ -63,12 +70,16 @@ export function createApiData(baseUrl = ""): SpeisData {
       ok(
         api.POST("/api/households/{household_id}/receipts", {
           ...household(id),
-          body: { file: pdf.name },
-          bodySerializer: () => {
-            const form = new FormData();
-            form.append("file", pdf);
-            return form;
-          },
+          body: { file: "receipt.pdf" },
+          bodySerializer: () => upload([pdf], "receipt.pdf"),
+        }),
+      ),
+    readReceiptPhoto: (id, images) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/photo", {
+          ...household(id),
+          body: { file: ["receipt.jpg"] },
+          bodySerializer: () => upload(images, "receipt.jpg"),
         }),
       ),
     send: (id, commands: Command[]) =>

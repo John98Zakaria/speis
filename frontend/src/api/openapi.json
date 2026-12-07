@@ -2056,6 +2056,86 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/receipts/photo": {
+            "post": {
+                "summary": "Photo",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsPhotoPhoto",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PhotoUpload"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Receipt"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/receipts": {
             "post": {
                 "summary": "Read",
@@ -2089,10 +2169,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "items": {
-                                        "$ref": "#/components/schemas/ReceiptItem"
-                                    },
-                                    "type": "array"
+                                    "$ref": "#/components/schemas/Receipt"
                                 }
                             }
                         }
@@ -2339,6 +2416,23 @@
                     "variant"
                 ],
                 "title": "Alias"
+            },
+            "AmountMissing": {
+                "properties": {
+                    "cents": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "amount_missing"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "cents",
+                    "type"
+                ],
+                "title": "AmountMissing"
             },
             "CategoryOut": {
                 "properties": {
@@ -3211,6 +3305,23 @@
                 ],
                 "title": "InvitePreview"
             },
+            "ItemsMissing": {
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "items_missing"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "count",
+                    "type"
+                ],
+                "title": "ItemsMissing"
+            },
             "Known": {
                 "properties": {
                     "food_id": {
@@ -3926,6 +4037,23 @@
                 ],
                 "title": "Open"
             },
+            "PhotoUpload": {
+                "properties": {
+                    "file": {
+                        "items": {
+                            "type": "string",
+                            "format": "binary",
+                            "contentMediaType": "application/octet-stream"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "file"
+                ],
+                "title": "PhotoUpload"
+            },
             "Product": {
                 "properties": {
                     "name": {
@@ -3956,9 +4084,48 @@
                 ],
                 "title": "Product"
             },
+            "Receipt": {
+                "properties": {
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/ReceiptItem"
+                        },
+                        "type": "array"
+                    },
+                    "missing": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ItemsMissing"
+                            },
+                            {
+                                "$ref": "#/components/schemas/AmountMissing"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "items",
+                    "missing"
+                ],
+                "title": "Receipt"
+            },
             "ReceiptItem": {
                 "properties": {
                     "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "name": {
                         "type": "string"
                     },
                     "units": {
@@ -3984,6 +4151,7 @@
                 "type": "object",
                 "required": [
                     "match",
+                    "name",
                     "text",
                     "units"
                 ],

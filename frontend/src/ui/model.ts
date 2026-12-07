@@ -149,11 +149,22 @@ export type ScanResult =
   | (FoodMatch & { barcode: string; productName: string | null; packSize: number | null })
   | { kind: "unknown"; barcode: string; productName: string | null };
 
+/** `text` is the key a line is linked by, `name` what the receipt printed. */
 export type ReceiptItem = {
-  text: string;
+  /** The alias key, null for a line that is never linked, such as a category of counter goods. */
+  text: string | null;
+  name: string;
   units: number;
   match: FoodMatch | { kind: "unknown" } | { kind: "not_food" };
 };
+
+/** What the receipt itself shows was not read: items it counts, or an amount its total has
+ * over the lines read. */
+export type Missing =
+  | { type: "items_missing"; count: number }
+  | { type: "amount_missing"; cents: number };
+
+export type Receipt = { items: ReceiptItem[]; missing: Missing | null };
 
 /** "Proteinpudding · Schoko": how every screen names a lot. */
 export function withVariant(name: string, variant: string | null | undefined): string {

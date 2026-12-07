@@ -338,8 +338,9 @@
     "addedOnClose": "{{name}} added",
     "receipt": {
       "import": "Import receipt",
+      "photo": "Photo or screenshots of receipt",
       "stores": "Receipts from",
-      "hint": "Only the digital eBon as a PDF. Photos and scans don't work yet.",
+      "hint": "The digital eBon as a PDF, an Aldi or REWE receipt as a photo, the receipt in the EDEKA app as screenshots.",
       "empty": "No food found on this receipt.",
       "title": "Receipt",
       "close": "Close receipt",
@@ -355,10 +356,15 @@
       "add_one": "Add {{count}} item",
       "add_other": "Add {{count}} items",
       "nothingChecked": "Nothing checked",
+      "unread_one": "{{count}} item on the receipt was not read. Please check it.",
+      "unread_other": "{{count}} items on the receipt were not read. Please check them.",
+      "amountMissing": "Items worth {{amount}} are missing from the screenshots. Please check them.",
       "errors": {
         "unsupported_receipt": "Speis reads receipts from {{stores}}.",
-        "scanned_receipt": "That looks like a scan or photo. Speis reads only the digital eBon PDF for now.",
+        "unsupported_photo": "Speis reads photos and screenshots of receipts from {{stores}}.",
+        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi or REWE receipt as a photo, and the receipt in the EDEKA app as screenshots.",
         "not_a_pdf": "That is not a PDF.",
+        "not_an_image": "That is not a photo.",
         "receipt_too_large": "That file is too big for a receipt.",
         "offline": "Reading a receipt needs internet.",
         "failed": "That did not work. Try again."

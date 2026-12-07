@@ -17,7 +17,7 @@ NOW = "2026-12-04T18:30:00+01:00"
 
 def receipt_pdf(*items: str) -> bytes:
     """A one-page PDF whose text is a REWE receipt with these item lines."""
-    return text_pdf("EUR", *items, "-" * 20, "SUMME EUR 0,00")
+    return text_pdf("REWE Markt GmbH", "EUR", *items, "-" * 20, "SUMME EUR 0,00")
 
 
 def kaufland_pdf(*items: str) -> bytes:
@@ -86,6 +86,12 @@ class Home:
         return await self.client.post(
             f"/api/households/{self.id}/receipts",
             files={"file": ("ebon.pdf", content, "application/pdf")},
+        )
+
+    async def read_receipt_photo(self, *images: bytes) -> Any:
+        return await self.client.post(
+            f"/api/households/{self.id}/receipts/photo",
+            files=[("file", ("bon.jpg", image, "image/jpeg")) for image in images],
         )
 
     async def stock(self) -> dict[str, Any]:

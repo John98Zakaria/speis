@@ -1,6 +1,6 @@
 import { normalizeVariant } from "../data/apply";
 import type { Command } from "../data/speis";
-import type { FoodChoice, ReceiptItem } from "../ui/model";
+import type { FoodChoice, Missing, Receipt } from "../ui/model";
 import {
   commit,
   type Draft,
@@ -23,8 +23,10 @@ function sameChoice(a: Choice | undefined, b: Choice): boolean {
 
 /** One line of the receipt in the review list. Only a row with a food can be checked. */
 export type ReceiptRow = {
-  /** The alias key. */
-  text: string;
+  /** The alias key, null for a line that is never linked: picking its food links nothing. */
+  text: string | null;
+  /** What the receipt printed. */
+  name: string;
   /** A food line's draft has the same units. */
   units: number;
   line:
@@ -37,6 +39,8 @@ export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
   linked: ReadonlyMap<string, Choice>;
+  /** What the receipt itself shows was not read. */
+  missing: Missing | null;
 };
 
 export type ReceiptEvent =
@@ -46,29 +50,29 @@ export type ReceiptEvent =
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
 
-export function receiptReview(
-  items: readonly ReceiptItem[],
-  context: UnpackContext,
-): ReceiptReview {
+export function receiptReview({ items, missing }: Receipt, context: UnpackContext): ReceiptReview {
   const linked = new Map<string, Choice>();
-  const rows = items.map(({ text, units, match }): ReceiptRow => {
-    if (match.kind === "unknown") return { text, units, line: { kind: "needs_food" } };
+  const rows = items.map(({ text, name, units, match }): ReceiptRow => {
+    if (match.kind === "unknown") return { text, name, units, line: { kind: "needs_food" } };
     if (match.kind === "not_food") {
-      linked.set(text, NOT_FOOD);
-      return { text, units, line: { kind: "not_food" } };
+      if (text !== null) linked.set(text, NOT_FOOD);
+      return { text, name, units, line: { kind: "not_food" } };
     }
-    if (match.kind === "known") linked.set(text, { foodId: match.food.id, variant: match.variant });
+    if (match.kind === "known" && text !== null) {
+      linked.set(text, { foodId: match.food.id, variant: match.variant });
+    }
     const draft = draftFor(match.food, context, {
       units,
       variant: match.variant ?? match.guess ?? "",
     });
     return {
       text,
+      name,
       units,
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked };
+  return { rows, linked, missing };
 }
 
 export function receipt(
@@ -80,7 +84,11 @@ export function receipt(
   const target = rows[event.index];
   if (!target) return review;
   const sameText = (change: (row: ReceiptRow) => ReceiptRow["line"]) =>
-    rows.map((row) => (row.text === target.text ? { ...row, line: change(row) } : row));
+    rows.map((row) =>
+      row === target || (target.text !== null && row.text === target.text)
+        ? { ...row, line: change(row) }
+        : row,
+    );
   const onTarget = (change: (row: ReceiptRow) => ReceiptRow) =>
     rows.map((row, i) => (i === event.index ? change(row) : row));
   const withRows = (next: ReceiptRow[]) => ({ ...review, rows: next });
@@ -144,7 +152,7 @@ export function commitReceipt(
       entries.push(added.entry);
       adds.push(...added.send);
     }
-    if (!chosen.has(text)) {
+    if (text !== null && !chosen.has(text)) {
       chosen.set(
         text,
         line.kind === "food"

@@ -11,9 +11,12 @@ FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY backend/pyproject.toml backend/uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
+# The rapidocr wheel ships its models, and it downloads any that are missing on first use. Read
+# a blank image once, so a missing model is fetched here and never by the running server.
+RUN .venv/bin/python -c "from PIL import Image; from rapidocr import RapidOCR; RapidOCR()(Image.new('RGB', (64, 32), 'white'))"
 COPY backend/ ./
-RUN uv sync --locked --no-dev
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 COPY --from=web /src/frontend/dist ./static
 ENV PATH="/app/.venv/bin:$PATH" LITESTAR_APP=speis.app:create_app
 EXPOSE 8000

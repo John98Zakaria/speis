@@ -20,6 +20,7 @@ import type {
   Language,
   LocationKind,
   Me,
+  Receipt,
   ReceiptItem,
   ScanResult,
 } from "../ui/model";
@@ -29,7 +30,7 @@ import {
   toHistory,
   toHousehold,
   toMe,
-  toReceiptItems,
+  toReceipt,
   toScanResult,
   toShopping,
   toStockItems,
@@ -296,6 +297,9 @@ export function useResolveBarcode(householdId: string) {
   );
 }
 
+/** A receipt to read: a PDF, or a photo of a paper receipt or screenshots of one, in order. */
+export type ReceiptUpload = { kind: "pdf"; file: Blob } | { kind: "photo"; files: Blob[] };
+
 /**
  * Reads a receipt on the server once the outbox has been sent, so the server has applied every
  * link made so far, then maps it with the foods as they are when the answer arrives, waiting for
@@ -305,9 +309,12 @@ export function useReadReceipt(householdId: string) {
   const speis = useSpeis();
   const queryClient = useQueryClient();
   return useCallback(
-    async (pdf: File): Promise<ReceiptItem[]> => {
+    async (upload: ReceiptUpload): Promise<Receipt> => {
       await speis.sync.flush();
-      const items = await speis.data.readReceipt(householdId, pdf);
+      const answer =
+        upload.kind === "pdf"
+          ? await speis.data.readReceipt(householdId, upload.file)
+          : await speis.data.readReceiptPhoto(householdId, upload.files);
       const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
       const pending = speis.sync
         .entries()
@@ -315,7 +322,8 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      return toReceiptItems(items, map).map((item) => {
+      const { items, missing } = toReceipt(answer, map);
+      const withPending = items.map((item): ReceiptItem => {
         const linked = links.findLast((link) => link.text === item.text);
         if (!linked) return item;
         if (linked.food_id === null) return { ...item, match: { kind: "not_food" } };
@@ -323,6 +331,7 @@ export function useReadReceipt(householdId: string) {
         const variant = linked.variant ?? null;
         return food ? { ...item, match: { kind: "known", food, variant } } : item;
       });
+      return { items: withPending, missing };
     },
     [speis, queryClient, householdId],
   );
