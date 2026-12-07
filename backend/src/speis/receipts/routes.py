@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
@@ -71,32 +72,40 @@ class Receipt(Struct):
     missing: ItemsMissing | AmountMissing | None
 
 
-async def read_pdf(content: bytes) -> str:
-    """The receipt's text. A crafted PDF can keep pypdf busy for days, so it is read in a
-    worker process that is killed after READ_SECONDS. Waiting for a free worker counts too."""
+async def in_worker[T](
+    read: Callable[[T], str],
+    content: T,
+    seconds: float,
+    unreadable: tuple[type[Exception], str],
+    too_large: type[Exception],
+    limiter: anyio.CapacityLimiter | None = None,
+) -> str:
+    """The text `read` finds in an upload. A crafted file can keep a reader busy for days, so
+    it runs in a worker process that is killed after `seconds`. Waiting for a free worker
+    counts too."""
+    error_type, code = unreadable
     try:
-        with anyio.fail_after(READ_SECONDS):
-            return await anyio.to_process.run_sync(pdf_text, content, cancellable=True)
-    except NotAPdf as error:
-        raise ClientException("not_a_pdf", status_code=422) from error
-    except (TooManyPages, TimeoutError) as error:
+        with anyio.fail_after(seconds):
+            return await anyio.to_process.run_sync(read, content, cancellable=True, limiter=limiter)
+    except error_type as error:
+        raise ClientException(code, status_code=422) from error
+    except (too_large, TimeoutError) as error:
         raise ClientException("receipt_too_large", status_code=413) from error
+
+
+async def read_pdf(content: bytes) -> str:
+    """The receipt's text, read within READ_SECONDS."""
+    return await in_worker(pdf_text, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), TooManyPages)
 
 
 async def read_photo(images: list[bytes]) -> str:
-    """The text of the images, read in a worker process like a PDF. Waiting for the photo ahead
-    of it counts towards OCR_SECONDS."""
+    """The text of the images, one OCR at a time. Waiting for the photo ahead of it counts
+    towards OCR_SECONDS."""
     if len(images) > MAX_IMAGES:
         raise ClientException("receipt_too_large", status_code=413)
-    try:
-        with anyio.fail_after(OCR_SECONDS):
-            return await anyio.to_process.run_sync(
-                photo_text, images, cancellable=True, limiter=OCR_LIMITER
-            )
-    except NotAnImage as error:
-        raise ClientException("not_an_image", status_code=422) from error
-    except (TooLarge, TimeoutError) as error:
-        raise ClientException("receipt_too_large", status_code=413) from error
+    return await in_worker(
+        photo_text, images, OCR_SECONDS, (NotAnImage, "not_an_image"), TooLarge, OCR_LIMITER
+    )
 
 
 class ReceiptsController(Controller):

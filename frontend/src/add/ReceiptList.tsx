@@ -4,7 +4,7 @@ import { normalizeVariant } from "../data/apply";
 import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { FoodChoice, Location, Missing } from "../ui/model";
-import { Checkbox, PrimaryButton, SectionTitle, Tile, useName } from "../ui/parts";
+import { Checkbox, PrimaryButton, SectionTitle, Tile, useLanguage, useName } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine } from "./DraftForm";
 import { FoodSearch, Sheet } from "./FoodSearch";
@@ -368,8 +368,9 @@ function FoodRow({
 
 /** "2 Artikel auf dem Bon wurden nicht gelesen", or the amount the total has over the rows. */
 function MissingNotice({ missing }: { missing: Missing }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const language = useLanguage();
   if (missing.type === "items_missing") return t("add.receipt.unread", { count: missing.count });
-  const amount = new Intl.NumberFormat(i18n.language, { style: "currency", currency: "EUR" });
+  const amount = new Intl.NumberFormat(language, { style: "currency", currency: "EUR" });
   return t("add.receipt.amountMissing", { amount: amount.format(missing.cents / 100) });
 }

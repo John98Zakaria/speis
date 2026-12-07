@@ -8,6 +8,7 @@ from typing import NamedTuple
 from msgspec.structs import replace
 
 from speis.receipts.lines import (
+    AMOUNT,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -18,7 +19,7 @@ from speis.receipts.lines import (
 )
 
 _HEADER = re.compile("EUR")
-_ITEM = re.compile(r"(?P<text>.*\S)\s+(?P<amount>-?\d+,\d\d)\s+[A-Z](?:\s+\*)?")
+_ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
 
@@ -51,8 +52,8 @@ def _photo_item(line: str) -> tuple[str, str] | None:
 # page footer is no item.
 _PDF = _Rules(
     store=re.compile(r"\bREWE\b"),
-    quantity=re.compile(r"(?P<units>\d+)\s+Stk\s+x\s+-?\d+,\d\d"),
-    total=re.compile(r"SUMME\s+EUR\s+-?\d+,\d\d"),
+    quantity=re.compile(rf"(?P<units>\d+)\s+Stk\s+x\s+{AMOUNT}"),
+    total=re.compile(rf"SUMME\s+EUR\s+{AMOUNT}"),
     item=_pdf_item,
 )
 # The paper curls, so OCR reads prices a line off or as junk, the `x` of `2 Stk x` as a
@@ -88,7 +89,7 @@ def _parse(text: str, rules: _Rules) -> ParsedReceipt:
     for line in body(text, _HEADER, rules.total):
         if count := rules.quantity.fullmatch(line):
             if last is not None:
-                items[last] = replace(items[last], units=units(count["units"]))
+                items[last] = replace(items[last], units=units(int(count["units"])))
             continue
         if (found := rules.item(line)) is None:
             continue

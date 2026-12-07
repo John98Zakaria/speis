@@ -4,6 +4,7 @@ import re
 from itertools import takewhile
 
 from speis.receipts.lines import (
+    AMOUNT,
     ItemsMissing,
     ParsedReceipt,
     ReceiptLine,
@@ -15,7 +16,7 @@ from speis.receipts.lines import (
 # The number, then the name up to the first gap between columns and the price when OCR read
 # them.
 _ITEM = re.compile(r"(?P<number>\d{6})(?:\s+(?P<name>\S+(?: \S+)*)(?P<rest>.*))?")
-_AMOUNT = re.compile(r"-?\d+,\d\d")
+_AMOUNT = re.compile(AMOUNT)
 _HEADER = re.compile(r"ALDI\b.*")
 # The total, printed letter-spaced as "S u m m e", or what follows the items when the photo
 # stops above it: the "K-U-N-D-E-N-B-E-L-E-G" banner, which OCR reads as "K--" at times, and

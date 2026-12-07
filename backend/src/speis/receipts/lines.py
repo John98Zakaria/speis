@@ -9,6 +9,8 @@ from speis.stock.apply import MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
 _SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
+# An amount as every store prints it: `-1,29`.
+AMOUNT = r"-?\d+,\d\d"
 
 
 class NotAReceipt(Exception):
@@ -72,7 +74,7 @@ def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
     for line in lines:
         if line.text is not None and line.text in at:
             first = found[at[line.text]]
-            found[at[line.text]] = replace(first, units=units(str(first.units + line.units)))
+            found[at[line.text]] = replace(first, units=units(first.units + line.units))
             continue
         if line.text is not None:
             at[line.text] = len(found)
@@ -80,9 +82,9 @@ def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
     return found
 
 
-def units(printed: str) -> int:
-    """The printed count, within the 1 to 999 that `add` accepts."""
-    return min(max(int(printed), 1), MAX_UNITS)
+def units(count: int) -> int:
+    """A count within the 1 to 999 that `add` accepts."""
+    return min(max(count, 1), MAX_UNITS)
 
 
 def after(text: str, header: re.Pattern[str]) -> list[str]:

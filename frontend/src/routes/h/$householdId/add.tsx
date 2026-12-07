@@ -7,7 +7,7 @@ import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/Food
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { Homemade, type HomemadeAdd } from "../../../add/Homemade";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
-import { shrinkPhoto } from "../../../add/photo";
+import { shrinkPhotos } from "../../../add/photo";
 import { QuickAdd, type QuickPick } from "../../../add/QuickAdd";
 import { ReceiptList } from "../../../add/ReceiptList";
 import { PHOTO_STORES, RECEIPT_STORES, ReceiptStores, storeList } from "../../../add/ReceiptStores";
@@ -240,7 +240,7 @@ function Unpack() {
       const read = await readReceipt(
         kind === "pdf"
           ? { kind, file: files[0] as File }
-          : { kind, files: await Promise.all(files.map(shrinkPhoto)) },
+          : { kind, files: await shrinkPhotos(files) },
       );
       if (ticket !== latestImport.current) return;
       if (read.items.length === 0) toast({ message: t("add.receipt.empty") });
@@ -249,7 +249,10 @@ function Unpack() {
       if (ticket !== latestImport.current) return;
       toast({
         message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
-          stores: storeList(language, kind === "photo" ? PHOTO_STORES : RECEIPT_STORES),
+          stores: storeList(
+            language,
+            kind === "photo" ? PHOTO_STORES : RECEIPT_STORES.map((store) => store.name),
+          ),
         }),
       });
     } finally {

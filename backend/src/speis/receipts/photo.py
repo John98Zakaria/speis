@@ -154,11 +154,6 @@ def text(line: list[Word]) -> str:
     return "  ".join(word.text for word in line)
 
 
-def rows(words: Iterable[Word]) -> str:
-    """The words as text lines."""
-    return "\n".join(map(text, lines(words)))
-
-
 def page_lines(words: list[Word], height: int, *, cut_top: bool, cut_bottom: bool) -> list[str]:
     """A screenshot's lines without those cut where it meets the screenshot before or after.
     A cut line reads as junk, such as a lone `2,99€` without its name, and the next screenshot

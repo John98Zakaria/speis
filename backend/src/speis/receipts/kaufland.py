@@ -2,16 +2,24 @@
 
 import re
 
-from speis.receipts.lines import ParsedReceipt, ReceiptLine, body, bought, receipt_text, units
+from speis.receipts.lines import (
+    AMOUNT,
+    ParsedReceipt,
+    ReceiptLine,
+    body,
+    bought,
+    receipt_text,
+    units,
+)
 
 # A count, `2 * 7,79`, or a weight, `0,952 kg`, which is one unit. The weight changes every
 # shop, so it is no part of the name.
-_QUANTITY = r"(?:(?P<units>\d+)\s+\*\s+\d+,\d\d|\d+,\d{3}\s+kg)"
-_PRICE = r"(?P<amount>-?\d+,\d\d)\s+[A-Z]"
+_QUANTITY = rf"(?:(?P<units>\d+)\s+\*\s+{AMOUNT}|\d+,\d{{3}}\s+kg)"
+_PRICE = rf"(?P<amount>{AMOUNT})\s+[A-Z]"
 _ITEM = re.compile(rf"(?P<text>.*?\S)(?:\s+{_QUANTITY})?\s+{_PRICE}")
 _QUANTITY_LINE = re.compile(rf"{_QUANTITY}\s+{_PRICE}")
 _HEADER = re.compile(r"Preis\s+EUR")
-_TOTAL = re.compile(r"Summe\s+-?\d+,\d\d")
+_TOTAL = re.compile(rf"Summe\s+{AMOUNT}")
 
 
 def parse_kaufland(text: str) -> ParsedReceipt:
@@ -32,5 +40,5 @@ def parse_kaufland(text: str) -> ParsedReceipt:
         above = None
         name = receipt_text(name)
         if bought(name, amount):
-            items.append(ReceiptLine(name, name, units(printed or "1")))
+            items.append(ReceiptLine(name, name, units(int(printed or 1))))
     return ParsedReceipt(items)

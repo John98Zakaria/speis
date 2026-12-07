@@ -23,7 +23,6 @@ async function ok<T>(call: Promise<{ data?: T; error?: unknown; response: Respon
   return data as T;
 }
 
-/** One file as the `file` field of a form, the way the receipt routes take it. */
 /** Every file in one `file` field, in order. */
 function upload(files: Blob[], name: string): FormData {
   const form = new FormData();

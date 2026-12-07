@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable
 
 from speis.receipts.lines import (
+    AMOUNT,
     AmountMissing,
     NotAReceipt,
     ParsedReceipt,
@@ -16,16 +17,16 @@ from speis.receipts.lines import (
 )
 
 _HEADER = re.compile(r"Einkauf vom\b.*")
-_TOTAL = re.compile(r"Summe\s+(?P<amount>-?\d+,\d\d)\s*€")
-_ITEM = re.compile(r"(?P<name>.*\S)\s+(?P<amount>-?\d+,\d\d)\s*€")
+_TOTAL = re.compile(rf"Summe\s+(?P<amount>{AMOUNT})\s*€")
+_ITEM = re.compile(rf"(?P<name>.*\S)\s+(?P<amount>{AMOUNT})\s*€")
 
 _PDF_HEADER = re.compile("EUR")
 # The PDF counts its lines under the items, which other stores do not: `----------Posten: 9`.
 _PDF_END = re.compile(r"-*\s*Posten:\s*\d+")
-_PDF_TOTAL = re.compile(r"Summe\s+(?P<amount>-?\d+,\d\d)")
+_PDF_TOTAL = re.compile(rf"Summe\s+(?P<amount>{AMOUNT})")
 # The name, the amount, which a long name runs into (`BED/PREPAC24,16`), and a tax code such
 # as `B`, `AW` or `*B`, or none.
-_PDF_ITEM = re.compile(r"(?P<name>.*?\S)\s*(?P<amount>-?\d+,\d\d)\s*\*?[A-Z]{0,2}")
+_PDF_ITEM = re.compile(rf"(?P<name>.*?\S)\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0,2}}")
 # Counter goods print as their category, `Beleg Wurst/Schinken BED / PREPACK`, not their name.
 _CATEGORY = re.compile(r"(?P<category>BELEG .*?)\s*BED\s*/\s*PREPAC.*")
 
@@ -39,10 +40,7 @@ def parse_edeka(text: str) -> ParsedReceipt:
     end, total = next(totals, (0, None))
     if total is None:
         raise NotAReceipt
-    return items(
-        [(item["name"], item["amount"]) for item in map(_ITEM.fullmatch, lines[:end]) if item],
-        cents(total["amount"]),
-    )
+    return _items(lines[:end], _ITEM, total["amount"], _line)
 
 
 def parse_edeka_pdf(text: str) -> ParsedReceipt:
@@ -55,11 +53,11 @@ def parse_edeka_pdf(text: str) -> ParsedReceipt:
     total = next(filter(None, map(_PDF_TOTAL.fullmatch, lines[end + 1 :])), None)
     if total is None:
         raise NotAReceipt
-    return items(
-        [(item["name"], item["amount"]) for item in map(_PDF_ITEM.fullmatch, lines[:end]) if item],
-        cents(total["amount"]),
-        _pdf_line,
-    )
+    return _items(lines[:end], _PDF_ITEM, total["amount"], _pdf_line)
+
+
+def _line(name: str) -> ReceiptLine:
+    return ReceiptLine(name, name, 1)
 
 
 def _pdf_line(name: str) -> ReceiptLine:
@@ -67,23 +65,21 @@ def _pdf_line(name: str) -> ReceiptLine:
     each time and no link remembers it."""
     if category := _CATEGORY.fullmatch(name):
         return ReceiptLine(None, category["category"], 1)
-    return ReceiptLine(name, name, 1)
+    return _line(name)
 
 
-def _line(name: str) -> ReceiptLine:
-    return ReceiptLine(name, name, 1)
-
-
-def items(
-    printed: list[tuple[str, str]],
-    total: int,
-    line: Callable[[str], ReceiptLine] = _line,
+def _items(
+    lines: list[str],
+    item: re.Pattern[str],
+    total: str,
+    line: Callable[[str], ReceiptLine],
 ) -> ParsedReceipt:
-    """The bought items of the printed lines, each a name and an amount. A deposit, a discount
-    or empties are no item. A negative line named like an earlier item cancels it: EDEKA sells
-    weighed goods as a placeholder such as `FRISCHFLEISCH ERM.`, then takes it back and prints
-    the real item. Every amount counts towards the total, so an amount missing from it is a
-    line that was not read."""
+    """The bought items of the lines that `item` reads as a name and an amount. A deposit, a
+    discount or empties are no item. A negative line named like an earlier item cancels it:
+    EDEKA sells weighed goods as a placeholder such as `FRISCHFLEISCH ERM.`, then takes it back
+    and prints the real item. Every amount counts towards the total, so an amount missing from
+    it is a line that was not read."""
+    printed = [(found["name"], found["amount"]) for found in map(item.fullmatch, lines) if found]
     found: list[ReceiptLine] = []
     for name, amount in printed:
         name = receipt_text(name)
@@ -95,5 +91,5 @@ def items(
             )
             if cancelled is not None:
                 del found[cancelled]
-    short = total - sum(cents(amount) for _, amount in printed)
+    short = cents(total) - sum(cents(amount) for _, amount in printed)
     return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)

@@ -11,13 +11,11 @@ export const RECEIPT_STORES: readonly { name: string; logo?: string }[] = [
 
 /** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`
  * order. */
-export const PHOTO_STORES = [{ name: "Aldi" }, { name: "REWE" }, { name: "EDEKA" }] as const;
+export const PHOTO_STORES = ["Aldi", "REWE", "EDEKA"] as const;
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */
-export function storeList(language: Language, stores: readonly { name: string }[]) {
-  return new Intl.ListFormat(language, { type: "conjunction" }).format(
-    stores.map((store) => store.name),
-  );
+export function storeList(language: Language, stores: readonly string[]) {
+  return new Intl.ListFormat(language, { type: "conjunction" }).format(stores);
 }
 
 export function ReceiptStores() {

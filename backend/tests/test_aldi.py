@@ -9,7 +9,7 @@ from PIL import Image
 from speis.receipts import routes
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ItemsMissing, NotAReceipt, ParsedReceipt, ReceiptLine
-from speis.receipts.photo import Word, rows
+from speis.receipts.photo import Word, lines, text
 from tests.conftest import MakeUser
 from tests.stock_helpers import Home
 
@@ -30,7 +30,10 @@ def test_rows_put_a_price_a_few_pixels_off_on_its_name_and_not_on_the_next_line(
         Word("203713 Ital. Salami 100g", x=560, y=126, height=30),
     ]
 
-    assert rows(words) == "317329 Meersalzschinken  2,49 A\n203713 Ital. Salami 100g  1,99 A"
+    assert [text(line) for line in lines(words)] == [
+        "317329 Meersalzschinken  2,49 A",
+        "203713 Ital. Salami 100g  1,99 A",
+    ]
 
 
 def test_rows_follow_the_slant_of_a_tilted_photo() -> None:
@@ -42,7 +45,10 @@ def test_rows_follow_the_slant_of_a_tilted_photo() -> None:
         Word("1,99 A", x=600, y=300, height=30, slope=0.4),
     ]
 
-    assert rows(words) == "317329 Meersalzschinken  2,49 A\n203713 Ital. Salami 100g  1,99 A"
+    assert [text(line) for line in lines(words)] == [
+        "317329 Meersalzschinken  2,49 A",
+        "203713 Ital. Salami 100g  1,99 A",
+    ]
 
 
 @pytest.mark.parametrize(
