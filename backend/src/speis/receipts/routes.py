@@ -1,22 +1,23 @@
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 import anyio
 import anyio.to_process
-from litestar import Controller, post
+from litestar import Controller, get, post
 from litestar.datastructures import UploadFile
 from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException
 from litestar.params import Body, FromPath
 from msgspec import Struct
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
-from speis.db.models import ReceiptAlias
+from speis.db.models import ReceiptAlias, WaitingReceipt
 from speis.foods.terms import guess_variants, search_foods
 from speis.receipts.lines import NotAReceipt, ReceiptLine
 from speis.receipts.pdf import NotAPdf, TooManyPages, pdf_text
@@ -51,6 +52,13 @@ class ReceiptItem(Struct):
     text: str
     units: int
     match: Resolution | NotFood
+
+
+class WaitingReceiptSummary(Struct):
+    id: UUID
+    store: str
+    received_at: datetime
+    lines: int
 
 
 class UnreadableReceipt(Exception):
@@ -147,3 +155,20 @@ class ReceiptsController(Controller):
         except UnreadableReceipt as error:
             raise ClientException(error.reason, status_code=STATUS[error.reason]) from error
         return await match_lines(db_session, household_id, receipt.lines)
+
+    @get("/waiting")
+    async def waiting(
+        self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
+    ) -> list[WaitingReceiptSummary]:
+        """The receipts that arrived by email and wait for review, newest first."""
+        rows = await db_session.execute(
+            select(
+                WaitingReceipt.id,
+                WaitingReceipt.store,
+                WaitingReceipt.received_at,
+                func.jsonb_array_length(WaitingReceipt.lines),
+            )
+            .where(WaitingReceipt.household_id == household_id)
+            .order_by(WaitingReceipt.received_at.desc(), WaitingReceipt.id)
+        )
+        return [WaitingReceiptSummary(*row) for row in rows]

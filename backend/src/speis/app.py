@@ -24,7 +24,7 @@ from speis.households.routes import (
     new_household,
     update_me,
 )
-from speis.receipts.inbound import ReceiptAddressController
+from speis.receipts.inbound import ReceiptAddressController, inbound_receipts
 from speis.receipts.routes import ReceiptsController
 from speis.recipes.routes import RecipesController
 from speis.stock.routes import StockController
@@ -48,7 +48,12 @@ def create_app(settings: Settings | None = None) -> Litestar:
         before_send_handler="autocommit_include_redirects",
         create_all=False,
     )
-    public_handlers = [health, AuthController, *([dev_login] if settings.dev_login else [])]
+    public_handlers = [
+        health,
+        AuthController,
+        inbound_receipts,
+        *([dev_login] if settings.dev_login else []),
+    ]
     public_api = Router(path="/api", route_handlers=public_handlers)
     household_api = Router(
         path="/households/{household_id:uuid}",
