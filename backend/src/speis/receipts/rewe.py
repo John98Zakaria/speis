@@ -2,30 +2,35 @@
 
 import re
 from collections.abc import Callable
+from itertools import takewhile
+from typing import NamedTuple
 
 from msgspec.structs import replace
 
-from speis.receipts.lines import ParsedReceipt, ReceiptLine, body, bought, receipt_text, units
+from speis.receipts.lines import (
+    NotAReceipt,
+    ParsedReceipt,
+    ReceiptLine,
+    body,
+    bought,
+    receipt_text,
+    units,
+)
 
+_HEADER = re.compile("EUR")
 _ITEM = re.compile(r"(?P<text>.*\S)\s+(?P<amount>-?\d+,\d\d)\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
-_COUNT = re.compile(r"(?P<units>\d+)\s*Stk\b.*")
-_HEADER = re.compile("EUR")
-_TOTAL = re.compile(r"SUMME\b.*")
 
 
-def parse_rewe(text: str) -> ParsedReceipt:
-    """The items of an eBon PDF. Each item line ends in its amount and tax letter, so a divider
-    or a page footer is no item."""
-    return _parse(text, _pdf_item)
+class _Rules(NamedTuple):
+    """How a kind of REWE text names the store above the `EUR` header, prints a count line
+    such as `2 Stk x 1,89`, ends its items, and prints an item: its name and amount, or None."""
 
-
-def parse_rewe_photo(text: str) -> ParsedReceipt:
-    """The items of a photo of a paper receipt. The paper curls, so OCR reads prices a line off
-    or as junk: an item is the first column of any line with two letters, and its price plays
-    no part."""
-    return _parse(text, _photo_item)
+    store: re.Pattern[str]
+    quantity: re.Pattern[str]
+    total: re.Pattern[str]
+    item: Callable[[str], tuple[str, str] | None]
 
 
 def _pdf_item(line: str) -> tuple[str, str] | None:
@@ -42,18 +47,50 @@ def _photo_item(line: str) -> tuple[str, str] | None:
     return column[0], ""
 
 
-def _parse(text: str, item: Callable[[str], tuple[str, str] | None]) -> ParsedReceipt:
-    """The bought items between the `EUR` header and the `SUMME` total. A `2 Stk x 1,89` line
-    sets the units of the item line above it, across lines that are neither, such as a page
-    break or a weight."""
+# A PDF's text is exact: each item line ends in its amount and tax letter, so a divider or a
+# page footer is no item.
+_PDF = _Rules(
+    store=re.compile(r"\bREWE\b"),
+    quantity=re.compile(r"(?P<units>\d+)\s+Stk\s+x\s+-?\d+,\d\d"),
+    total=re.compile(r"SUMME\s+EUR\s+-?\d+,\d\d"),
+    item=_pdf_item,
+)
+# The paper curls, so OCR reads prices a line off or as junk, the `x` of `2 Stk x` as a
+# multiplication sign, and `REWE` as `RENE` at times. An item is the first column of any line
+# with two letters.
+_PHOTO = _Rules(
+    store=re.compile(r"\bRE[WN]E\b"),
+    quantity=re.compile(r"(?P<units>\d+)\s*Stk\b.*"),
+    total=re.compile(r"SUMME\b.*"),
+    item=_photo_item,
+)
+
+
+def parse_rewe(text: str) -> ParsedReceipt:
+    """The items of an eBon PDF."""
+    return _parse(text, _PDF)
+
+
+def parse_rewe_photo(text: str) -> ParsedReceipt:
+    """The items of a photo of a paper receipt. Its prices play no part."""
+    return _parse(text, _PHOTO)
+
+
+def _parse(text: str, rules: _Rules) -> ParsedReceipt:
+    """The bought items between the `EUR` header and the total, when a line above the header
+    names REWE: other stores print the same `EUR` and `SUMME`. A count line sets the units of
+    the item line above it, across lines that are neither, such as a page break or a weight."""
+    head = takewhile(lambda line: not _HEADER.fullmatch(line.strip()), text.splitlines())
+    if not any(map(rules.store.search, head)):
+        raise NotAReceipt
     items: list[ReceiptLine] = []
     last: int | None = None
-    for line in body(text, _HEADER, _TOTAL):
-        if count := _COUNT.fullmatch(line):
+    for line in body(text, _HEADER, rules.total):
+        if count := rules.quantity.fullmatch(line):
             if last is not None:
                 items[last] = replace(items[last], units=units(count["units"]))
             continue
-        if (found := item(line)) is None:
+        if (found := rules.item(line)) is None:
             continue
         name = receipt_text(found[0])
         if not bought(name, found[1]):

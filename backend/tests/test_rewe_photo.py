@@ -59,7 +59,7 @@ def test_a_rewe_photo_reads_the_items_of_its_ebon() -> None:
 
 def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
     text = """
-    REWE Markt
+    RENE Michael Weisbrod oHG
     EUR
     HA-BRUSTFILET  14,
     UNGAR. SALAMI  BBBBBB

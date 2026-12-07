@@ -9,7 +9,7 @@ const ALDI_PHOTO = readFileSync(
 
 /** A one-page PDF whose text is a REWE receipt with these item lines. */
 function receiptPdf(...items: string[]): Buffer {
-  return textPdf("EUR", ...items, "-".repeat(20), "SUMME EUR 0,00");
+  return textPdf("REWE Markt GmbH", "EUR", ...items, "-".repeat(20), "SUMME EUR 0,00");
 }
 
 /** A one-page PDF with one line of text for each of these. */

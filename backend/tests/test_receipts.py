@@ -1,5 +1,6 @@
 import random
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -7,8 +8,8 @@ import pytest
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import pdf, routes
 from speis.receipts.kaufland import parse_kaufland
-from speis.receipts.lines import NotAReceipt, ReceiptLine, receipt_text
-from speis.receipts.rewe import parse_rewe
+from speis.receipts.lines import NotAReceipt, ParsedReceipt, ReceiptLine, receipt_text
+from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.routes import MAX_BYTES
 from speis.receipts.stores import PARSERS, parse_receipt
 from tests.conftest import MakeUser
@@ -27,6 +28,8 @@ CHICKEN = str(built_in_food_id("chicken_breast"))
 FIXTURES = Path(__file__).parent / "fixtures"
 ITEMS = (FIXTURES / "rewe-items.txt").read_text()
 KAUFLAND_ITEMS = (FIXTURES / "kaufland-items.txt").read_text()
+# An EDEKA eBon: the same `EUR` header and a `SUMME` line as REWE.
+EDEKA_ITEMS = (FIXTURES / "edeka-items.txt").read_text()
 
 
 def line(text: str, units: int) -> ReceiptLine:
@@ -59,6 +62,7 @@ def test_the_items_of_a_rewe_receipt() -> None:
 
 def test_weight_discounts_and_coupons() -> None:
     text = """
+      REWE Markt GmbH
         EUR
     BANANE                            1,23 B
          0,850 kg x    1,45 EUR/kg
@@ -76,6 +80,7 @@ def test_weight_discounts_and_coupons() -> None:
 
 def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
     text = """
+      REWE Markt GmbH
         EUR
     SUMMER ROLLS                      2,49 B
     ----------------------------------------
@@ -90,6 +95,7 @@ def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
 
 def test_units_reach_their_item_across_other_lines() -> None:
     text = """
+      REWE Markt GmbH
         EUR
     H-MILCH MINUS L                   3,78 B
     Seite 1 von 2
@@ -108,6 +114,7 @@ def test_units_reach_their_item_across_other_lines() -> None:
 
 def test_units_stay_in_the_range_an_add_accepts() -> None:
     text = """
+      REWE Markt GmbH
         EUR
     SAHNE                             0,00 B
                  0 Stk x    0,99
@@ -191,6 +198,19 @@ def test_text_that_is_not_a_rewe_receipt(text: str) -> None:
 def test_text_that_is_not_a_kaufland_receipt(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_kaufland(text)
+
+
+@pytest.mark.parametrize("parse", [parse_rewe, parse_rewe_photo, parse_kaufland])
+def test_an_edeka_receipt_is_not_read_as_another_store(
+    parse: Callable[[str], ParsedReceipt],
+) -> None:
+    with pytest.raises(NotAReceipt):
+        parse(EDEKA_ITEMS)
+
+
+def test_a_rewe_layout_without_rewe_above_it_is_not_a_rewe_receipt() -> None:
+    with pytest.raises(NotAReceipt):
+        parse_rewe(ITEMS.replace("REWE", "EDEKA"))
 
 
 def test_text_of_no_store_we_read_is_not_a_receipt() -> None:

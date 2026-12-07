@@ -17,7 +17,7 @@ NOW = "2026-12-04T18:30:00+01:00"
 
 def receipt_pdf(*items: str) -> bytes:
     """A one-page PDF whose text is a REWE receipt with these item lines."""
-    return text_pdf("EUR", *items, "-" * 20, "SUMME EUR 0,00")
+    return text_pdf("REWE Markt GmbH", "EUR", *items, "-" * 20, "SUMME EUR 0,00")
 
 
 def kaufland_pdf(*items: str) -> bytes:
