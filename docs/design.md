@@ -435,6 +435,72 @@ These constraints come from the browsers, not from the stack.
 - Camera access works in installed PWAs on current iOS and Android. The camera, service workers, and push all need HTTPS. Coolify provides HTTPS through Traefik and Let's Encrypt.
 - Open Food Facts asks clients to send a descriptive `User-Agent` and to stay under about 100 product reads per minute. The app looks up each barcode once per household, so it stays far below that limit.
 
+## Next features
+
+These features finish phase 2 and lower the cost of keeping the stock true. Each one passes the five-second rule: none adds a step to adding or using up.
+
+### The daily reminder
+
+Speis only helps when someone opens it, and most days nobody has a reason to. The reminder gives them one, once a day, and only when there is something to do. Setup already exists: step 3 of [The first minutes](#the-first-minutes) and the Household screen ask for permission and a time. What is missing is a phone that receives it and a server that sends it.
+
+- **Each phone signs up once.** When a person allows notifications, the phone registers itself with the server. Every phone gets the reminder on its own, so a person with an iPhone and an iPad gets it on both. Signing out removes that phone. A phone the push service no longer knows is dropped on the next send.
+- **One message a day per household, or none.** At the person's time, in the household's time zone, Speis sends each household that has notifications on at most one message. A day with nothing to say sends nothing, so the message keeps meaning something. The message says the most important of these, in this order:
+  1. **Something expires.** "Joghurt and 2 more expire by tomorrow." Lots that are overdue, expire today, or expire tomorrow count. Use by comes before best before. Tapping opens Eat soon, where the "What happened?" sheet takes over.
+  2. **Things nobody has seen.** At most once a week: "4 items nobody has seen in 3 weeks. Quick check?" It needs at least three lots that Inventory shows as unsure. Tapping opens the fridge check of just those lots.
+  3. **The freezer is getting old.** At most once a month: "5 things have been in the freezer for over 3 months." Tapping opens Inventory on the freezer, oldest first. See [Freezer age](#freezer-age).
+- **A tap lands where the work is.** Every message opens the household it is about, even when another household is current on that phone.
+- **A message is written in the person's language.** The server picks German or English from `User.locale`.
+- **The household screen shows the state honestly.** "Reminders on this phone at 08:00", "Allowed, but this phone is not signed up yet" with **Try again**, or "Blocked in the phone's settings" with how to change it. On an iPhone outside the Home Screen app it says that reminders only work from the Home Screen.
+
+### Live updates
+
+Two people in one kitchen should see the same stock. When Anna eats the last milk, Ben's open Eat soon drops it within a second or two, without a refresh. The shopping list, the fridge check, recipes, and the household screen update the same way.
+
+Live updates stay quiet. They never show a toast or move a list while someone's finger is on it: a card under a swipe keeps its place until the swipe ends. A phone does not react to its own changes, which it already shows. An offline phone catches up when it comes back, as it does today.
+
+### Receipts by email
+
+The REWE and Kaufland apps send the eBon as an email. Today it takes five steps to get it into Speis: open the mail, save the PDF, open Speis, tap **Kassenbon einlesen**, pick the file. That is too much to do after every shop.
+
+- **Each household has its own address.** The Household screen shows it, for example `bon-k7m2xq@speis.jsorial.com`, with **Copy** and a short guide per store for where to set it as the eBon address, or how to forward the mails there automatically. **New address** replaces it, and the old address stops working.
+- **A receipt waits.** A receipt that arrives by email does nothing to the stock on its own. The add screen shows it as a card above the camera, "REWE receipt, arrived today, 14 items", with **Review**. Review opens the same list as **Kassenbon einlesen**. The Eat soon screen shows the same card while a receipt waits, because people open Speis there.
+- **Receipts that were never reviewed go away.** After 14 days a waiting receipt disappears. Two waiting receipts show as two cards, newest first. **Not now** on a card hides it from this phone until the next receipt arrives; **Throw away** deletes it for everyone.
+- **Only receipts get in.** Mail with no PDF the parsers can read is dropped and leaves no trace in the app. Speis keeps only the receipt lines it read, never the mail or the PDF.
+
+### Share a receipt into Speis
+
+On Android, Speis appears in the share sheet once it is installed. Sharing a receipt PDF from the mail app or the REWE app opens the add screen of the current household with the receipt list already open. iOS does not let a Home Screen app receive shares, so iPhones use [Receipts by email](#receipts-by-email) instead.
+
+### More stores
+
+The receipt list works for any store whose digital receipt is a PDF with a text layer. Each store needs its own parser, written and tested against real receipts from that store. A store is added when someone in a household that uses Speis can send two or three of its receipts. Candidates are Penny, which belongs to REWE and probably shares the eBon format; Lidl; Aldi; Edeka; Netto; and dm for the few foods it sells. The add screen and the error for an unknown receipt list every store that works, with its logo, as they do today.
+
+### Opened shortens the date
+
+Opened milk keeps for about three days, whatever the carton says. Speis already does this for most catalog foods: **Opened** splits the opened unit into its own lot with the shorter date. What is missing:
+
+- **Every food gets a value.** Catalog foods without their own value, and every custom food, take the value of their category, for example 3 days for dairy or 2 days for meat. A category with no sensible value, such as canned food, has none, and opening keeps the date.
+- **A correction teaches.** A date someone types for an opened lot is remembered as how long this food keeps once open in this household, the same way a typed date for a sealed lot teaches the sealed shelf life.
+
+### Freezer age
+
+A date in the freezer is a rough guess, and frozen food rarely goes bad overnight. What matters is how long it has been in there. Every lot in a freezer therefore remembers the day it went in: when it was added to a freezer, or frozen or moved into one.
+
+- In a freezer, a card shows the age first, "Frozen 4 months ago", and the estimated date second.
+- Inventory sorts a freezer oldest first.
+- The reminder points at the freezer at most once a month, as described in [The daily reminder](#the-daily-reminder).
+- Moving a lot out of the freezer forgets the day. Thawed food follows its normal date.
+
+### Shopping trips
+
+"I'm at the store, do we need anything?" is a phone call that happens in every household. Speis can do it without the call.
+
+- **Ich bin einkaufen** on the Shopping tab starts a trip. Every other member gets one notification, "Anna is shopping. Anything to add?", which opens the list. Their additions show on Anna's list at once, through [Live updates](#live-updates).
+- **Everyone sees the trip.** While a trip runs, the Shopping tab of every member shows "Anna is shopping, since 17:40". Items Anna puts in her basket show as checked for everyone, so Ben does not buy milk on his way home too.
+- **Two trips are fine.** If Ben starts a trip while Anna's runs, the line names both, and nobody gets a second notification.
+- **A trip ends on its own.** It ends when Anna taps **Fertig**, when she finishes unpacking, or after two hours.
+- **The notification respects the person.** It goes only to members who allowed notifications, and a person can turn trip notifications off for a household on the Household screen without losing the daily reminder.
+
 ## Scope by phase
 
 ### Phase 0: risk prototype
@@ -459,9 +525,11 @@ These constraints come from the browsers, not from the stack.
 - Fridge check: one card per lot, oldest confirmation first, with **Still here**, **Less**, and **Gone**. The check keeps the stock true without anybody editing it item by item. **Gone** logs the lot as gone, which counts as unknown, not as waste. **Less** and **Gone** show an undo message; undo puts the card back. At the end, "Fridge is up to date" says how long it took and counts what was confirmed, gone and added; for each lot that was gone, **Eaten** or **Thrown away** can be picked, and skipping that leaves it unknown.
 - Unsure items: a lot nobody confirmed for three weeks shows dashed in Inventory, "last confirmed 3 weeks ago", with **Still there?**. A card on top, "3 items we are not sure about", starts a check of just those lots, wherever they are.
 - Alexa skill with the intents in [Alexa](#alexa) and the code linking flow.
-- Daily push notification: "3 items expire in the next 2 days". Sent only for households where `notify_expiry` is on.
+- Daily push notification, sent only for households where `notify_expiry` is on. See [The daily reminder](#the-daily-reminder).
 - Live updates when another household member changes the stock.
 - REWE and Kaufland receipt import: a PDF receipt opens as a review list on the add screen. See [Adding things: the unpack flow](#adding-things-the-unpack-flow).
+- Receipts by email, sharing a receipt into Speis on Android, and more stores. See [Next features](#next-features).
+- Shopping trips, opened dates for every food, and freezer age. See [Next features](#next-features).
 
 ### Phase 3: maybe
 
@@ -474,4 +542,5 @@ Nutrition tracking, price tracking, and meal planning. Each of these features do
 
 ## Open decisions
 
-None at the moment.
+- **Which stores come next.** Each new parser needs real receipts from that store. Which stores does the household shop at, and can it send two or three PDF receipts from each?
+- **Where receipt mail arrives.** The proposal is Cloudflare Email Routing on `speis.jsorial.com`, since the domain already uses Cloudflare. The other choice is an inbound mail service such as Postmark. See the [technical design](technical-design.md#receipts-by-email).

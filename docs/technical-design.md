@@ -762,6 +762,123 @@ The add screen calls `getUserMedia` with `facingMode: "environment"` when it ope
 
 The language comes from `User.locale` after sign-in, and from `navigator.language` before sign-in. All strings live in `de.json` and `en.json`. A CI check fails if a key exists in one file but not in the other. The backend sends error codes such as `food_not_found`, and the frontend translates them. Food names come from the API with both languages, and the frontend picks one.
 
+## Next features
+
+How the features in [the design's Next features](design.md#next-features) are built. Each one is its own delivery step, in the order of [Delivery order](#delivery-order).
+
+### Service worker
+
+Push and the share target both need code in the service worker, and `generateSW` writes a worker that holds only Workbox's precache. `vite-plugin-pwa` therefore moves to `strategies: "injectManifest"` with `src/pwa/sw.ts`. The file calls `precacheAndRoute(self.__WB_MANIFEST)` and registers the same navigation fallback as today, so offline behaviour does not change, and adds the `push`, `notificationclick`, and share target handlers below.
+
+### Push subscriptions
+
+```python
+class PushSubscription(Base):             # one row per phone and browser
+	id: UUID
+	user_id: UUID                         # FK users, on delete cascade
+	endpoint: str                         # unique
+	p256dh: str
+	auth: str
+	created_at: datetime
+	last_sent_at: datetime | None
+```
+
+- `GET /api/push/key` returns `VAPID_PUBLIC_KEY`.
+- `PUT /api/me/push-subscriptions` takes the browser's `PushSubscription.toJSON()` (`endpoint`, `keys.p256dh`, `keys.auth`) and upserts by `endpoint`. An endpoint that belonged to another user moves to the caller, since a phone has one browser profile and the last person signed in on it owns it.
+- `DELETE /api/me/push-subscriptions` with `endpoint` removes it. The phone calls it before sign-out.
+
+The phone subscribes when `Notification.permission` turns `granted`, in the welcome step and on the Household screen, and again on every start when permission is granted but `pushManager.getSubscription()` is null or its endpoint differs from the one it last sent. That covers a browser that rotated its subscription.
+
+`memberships` gains `notify_trips: bool = true`, `digest_sent_on: date | None`, `unsure_nudged_on: date | None`, and `freezer_nudged_on: date | None`.
+
+### The reminder task
+
+`litestar speis expiry-check` runs every 15 minutes as a Coolify scheduled task, replacing the hourly task in [Coolify](#coolify). For each membership with `notify_expiry`, at least one push subscription, and `digest_sent_on` before the household's local today, it sends when the household's local time is at or after the user's `digest_time` and less than three hours past it. A task that was down for longer skips that day instead of sending a morning reminder at night.
+
+`digest(lots, today, unsure_nudged_on, freezer_nudged_on) -> Digest | None` in `notifications/digest.py` is a pure function that applies the three rules of the design in order: expiring lots (overdue, today, tomorrow; use by first, then by date), then at least three unsure lots if `unsure_nudged_on` is at least 7 days ago, then freezer lots older than 90 days if `freezer_nudged_on` is at least 30 days ago. `Digest` holds a message key, its count, the first food's name, and the URL: `/h/{id}`, `/h/{id}/check?unsure=true`, or `/h/{id}/inventory?place={freezer_id}`, a new search parameter that opens Inventory on one place.
+
+The task sets `digest_sent_on`, and the nudge date for the rule it used, in the same transaction that decides to send, and sends after commit. A crash between the two loses one reminder and never sends two. `pywebpush` is synchronous, so each send runs in `anyio.to_thread.run_sync` with a TTL of 12 hours. A `404` or `410` from the push service deletes the subscription, and other errors are logged and dropped. The payload is `{title, body, url, tag}`, with `tag` set to `digest:{household_id}` so a newer reminder replaces an older one on the lock screen.
+
+Notification text is the one place where the server writes sentences, because the phone is not running when it arrives. `notifications/text.py` holds a dictionary per language with plural forms, and a pytest checks that German and English have the same keys.
+
+In the service worker, `push` shows the notification and `notificationclick` focuses an open Speis window and navigates it to `url`, or opens a new one.
+
+### Live updates
+
+`GET /api/households/{household_id}/live` is a server-sent event stream for members. The server keeps an in-process broker, a map from household id to the queues of its open streams. That is enough with one Uvicorn worker. With more workers, the broker would publish through Postgres `LISTEN`/`NOTIFY` instead, behind the same interface.
+
+The events carry no data beyond what changed, and the phone refetches:
+
+| `kind` | Sent after | The phone refetches |
+| --- | --- | --- |
+| `stock` | a `/commands` batch that applied at least one command | `/stock`, which already waits for a running flush |
+| `household` | a change to members, locations, or the name | the household |
+| `receipts` | a waiting receipt arrives or goes away | the waiting receipts |
+| `trip` | a shopping trip starts or ends | the trips |
+
+`stock` events carry the `X-Speis-Client` header of the batch: a random id each tab makes once at start and sends with `/commands`. A phone ignores events with its own id. The server publishes after the transaction commits, so a refetch never reads stock older than the event. A comment line every 25 seconds keeps Cloudflare, which closes idle connections after 100 seconds, from dropping the stream.
+
+The phone opens an `EventSource` while the page is visible and closes it when hidden, and refetches everything once when it reopens, since events sent in between are lost. Refetches triggered by events wait 300 ms to collapse bursts, and wait until any swipe or long press ends, so a list does not move under a finger.
+
+### Receipts by email
+
+Mail reaches the server through Cloudflare Email Routing on `RECEIPT_MAIL_DOMAIN`, a subdomain of a zone that Cloudflare already serves. A catch-all rule sends every address to an Email Worker of about twenty lines in `mail/worker.js`. The worker rejects mail over 5 MB and posts the raw message to `POST /api/inbound/receipts` with `Authorization: Bearer <INBOUND_SECRET>` and the recipient in `X-Speis-To`. The worker parses nothing; the backend does.
+
+- `households` gains `receipt_address: str | None`, unique: `bon-` and 12 Crockford base32 characters (60 bits), made on first view of the Household screen. `POST .../receipt-address` replaces it.
+- The inbound route compares the secret in constant time and answers `401` otherwise. An unknown address answers `204` and stores nothing, so the route does not tell which addresses exist.
+- It parses the mail with `email.message_from_bytes(raw, policy=email.policy.default)`, takes at most three attachments that are `application/pdf` or end in `.pdf`, and runs each through the same worker-process reader and `parse_receipt()` as `POST /receipts`. A PDF that fails any check is dropped. A mail with no readable receipt stores nothing.
+- Each receipt becomes a row of `waiting_receipts`: `id`, `household_id`, `store` (the key of the parser that read it), `lines` (the `ReceiptLine`s as JSON: `text` and `units`), and `received_at`. The mail and the PDF are not kept.
+- Matching happens when someone opens it, not when it arrives, so links made in between count. `POST /receipts` is split into reading and `match_lines(db, household_id, lines) -> list[ReceiptItem]`, and both routes use the second half.
+- `GET /api/households/{id}/receipts/waiting` lists `{id, store, received_at, lines: int}`. `GET .../receipts/waiting/{receipt_id}` answers `list[ReceiptItem]` like `POST /receipts`. `DELETE .../receipts/waiting/{receipt_id}` throws it away. **Add** in the review list deletes it after the add commands are in the outbox.
+- The reminder task deletes waiting receipts older than 14 days.
+- Speis never answers a mail, so a forged sender cannot use it to send mail to someone else.
+
+### Share target
+
+The manifest gains:
+
+```json
+"share_target": {
+  "action": "/share-receipt",
+  "method": "POST",
+  "enctype": "multipart/form-data",
+  "params": { "files": [{ "name": "receipt", "accept": ["application/pdf", ".pdf"] }] }
+}
+```
+
+The service worker handles `POST /share-receipt`: it puts the file in IndexedDB (`speis.shared`) and answers `303` to `GET /share-receipt`. That client route opens `/h/{lastHousehold}/add?receipt=shared`, after sign-in if needed. The add screen uploads the file to `POST /receipts` as if it came from **Kassenbon einlesen**, and deletes it from IndexedDB once the upload has an answer. Offline, the file waits there, and the add screen shows the usual offline message.
+
+### More stores
+
+Each store is one `parse_<store>(text) -> list[ReceiptLine]` in `receipts/<store>.py`, appended to `PARSERS` and to `RECEIPT_STORES` with its logo. Its tests read the text of real receipts saved under `backend/tests/receipts/<store>/`, with the payment lines, card numbers, and loyalty ids cut out before they are committed. A parser shares `bought()` for deposits, coupons, and negative amounts, and states its own header and total, so `parse_receipt()` keeps taking the first parser that recognises the text.
+
+### Opened dates for every food
+
+- Categories in `foods.yaml` gain `opened_days` (dairy 3, cheese 7, meat 2, fish 1, leftovers 2, spreads 21, sauces 14, drinks 5; none for canned, frozen, and pantry). `GET /foods` returns it with each category's `shelf_life_days`.
+- `food_habits` gains `recent_opened_days: list[int]`, the last five. A `set_expiry` with `estimated: false` for a lot with `opened_on` appends `expires_on - opened_on`, and no longer teaches the sealed shelf life.
+- The phone computes `opened_expires_on` from the lower median of `recent_opened_days`, then the food's `opened_days`, then its category's, and sends `null` when none has a value, as today.
+
+### Freezer age
+
+- `lots` gains `frozen_on: date | None`. It is not part of `LotKey`.
+- `add` into a freezer sets it to today. `freeze` and `move` into a freezer set it to today, and `move` between two freezers keeps it. `move` out of a freezer clears it. `set_expiry` and `set_variant` keep it. A merge keeps the earlier one.
+- These rules go into `shared/stock-cases.json`, so `apply.py` and `apply.ts` change together.
+- The migration sets `frozen_on = added_at::date` for lots that are already in a freezer.
+
+### Shopping trips
+
+```python
+class ShoppingTrip(Base):
+	household_id: UUID                    # primary key with user_id
+	user_id: UUID
+	started_at: datetime
+	ends_at: datetime                     # started_at + 2 hours
+```
+
+- `PUT /api/households/{id}/shopping/trip` starts the caller's trip, or extends a running one to two hours from now. `DELETE` ends it. The phone sends `DELETE` on **Fertig** and on **Done unpacking** while the caller has a trip. Both need the network, and offline the button says so.
+- `GET /shopping` returns `trips: [{user_id, started_at}]` for trips whose `ends_at` is in the future. Expired rows are deleted by the reminder task.
+- When a trip starts and no other trip of the household is running, the server sends one push to every other member with `notify_trips` and a subscription, with `tag` set to `trip:{household_id}`. At most one trip notification goes out per household in 30 minutes, so starting and stopping does not repeat it.
+
 ## Configuration
 
 `config.py` reads every setting once at startup into a frozen msgspec struct. A missing or malformed variable stops the app before it accepts requests. In development, `mise.toml` sets every variable to a local value, and a git-ignored `.env` file overrides them.
@@ -774,7 +891,9 @@ The language comes from `User.locale` after sign-in, and from `navigator.languag
 | `GOOGLE_CLIENT_SECRET` | | Sign-in |
 | `COOKIE_SECRET` | 32 random bytes, base64 | Signs the short-lived OAuth state cookie |
 | `OFF_URL` | `https://world.openfoodfacts.org` (the default) | Open Food Facts server; tests point it at a stub |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Phase 2, push |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Push. The VAPID subject is `PUBLIC_URL`. |
+| `INBOUND_SECRET` | 32 random bytes, base64 | The Cloudflare Email Worker sends it with each receipt mail |
+| `RECEIPT_MAIL_DOMAIN` | `speis.jsorial.com` | The domain of the household receipt addresses |
 | `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |
 
 ## Build and deployment
@@ -827,7 +946,8 @@ The app runs at `https://speis.jsorial.com`. Before the first deploy, you add a 
    4. Restore one backup into a scratch database once, to prove that the backups work.
 
    The R2 free tier includes 10 GB of storage. A compressed dump of this database stays in the megabyte range, so 30 daily backups fit easily.
-6. Phase 2: add a scheduled task `litestar speis expiry-check` that runs every hour. The task sends each member their reminder when the household's local time reaches their `digest_time`, 08:00 unless they picked another. One task then serves every time zone.
+6. Phase 2: add a scheduled task `litestar speis expiry-check` that runs every 15 minutes. The task sends each member their reminder when the household's local time reaches their `digest_time`, 08:00 unless they picked another, so one task serves every time zone. See [The reminder task](#the-reminder-task).
+7. For receipts by email: turn on Email Routing for `RECEIPT_MAIL_DOMAIN` in Cloudflare, deploy `mail/worker.js` as an Email Worker with `INBOUND_SECRET` and `PUBLIC_URL` as its secrets, and send the catch-all address to it.
 
 ### Continuous integration
 
@@ -860,4 +980,12 @@ Each step ends with something that runs and can be checked.
 4. **Stock commands.** The command endpoint, `apply`, shared cases, the stock view, and the use soon list. Check: the convergence tests pass, and the core loop works online.
 5. **Offline.** Outbox, persisted cache, and optimistic updates. Check: in flight mode, add three items and use up one, then reconnect, and the stock is correct on a second phone.
 6. **Barcodes.** Resolve endpoint, Open Food Facts client, aliases, and the confirmation flow. Check: a second scan of the same package adds it without a question.
-7. **Phase 2.** Push notifications, live updates, and Alexa, each as its own step. The shopping list moved into step 4 with the UI draft.
+7. **Phase 2.** Each of these is its own step, in this order. The shopping list moved into step 4 with the UI draft.
+   1. **The daily reminder.** The service worker on `injectManifest`, push subscriptions, and the reminder task. Check: a lot that expires tomorrow brings a reminder at the chosen time on an installed iPhone and an Android phone, and a day with nothing to say brings none.
+   2. **Live updates.** Check: with two phones on Eat soon, eating a lot on one removes it from the other within two seconds.
+   3. **Shopping trips.** Needs the two steps before. Check: starting a trip notifies the other member once, and their addition shows on the shopper's list.
+   4. **Opened dates and freezer age.** Small and independent. Check: the shared stock cases pass in both suites.
+   5. **Share target.** Needs the service worker from step 1. Check: sharing a REWE PDF from Gmail on Android opens the receipt list.
+   6. **Receipts by email.** Check: forwarding an eBon to the household address shows a waiting receipt on Eat soon.
+   7. **More stores**, one at a time, as sample receipts arrive.
+   8. **Alexa.**
