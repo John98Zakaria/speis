@@ -1,0 +1,27 @@
+/** The long edge the server reads a receipt photo at. */
+export const LONG_EDGE = 2000;
+
+/** The size a photo is drawn at so its long edge is at most `LONG_EDGE`. */
+export function fitted(width: number, height: number): { width: number; height: number } {
+  const scale = Math.min(1, LONG_EDGE / Math.max(width, height));
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+/**
+ * The photo upright as a JPEG no larger than the server reads, so a 12 MP photo uploads as a
+ * few hundred KB and carries no location. A file the browser cannot draw goes as it is, and
+ * the server says what is wrong with it.
+ */
+export async function shrinkPhoto(file: File): Promise<Blob> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    return file;
+  }
+  const { width, height } = fitted(bitmap.width, bitmap.height);
+  const canvas = new OffscreenCanvas(width, height);
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  return canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
+}

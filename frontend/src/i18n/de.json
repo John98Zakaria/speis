@@ -338,8 +338,9 @@
     "addedOnClose": "{{name}} hinzugefügt",
     "receipt": {
       "import": "Kassenbon einlesen",
+      "photo": "Foto vom Bon",
       "stores": "Kassenbons von",
-      "hint": "Nur der digitale eBon als PDF. Fotos und Scans gehen noch nicht.",
+      "hint": "Den digitalen eBon als PDF, einen Bon von Aldi als Foto.",
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
       "close": "Kassenbon schließen",
@@ -359,8 +360,10 @@
       "unread_other": "{{count}} Artikel auf dem Bon wurden nicht gelesen. Bitte prüfen.",
       "errors": {
         "unsupported_receipt": "Speis liest Kassenbons von {{stores}}.",
-        "scanned_receipt": "Das sieht nach einem Scan oder Foto aus. Speis liest bisher nur den digitalen eBon als PDF.",
+        "unsupported_photo": "Speis liest Fotos von Kassenbons von {{stores}}.",
+        "scanned_receipt": "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF und einen Bon von Aldi als Foto.",
         "not_a_pdf": "Das ist kein PDF.",
+        "not_an_image": "Das ist kein Foto.",
         "receipt_too_large": "Die Datei ist zu groß für einen Kassenbon.",
         "offline": "Einen Kassenbon einlesen geht nur mit Internet.",
         "failed": "Das hat nicht geklappt. Versuch es noch einmal."

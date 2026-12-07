@@ -2,15 +2,18 @@ import { useTranslation } from "react-i18next";
 import type { Language } from "../ui/model";
 
 /** The stores whose PDF receipts the backend parses, in `receipts/stores.py` order. */
-const RECEIPT_STORES = [
+export const RECEIPT_STORES = [
   { name: "Kaufland", logo: "/stores/kaufland.svg" },
   { name: "REWE", logo: "/stores/rewe.svg" },
 ] as const;
 
+/** The stores whose paper receipts the backend reads from a photo. */
+export const PHOTO_STORES = [{ name: "Aldi" }] as const;
+
 /** "Kaufland und REWE": the stores as one phrase, for a message. */
-export function storeList(language: Language) {
+export function storeList(language: Language, stores: readonly { name: string }[]) {
   return new Intl.ListFormat(language, { type: "conjunction" }).format(
-    RECEIPT_STORES.map((store) => store.name),
+    stores.map((store) => store.name),
   );
 }
 

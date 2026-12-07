@@ -7,9 +7,10 @@ import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/Food
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { Homemade, type HomemadeAdd } from "../../../add/Homemade";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
+import { shrinkPhoto } from "../../../add/photo";
 import { QuickAdd, type QuickPick } from "../../../add/QuickAdd";
 import { ReceiptList } from "../../../add/ReceiptList";
-import { ReceiptStores, storeList } from "../../../add/ReceiptStores";
+import { PHOTO_STORES, RECEIPT_STORES, ReceiptStores, storeList } from "../../../add/ReceiptStores";
 import {
   commitReceipt,
   type ReceiptEvent,
@@ -30,6 +31,7 @@ import { type CameraStatus, useCamera } from "../../../add/useCamera";
 import { ApiError } from "../../../data/api";
 import { newId, nowIso } from "../../../data/commands";
 import {
+  type ReceiptUpload,
   useCommands,
   useFoods,
   useHousehold,
@@ -47,12 +49,18 @@ export const Route = createFileRoute("/h/$householdId/add")({
   component: Unpack,
 });
 
-const RECEIPT_ERRORS = ["unsupported_receipt", "scanned_receipt", "not_a_pdf"] as const;
+const RECEIPT_ERRORS = [
+  "unsupported_receipt",
+  "scanned_receipt",
+  "not_a_pdf",
+  "not_an_image",
+] as const;
 
-function receiptError(error: unknown) {
+function receiptError(error: unknown, kind: ReceiptUpload["kind"]) {
   if (!(error instanceof ApiError)) return "offline";
   if (error.status === 413) return "receipt_too_large";
-  return RECEIPT_ERRORS.find((known) => known === error.detail) ?? "failed";
+  const known = RECEIPT_ERRORS.find((detail) => detail === error.detail) ?? "failed";
+  return known === "unsupported_receipt" && kind === "photo" ? "unsupported_photo" : known;
 }
 
 type Search = {
@@ -225,19 +233,22 @@ function Unpack() {
     });
   };
 
-  const importReceipt = async (pdf: File) => {
+  const importReceipt = async (kind: ReceiptUpload["kind"], file: File) => {
     const ticket = ++latestImport.current;
     setImporting(true);
     try {
-      const read = await readReceipt(pdf);
+      const read = await readReceipt({
+        kind,
+        file: kind === "photo" ? await shrinkPhoto(file) : file,
+      });
       if (ticket !== latestImport.current) return;
       if (read.items.length === 0) toast({ message: t("add.receipt.empty") });
       else if (context) setOverlay({ kind: "review", review: receiptReview(read, context) });
     } catch (error) {
       if (ticket !== latestImport.current) return;
       toast({
-        message: t(`add.receipt.errors.${receiptError(error)}`, {
-          stores: storeList(language),
+        message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
+          stores: storeList(language, kind === "photo" ? PHOTO_STORES : RECEIPT_STORES),
         }),
       });
     } finally {
@@ -453,24 +464,22 @@ function Unpack() {
         />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
           <div className="-my-2 flex flex-col items-end">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-0">
               <ReceiptStores />
-              <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
-                <Icon name="receipt" size={18} />
-                {t("add.receipt.import")}
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  aria-describedby={receiptHint}
-                  disabled={importing}
-                  className="sr-only"
-                  onChange={(event) => {
-                    const pdf = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    if (pdf) void importReceipt(pdf);
-                  }}
-                />
-              </label>
+              <ReceiptInput
+                kind="pdf"
+                label={t("add.receipt.import")}
+                hint={receiptHint}
+                disabled={importing}
+                onFile={importReceipt}
+              />
+              <ReceiptInput
+                kind="photo"
+                label={t("add.receipt.photo")}
+                hint={receiptHint}
+                disabled={importing}
+                onFile={importReceipt}
+              />
             </div>
             <p id={receiptHint} className="m-0 text-right text-xs font-semibold text-ink-2">
               {t("add.receipt.hint")}
@@ -931,5 +940,41 @@ function SessionList({
         ))}
       </ul>
     </Sheet>
+  );
+}
+
+/** A button that opens a file picker for a receipt PDF, or the back camera for a photo. */
+function ReceiptInput({
+  kind,
+  label,
+  hint,
+  disabled,
+  onFile,
+}: {
+  kind: ReceiptUpload["kind"];
+  label: string;
+  hint: string;
+  disabled: boolean;
+  onFile: (kind: ReceiptUpload["kind"], file: File) => void;
+}) {
+  return (
+    <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
+      <Icon name={kind === "pdf" ? "receipt" : "camera"} size={18} />
+      {label}
+      <input
+        type="file"
+        {...(kind === "pdf"
+          ? { accept: "application/pdf" }
+          : { accept: "image/*", capture: "environment" })}
+        aria-describedby={hint}
+        disabled={disabled}
+        className="sr-only"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) onFile(kind, file);
+        }}
+      />
+    </label>
   );
 }

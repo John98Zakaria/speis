@@ -338,8 +338,9 @@
     "addedOnClose": "{{name}} added",
     "receipt": {
       "import": "Import receipt",
+      "photo": "Photo of receipt",
       "stores": "Receipts from",
-      "hint": "Only the digital eBon as a PDF. Photos and scans don't work yet.",
+      "hint": "The digital eBon as a PDF, an Aldi receipt as a photo.",
       "empty": "No food found on this receipt.",
       "title": "Receipt",
       "close": "Close receipt",
@@ -359,8 +360,10 @@
       "unread_other": "{{count}} items on the receipt were not read. Please check them.",
       "errors": {
         "unsupported_receipt": "Speis reads receipts from {{stores}}.",
-        "scanned_receipt": "That looks like a scan or photo. Speis reads only the digital eBon PDF for now.",
+        "unsupported_photo": "Speis reads photos of receipts from {{stores}}.",
+        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF and an Aldi receipt as a photo.",
         "not_a_pdf": "That is not a PDF.",
+        "not_an_image": "That is not a photo.",
         "receipt_too_large": "That file is too big for a receipt.",
         "offline": "Reading a receipt needs internet.",
         "failed": "That did not work. Try again."

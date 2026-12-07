@@ -297,6 +297,9 @@ export function useResolveBarcode(householdId: string) {
   );
 }
 
+/** A receipt to read: a PDF, or a photo of a paper receipt. */
+export type ReceiptUpload = { kind: "pdf" | "photo"; file: Blob };
+
 /**
  * Reads a receipt on the server once the outbox has been sent, so the server has applied every
  * link made so far, then maps it with the foods as they are when the answer arrives, waiting for
@@ -306,9 +309,12 @@ export function useReadReceipt(householdId: string) {
   const speis = useSpeis();
   const queryClient = useQueryClient();
   return useCallback(
-    async (pdf: File): Promise<Receipt> => {
+    async ({ kind, file }: ReceiptUpload): Promise<Receipt> => {
       await speis.sync.flush();
-      const answer = await speis.data.readReceipt(householdId, pdf);
+      const answer =
+        kind === "pdf"
+          ? await speis.data.readReceipt(householdId, file)
+          : await speis.data.readReceiptPhoto(householdId, file);
       const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
       const pending = speis.sync
         .entries()
