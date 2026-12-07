@@ -6,6 +6,7 @@ from speis.receipts import routes
 from speis.receipts.edeka import parse_edeka, parse_edeka_pdf
 from speis.receipts.lines import AmountMissing, NotAReceipt, ParsedReceipt, ReceiptLine
 from speis.receipts.photo import Word, page_lines, stitch
+from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import MILK, Home, command, text_pdf
 
@@ -115,7 +116,7 @@ def test_a_negative_line_cancels_the_weighed_goods_it_names() -> None:
     SALAKIS LEICHT  3,99€
     """
 
-    receipt = parse_edeka(text)
+    receipt = parse_receipt(text, PHOTO_PARSERS)
 
     assert receipt.lines == [
         ReceiptLine("HOHES C MULTI 1L", "HOHES C MULTI 1L", 1),
@@ -170,7 +171,7 @@ def test_an_edeka_pdf_line_with_a_glued_amount_or_any_tax_code_is_an_item() -> N
     Summe 11,41
     """
 
-    receipt = parse_edeka_pdf(text)
+    receipt = parse_receipt(text, PARSERS)
 
     assert receipt.lines == [
         ReceiptLine("VOLLMILCH 3,8% LANGE HALTBAR", "VOLLMILCH 3,8% LANGE HALTBAR", 1),

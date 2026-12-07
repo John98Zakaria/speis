@@ -163,7 +163,7 @@ def test_rows_follow_the_slant_of_a_tilted_photo() -> None:
 def test_a_photo_at_an_angle_keeps_each_name_on_its_number(
     photo: str, printed: list[tuple[str, str, int]]
 ) -> None:
-    receipt = parse_aldi(rows(words(photo)))
+    receipt = parse_receipt(rows(words(photo)), PHOTO_PARSERS)
 
     assert [(line.text, line.units) for line in receipt.lines] == numbers(printed)
     assert receipt.lines[1].name == printed[1][1].upper()

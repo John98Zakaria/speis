@@ -213,6 +213,28 @@ def test_a_rewe_layout_without_rewe_above_it_is_not_a_rewe_receipt() -> None:
         parse_rewe(ITEMS.replace("REWE", "EDEKA"))
 
 
+@pytest.mark.parametrize(
+    ("fixture", "rows", "units", "merged"),
+    [
+        ("kaufland-1.txt", 35, 40, {}),
+        ("kaufland-2.txt", 60, 92, {"EHRM.PROTEIN PUDD.": 5}),
+        ("kaufland-3.txt", 30, 34, {}),
+        ("kaufland-4.txt", 39, 52, {"EHR.PROTEIN JOGH.": 3}),
+        ("kaufland-5.txt", 29, 33, {}),
+    ],
+)
+def test_lines_with_the_same_text_are_one_row_with_their_units(
+    fixture: str, rows: int, units: int, merged: dict[str, int]
+) -> None:
+    """Kaufland prints `EHRM.PROTEIN PUDD.` as 1, then 3, then 1 further down."""
+    lines = parse_receipt((FIXTURES / fixture).read_text(), PARSERS).lines
+    found = {line.text: line.units for line in lines}
+
+    assert (len(lines), sum(line.units for line in lines)) == (rows, units)
+    assert len(found) == len(lines)
+    assert {text: found[text] for text in merged} == merged
+
+
 def test_text_of_no_store_we_read_is_not_a_receipt() -> None:
     with pytest.raises(NotAReceipt):
         parse_receipt("LIDL\nMilch 1,19 A\nzu zahlen 1,19", PARSERS)
@@ -493,7 +515,7 @@ async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> N
     }
 
 
-async def test_a_text_printed_twice_is_searched_once(
+async def test_a_text_printed_twice_is_one_row_searched_once(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     searched: list[str] = []
@@ -509,6 +531,6 @@ async def test_a_text_printed_twice_is_searched_once(
         receipt_pdf("MILCH  1,19 B", "BROT  2,49 B", "MILCH  1,19 B")
     )
 
-    assert [item["text"] for item in response.json()["items"]] == ["MILCH", "BROT", "MILCH"]
-    assert response.json()["items"][0]["match"] == response.json()["items"][2]["match"]
+    items = [(item["text"], item["units"]) for item in response.json()["items"]]
+    assert items == [("MILCH", 2), ("BROT", 1)]
     assert searched == ["MILCH", "BROT"]

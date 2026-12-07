@@ -12,7 +12,6 @@ from speis.receipts.lines import (
     after,
     bought,
     cents,
-    merged,
     receipt_text,
 )
 
@@ -97,4 +96,4 @@ def items(
             if cancelled is not None:
                 del found[cancelled]
     short = total - sum(cents(amount) for _, amount in printed)
-    return ParsedReceipt(merged(found), AmountMissing(short) if short > 0 else None)
+    return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
