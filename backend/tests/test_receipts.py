@@ -169,9 +169,14 @@ def test_a_kaufland_count_under_a_line_without_a_price_belongs_to_that_line() ->
     ]
 
 
-@pytest.mark.parametrize("text", [ITEMS, KAUFLAND_ITEMS], ids=["rewe", "kaufland"])
-def test_every_store_reads_through_one_parser(text: str) -> None:
-    assert parse_receipt(text)
+@pytest.mark.parametrize(
+    ("text", "store"), [(ITEMS, "rewe"), (KAUFLAND_ITEMS, "kaufland")], ids=["rewe", "kaufland"]
+)
+def test_every_store_reads_through_one_parser(text: str, store: str) -> None:
+    receipt = parse_receipt(text)
+
+    assert receipt.store == store
+    assert receipt.lines
 
 
 @pytest.mark.parametrize("text", ["", "Hello", "EUR\nMILCH  1,19 B\n", "MILCH 1,19 B\nSUMME 1,19"])

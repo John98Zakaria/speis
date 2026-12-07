@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 import anyio
@@ -18,14 +18,24 @@ from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias
 from speis.foods.terms import guess_variants, search_foods
-from speis.receipts.lines import NotAReceipt
+from speis.receipts.lines import NotAReceipt, ReceiptLine
 from speis.receipts.pdf import NotAPdf, TooManyPages, pdf_text
-from speis.receipts.stores import parse_receipt
+from speis.receipts.stores import ParsedReceipt, parse_receipt
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
 # Each distinct line is one search. A big shop fills well under a hundred.
 MAX_LINES = 200
+
+UnreadableReason = Literal[
+    "not_a_pdf", "receipt_too_large", "scanned_receipt", "unsupported_receipt"
+]
+STATUS: dict[UnreadableReason, int] = {
+    "not_a_pdf": 422,
+    "receipt_too_large": 413,
+    "scanned_receipt": 422,
+    "unsupported_receipt": 422,
+}
 
 
 @dataclass
@@ -43,16 +53,80 @@ class ReceiptItem(Struct):
     match: Resolution | NotFood
 
 
-async def read_pdf(content: bytes) -> str:
-    """The receipt's text. A crafted PDF can keep pypdf busy for days, so it is read in a
-    worker process that is killed after READ_SECONDS. Waiting for a free worker counts too."""
+class UnreadableReceipt(Exception):
+    """The content is no receipt Speis can read, and `reason` says why."""
+
+    def __init__(self, reason: UnreadableReason) -> None:
+        super().__init__(reason)
+        self.reason: UnreadableReason = reason
+
+
+async def read_receipt(content: bytes) -> ParsedReceipt:
+    """The store and lines of a receipt PDF. A crafted PDF can keep pypdf busy for days, so it
+    is read in a worker process that is killed after READ_SECONDS. Waiting for a free worker
+    counts too."""
     try:
         with anyio.fail_after(READ_SECONDS):
-            return await anyio.to_process.run_sync(pdf_text, content, cancellable=True)
+            text = await anyio.to_process.run_sync(pdf_text, content, cancellable=True)
     except NotAPdf as error:
-        raise ClientException("not_a_pdf", status_code=422) from error
+        raise UnreadableReceipt("not_a_pdf") from error
     except (TooManyPages, TimeoutError) as error:
-        raise ClientException("receipt_too_large", status_code=413) from error
+        raise UnreadableReceipt("receipt_too_large") from error
+    if not text.strip():
+        raise UnreadableReceipt("scanned_receipt")
+    try:
+        receipt = parse_receipt(text)
+    except NotAReceipt as error:
+        raise UnreadableReceipt("unsupported_receipt") from error
+    if len({line.text for line in receipt.lines}) > MAX_LINES:
+        raise UnreadableReceipt("receipt_too_large")
+    return receipt
+
+
+async def match_lines(
+    db: AsyncSession, household_id: UUID, lines: list[ReceiptLine]
+) -> list[ReceiptItem]:
+    """Each line with the food it most likely is."""
+    texts = list(dict.fromkeys(line.text for line in lines))
+    rows = await db.execute(
+        select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
+            ReceiptAlias.household_id == household_id,
+            ReceiptAlias.text.in_(texts),
+        )
+    )
+    aliases = {text: (food_id, variant) for text, food_id, variant in rows}
+    found = {
+        text: await search_foods(db, household_id, text, SUGGESTIONS)
+        for text in texts
+        if text not in aliases
+    }
+    # The variety a line names, such as "Erdbeere" for "ALMIGHURT ERD.", for a suggested
+    # line and for a known line whose link remembers none.
+    guesses = await guess_variants(
+        db,
+        {text: ids[0] for text, ids in found.items() if ids}
+        | {
+            text: food_id
+            for text, (food_id, variant) in aliases.items()
+            if food_id is not None and variant is None
+        },
+    )
+    matches: dict[str, Resolution | NotFood] = {}
+    for text, (food_id, variant) in aliases.items():
+        matches[text] = (
+            NotFood()
+            if food_id is None
+            else Known(food_id, variant, guessed_variant=guesses.get(text))
+        )
+    for text, ids in found.items():
+        matches[text] = (
+            Suggested(food_ids=ids, product=None, guessed_variant=guesses.get(text))
+            if ids
+            else Unknown(product=None)
+        )
+    return [
+        ReceiptItem(text=line.text, units=line.units, match=matches[line.text]) for line in lines
+    ]
 
 
 class ReceiptsController(Controller):
@@ -68,54 +142,8 @@ class ReceiptsController(Controller):
         """The receipt's items, each with the food it most likely is. Stores nothing. A body over
         2 MB answers 413 before it is read, and so does a PDF with more pages or distinct
         lines than a receipt, or one that takes too long to read."""
-        content = await data.file.read()
-        text = await read_pdf(content)
-        if not text.strip():
-            raise ClientException("scanned_receipt", status_code=422)
         try:
-            lines = parse_receipt(text)
-        except NotAReceipt as error:
-            raise ClientException("unsupported_receipt", status_code=422) from error
-        texts = list(dict.fromkeys(line.text for line in lines))
-        if len(texts) > MAX_LINES:
-            raise ClientException("receipt_too_large", status_code=413)
-        rows = await db_session.execute(
-            select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
-                ReceiptAlias.household_id == household_id,
-                ReceiptAlias.text.in_(texts),
-            )
-        )
-        aliases = {text: (food_id, variant) for text, food_id, variant in rows}
-        found = {
-            text: await search_foods(db_session, household_id, text, SUGGESTIONS)
-            for text in texts
-            if text not in aliases
-        }
-        # The variety a line names, such as "Erdbeere" for "ALMIGHURT ERD.", for a suggested
-        # line and for a known line whose link remembers none.
-        guesses = await guess_variants(
-            db_session,
-            {text: ids[0] for text, ids in found.items() if ids}
-            | {
-                text: food_id
-                for text, (food_id, variant) in aliases.items()
-                if food_id is not None and variant is None
-            },
-        )
-        matches: dict[str, Resolution | NotFood] = {}
-        for text, (food_id, variant) in aliases.items():
-            matches[text] = (
-                NotFood()
-                if food_id is None
-                else Known(food_id, variant, guessed_variant=guesses.get(text))
-            )
-        for text, ids in found.items():
-            matches[text] = (
-                Suggested(food_ids=ids, product=None, guessed_variant=guesses.get(text))
-                if ids
-                else Unknown(product=None)
-            )
-        return [
-            ReceiptItem(text=line.text, units=line.units, match=matches[line.text])
-            for line in lines
-        ]
+            receipt = await read_receipt(await data.file.read())
+        except UnreadableReceipt as error:
+            raise ClientException(error.reason, status_code=STATUS[error.reason]) from error
+        return await match_lines(db_session, household_id, receipt.lines)
