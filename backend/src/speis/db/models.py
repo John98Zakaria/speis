@@ -86,6 +86,7 @@ class Household(Base):
     name: Mapped[str]
     timezone: Mapped[str] = mapped_column(server_default="Europe/Berlin")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    receipt_address: Mapped[str | None] = mapped_column(unique=True)
 
 
 class Membership(Base):
@@ -363,3 +364,18 @@ class RecipeIngredient(Base):
     food_id: Mapped[UUID] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
     amount: Mapped[str] = mapped_column(server_default="")
     staple: Mapped[bool] = mapped_column(server_default="false")
+
+
+class WaitingReceipt(Base):
+    """A receipt that arrived by email and waits for someone to review it. Only the lines read
+    from it, never the mail or the PDF."""
+
+    __tablename__ = "waiting_receipts"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    store: Mapped[str]
+    lines: Mapped[list[dict[str, object]]] = mapped_column(JSONB())
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())

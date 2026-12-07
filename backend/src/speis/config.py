@@ -19,10 +19,17 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     off_url: Annotated[str, msgspec.Meta(pattern=r"^https?://[^/]+$")] = (
         "https://world.openfoodfacts.org"
     )
+    # Receipts by email is on when both are set.
+    inbound_secret: Annotated[str, msgspec.Meta(min_length=32)] | None = None
+    receipt_mail_domain: Annotated[str, msgspec.Meta(pattern=r"^[a-z0-9.-]+\.[a-z]+$")] | None = (
+        None
+    )
 
     def __post_init__(self) -> None:
         if self.dev_login and urlsplit(self.public_url).hostname not in LOCAL_HOSTS:
             raise ValueError("DEV_LOGIN is only allowed when PUBLIC_URL points at localhost")
+        if (self.inbound_secret is None) != (self.receipt_mail_domain is None):
+            raise ValueError("Set INBOUND_SECRET and RECEIPT_MAIL_DOMAIN together")
 
 
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1"})
