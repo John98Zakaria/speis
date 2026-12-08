@@ -119,6 +119,7 @@ export function toFood(food: ApiFood): FoodChoice {
   return {
     id: food.id,
     names: food.name,
+    aliases: food.aliases,
     short: food.short,
     category: food.category,
     tile: CATEGORY_TILE[food.category],
@@ -148,6 +149,7 @@ export function toPendingFood(
   return {
     id: command.id,
     names: { de: command.name, en: command.name },
+    aliases: [],
     short: shortNames(command.name),
     category: command.category,
     tile: CATEGORY_TILE[command.category],
@@ -322,7 +324,6 @@ function matchedFood(
     kind: resolution.type,
     food,
     variant: known ? resolution.variant : null,
-    guess: resolution.guessed_variant ?? null,
   };
 }
 

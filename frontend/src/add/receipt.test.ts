@@ -30,6 +30,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     staple: false,
     custom: false,
     homemade: false,
+    aliases: [],
     variants: [],
     packSize: null,
   };
@@ -70,7 +71,7 @@ const milkLine: ReceiptItem = {
   text: "H-MILCH",
   name: "H-MILCH",
   units: 2,
-  match: { kind: "known", food: milk, variant: null },
+  match: { kind: "known", food: milk, variant: "H-MILCH" },
 };
 const creamLine: ReceiptItem = {
   text: "SAHNE",
@@ -102,7 +103,7 @@ describe("receipt review list", () => {
       ["TRAGETASCHE", 1, "not_food"],
     ]);
     expect([...state.linked]).toEqual([
-      ["H-MILCH", { foodId: "milk", variant: null }],
+      ["H-MILCH", { foodId: "milk", variant: "H-MILCH" }],
       ["TRAGETASCHE", { foodId: null, variant: null }],
     ]);
     expect(state.rows[0]?.line).toMatchObject({
@@ -111,7 +112,11 @@ describe("receipt review list", () => {
       draft: { units: 2 },
     });
     expect(state.rows[1]?.line).toMatchObject({ checked: true, suggested: true });
-    expect(added(state)).toEqual(["add milk×2 fridge", "add cream×1 fridge", "link SAHNE=cream"]);
+    expect(added(state)).toEqual([
+      "add milk×2 fridge H-MILCH",
+      "add cream×1 fridge SAHNE",
+      "link SAHNE=cream SAHNE",
+    ]);
   });
 
   it("shows the printed name and links by the key", () => {
@@ -128,20 +133,26 @@ describe("receipt review list", () => {
 
     expect(state.rows[0]).toMatchObject({ text: "ALDI 665935", name: "SCHMAND LF 24%" });
     expect(state.missing).toEqual({ type: "items_missing", count: 2 });
-    expect(added(state)).toEqual(["add cream×1 fridge", "link ALDI 665935=cream"]);
+    expect(added(state)).toEqual([
+      "add cream×1 fridge SCHMAND LF 24%",
+      "link ALDI 665935=cream SCHMAND LF 24%",
+    ]);
   });
 
   it("adds nothing for an unchecked line and does not remember its suggestion", () => {
     const state = review([milkLine, creamLine], [{ type: "toggle", index: 1 }]);
 
-    expect(added(state)).toEqual(["add milk×2 fridge"]);
+    expect(added(state)).toEqual(["add milk×2 fridge H-MILCH"]);
   });
 
   it("checks a line once it gets a food and remembers the food", () => {
     const state = review([waterLine], [{ type: "pick", index: 0, food: water }]);
 
     expect(state.rows[0]?.line).toMatchObject({ kind: "food", checked: true, suggested: false });
-    expect(added(state)).toEqual(["add water×2 pantry", "link NATURELLE=water"]);
+    expect(added(state)).toEqual([
+      "add water×2 pantry NATURELLE",
+      "link NATURELLE=water NATURELLE",
+    ]);
   });
 
   it("gives every line with the same text the picked food and links the text once", () => {
@@ -149,10 +160,10 @@ describe("receipt review list", () => {
     const state = review([creamLine, milkLine, twice], [{ type: "pick", index: 0, food: milk }]);
 
     expect(added(state)).toEqual([
-      "add milk×1 fridge",
-      "add milk×2 fridge",
-      "add milk×3 fridge",
-      "link SAHNE=milk",
+      "add milk×1 fridge SAHNE",
+      "add milk×2 fridge H-MILCH",
+      "add milk×3 fridge SAHNE",
+      "link SAHNE=milk SAHNE",
     ]);
   });
 
@@ -179,7 +190,7 @@ describe("receipt review list", () => {
   it("does not link a line again to the food it is linked to", () => {
     const state = review([milkLine], [{ type: "pick", index: 0, food: milk }]);
 
-    expect(added(state)).toEqual(["add milk×2 fridge"]);
+    expect(added(state)).toEqual(["add milk×2 fridge H-MILCH"]);
   });
 
   it("keeps the edits of a line to itself", () => {
@@ -192,14 +203,14 @@ describe("receipt review list", () => {
     );
 
     expect(state.rows.map((row) => row.units)).toEqual([2, 5]);
-    expect(added(state)).toEqual(["add milk×2 fridge", "add milk×5 pantry"]);
+    expect(added(state)).toEqual(["add milk×2 fridge H-MILCH", "add milk×5 pantry H-MILCH"]);
   });
 
   it("leaves out and remembers every line with the text marked as not food", () => {
     const state = review([creamLine, milkLine, creamLine], [{ type: "not_food", index: 2 }]);
 
     expect(state.rows.map((row) => row.line.kind)).toEqual(["not_food", "food", "not_food"]);
-    expect(added(state)).toEqual(["add milk×2 fridge", "link SAHNE=not food"]);
+    expect(added(state)).toEqual(["add milk×2 fridge H-MILCH", "link SAHNE=not food"]);
   });
 
   it("does not link a line again as not food", () => {
@@ -226,7 +237,7 @@ describe("receipt review list", () => {
           ],
         ),
       ),
-    ).toEqual(["add water×1 pantry", "link TRAGETASCHE=water"]);
+    ).toEqual(["add water×1 pantry TRAGETASCHE", "link TRAGETASCHE=water TRAGETASCHE"]);
   });
 
   it("does not check a line without a food", () => {
@@ -240,6 +251,33 @@ describe("receipt review list", () => {
 
     expect(state.rows.map((row) => row.line.kind)).toEqual(["needs_food", "not_food"]);
     expect(added(state)).toEqual([]);
+  });
+
+  it("fills in the printed name as the variety of a line that remembers none", () => {
+    const paste: ReceiptItem = {
+      text: "ALDI 4711",
+      name: "TOMATENMARK  3-FACH",
+      units: 1,
+      match: { kind: "known", food: milk, variant: null },
+    };
+
+    expect(added(review([paste]))).toEqual([
+      "add milk×1 fridge TOMATENMARK 3-FACH",
+      "link ALDI 4711=milk TOMATENMARK 3-FACH",
+    ]);
+    expect(added(review([paste], [{ type: "set_variant", index: 0, variant: "" }]))).toEqual([
+      "add milk×1 fridge",
+    ]);
+  });
+
+  it("fills in no variety for a food named like the line", () => {
+    const own = { ...water, names: { de: "NATURELLE", en: "NATURELLE" } };
+    const line: ReceiptItem = {
+      ...waterLine,
+      match: { kind: "suggested", food: own, variant: null },
+    };
+
+    expect(added(review([line]))).toEqual(["add water×2 pantry", "link NATURELLE=water"]);
   });
 
   it("fills in the variety a line was linked with, and links a new one", () => {

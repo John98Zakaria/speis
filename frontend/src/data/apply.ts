@@ -31,6 +31,17 @@ export function normalizeVariant(text: string | null | undefined): string | null
   return variant === "" ? null : variant;
 }
 
+/**
+ * The variety a scanned product's name or a receipt line fills in, as printed, so two tins of
+ * tomatoes stay apart. A name too long for a variety is cut at the last whole word that fits.
+ */
+export function variantFrom(description: string | null | undefined): string {
+  const text = normalizeVariant(description) ?? "";
+  if (text.length <= VARIANT_LENGTH) return text;
+  const space = text.lastIndexOf(" ", VARIANT_LENGTH);
+  return text.slice(0, space > 0 ? space : VARIANT_LENGTH);
+}
+
 /** The variant comes last, so a `|` inside it cannot make two keys look alike. */
 export function lotId(key: LotKey): string {
   return `${key.food_id}|${key.location_id}|${key.expires_on ?? ""}|${key.variant ?? ""}`;

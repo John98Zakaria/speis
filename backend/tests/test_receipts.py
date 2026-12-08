@@ -286,24 +286,6 @@ async def test_a_line_marked_as_not_food_is_not_food_until_linked_to_a_food(anna
     assert second[0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
 
 
-async def test_a_line_suggests_the_variety_it_names(anna: Home) -> None:
-    pdf = receipt_pdf("ALMIGHURT ERD.      0,79 B", "ERDBEEREN 500G      2,99 B")
-
-    suggested = (await anna.read_receipt(pdf)).json()["items"][0]["match"]
-    await anna.send(command("link_receipt_text", text="ALMIGHURT ERD.", food_id=YOGURT))
-    yogurt, strawberries = (await anna.read_receipt(pdf)).json()["items"]
-
-    assert (suggested["food_ids"][0], suggested["guessed_variant"]) == (YOGURT, "Erdbeere")
-    assert yogurt["match"] == {
-        "type": "known",
-        "food_id": YOGURT,
-        "variant": None,
-        "guessed_variant": "Erdbeere",
-    }
-    assert strawberries["match"]["food_ids"][0] == str(built_in_food_id("strawberries"))
-    assert "guessed_variant" not in strawberries["match"]
-
-
 async def test_a_linked_line_remembers_its_variant(anna: Home) -> None:
     pdf = receipt_pdf("PROTEIN PUDD.SCHOKO     1,49 B", "PROTEIN PUDD.VANILLE     1,49 B")
 

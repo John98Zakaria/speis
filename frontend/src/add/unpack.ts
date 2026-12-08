@@ -1,4 +1,4 @@
-import { normalizeVariant } from "../data/apply";
+import { normalizeVariant, variantFrom } from "../data/apply";
 import type { AddCommand } from "../data/commands";
 import type { Command } from "../data/speis";
 import {
@@ -8,6 +8,7 @@ import {
   type FoodChoice,
   type IsoDate,
   type Location,
+  namedExactly,
   predictedShelfLife,
   type ScanResult,
   type ShoppingItem,
@@ -119,9 +120,21 @@ function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDat
   return days === null ? null : addDays(today, days);
 }
 
-/** A variety belongs to its food: picking another food starts without one. */
-export function keptVariant(draft: Draft, food: FoodChoice): string {
-  return draft.food.id === food.id ? draft.variant : "";
+/**
+ * The variety a scan or receipt line fills in: its printed `description`, unless the food is
+ * already named that, as a new product named after the line is.
+ */
+export function describedVariant(food: FoodChoice, description: string | null | undefined): string {
+  return description && !namedExactly(food.names, description) ? variantFrom(description) : "";
+}
+
+/** A variety typed for one food does not carry to another, which starts from the description. */
+export function keptVariant(
+  draft: Draft | null,
+  food: FoodChoice,
+  description: string | null | undefined,
+): string {
+  return draft?.food.id === food.id ? draft.variant : describedVariant(food, description);
 }
 
 export function draftFor(
@@ -359,7 +372,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         barcode: result.barcode,
         linkedFoodId: result.kind === "known" ? result.food.id : null,
         linkedVariant: result.variant,
-        variant: result.variant ?? result.guess ?? "",
+        variant: result.variant ?? describedVariant(result.food, result.productName),
         productName: result.productName,
         scannedPackSize: result.packSize,
       });
@@ -376,14 +389,18 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
               barcode: sheet.draft.barcode,
               linkedFoodId: sheet.draft.linkedFoodId,
               linkedVariant: sheet.draft.linkedVariant,
-              variant: keptVariant(sheet.draft, event.food),
+              variant: keptVariant(sheet.draft, event.food, sheet.draft.productName),
               productName: sheet.draft.productName,
               scannedPackSize: sheet.draft.scannedPackSize,
               units: sheet.draft.units,
               shoppingItem: sheet.draft.shoppingItem,
             }
           : sheet.kind === "unknown"
-            ? { barcode: sheet.barcode, productName: sheet.productName }
+            ? {
+                barcode: sheet.barcode,
+                productName: sheet.productName,
+                variant: describedVariant(event.food, sheet.productName),
+              }
             : sheet.kind === "resolving"
               ? { barcode: sheet.barcode }
               : {};

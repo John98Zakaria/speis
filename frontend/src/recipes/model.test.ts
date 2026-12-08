@@ -34,6 +34,7 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     staple: true,
     custom: false,
     homemade: false,
+    aliases: [],
     variants: [],
     packSize: null,
     ...more,
