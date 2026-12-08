@@ -428,9 +428,8 @@ function Unpack() {
       {waiting.length > 0 && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
           <WaitingReceipts
-            receipts={waiting}
             householdId={householdId}
-            onReview={(waiting) => void openWaiting(waiting.id)}
+            onReview={(receipt) => void openWaiting(receipt.id)}
           />
         </div>
       )}

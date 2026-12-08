@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
-import { useHousehold, useStock, useWaitingReceipts } from "../../../../data/queries";
+import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun } from "../../../../ui/FirstRun";
@@ -46,7 +46,6 @@ function EatSoon() {
   const stock = useStock(householdId);
   const groups = groupByUrgency(stock.data ?? [], today);
   const urgent = groups.today.length + groups.next3.length;
-  const waiting = useWaitingReceipts(householdId).data ?? [];
   const navigate = useNavigate();
 
   return (
@@ -81,7 +80,6 @@ function EatSoon() {
       </header>
 
       <WaitingReceipts
-        receipts={waiting}
         householdId={householdId}
         onReview={(receipt) =>
           void navigate({

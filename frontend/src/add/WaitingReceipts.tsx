@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localDate } from "../data/map";
-import { useThrowAwayReceipt } from "../data/queries";
+import { useThrowAwayReceipt, useWaitingReceipts } from "../data/queries";
 import { SMALL_BUTTON, useServerChange } from "../household/parts";
 import { Icon } from "../ui/Icon";
 import type { WaitingReceipt } from "../ui/model";
@@ -35,14 +35,13 @@ function saveFolded(householdId: string, folded: boolean) {
  * this phone and stays, with how many wait, so no receipt is ever out of sight.
  */
 export function WaitingReceipts({
-  receipts,
   householdId,
   onReview,
 }: {
-  receipts: readonly WaitingReceipt[];
   householdId: string;
   onReview: (receipt: WaitingReceipt) => void;
 }) {
+  const receipts = useWaitingReceipts(householdId).data ?? [];
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
