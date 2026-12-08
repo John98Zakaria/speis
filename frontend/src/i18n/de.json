@@ -321,7 +321,8 @@
       "replaced": "Neue Adresse. Mails an die alte kommen nicht mehr an.",
       "guide": {
         "rewe": "Schalte in der REWE-App den eBon ein. REWE schickt dir dann jeden Kassenbon per Mail, und du leitest die Mail hierher weiter.",
-        "edeka": "Schalte in der EDEKA-App den digitalen Kassenbon per Mail ein, und leite die Mail mit dem eBon hierher weiter."
+        "edeka": "Schalte in der EDEKA-App den digitalen Kassenbon per Mail ein, und leite die Mail mit dem eBon hierher weiter.",
+        "wolt": "Wolt schickt nach jeder Bestellung bei Wolt Market einen Beleg als PDF per Mail. Leite die Mail hierher weiter. Bestellungen bei Restaurants werden übersprungen."
       },
       "mailboxes": {
         "title": "Deine anderen Postfächer",

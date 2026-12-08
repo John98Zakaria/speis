@@ -366,12 +366,12 @@ def test_any_error_while_reading_a_pdf_is_not_a_pdf(
         pdf.pdf_text(receipt_pdf())
 
 
-async def test_a_pdf_with_more_pages_than_a_receipt_is_too_large(anna: Home) -> None:
+def test_only_the_first_pages_of_a_long_pdf_are_read() -> None:
+    """Wolt attaches its terms of use after the receipt."""
     started = time.monotonic()
-    response = await anna.read_receipt(text_pdf("A", pages=pdf.MAX_PAGES + 1))
+    text = pdf.pdf_text(text_pdf("A", pages=pdf.MAX_PAGES + 1))
 
-    assert response.status_code == 413
-    assert response.json()["detail"] == "receipt_too_large"
+    assert len(text.splitlines()) == pdf.MAX_PAGES
     assert time.monotonic() - started < 5
 
 

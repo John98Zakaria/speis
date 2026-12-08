@@ -3,18 +3,20 @@ import type { Language } from "../ui/model";
 
 type ReceiptStore = { name: string; logo?: string } & (
   | { key: "kaufland"; byEmail: false }
-  | { key: "rewe" | "edeka"; byEmail: true }
+  | { key: "rewe" | "edeka" | "wolt"; byEmail: true }
 );
 
 /**
  * The stores whose PDF receipts the backend parses, keyed like `PARSERS` in `receipts/stores.py`.
  * A store without a logo shows its name. `byEmail`: the store mails the eBon, so it can be
- * forwarded to the household's receipt address. Kaufland keeps it in its app.
+ * forwarded to the household's receipt address. Kaufland keeps it in its app. Wolt counts only
+ * for Wolt Market orders: the backend drops a restaurant's receipt.
  */
 export const RECEIPT_STORES: readonly ReceiptStore[] = [
   { key: "kaufland", name: "Kaufland", logo: "/stores/kaufland.svg", byEmail: false },
   { key: "rewe", name: "REWE", logo: "/stores/rewe.svg", byEmail: true },
   { key: "edeka", name: "EDEKA", byEmail: true },
+  { key: "wolt", name: "Wolt Market", byEmail: true },
 ];
 
 /** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`

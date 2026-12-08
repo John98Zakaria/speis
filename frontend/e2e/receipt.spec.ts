@@ -111,7 +111,7 @@ test("a receipt from another store names the stores it reads", async ({ page }) 
   await upload(page, "lidl.pdf", textPdf("LIDL", "Milch 1,19 A", "zu zahlen 1,19"));
 
   await expect(
-    page.getByText("Speis liest Kassenbons von Kaufland, REWE und EDEKA."),
+    page.getByText("Speis liest Kassenbons von Kaufland, REWE, EDEKA und Wolt Market."),
   ).toBeVisible();
 });
 
