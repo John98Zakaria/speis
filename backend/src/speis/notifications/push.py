@@ -1,7 +1,7 @@
 """Sending pushes to the phones people signed up."""
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection
 from datetime import datetime
 from functools import partial
 from typing import Literal, Protocol
@@ -15,7 +15,9 @@ from pywebpush import WebPushException, webpush
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import PushSubscription
+from speis.db.models import PushSubscription, User
+from speis.domain import Locale
+from speis.notifications.text import Message, render
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +35,16 @@ class Push(Struct, frozen=True):
     body: str
     url: str
     tag: str
+
+
+def message_push(message: Message, url: str, tag: str) -> Callable[[Locale], Push]:
+    """The push that says `message` in a recipient's language."""
+
+    def push(locale: Locale) -> Push:
+        title, body = render(message, locale)
+        return Push(title=title, body=body, url=url, tag=tag)
+
+    return push
 
 
 PushResult = Literal["sent", "gone", "failed"]
@@ -81,18 +93,25 @@ class WebPush:
 
 async def push_to_users(
     sessionmaker: Sessions,
-    pushes: Mapping[UUID, Push],
+    user_ids: Collection[UUID],
+    push: Callable[[Locale], Push],
     sender: PushSender,
 ) -> None:
-    """Sends each user's push to every phone they signed up. A phone the push service no longer
-    knows is deleted, and a failed send is dropped."""
+    """Sends each user the push in their language, to every phone they signed up. A phone the
+    push service no longer knows is deleted, and a failed send is dropped."""
     async with sessionmaker() as db:
-        subscriptions = list(
-            await db.scalars(select(PushSubscription).where(PushSubscription.user_id.in_(pushes)))
+        rows = list(
+            await db.execute(
+                select(PushSubscription, User.locale)
+                .join(User, User.id == PushSubscription.user_id)
+                .where(PushSubscription.user_id.in_(user_ids))
+            )
         )
-    results = {s.id: await sender(s, pushes[s.user_id]) for s in subscriptions}
+    results = {s.id: await sender(s, push(locale)) for s, locale in rows}
     gone = [id for id, result in results.items() if result == "gone"]
     sent = [id for id, result in results.items() if result == "sent"]
+    if not gone and not sent:
+        return
     async with sessionmaker() as db, db.begin():
         if gone:
             await db.execute(delete(PushSubscription).where(PushSubscription.id.in_(gone)))

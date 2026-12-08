@@ -67,11 +67,8 @@ def create_app(settings: Settings | None = None, push: PushSender | None = None)
     sender = None
     if settings.vapid_private_key is not None:
         sender = push or WebPush(settings.vapid_private_key, settings.public_url)
-    reminders = (
-        [send_reminders_every_quarter_hour(alchemy.create_session_maker(), sender)]
-        if sender
-        else []
-    )
+    sessions = alchemy.create_session_maker()
+    reminders = [send_reminders_every_quarter_hour(sessions, sender)] if sender else []
     public_handlers = [
         health,
         AuthController,
@@ -120,6 +117,8 @@ def create_app(settings: Settings | None = None, push: PushSender | None = None)
         dependencies={
             "settings": Provide(lambda: settings, sync_to_thread=False),
             "db_session": Provide(committing_session(alchemy)),
+            "push": Provide(lambda: sender, sync_to_thread=False),
+            "sessions": Provide(lambda: sessions, sync_to_thread=False),
         },
         openapi_config=OpenAPIConfig(title="Speis", version="0.1.0", path="/api/schema"),
     )

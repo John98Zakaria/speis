@@ -14,24 +14,20 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, Household, LotRow, Membership, PushSubscription, User
-from speis.domain import Locale
 from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slot
-from speis.notifications.push import Push, PushSender, Sessions, push_to_users
-from speis.notifications.text import render
+from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
 
 logger = logging.getLogger(__name__)
 
 CHECK_SECONDS = 15 * 60
 
 
-def reminder_push(message: Digest, household_id: UUID, locale: Locale) -> Push:
-    title, body = render(message, locale)
+def reminder_url(message: Digest, household_id: UUID) -> str:
     match message:
         case Expiring():
-            url = f"/h/{household_id}"
+            return f"/h/{household_id}"
         case Unsure():
-            url = f"/h/{household_id}/check?unsure=true"
-    return Push(title=title, body=body, url=url, tag=f"digest:{household_id}")
+            return f"/h/{household_id}/check?unsure=true"
 
 
 async def _due(db: AsyncSession, now: datetime) -> list[tuple[UUID, UUID, date]]:
@@ -59,9 +55,7 @@ async def _due(db: AsyncSession, now: datetime) -> list[tuple[UUID, UUID, date]]
     return due
 
 
-async def _decide(
-    db: AsyncSession, user_id: UUID, household_id: UUID, slot: date
-) -> tuple[Digest, Locale] | None:
+async def _decide(db: AsyncSession, user_id: UUID, household_id: UUID, slot: date) -> Digest | None:
     """Claims the day's reminder for a membership and says what it is, or None when another
     worker holds it, it was sent, or there is nothing to say."""
     membership = await db.scalar(
@@ -94,7 +88,7 @@ async def _decide(
     membership.digest_sent_on = slot
     if isinstance(message, Unsure):
         membership.unsure_nudged_on = slot
-    return message, user.locale
+    return message
 
 
 async def send_due_reminders(sessionmaker: Sessions, now: datetime, push: PushSender) -> int:
@@ -106,13 +100,11 @@ async def send_due_reminders(sessionmaker: Sessions, now: datetime, push: PushSe
     sent = 0
     for user_id, household_id, slot in due:
         async with sessionmaker() as db, db.begin():
-            decided = await _decide(db, user_id, household_id, slot)
-        if decided is None:
+            message = await _decide(db, user_id, household_id, slot)
+        if message is None:
             continue
-        message, locale = decided
-        await push_to_users(
-            sessionmaker, {user_id: reminder_push(message, household_id, locale)}, push
-        )
+        url, tag = reminder_url(message, household_id), f"digest:{household_id}"
+        await push_to_users(sessionmaker, [user_id], message_push(message, url, tag), push)
         sent += 1
     return sent
 

@@ -3,6 +3,7 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
+import msgspec
 import pytest
 from httpx import Response
 from litestar.testing import AsyncTestClient
@@ -10,9 +11,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from speis.app import create_app
 from speis.config import Settings
+from speis.notifications.push import Push
 from speis.receipts.inbound import forget_old_receipts
-from tests.conftest import EMAIL_INGEST_SECRET, MakeUser
+from speis.receipts.stores import PARSERS, PHOTO_PARSERS, STORE_NAMES
+from tests.conftest import EMAIL_INGEST_SECRET, PUBLIC_URL, FakePush, MakeUser
 from tests.stock_helpers import (
     MILK,
     Home,
@@ -130,9 +134,10 @@ async def test_a_forwarded_ebon_waits_for_review(anna: Home, client: AsyncTestCl
 
 
 async def test_a_mail_the_database_could_not_keep_is_refused_so_cloudflare_retries(
-    anna: Home, client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch
+    anna: Home, client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch, pushes: FakePush
 ) -> None:
     address = await receipt_address(anna)
+    phone = await signed_up(anna)
     commit = AsyncSession.commit
 
     async def fail_once(session: AsyncSession) -> None:
@@ -144,9 +149,11 @@ async def test_a_mail_the_database_could_not_keep_is_refused_so_cloudflare_retri
 
     assert (refused.status_code, refused.json()["status_code"]) == (500, 500)
     assert await waiting(anna) == []
+    assert pushes.sent == []
     retried = await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
     assert retried.status_code == 204
     assert len(await waiting(anna)) == 1
+    assert [endpoint for endpoint, _ in pushes.sent] == [phone]
 
 
 async def test_a_kaufland_receipt_sent_as_any_file_ending_in_pdf_waits_too(
@@ -681,3 +688,121 @@ async def test_a_household_has_at_most_five_mailboxes(anna: Home, make_user: Mak
     assert (again.status_code, again.json()) == (200, ["d@web.example", "e@web.example"])
     assert (sixth.status_code, sixth.json()["detail"]) == (409, "too_many_mailboxes")
     assert await mailboxes(anna) == ["a@web.example", "b@web.example", "c@web.example"]
+
+
+async def signed_up(home: Home) -> str:
+    """Signs the member's phone up for pushes and answers its endpoint."""
+    me = (await home.client.get("/api/me")).json()
+    endpoint = f"https://fcm.googleapis.com/fcm/send/{me['display_name']}"
+    subscription = {"endpoint": endpoint, "keys": {"p256dh": "p", "auth": "a"}}
+    assert (await home.client.put("/api/me/push-subscriptions", json=subscription)).is_success
+    return endpoint
+
+
+TWO_ITEMS = receipt_pdf("MILCH  1,19 B", "BUTTER  2,29 B")
+
+
+async def test_a_waiting_receipt_pushes_every_member_once(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser, pushes: FakePush
+) -> None:
+    ben = await join(anna, await make_user("Ben", locale="en"))
+    carl = await Home.of(await make_user("Carl"))
+    endpoints = [await signed_up(home) for home in (anna, ben, carl)]
+    ebon = receipt_mail(("eBon.pdf", TWO_ITEMS))
+
+    response = await deliver(client, ebon, await receipt_address(anna))
+
+    assert response.status_code == 204
+    url, tag = f"/h/{anna.id}/add", f"receipt:{anna.id}"
+    assert sorted(pushes.sent) == [
+        (
+            endpoints[0],
+            Push("Neuer Kassenbon", "Ein REWE-Bon ist da, 2 Artikel. Jetzt durchgehen?", url, tag),
+        ),
+        (
+            endpoints[1],
+            Push("New receipt", "A REWE receipt is here, 2 items. Review it?", url, tag),
+        ),
+    ]
+
+
+async def test_a_mail_with_two_receipts_pushes_once(
+    anna: Home, client: AsyncTestClient, pushes: FakePush
+) -> None:
+    endpoint = await signed_up(anna)
+    ebons = receipt_mail(("1.pdf", TWO_ITEMS), ("2.pdf", receipt_pdf("QUARK  0,99 B")))
+
+    await deliver(client, ebons, await receipt_address(anna))
+
+    assert [(e, p.body) for e, p in pushes.sent] == [
+        (endpoint, "2 Kassenbons sind da. Jetzt durchgehen?")
+    ]
+
+
+async def test_a_mail_without_a_readable_receipt_pushes_nobody(
+    anna: Home, client: AsyncTestClient, pushes: FakePush
+) -> None:
+    await signed_up(anna)
+    unreadable = receipt_mail(("scan.pdf", text_pdf()), ("lidl.pdf", text_pdf("LIDL", "Milch")))
+
+    await deliver(client, unreadable, await receipt_address(anna))
+
+    assert pushes.sent == []
+
+
+async def test_a_forwarding_confirmation_for_a_members_mailbox_pushes_only_them(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser, pushes: FakePush
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    anna_phone = await signed_up(anna)
+    await signed_up(ben)
+    await add_mailbox(anna, "anna@web.example")
+
+    await deliver(
+        client, gmail_confirmation(requester="anna@web.example"), await receipt_address(anna)
+    )
+
+    assert pushes.sent == [
+        (
+            anna_phone,
+            Push(
+                "Weiterleitung bestätigen",
+                "Gmail möchte, dass du die Weiterleitung an Speis bestätigst.",
+                f"/h/{anna.id}/settings",
+                f"forwarding:{anna.id}",
+            ),
+        )
+    ]
+
+
+async def test_a_forwarding_confirmation_for_a_stranger_pushes_nobody(
+    anna: Home, client: AsyncTestClient, pushes: FakePush
+) -> None:
+    await signed_up(anna)
+
+    await deliver(
+        client, gmail_confirmation(requester="eve@example.com"), await receipt_address(anna)
+    )
+
+    assert pushes.sent == []
+    assert await forwarding_requests(anna) == []
+
+
+async def test_with_push_off_a_receipt_still_waits(anna: Home, settings: Settings) -> None:
+    address = await receipt_address(anna)
+    await signed_up(anna)
+    off = msgspec.structs.replace(settings, vapid_public_key=None, vapid_private_key=None)
+    async with AsyncTestClient(app=create_app(off), base_url=PUBLIC_URL) as mail_worker:
+        response = await deliver(mail_worker, receipt_mail(("eBon.pdf", TWO_ITEMS)), address)
+
+    assert response.status_code == 204
+    assert [r["store"] for r in await waiting(anna)] == ["rewe"]
+
+
+def test_the_stores_have_the_names_the_frontend_shows() -> None:
+    stores = (Path(__file__).parents[2] / "frontend/src/add/ReceiptStores.tsx").read_text()
+    shown = dict(re.findall(r'\{ key: "(\w+)", name: "([^"]+)"', stores))
+
+    assert shown
+    assert {key: STORE_NAMES[key] for key in shown} == shown
+    assert set(STORE_NAMES) == set(PARSERS) | set(PHOTO_PARSERS)
