@@ -7,13 +7,19 @@ from speis.receipts.edeka import parse_edeka, parse_edeka_pdf
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
 from speis.receipts.rewe import parse_rewe, parse_rewe_photo
+from speis.receipts.wolt import parse_wolt
 
 type Parser = Callable[[str], ParsedReceipt]
 type Parsers = Mapping[str, Parser]
 
 # Keyed by the store, as `RECEIPT_STORES` in the frontend names it. A PDF's text is exact. A
 # photo's prices are not, so a photo reads with rules that ignore them.
-PARSERS: Parsers = {"kaufland": parse_kaufland, "rewe": parse_rewe, "edeka": parse_edeka_pdf}
+PARSERS: Parsers = {
+    "kaufland": parse_kaufland,
+    "rewe": parse_rewe,
+    "edeka": parse_edeka_pdf,
+    "wolt": parse_wolt,
+}
 PHOTO_PARSERS: Parsers = {"aldi": parse_aldi, "rewe": parse_rewe_photo, "edeka": parse_edeka}
 
 

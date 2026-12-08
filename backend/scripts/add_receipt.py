@@ -3,7 +3,8 @@
     uv run python scripts/add_receipt.py <store>-<name> <file>...
 
 A PDF becomes `receipt.txt`: its text, cut after the total, so the payment lines under it stay
-out of the repo, and the PDF itself never goes in. Images are copied as 1.jpg, 2.jpg … in the
+out of the repo, and the PDF itself never goes in. Wolt prints the customer's name and the order
+ID above the items; the script blanks both. Images are copied as 1.jpg, 2.jpg … in the
 order given, as they are: crop or blank a photo below the items first. Then the script writes
 `expected.json` from what Speis reads today and prints the rows to check against the receipt.
 With no files it reads the folder's inputs again and rewrites `expected.json`, after a rule
@@ -25,8 +26,11 @@ from speis.receipts.stores import PARSERS, PHOTO_PARSERS, Parsers, parse_receipt
 
 CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
 _NAME = re.compile(r"[a-z]+-[a-z0-9-]+")
-# REWE's `SUMME EUR 67,86`, Kaufland's and EDEKA's `Summe 37,62`, but not `Zwischensumme`.
-_TOTAL = re.compile(r"\s*summe\b.*", re.IGNORECASE)
+# REWE's `SUMME EUR 67,86`, Kaufland's and EDEKA's `Summe 37,62`, but not `Zwischensumme`, and
+# Wolt's `Total in EUR (incl. VAT)  31.25` or `Gesamt in EUR (inkl. MwSt.)  28,36`.
+_TOTAL = re.compile(r"\s*(?:summe\b|total in eur\b|gesamt in eur\b).*", re.IGNORECASE)
+# Wolt's `Customer Anna Muster` and `Order ID 6ae31edd…`, in German `Kunde` and `Bestellnummer`.
+_PRIVATE = re.compile(r"(?P<label>\s*(?:Customer|Order ID|Kunde|Bestellnummer))\s.*")
 
 
 def main(name: str, paths: list[Path]) -> None:
@@ -62,13 +66,13 @@ def given(paths: list[Path]) -> dict[str, bytes]:
 def cut(text: str) -> str:
     """The text up to and with the first total line. Refuses a text without one, or one whose
     rows the cut would change."""
-    lines = text.splitlines()
+    lines = [_PRIVATE.sub(r"\g<label>", line) for line in text.splitlines()]
     end = next((i for i, line in enumerate(lines) if _TOTAL.fullmatch(line)), None)
     if end is None:
-        sys.exit("no `Summe` line to cut the text at: nothing added")
+        sys.exit("no total line to cut the text at: nothing added")
     head = "\n".join(lines[: end + 1]) + "\n"
     if parse(head, PARSERS) != parse(text, PARSERS):
-        sys.exit("cut at the first `Summe` line, the receipt reads differently: nothing added")
+        sys.exit("cut at the first total line, the receipt reads differently: nothing added")
     return head
 
 

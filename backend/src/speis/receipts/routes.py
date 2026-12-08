@@ -23,7 +23,7 @@ from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias, WaitingReceipt
 from speis.foods.terms import guess_variants, search_foods
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
-from speis.receipts.pdf import NotAPdf, TooManyPages, pdf_text
+from speis.receipts.pdf import NotAPdf, pdf_text
 from speis.receipts.photo import NotAnImage, TooLarge, photo_text
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, Parsers, StoreReceipt, parse_receipt
 
@@ -88,7 +88,7 @@ async def in_worker[T](
     content: T,
     seconds: float,
     unreadable: tuple[type[Exception], str],
-    too_large: type[Exception],
+    too_large: tuple[type[Exception], ...],
     limiter: anyio.CapacityLimiter | None = None,
 ) -> str:
     """The text `read` finds in an upload. A crafted file can keep a reader busy for days, so
@@ -100,13 +100,13 @@ async def in_worker[T](
             return await anyio.to_process.run_sync(read, content, cancellable=True, limiter=limiter)
     except error_type as error:
         raise ClientException(code, status_code=422) from error
-    except (too_large, TimeoutError) as error:
+    except (*too_large, TimeoutError) as error:
         raise ClientException("receipt_too_large", status_code=413) from error
 
 
 async def read_pdf(content: bytes) -> str:
     """The receipt's text, read within READ_SECONDS."""
-    return await in_worker(pdf_text, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), TooManyPages)
+    return await in_worker(pdf_text, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), ())
 
 
 async def read_receipt(content: bytes) -> StoreReceipt:
@@ -123,7 +123,7 @@ async def read_photo(images: list[bytes]) -> str:
     if len(images) > MAX_IMAGES:
         raise ClientException("receipt_too_large", status_code=413)
     return await in_worker(
-        photo_text, images, OCR_SECONDS, (NotAnImage, "not_an_image"), TooLarge, OCR_LIMITER
+        photo_text, images, OCR_SECONDS, (NotAnImage, "not_an_image"), (TooLarge,), OCR_LIMITER
     )
 
 
