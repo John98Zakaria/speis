@@ -4,6 +4,8 @@ from urllib.parse import urlsplit
 
 import msgspec
 
+from speis.logs import LogFormat
+
 
 class ConfigError(Exception):
     pass
@@ -16,6 +18,8 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     google_client_secret: Annotated[str, msgspec.Meta(min_length=1)]
     cookie_secret: Annotated[bytes, msgspec.Meta(min_length=32)]
     dev_login: bool = False
+    # JSON for the log drain, text for a person reading a terminal.
+    log_format: LogFormat = "json"
     off_url: Annotated[str, msgspec.Meta(pattern=r"^https?://[^/]+$")] = (
         "https://world.openfoodfacts.org"
     )
