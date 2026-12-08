@@ -770,7 +770,7 @@ Chrome fires `beforeinstallprompt` once per page load, often before any screen m
 ### Offline
 
 - The service worker precaches the built app shell. It does not cache API responses.
-- A new service worker takes over as soon as it is installed, and the page reloads once when it does (`pwa/update.ts`), so a deploy shows after one refresh. A first install does not reload. The installed app also looks for a new version when it comes back after 10 minutes or more; a trip to the file picker is shorter, so photos just picked are never lost to a reload.
+- A new version takes over as soon as it is installed and reloads the page once (`pwa/update.ts`), so a deploy shows after one refresh. The installed app also looks for one when it comes back after 10 minutes or more.
 - TanStack Query persists its cache to IndexedDB (`speis.cache`). A cold start offline renders the last known stock, foods, and aliases.
 - The outbox is a list of commands in IndexedDB (`speis.outbox`). A user action appends its command to the outbox and starts a flush. The cache keeps the server's `/stock` untouched. The screens show the server stock with every outbox command applied on top by `optimistic.ts`, which runs `apply.ts` and the server's shopping effects: an add takes the food off the list, the last unit of a staple puts it on the list.
 - A flush sends the outbox to `/commands`, one batch per household. It runs after each action, on the `online` event, when the app becomes visible, and every 30 seconds while the outbox has commands. iOS has no Background Sync API, so the app cannot flush while closed.
