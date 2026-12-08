@@ -13,6 +13,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
 import type {
   FoodChoice,
@@ -569,6 +570,7 @@ export function useSignOut() {
   const { data, sync } = useSpeis();
   const queryClient = useQueryClient();
   return async () => {
+    await signOff(data).catch(() => undefined);
     await data.signOut();
     await sync.clear();
     queryClient.clear();
