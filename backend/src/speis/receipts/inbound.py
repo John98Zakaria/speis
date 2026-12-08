@@ -4,25 +4,41 @@ import hmac
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 import anyio
 import msgspec
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
-from litestar import Controller, Litestar, Request, get, post
+from litestar import Controller, Litestar, Request, delete, get, post
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotAuthorizedException, NotFoundException
-from litestar.params import FromPath, HeaderParameter
-from msgspec import Struct
-from sqlalchemy import delete, func, select
+from litestar.params import FromPath, HeaderParameter, JSONBody
+from msgspec import Meta, Struct
+from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import delete as sql_delete
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
-from speis.db.models import Household, Membership, User, WaitingReceipt
-from speis.receipts.mail import new_address, receipt_pdfs, recipient_local_part, verified_senders
+from speis.db.models import (
+    ForwardingConfirmation,
+    Household,
+    Membership,
+    ReceiptMailbox,
+    User,
+    WaitingReceipt,
+)
+from speis.receipts.mail import (
+    ADDRESS_PATTERN,
+    forwarding_confirmation,
+    new_address,
+    receipt_pdfs,
+    recipient_local_part,
+    verified_senders,
+)
 from speis.receipts.routes import MAX_BYTES, read_receipt
 
 # The mail worker rejects bigger mail before it gets here.
@@ -77,6 +93,136 @@ class ReceiptAddressController(Controller):
         return _receipt_address(settings, address)
 
 
+class ForwardingRequest(Struct):
+    id: UUID
+    # The key of the mail service, such as `gmail` or `yahoo`.
+    service: str
+    requester: str
+    link: str
+    code: str | None
+    received_at: datetime
+
+
+class ForwardingConfirmationController(Controller):
+    """Mail services that ask, before a member's mailbox forwards to the receipt address, for a
+    click on a link in a mail to that address. Speis shows the link to the household."""
+
+    path = "/forwarding-confirmations"
+
+    @get("")
+    async def list_requests(
+        self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
+    ) -> list[ForwardingRequest]:
+        """Newest first."""
+        rows = await db_session.scalars(
+            select(ForwardingConfirmation)
+            .where(ForwardingConfirmation.household_id == household_id)
+            .order_by(ForwardingConfirmation.received_at.desc(), ForwardingConfirmation.id)
+        )
+        return [
+            ForwardingRequest(
+                row.id, row.service, row.requester, row.link, row.code, row.received_at
+            )
+            for row in rows
+        ]
+
+    @delete("/{confirmation_id:uuid}", status_code=204)
+    async def done(
+        self,
+        household_id: FromPath[UUID],
+        confirmation_id: FromPath[UUID],
+        db_session: NamedDependency[AsyncSession],
+    ) -> None:
+        """Gone for everyone. One that is already gone answers the same."""
+        await db_session.execute(
+            sql_delete(ForwardingConfirmation).where(
+                ForwardingConfirmation.id == confirmation_id,
+                ForwardingConfirmation.household_id == household_id,
+            )
+        )
+
+
+# A household's other mailboxes, of all its members together.
+MAX_MAILBOXES = 5
+MailboxAddress = Annotated[str, Meta(pattern=f"^{ADDRESS_PATTERN}$", max_length=254)]
+
+
+class NewMailbox(Struct):
+    address: MailboxAddress
+
+
+class ReceiptMailboxController(Controller):
+    """The caller's other mailboxes, such as one at web.de or iCloud, whose mail counts as
+    theirs at the receipt address. A member signs in with Google, and their eBons may go
+    elsewhere. Each member sees and changes only their own."""
+
+    path = "/receipt-mailboxes"
+
+    @get("")
+    async def list_mailboxes(
+        self, membership: NamedDependency[Membership], db_session: NamedDependency[AsyncSession]
+    ) -> list[str]:
+        """Sorted."""
+        return list(await db_session.scalars(_own_mailboxes(membership)))
+
+    @post("", status_code=200)
+    async def add(
+        self,
+        data: JSONBody[NewMailbox],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> list[str]:
+        """Adding one twice keeps one. Answers with the caller's mailboxes, and 409 when the
+        household already has MAX_MAILBOXES. The household row is locked, so two adds at once
+        count each other."""
+        await db_session.execute(
+            select(Household.id).where(Household.id == membership.household_id).with_for_update()
+        )
+        address = data.address.lower()
+        mailboxes = list(await db_session.scalars(_own_mailboxes(membership)))
+        if address in mailboxes:
+            return mailboxes
+        in_household = await db_session.scalar(
+            select(func.count())
+            .select_from(ReceiptMailbox)
+            .where(ReceiptMailbox.household_id == membership.household_id)
+        )
+        if (in_household or 0) >= MAX_MAILBOXES:
+            raise ClientException("too_many_mailboxes", status_code=409)
+        db_session.add(
+            ReceiptMailbox(
+                user_id=membership.user_id, household_id=membership.household_id, address=address
+            )
+        )
+        return sorted([*mailboxes, address])
+
+    @delete("/{address:str}", status_code=200)
+    async def remove(
+        self,
+        address: FromPath[str],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> list[str]:
+        """One that is already gone answers the same. Answers with the caller's mailboxes."""
+        await db_session.execute(
+            sql_delete(ReceiptMailbox).where(
+                *_own(membership), ReceiptMailbox.address == address.lower()
+            )
+        )
+        return list(await db_session.scalars(_own_mailboxes(membership)))
+
+
+def _own(membership: Membership) -> tuple[ColumnElement[bool], ...]:
+    return (
+        ReceiptMailbox.user_id == membership.user_id,
+        ReceiptMailbox.household_id == membership.household_id,
+    )
+
+
+def _own_mailboxes(membership: Membership) -> Select[str]:
+    return select(ReceiptMailbox.address).where(*_own(membership)).order_by(ReceiptMailbox.address)
+
+
 @post(
     "/inbound/receipts",
     status_code=204,
@@ -92,9 +238,10 @@ async def inbound_receipts(
     db_session: NamedDependency[AsyncSession],
 ) -> None:
     """A raw mail from the Cloudflare Email Worker. Each PDF receipt it carries waits for review
-    in the household that owns the recipient address, when a member sent it. Any other mail
-    answers 204 too and stores nothing, so the answer tells nothing about addresses or members.
-    Speis never replies to a mail."""
+    in the household that owns the recipient address, when a member sent it or a member's
+    mailbox forwarded it. A mail service's request to confirm a member's forwarding waits for
+    the household too. Any other mail answers 204 too and stores nothing, so the answer tells
+    nothing about addresses or members. Speis never replies to a mail."""
     expected = f"Bearer {settings.email_ingest_secret}".encode()
     given = request.headers.get("authorization", "").encode()
     if settings.email_ingest_secret is None or not hmac.compare_digest(expected, given):
@@ -108,12 +255,39 @@ async def inbound_receipts(
     if household_id is None:
         return
     message = email.message_from_bytes(await request.body(), policy=email.policy.default)
-    members = await db_session.scalars(
-        select(func.lower(User.email))
-        .join(Membership, Membership.user_id == User.id)
-        .where(Membership.household_id == household_id)
+    members = set(
+        await db_session.scalars(
+            select(func.lower(User.email))
+            .join(Membership, Membership.user_id == User.id)
+            .where(Membership.household_id == household_id)
+            .union_all(
+                select(ReceiptMailbox.address).where(ReceiptMailbox.household_id == household_id)
+            )
+        )
     )
-    if verified_senders(message, envelope_from).isdisjoint(members):
+    senders = verified_senders(message, envelope_from)
+    if senders.isdisjoint(members):
+        confirmation = forwarding_confirmation(message, senders, members)
+        if confirmation is None:
+            # Says how a dropped mail came, so a new mail service's forwarding can be added.
+            logger.info(
+                "Dropped receipt mail from %r, envelope %r: %s",
+                str(message.get("From", "")),
+                envelope_from,
+                str((message.get_all("Authentication-Results") or [""])[0]),
+            )
+            return
+        fields = {
+            "service": confirmation.service,
+            "link": confirmation.link,
+            "code": confirmation.code,
+            "received_at": func.now(),
+        }
+        await db_session.execute(
+            insert(ForwardingConfirmation)
+            .values(household_id=household_id, requester=confirmation.requester, **fields)
+            .on_conflict_do_update(constraint="uq_forwarding_confirmations_requester", set_=fields)
+        )
         return
     for content in receipt_pdfs(message):
         if len(content) > MAX_BYTES:
@@ -135,10 +309,10 @@ async def inbound_receipts(
 
 
 async def forget_old_receipts(db: AsyncSession) -> None:
-    """Receipts nobody reviewed in KEEP_WAITING go away."""
-    await db.execute(
-        delete(WaitingReceipt).where(WaitingReceipt.received_at < func.now() - KEEP_WAITING)
-    )
+    """Receipts nobody reviewed in KEEP_WAITING go away, and so do requests to confirm
+    forwarding."""
+    for table in (WaitingReceipt, ForwardingConfirmation):
+        await db.execute(sql_delete(table).where(table.received_at < func.now() - KEEP_WAITING))
 
 
 def forget_old_receipts_hourly(

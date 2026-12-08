@@ -33,7 +33,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     opened_days: 3,
     date_kind: "best_before",
     add_count: 0,
-    staple: true,
+    min_quantity: 1,
     default_location_id: null,
     predicted_days: { [FRIDGE]: 7, [FREEZER]: 90 },
     variants: [],
@@ -121,7 +121,7 @@ describe("toFoods", () => {
     expect(pending[0]).toMatchObject({ id: "new", names: { de: "Hummus", en: "Hummus" } });
   });
 
-  it("shows a rename and a staple change the outbox still holds", () => {
+  it("shows a rename and a new minimum the outbox still holds", () => {
     const at = "2026-12-04T18:00:00+01:00";
     const pending = toFoods(catalog, [
       {
@@ -133,7 +133,7 @@ describe("toFoods", () => {
         location_kind: "fridge",
       },
       { type: "rename_food", id: "r", occurred_at: at, food_id: "new", name: " Humus " },
-      { type: "set_staple", id: "s", occurred_at: at, food_id: "milk", staple: false },
+      { type: "set_min_quantity", id: "s", occurred_at: at, food_id: "milk", min_quantity: 4 },
       { type: "set_pack_size", id: "p", occurred_at: at, food_id: "new", pack_size: 4 },
     ]);
     expect(pending.find((f) => f.id === "new")).toMatchObject({
@@ -142,7 +142,7 @@ describe("toFoods", () => {
       custom: true,
       packSize: 4,
     });
-    expect(pending.find((f) => f.id === "milk")?.staple).toBe(false);
+    expect(pending.find((f) => f.id === "milk")?.minQuantity).toBe(4);
   });
 
   it("keeps the tile letters the catalog gives, so look-alike names stay apart", () => {
@@ -333,18 +333,6 @@ describe("toScanResult", () => {
         foods,
       ),
     ).toMatchObject({ kind: "suggested", food: { id: "cream" }, productName: "Schlagsahne" });
-    expect(
-      toScanResult(
-        {
-          type: "suggested",
-          food_ids: ["cream"],
-          product: { name: "Sahne Vanille", quantity: null },
-          guessed_variant: "Vanille",
-        },
-        "5",
-        foods,
-      ),
-    ).toMatchObject({ kind: "suggested", food: { id: "cream" }, variant: null, guess: "Vanille" });
     expect(
       toScanResult({ type: "known", food_id: "milk", variant: null, pack_size: 6 }, "4", foods),
     ).toMatchObject({ packSize: 6 });

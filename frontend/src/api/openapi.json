@@ -1449,7 +1449,7 @@
                                             "$ref": "#/components/schemas/SetPackSize"
                                         },
                                         {
-                                            "$ref": "#/components/schemas/SetStaple"
+                                            "$ref": "#/components/schemas/SetMinQuantity"
                                         },
                                         {
                                             "$ref": "#/components/schemas/LinkBarcode"
@@ -2578,6 +2578,388 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/forwarding-confirmations/{confirmation_id}": {
+            "delete": {
+                "summary": "Done",
+                "operationId": "ApiHouseholdsHouseholdIdForwardingConfirmationsConfirmationIdDone",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "confirmation_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/forwarding-confirmations": {
+            "get": {
+                "summary": "ListRequests",
+                "operationId": "ApiHouseholdsHouseholdIdForwardingConfirmationsListRequests",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/ForwardingRequest"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/receipt-mailboxes": {
+            "get": {
+                "summary": "ListMailboxes",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptMailboxesListMailboxes",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            },
+            "post": {
+                "summary": "Add",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptMailboxesAdd",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewMailbox"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/receipt-mailboxes/{address}": {
+            "delete": {
+                "summary": "Remove",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptMailboxesAddressRemove",
+                "parameters": [
+                    {
+                        "name": "address",
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/recipes": {
             "get": {
                 "summary": "Recipes",
@@ -3065,7 +3447,7 @@
                             "create_food",
                             "rename_food",
                             "set_pack_size",
-                            "set_staple",
+                            "set_min_quantity",
                             "link_barcode",
                             "link_receipt_text",
                             "shopping_add",
@@ -3158,7 +3540,7 @@
                                 "$ref": "#/components/schemas/SetPackSize"
                             },
                             {
-                                "$ref": "#/components/schemas/SetStaple"
+                                "$ref": "#/components/schemas/SetMinQuantity"
                             },
                             {
                                 "$ref": "#/components/schemas/LinkBarcode"
@@ -3344,8 +3726,8 @@
                     "add_count": {
                         "type": "integer"
                     },
-                    "staple": {
-                        "type": "boolean"
+                    "min_quantity": {
+                        "type": "integer"
                     },
                     "default_location_id": {
                         "oneOf": [
@@ -3392,16 +3774,57 @@
                     "id",
                     "key",
                     "location_kind",
+                    "min_quantity",
                     "name",
                     "opened_days",
                     "pack_size",
                     "predicted_days",
                     "shelf_life_days",
                     "short",
-                    "staple",
                     "variants"
                 ],
                 "title": "FoodOut"
+            },
+            "ForwardingRequest": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "service": {
+                        "type": "string"
+                    },
+                    "requester": {
+                        "type": "string"
+                    },
+                    "link": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "received_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "code",
+                    "id",
+                    "link",
+                    "received_at",
+                    "requester",
+                    "service"
+                ],
+                "title": "ForwardingRequest"
             },
             "Freeze": {
                 "properties": {
@@ -3704,16 +4127,6 @@
                         "oneOf": [
                             {
                                 "type": "integer"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "guessed_variant": {
-                        "oneOf": [
-                            {
-                                "type": "string"
                             },
                             {
                                 "type": "null"
@@ -4348,6 +4761,20 @@
                 ],
                 "title": "NewLocation"
             },
+            "NewMailbox": {
+                "properties": {
+                    "address": {
+                        "type": "string",
+                        "maxLength": 254,
+                        "pattern": "^[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+$"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "address"
+                ],
+                "title": "NewMailbox"
+            },
             "NotFood": {
                 "properties": {
                     "type": {
@@ -4768,6 +5195,40 @@
                 ],
                 "title": "SetLevel"
             },
+            "SetMinQuantity": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "min_quantity": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 0.0
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_min_quantity"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "min_quantity",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "SetMinQuantity"
+            },
             "SetPackSize": {
                 "properties": {
                     "id": {
@@ -4808,38 +5269,6 @@
                     "type"
                 ],
                 "title": "SetPackSize"
-            },
-            "SetStaple": {
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "occurred_at": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "food_id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "staple": {
-                        "type": "boolean"
-                    },
-                    "type": {
-                        "type": "string",
-                        "const": "set_staple"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "food_id",
-                    "id",
-                    "occurred_at",
-                    "staple",
-                    "type"
-                ],
-                "title": "SetStaple"
             },
             "SetVariant": {
                 "properties": {
@@ -5257,16 +5686,6 @@
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/Product"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "guessed_variant": {
-                        "oneOf": [
-                            {
-                                "type": "string"
                             },
                             {
                                 "type": "null"

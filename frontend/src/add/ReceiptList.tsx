@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { normalizeVariant } from "../data/apply";
+import { normalizeVariant, variantFrom } from "../data/apply";
 import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { FoodChoice, Location, Missing } from "../ui/model";
@@ -315,13 +315,16 @@ function FoodRow({
   const name = useName();
   const expiryLine = useExpiryLine();
   const { draft, checked, suggested } = line;
-  const label = name(draft.food.names, normalizeVariant(draft.variant));
+  const variant = normalizeVariant(draft.variant);
+  const label = name(draft.food.names, variant);
+  // A variety filled in from the line already shows what the receipt printed.
+  const hint = variant === variantFrom(printed) ? null : printed;
   return (
     <li className="flex min-h-16 items-center pr-2">
       <Checkbox
         checked={checked}
         onChange={onToggle}
-        label={`${label} · ${printed}`}
+        label={hint ? `${label} · ${hint}` : label}
         className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
       />
       <button
@@ -352,7 +355,7 @@ function FoodRow({
               </span>
             )}
           </span>
-          <span className="block truncate text-xs font-semibold text-ink-2">{printed}</span>
+          {hint && <span className="block truncate text-xs font-semibold text-ink-2">{hint}</span>}
           <span className="block truncate text-xs font-semibold text-ink-2">
             {[
               ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),

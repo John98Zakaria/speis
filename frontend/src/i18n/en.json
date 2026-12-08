@@ -145,8 +145,15 @@
     "added": "Added {{when}}",
     "history": "History",
     "staple": "Always keep in stock",
-    "stapleOn": "Goes on the shopping list when the last one is gone.",
+    "stapleOn_one": "Goes on the shopping list when less than {{count}} is left.",
+    "stapleOn_other": "Goes on the shopping list when fewer than {{count}} are left.",
+    "stapleOnPieces_one": "Goes on the shopping list when less than {{count}} piece is left.",
+    "stapleOnPieces_other": "Goes on the shopping list when fewer than {{count}} pieces are left.",
     "stapleOff": "Does not go on the shopping list by itself.",
+    "keepAtLeast": "Keep at least",
+    "keepAtLeastPieces": "Keep at least (pieces)",
+    "keepFewer": "Keep one fewer",
+    "keepMore": "Keep one more",
     "rename": "Rename",
     "nameLabel": "Name of the food",
     "moveLabel": "{{place}}: move it",
@@ -283,11 +290,31 @@
       "location_not_empty": "Something is still in there.",
       "last_location": "One place has to stay.",
       "failed": "That did not work. Please try again.",
-      "offline": "This needs an internet connection."
+      "offline": "This needs an internet connection.",
+      "too_many_mailboxes": "Your household already has 5 other mailboxes. Remove one to add another."
     },
     "receiptMail": {
       "title": "Receipts by email",
-      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with. The receipt then waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
+      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or from a mailbox you add below. Gmail, Outlook, and Yahoo can also forward it automatically. The receipt then waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
+      "forwarding": {
+        "asks": "{{service}} asks before {{email}} forwards mail here.",
+        "confirm": "Confirm in {{service}}",
+        "code": "Or enter the code {{code}} in {{service}}.",
+        "done": "Done"
+      },
+      "gmail": {
+        "title": "Set up Gmail",
+        "intro": "Let Gmail forward your eBons from {{email}} here automatically. They then wait on Eat soon until someone reviews them. Mail from other addresses is dropped unless you add them below.",
+        "add": "Add Speis as a forwarding address",
+        "addHow": "Only on a computer, not in the Gmail app on a phone. Open “Forwarding and POP/IMAP”, click “Add a forwarding address”, paste the address above, then “Next” and “Proceed”.",
+        "openSettings": "Open Gmail settings",
+        "confirm": "Confirm forwarding",
+        "waiting": "Gmail then sends a confirmation to the address above. It shows up here once it arrives.",
+        "keepDisabled": "Leave “Disable forwarding” selected in Gmail, or Gmail forwards all your mail.",
+        "filter": "Forward only eBons",
+        "filterHow": "Open an eBon, then ⋮ > “Filter messages like this” > “Create filter”. Tick “Forward it to”, pick the address above, and click “Create filter”.",
+        "findEbon": "Find an eBon in Gmail"
+      },
       "address": "Your household's receipt address",
       "copied": "Address copied",
       "newAddress": "New address",
@@ -296,6 +323,14 @@
         "rewe": "Turn on the eBon in the REWE app. REWE then mails each receipt to you, and you forward that mail here.",
         "edeka": "Turn on the digital receipt by mail in the EDEKA app, and forward the mail with the eBon here.",
         "wolt": "Wolt mails a receipt PDF after each Wolt Market order. Forward that mail here. Restaurant orders are skipped."
+      },
+      "mailboxes": {
+        "title": "Your other mailboxes",
+        "hint": "Do your eBons arrive at another address, such as web.de, GMX, or iCloud? Add it, and mail from it counts as yours. Your household can add up to 5.",
+        "label": "Another mailbox of yours",
+        "placeholder": "you@web.de",
+        "add": "Add",
+        "remove": "Remove {{email}}"
       }
     }
   },

@@ -126,8 +126,8 @@ export function renameFoodCommand(foodId: string, name: string): Command {
   return { type: "rename_food", ...stamp(), food_id: foodId, name: name.trim() };
 }
 
-export function setStapleCommand(foodId: string, staple: boolean): Command {
-  return { type: "set_staple", ...stamp(), food_id: foodId, staple };
+export function setMinQuantityCommand(foodId: string, minQuantity: number): Command {
+  return { type: "set_min_quantity", ...stamp(), food_id: foodId, min_quantity: minQuantity };
 }
 
 /** Moving into a freezer from somewhere else freezes, so the lot gets a freezer date. */

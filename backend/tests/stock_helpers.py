@@ -146,3 +146,11 @@ def summary(lots: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
         )
         for lot in lots
     )
+
+
+async def join(home: Home, client: AsyncTestClient) -> Home:
+    """The client's person joins the household with an invite, and their view of it."""
+    response = await home.client.post(f"/api/households/{home.id}/invites")
+    assert response.status_code == 201
+    assert (await client.post(f"/api/invites/{response.json()['code']}/accept")).is_success
+    return await Home.of(client, home.id)

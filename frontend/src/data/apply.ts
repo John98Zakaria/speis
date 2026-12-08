@@ -24,11 +24,24 @@ export type Outcome = { stock: Lot[]; units: number };
 const LEVEL_ORDER = { low: 0, half: 1, full: 2 } as const;
 
 export const VARIANT_LENGTH = 40;
+/** The most units one command may name, the server's `MAX_UNITS`. */
+export const MAX_UNITS = 999;
 
 /** A variant as it is stored and compared: one space between words, and null for no text. */
 export function normalizeVariant(text: string | null | undefined): string | null {
   const variant = (text ?? "").split(/\s+/).filter(Boolean).join(" ");
   return variant === "" ? null : variant;
+}
+
+/**
+ * The variety a scanned product's name or a receipt line fills in, as printed, so two tins of
+ * tomatoes stay apart. A name too long for a variety is cut at the last whole word that fits.
+ */
+export function variantFrom(description: string | null | undefined): string {
+  const text = normalizeVariant(description) ?? "";
+  if (text.length <= VARIANT_LENGTH) return text;
+  const space = text.lastIndexOf(" ", VARIANT_LENGTH);
+  return text.slice(0, space > 0 ? space : VARIANT_LENGTH);
 }
 
 /** The variant comes last, so a `|` inside it cannot make two keys look alike. */

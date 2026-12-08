@@ -1,7 +1,9 @@
 """Receipt mail: household addresses and what a mail carries. Pure: no database, no network."""
 
+import html
 import re
 import secrets
+from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import parseaddr
 
@@ -16,6 +18,10 @@ def new_address() -> str:
     """The local part of a household's receipt address, such as `bon-k7m2xq4hd9wc`."""
     return ADDRESS_PREFIX + "".join(secrets.choice(ALPHABET.lower()) for _ in range(ADDRESS_LENGTH))
 
+
+# An address as Speis finds it in a mail and takes it from a member.
+ADDRESS_PATTERN = r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"
+_ADDRESS = re.compile(ADDRESS_PATTERN)
 
 MAX_ATTACHMENTS = 3
 # Cloudflare Email Routing checks SPF, DKIM, and DMARC and prepends its results as the first
@@ -63,8 +69,94 @@ def verified_senders(message: EmailMessage, envelope_from: str) -> set[str]:
         method == "spf" and result == "pass" and props.get("smtp.mailfrom", envelope) == envelope
         for method, result, props in results
     ):
-        senders.add(envelope)
+        senders.add(forwarding_mailbox(envelope))
     return senders
+
+
+# The tags a mail service puts after `+` in the envelope sender when a mailbox forwards a mail
+# automatically: Gmail's `anna+caf_=bon-…=bon.speis.example@gmail.com`, and Microsoft's Sender
+# Rewriting Scheme `anna+SRS=44ldt=IX=rewe.de=ebon@outlook.com` (Outlook.com, Hotmail, and
+# Microsoft 365). The service sends with this envelope only for the mailbox before the `+`.
+FORWARDING_TAGS = ("caf_=", "srs=")
+
+
+def forwarding_mailbox(envelope: str) -> str:
+    """`anna@gmail.com` for an automatic forward from that mailbox, the envelope as it is
+    otherwise."""
+    local, _, domain = envelope.rpartition("@")
+    mailbox, plus, tag = local.partition("+")
+    return f"{mailbox}@{domain}" if plus and tag.startswith(FORWARDING_TAGS) else envelope
+
+
+@dataclass(frozen=True)
+class ForwardingService:
+    """A mail service that asks the receipt address to confirm before a member's mailbox
+    forwards to it. Outlook.com and Hotmail forward without asking."""
+
+    name: str
+    # The confirmation's header From, which Cloudflare must vouch for.
+    sender: re.Pattern[str]
+    link: re.Pattern[str]
+    # The code that the service's settings page takes instead of the link.
+    code: re.Pattern[str] | None = None
+
+
+FORWARDING_SERVICES = (
+    ForwardingService(
+        "gmail",
+        sender=re.compile(r"forwarding-noreply@google\.com"),
+        link=re.compile(r"https://mail(?:-settings)?\.google\.com/mail/[^\s<>\"']*vf-[^\s<>\"']+"),
+        code=re.compile(r"\(#(\d{6,})\)"),
+    ),
+    ForwardingService(
+        "yahoo",
+        # Yahoo's own senders only: any address of yahoo-inc.com, and no-reply on yahoo.com.
+        sender=re.compile(
+            r"[^@\s]+@(?:[a-z0-9-]+\.)*yahoo-inc\.com|no-?reply@(?:[a-z0-9-]+\.)*yahoo\.com"
+        ),
+        link=re.compile(
+            r"https://(?:[a-z0-9-]+\.)*yahoo\.com/[^\s<>\"']*(?:verif|confirm)[^\s<>\"']*",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+
+@dataclass(frozen=True)
+class ForwardingConfirmation:
+    service: str
+    requester: str
+    link: str
+    code: str | None
+
+
+def forwarding_confirmation(
+    message: EmailMessage, senders: set[str], members: set[str]
+) -> ForwardingConfirmation | None:
+    """The link that lets a member's mailbox forward to the receipt address, from a mail
+    service's confirmation that Cloudflare vouches for and that names the member's address."""
+    subject = str(message.get("Subject", ""))
+    text = f"{subject}\n{_text(message)}"
+    named = {address.lower() for address in _ADDRESS.findall(text)}
+    for service in FORWARDING_SERVICES:
+        if not any(service.sender.fullmatch(sender) for sender in senders):
+            continue
+        link = service.link.search(text)
+        requester = min(named & members, default=None)
+        if link is None or requester is None:
+            return None
+        code = service.code.search(subject) if service.code else None
+        return ForwardingConfirmation(
+            service.name, requester, link.group(0), code.group(1) if code else None
+        )
+    return None
+
+
+def _text(message: EmailMessage) -> str:
+    """The plain text of the mail, or its HTML when it has no plain text, entities decoded."""
+    body = message.get_body(preferencelist=("plain", "html"))
+    content = body.get_content() if body is not None else ""
+    return html.unescape(content) if isinstance(content, str) else ""
 
 
 def _cloudflare_results(message: EmailMessage) -> list[tuple[str, str, dict[str, str]]]:

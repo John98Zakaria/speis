@@ -115,10 +115,16 @@ function memberRef(household: Household, userId: string | null): MemberRef | nul
   return member ? { name: member.name, initial: member.initial, hue: member.hue } : null;
 }
 
+/** Its units are pieces or portions that go one at a time, not packs with a fill level. */
+export function isCounted(food: Pick<FoodChoice, "homemade" | "packSize">): boolean {
+  return food.homemade || food.packSize !== null;
+}
+
 export function toFood(food: ApiFood): FoodChoice {
   return {
     id: food.id,
     names: food.name,
+    aliases: food.aliases,
     short: food.short,
     category: food.category,
     tile: CATEGORY_TILE[food.category],
@@ -129,7 +135,7 @@ export function toFood(food: ApiFood): FoodChoice {
     openedDays: food.opened_days,
     dateKind: food.date_kind,
     addCount: food.add_count,
-    staple: food.staple,
+    minQuantity: food.min_quantity,
     custom: food.custom,
     homemade: food.custom && food.category === "leftovers",
     variants: food.variants,
@@ -148,6 +154,7 @@ export function toPendingFood(
   return {
     id: command.id,
     names: { de: command.name, en: command.name },
+    aliases: [],
     short: shortNames(command.name),
     category: command.category,
     tile: CATEGORY_TILE[command.category],
@@ -158,7 +165,7 @@ export function toPendingFood(
     openedDays: null,
     dateKind: command.date_kind ?? "best_before",
     addCount: 0,
-    staple: true,
+    minQuantity: 1,
     custom: true,
     homemade: command.category === "leftovers",
     variants: [],
@@ -166,23 +173,24 @@ export function toPendingFood(
   };
 }
 
-/** A food as the outbox will leave it: renamed, counted differently, or with its staple flag changed. */
+/** A food as the outbox will leave it: renamed, counted differently, or with a new minimum. */
 function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice {
-  let { names, staple, packSize } = food;
+  let { names, minQuantity, packSize } = food;
   for (const command of pending) {
     if (!("food_id" in command) || command.food_id !== food.id) continue;
     if (command.type === "rename_food") {
       const name = command.name.trim();
       names = { de: name, en: name };
     }
-    if (command.type === "set_staple") staple = command.staple;
+    if (command.type === "set_min_quantity") minQuantity = command.min_quantity;
     if (command.type === "set_pack_size") packSize = command.pack_size ?? null;
   }
-  if (names === food.names && staple === food.staple && packSize === food.packSize) return food;
+  if (names === food.names && minQuantity === food.minQuantity && packSize === food.packSize)
+    return food;
   return {
     ...food,
     names,
-    staple,
+    minQuantity,
     packSize,
     short: names === food.names ? food.short : shortNames(names.de),
   };
@@ -237,7 +245,7 @@ export function toStockItems(
         needsReview: lot.needs_review,
         estimated: lot.estimated,
         homemade: food.homemade,
-        counted: food.homemade || food.packSize !== null,
+        counted: isCounted(food),
         predictedDays: food.predictedDays,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
@@ -322,7 +330,6 @@ function matchedFood(
     kind: resolution.type,
     food,
     variant: known ? resolution.variant : null,
-    guess: resolution.guessed_variant ?? null,
   };
 }
 

@@ -5,6 +5,7 @@ import {
   commit,
   type Draft,
   type DraftEdit,
+  describedVariant,
   draftFor,
   editDraft,
   keptVariant,
@@ -50,6 +51,11 @@ export type ReceiptEvent =
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
 
+/** A line without a key names a counter category, such as "BELEG WURST/SCHINKEN", not a product. */
+function printedProduct(row: { text: string | null; name: string }): string | null {
+  return row.text === null ? null : row.name;
+}
+
 export function receiptReview({ items, missing }: Receipt, context: UnpackContext): ReceiptReview {
   const linked = new Map<string, Choice>();
   const rows = items.map(({ text, name, units, match }): ReceiptRow => {
@@ -63,7 +69,7 @@ export function receiptReview({ items, missing }: Receipt, context: UnpackContex
     }
     const draft = draftFor(match.food, context, {
       units,
-      variant: match.variant ?? match.guess ?? "",
+      variant: match.variant ?? describedVariant(match.food, printedProduct({ text, name })),
     });
     return {
       text,
@@ -108,7 +114,11 @@ export function receipt(
           kind: "food",
           draft: draftFor(event.food, context, {
             units: row.units,
-            variant: row.line.kind === "food" ? keptVariant(row.line.draft, event.food) : "",
+            variant: keptVariant(
+              row.line.kind === "food" ? row.line.draft : null,
+              event.food,
+              printedProduct(row),
+            ),
           }),
           checked: true,
           suggested: false,

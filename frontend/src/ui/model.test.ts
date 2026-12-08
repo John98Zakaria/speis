@@ -12,7 +12,6 @@ import {
   expiryBadge,
   groupByUrgency,
   type Language,
-  matchesQuery,
   monthGrid,
   relativeDay,
   type StockItem,
@@ -189,10 +188,19 @@ describe("monthGrid", () => {
 
 describe("search and labels", () => {
   it("finds a food by either language and common misspellings", () => {
-    const yogurt = { de: "Joghurt", en: "Yogurt" };
-    expect(matchesQuery(yogurt, "jogurt")).toBe(true);
-    expect(matchesQuery(yogurt, "yog")).toBe(true);
-    expect(matchesQuery(yogurt, "milch")).toBe(false);
+    const foods = [{ names: { de: "Joghurt", en: "Yogurt" } }];
+    expect(searchFoods(foods, "jogurt")).toEqual(foods);
+    expect(searchFoods(foods, "yog")).toEqual(foods);
+    expect(searchFoods(foods, "milch")).toEqual([]);
+  });
+
+  it("finds a food by an alias, such as a common misspelling", () => {
+    const foods = [
+      { names: { de: "Mozzarella", en: "Mozzarella" }, aliases: ["Mozarella"] },
+      { names: { de: "Reibekäse", en: "Grated cheese" }, aliases: ["Pizzakäse"] },
+    ];
+    expect(searchFoods(foods, "mozarella").map((f) => f.names.de)).toEqual(["Mozzarella"]);
+    expect(searchFoods(foods, "pizzakase").map((f) => f.names.de)).toEqual(["Reibekäse"]);
   });
 
   it("offers the food inside a longer typed name when nothing else matches", () => {

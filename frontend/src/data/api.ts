@@ -93,6 +93,30 @@ export function createApiData(baseUrl = ""): SpeisData {
     },
     newReceiptAddress: async (id) =>
       (await ok(api.POST("/api/households/{household_id}/receipt-address", household(id)))).address,
+    forwardingRequests: (id) =>
+      ok(api.GET("/api/households/{household_id}/forwarding-confirmations", household(id))),
+    forwardingDone: async (id, requestId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/forwarding-confirmations/{confirmation_id}", {
+          params: { path: { household_id: id, confirmation_id: requestId } },
+        }),
+      );
+    },
+    receiptMailboxes: (id) =>
+      ok(api.GET("/api/households/{household_id}/receipt-mailboxes", household(id))),
+    addReceiptMailbox: (id, address) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipt-mailboxes", {
+          ...household(id),
+          body: { address },
+        }),
+      ),
+    removeReceiptMailbox: (id, address) =>
+      ok(
+        api.DELETE("/api/households/{household_id}/receipt-mailboxes/{address}", {
+          params: { path: { household_id: id, address } },
+        }),
+      ),
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
     openWaitingReceipt: (id, receiptId) =>

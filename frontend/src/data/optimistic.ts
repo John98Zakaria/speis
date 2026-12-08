@@ -8,7 +8,31 @@ export type Snapshot = {
   shopping: [string, ApiShoppingEntry | null][];
 };
 
-export type FoodFacts = { staple: boolean; predictedDays: Record<string, number> };
+export type FoodFacts = {
+  minQuantity: number;
+  packSize: number | null;
+  predictedDays: Record<string, number>;
+};
+
+/**
+ * The packs to buy to get back to `minQuantity` units with `left` units at home. A unit is a
+ * piece for a food counted by the piece, else a container, and a pack holds `pack` units. The
+ * server's `shortfall`.
+ */
+export function shortfall(minQuantity: number, pack: number, left: number): number {
+  return Math.ceil(Math.max(0, minQuantity - left) / pack);
+}
+
+/** The packs to buy of a food after these lots, by its minimum: 0 when it has enough. */
+function foodShortfall(
+  lots: readonly Pick<Lot, "food_id" | "units">[],
+  foodId: string,
+  minQuantity: number,
+  packSize: number | null,
+): number {
+  const left = lots.reduce((sum, lot) => (lot.food_id === foodId ? sum + lot.units : sum), 0);
+  return shortfall(minQuantity, packSize ?? 1, left);
+}
 
 export type OptimisticContext = {
   actor: string;
@@ -44,6 +68,8 @@ function shoppingKeys(command: Command): ShoppingKey[] {
     case "discard":
     case "gone":
       return [{ food_id: command.lot.food_id }];
+    case "set_min_quantity":
+      return [{ food_id: command.food_id }];
     case "shopping_add":
     case "shopping_check":
     case "shopping_set_quantity":
@@ -152,6 +178,34 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
   }
 }
 
+/**
+ * With fewer than its minimum at home, a food goes on the list for the difference. An entry
+ * that already asks for as much or more stays as it is.
+ */
+function topUp(
+  entries: ApiShoppingEntry[],
+  foodId: string,
+  missing: number,
+  command: Pick<Command, "id" | "occurred_at">,
+): ApiShoppingEntry[] {
+  if (missing === 0) return entries;
+  return setEntry(entries, shoppingId({ food_id: foodId }), (entry) =>
+    entry
+      ? { ...entry, quantity: Math.max(entry.quantity, missing) }
+      : {
+          id: command.id,
+          food_id: foodId,
+          text: null,
+          quantity: missing,
+          auto: true,
+          added_by: null,
+          added_at: command.occurred_at,
+          checked_at: null,
+          checked_by: null,
+        },
+  );
+}
+
 /** The server's effects of one command, applied on the phone before the server has seen it. */
 export function applyCommand(
   stock: ApiStock,
@@ -162,6 +216,11 @@ export function applyCommand(
     const saved = context.snapshots.get(command.event_id);
     return saved ? restore(stock, saved) : stock;
   }
+  if (command.type === "set_min_quantity") {
+    const packSize = context.foods.get(command.food_id)?.packSize ?? null;
+    const missing = foodShortfall(stock.lots, command.food_id, command.min_quantity, packSize);
+    return { lots: stock.lots, shopping: topUp(stock.shopping, command.food_id, missing, command) };
+  }
   if (!isLotCommand(command))
     return { lots: stock.lots, shopping: shopping(stock, command, context.actor) };
 
@@ -170,30 +229,13 @@ export function applyCommand(
     command.expires_on === null &&
     context.foods.get(command.food_id)?.predictedDays[command.location_id] === undefined;
   const lots = apply(stock.lots, command, context.actor, needsReview).stock;
-  let entries = shopping(stock, command, context.actor);
+  const entries = shopping(stock, command, context.actor);
 
   if (command.type === "use_up" || command.type === "discard" || command.type === "gone") {
     const foodId = command.lot.food_id;
-    const wasThere = stock.lots.some((lot) => lotId(lot) === lotId(command.lot));
-    const left = lots.some((lot) => lot.food_id === foodId);
-    const staple = context.foods.get(foodId)?.staple ?? true;
-    const listed = entries.some((entry) => entry.food_id === foodId);
-    if (wasThere && !left && staple && !listed) {
-      entries = [
-        ...entries,
-        {
-          id: command.id,
-          food_id: foodId,
-          text: null,
-          quantity: 1,
-          auto: true,
-          added_by: null,
-          added_at: command.occurred_at,
-          checked_at: null,
-          checked_by: null,
-        },
-      ];
-    }
+    const facts = context.foods.get(foodId);
+    const missing = foodShortfall(lots, foodId, facts?.minQuantity ?? 1, facts?.packSize ?? null);
+    return { lots, shopping: topUp(entries, foodId, missing, command) };
   }
   return { lots, shopping: entries };
 }

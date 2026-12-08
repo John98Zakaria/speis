@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeVariant } from "../data/apply";
+import { normalizeVariant, variantFrom } from "../data/apply";
 import { variantChips } from "./variants";
 
 describe("variantChips", () => {
@@ -25,5 +25,19 @@ describe("normalizeVariant", () => {
     [null, null],
   ])("tidies %j to %j", (text, variant) => {
     expect(normalizeVariant(text)).toBe(variant);
+  });
+});
+
+describe("variantFrom", () => {
+  it("keeps a printed description as it is, one space between words", () => {
+    expect(variantFrom("TOMATENMARK  3-FACH")).toBe("TOMATENMARK 3-FACH");
+    expect(variantFrom(null)).toBe("");
+  });
+
+  it("cuts a description too long for a variety at the last whole word", () => {
+    expect(variantFrom("Mutti Doppio Concentrato di Pomodoro Tomatenmark 200 g")).toBe(
+      "Mutti Doppio Concentrato di Pomodoro",
+    );
+    expect(variantFrom("x".repeat(50))).toBe("x".repeat(40));
   });
 });

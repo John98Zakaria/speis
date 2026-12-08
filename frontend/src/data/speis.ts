@@ -3,6 +3,7 @@ import type { Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
 export type ApiMe = Schemas["Me"];
+export type ApiForwardingRequest = Schemas["ForwardingRequest"];
 export type ApiHousehold = Schemas["HouseholdDetail"];
 export type ApiStats = Schemas["Stats"];
 export type ApiStock = Schemas["Stock"];
@@ -39,6 +40,12 @@ export interface SpeisData {
   /** Null while receipts by email is not set up on this server. */
   receiptAddress(householdId: string): Promise<string | null>;
   newReceiptAddress(householdId: string): Promise<string>;
+  forwardingRequests(householdId: string): Promise<ApiForwardingRequest[]>;
+  forwardingDone(householdId: string, requestId: string): Promise<void>;
+  /** The caller's other mailboxes whose mail counts as theirs at the receipt address. */
+  receiptMailboxes(householdId: string): Promise<string[]>;
+  addReceiptMailbox(householdId: string, address: string): Promise<string[]>;
+  removeReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;

@@ -1,14 +1,16 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MAX_UNITS } from "../../../data/apply";
 import {
   renameFoodCommand,
   setExpiryCommand,
   setLevelCommand,
+  setMinQuantityCommand,
   setPackSizeCommand,
-  setStapleCommand,
   shoppingAddCommand,
 } from "../../../data/commands";
+import { isCounted } from "../../../data/map";
 import { useCommands, useFoods, useHistory, useShopping, useStock } from "../../../data/queries";
 import { Stepper } from "../../../recipes/CookSheet";
 import { Icon, type IconName } from "../../../ui/Icon";
@@ -92,7 +94,7 @@ function FoodDetail() {
               units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")
             }`}
           />
-          {food && <StapleSwitch householdId={householdId} food={food} />}
+          {food && <MinQuantity householdId={householdId} food={food} />}
           {food?.custom && !food.homemade && (
             <CountedSwitch householdId={householdId} food={food} />
           )}
@@ -202,16 +204,39 @@ function SwitchRow({
   );
 }
 
-function StapleSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
+/** How many the household always wants at home, in pieces for a food counted by the piece. */
+function MinQuantity({ householdId, food }: { householdId: string; food: FoodChoice }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
+  const { minQuantity } = food;
+  const counted = isCounted(food);
   return (
-    <SwitchRow
-      title={t("detail.staple")}
-      line={food.staple ? t("detail.stapleOn") : t("detail.stapleOff")}
-      checked={food.staple}
-      onChange={(staple) => send(setStapleCommand(food.id, staple))}
-    />
+    <>
+      <SwitchRow
+        title={t("detail.staple")}
+        line={
+          minQuantity > 0
+            ? t(counted ? "detail.stapleOnPieces" : "detail.stapleOn", { count: minQuantity })
+            : t("detail.stapleOff")
+        }
+        checked={minQuantity > 0}
+        onChange={(on) => send(setMinQuantityCommand(food.id, on ? 1 : 0))}
+      />
+      {minQuantity > 0 && (
+        <div className="-mt-2 flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
+          <span className="text-base font-extrabold">
+            {t(counted ? "detail.keepAtLeastPieces" : "detail.keepAtLeast")}
+          </span>
+          <Stepper
+            value={minQuantity}
+            onChange={(next) => send(setMinQuantityCommand(food.id, next))}
+            fewer={t("detail.keepFewer")}
+            more={t("detail.keepMore")}
+            max={MAX_UNITS}
+          />
+        </div>
+      )}
+    </>
   );
 }
 

@@ -6,7 +6,6 @@ from uuid import UUID, uuid5
 import msgspec
 
 from speis.domain import Category, DateKind, StockKind, Variant
-from speis.foods.flavors import Flavor
 
 SPEIS_NAMESPACE = UUID("6f1c7a52-3d0e-4b8e-9a51-0c8f2e7d4b19")
 CATALOG_PATH = Path(__file__).with_name("foods.yaml")
@@ -55,7 +54,6 @@ class Catalog(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     categories: list[CatalogCategory]
     starter: list[str]
     foods: list[CatalogFood]
-    flavors: list[Flavor] = msgspec.field(default_factory=list)
 
     def __post_init__(self) -> None:
         keys = [food.key for food in self.foods]

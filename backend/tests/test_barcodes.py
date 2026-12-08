@@ -78,6 +78,16 @@ def test_a_word_in_the_product_name_picks_the_variant_of_a_food() -> None:
         (["en:canned-foods", "en:meals", "en:canned-meals"], "canned_meal"),
         (["en:meals", "en:soups", "en:canned-meals", "en:canned-soups"], "canned_meal"),
         (["en:canned-foods", "en:canned-fishes"], "canned_food"),
+        (["en:cheeses", "en:grated-cheese", "en:grated-mozzarella"], "mozzarella"),
+        (["en:cheeses", "en:italian-cheeses", "en:mozzarella"], "mozzarella"),
+        (["en:cheeses", "en:grated-cheese"], "grated_cheese"),
+        (["en:canned-tomato-products", "en:tomato-pastes"], "tomato_paste"),
+        (["en:sauces", "en:tomato-sauces", "en:tomato-purees"], "passata"),
+        (
+            ["en:canned-tomato-products", "en:canned-tomatoes", "en:peeled-tomatoes"],
+            "canned_tomatoes",
+        ),
+        (["en:sauces", "en:tomato-sauces"], "pasta_sauce"),
     ],
 )
 def test_the_catalog_names_a_product_by_its_most_specific_category(
@@ -115,25 +125,6 @@ async def test_a_new_barcode_suggests_foods_and_shows_the_product(
     request = route.calls.last.request
     assert request.headers["user-agent"] == f"Speis/0.1.0 ({PUBLIC_URL})"
     assert "categories_tags" in request.url.params["fields"]
-
-
-async def test_a_new_barcode_suggests_the_variety_its_product_name_names(
-    anna: Home, respx_mock: respx.Router
-) -> None:
-    open_food_facts(respx_mock).respond(
-        json={
-            "status": 1,
-            "product": {
-                "product_name_de": "Almighurt Erdbeere",
-                "categories_tags": ["en:dairies", "en:yogurts", "en:fruit-yogurts"],
-            },
-        }
-    )
-
-    match = (await resolve(anna)).json()
-
-    assert match["food_ids"][0] == str(built_in_food_id("yogurt"))
-    assert match["guessed_variant"] == "Erdbeere"
 
 
 async def test_a_product_without_a_matching_category_is_unknown_with_a_hint(

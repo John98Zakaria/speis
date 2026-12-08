@@ -11,6 +11,7 @@ vi.mock("idb-keyval", () => ({
 
 const HOUSEHOLD = "h";
 const server: ApiStock = { lots: [], shopping: [] };
+const catalog = { categories: [], foods: [], frequent: [] };
 const add = {
   type: "shopping_add",
   id: "add-1",
@@ -27,6 +28,7 @@ function setUp() {
       batches.push(commands);
       return commands.map((c) => ({ id: c.id, status: "applied" }));
     },
+    foods: async () => catalog,
     stock: async () => {
       if (state.stockFails) {
         state.stockFails = false;
@@ -64,6 +66,28 @@ describe("sync", () => {
     sync.undo(HOUSEHOLD, add.id);
     await sync.settled();
     expect(batches[1]).toEqual([expect.objectContaining({ type: "undo", event_id: add.id })]);
+  });
+
+  it("has the server's foods when a command that changed a food leaves the outbox", async () => {
+    const { sync, queryClient } = setUp();
+    let foodsWhenDropped: unknown;
+    sync.subscribe(() => {
+      if (sync.entries().length === 0)
+        foodsWhenDropped = queryClient.getQueryData(keys.foods(HOUSEHOLD));
+    });
+    sync.enqueue(HOUSEHOLD, [
+      {
+        command: {
+          type: "set_min_quantity",
+          id: "min-1",
+          occurred_at: "2026-12-05T10:00:00+01:00",
+          food_id: "milk",
+          min_quantity: 4,
+        },
+      },
+    ]);
+    await sync.settled();
+    expect(foodsWhenDropped).toBe(catalog);
   });
 
   it("drops sent commands when a stock query fetches the stock", async () => {

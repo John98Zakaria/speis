@@ -122,6 +122,21 @@ export function useFoods(householdId: string) {
   return { data };
 }
 
+/** Loads the foods as `useFoods` has them, for a choice that cannot wait for the next render:
+ * the catalog once it has arrived, with the outbox on top. */
+export function useLoadFoods(householdId: string) {
+  const speis = useSpeis();
+  const queryClient = useQueryClient();
+  return useCallback(async (): Promise<FoodChoice[]> => {
+    const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
+    const pending = speis.sync
+      .entries()
+      .filter((e) => e.householdId === householdId)
+      .map((e) => e.command);
+    return toFoods(catalog, pending);
+  }, [speis, queryClient, householdId]);
+}
+
 export function useWaste(householdId: string, month: string) {
   const { data } = useSpeis();
   return useQuery({
@@ -152,7 +167,7 @@ function useOptimisticStock(householdId: string): ApiStock | undefined {
     const facts = new Map<string, FoodFacts>(
       [...(foods?.values() ?? [])].map((f) => [
         f.id,
-        { staple: f.staple, predictedDays: f.predictedDays },
+        { minQuantity: f.minQuantity, packSize: f.packSize, predictedDays: f.predictedDays },
       ]),
     );
     return applyAll(server, pending, { actor, foods: facts, snapshots: speis.sync.snapshots });
@@ -391,6 +406,44 @@ export function useReceiptAddress(householdId: string) {
     onSuccess: (next) => queryClient.setQueryData(keys.receiptAddress(householdId), next),
   });
   return { address: address.data, replace };
+}
+
+/** Mail services that ask a member to confirm forwarding to the receipt address, newest first.
+ * Done drops one for everyone. */
+export function useForwardingRequests(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.forwardingRequests(householdId);
+  const requests = useQuery({
+    queryKey: key,
+    queryFn: () => data.forwardingRequests(householdId),
+    refetchOnMount: "always",
+  });
+  const done = useMutation({
+    mutationFn: (requestId: string) => data.forwardingDone(householdId, requestId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  return { requests: requests.data ?? [], done };
+}
+
+/** The caller's other mailboxes, such as one at web.de, whose mail counts as theirs at the
+ * receipt address. */
+export function useReceiptMailboxes(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.receiptMailboxes(householdId);
+  const mailboxes = useQuery({ queryKey: key, queryFn: () => data.receiptMailboxes(householdId) });
+  // Both answer with the caller's mailboxes as they are now.
+  const update = (next: string[]) => queryClient.setQueryData(key, next);
+  const add = useMutation({
+    mutationFn: (address: string) => data.addReceiptMailbox(householdId, address),
+    onSuccess: update,
+  });
+  const remove = useMutation({
+    mutationFn: (address: string) => data.removeReceiptMailbox(householdId, address),
+    onSuccess: update,
+  });
+  return { mailboxes: mailboxes.data ?? [], add, remove };
 }
 
 export function useCreateInvite(householdId: string) {

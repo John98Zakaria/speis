@@ -6,7 +6,7 @@ import type { Household, Location, LocationKind } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
 import { SectionTitle, Segmented } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
+import { IconButton, ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
 const KINDS: LocationKind[] = ["fridge", "freezer", "pantry", "other"];
 
@@ -191,29 +191,5 @@ function NewLocation({
         />
       </div>
     </NameForm>
-  );
-}
-
-function IconButton({
-  icon,
-  label,
-  disabled = false,
-  onClick,
-}: {
-  icon: "chevronUp" | "chevronDown" | "bin";
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="pressable flex size-11 items-center justify-center rounded-xl text-ink-3 disabled:opacity-30"
-    >
-      <Icon name={icon} size={20} />
-    </button>
   );
 }
