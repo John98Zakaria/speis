@@ -29,7 +29,7 @@ import {
   unpack,
 } from "../../../add/unpack";
 import { type CameraStatus, useCamera } from "../../../add/useCamera";
-import { useWaitingCards, WaitingReceipts } from "../../../add/WaitingReceipts";
+import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { ApiError } from "../../../data/api";
 import { newId, nowIso } from "../../../data/commands";
 import {
@@ -42,6 +42,7 @@ import {
   useResolveBarcode,
   useShopping,
   useThrowAwayReceipt,
+  useWaitingReceipts,
 } from "../../../data/queries";
 import { Icon } from "../../../ui/Icon";
 import type { DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
@@ -115,7 +116,7 @@ function Unpack() {
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
   const readReceipt = useReadReceipt(householdId);
-  const waitingCards = useWaitingCards(householdId);
+  const waiting = useWaitingReceipts(householdId).data ?? [];
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const language = useLanguage();
   const receiptHint = useId();
@@ -424,10 +425,11 @@ function Unpack() {
 
   return (
     <div className="fixed inset-0 mx-auto flex max-w-md flex-col overflow-hidden bg-cam text-white">
-      {waitingCards.shown.length > 0 && !draft && (
+      {waiting.length > 0 && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
           <WaitingReceipts
-            cards={waitingCards}
+            receipts={waiting}
+            householdId={householdId}
             onReview={(waiting) => void openWaiting(waiting.id)}
           />
         </div>

@@ -52,8 +52,6 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await forward(page, householdId, "H-MILCH MINUS L     1,89 B");
   await page.reload();
   await expect(card.getByText("heute angekommen · 1 Artikel")).toBeVisible();
-  await card.getByRole("button", { name: "Nicht jetzt" }).click();
-  await expect(card).toBeHidden();
 
   await forward(page, householdId, "H-MILCH MINUS L     1,89 B", "SCHLAGSAHNE    0,99 B");
   await page.reload();
