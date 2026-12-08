@@ -15,6 +15,7 @@ from speis.auth.sessions import refresh_session_cookie, session_guard
 from speis.barcodes.routes import BarcodesController
 from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
+from speis.db.commit import commit_or_fail
 from speis.foods.routes import FoodsController
 from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
@@ -53,7 +54,6 @@ def create_app(settings: Settings | None = None) -> Litestar:
     settings = settings or load_settings(os.environ)
     alchemy = SQLAlchemyAsyncConfig(
         connection_string=settings.database_url,
-        before_send_handler="autocommit_include_redirects",
         create_all=False,
     )
     public_handlers = [
@@ -88,7 +88,13 @@ def create_app(settings: Settings | None = None) -> Litestar:
         route_handlers=[public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],
         logging_config=logging_config(settings.log_format),
-        before_send=[refresh_session_cookie, log_access],
+        # Commits here rather than through the plugin, whose hook would run after the access log
+        # and so log the status from before a failed commit. Its own hook then finds no session.
+        before_send=[
+            refresh_session_cookie,
+            commit_or_fail(alchemy.session_scope_key),
+            log_access,
+        ],
         lifespan=[forget_old_receipts_hourly(alchemy)],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={"settings": Provide(lambda: settings, sync_to_thread=False)},

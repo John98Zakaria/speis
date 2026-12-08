@@ -123,7 +123,9 @@ class Location(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
     name: Mapped[str]
     kind: Mapped[LocationKind] = mapped_column(Text())
     sort_order: Mapped[int]
@@ -341,9 +343,8 @@ class Recipe(Base):
     )
 
     id: Mapped[UUID]
-    household_id: Mapped[UUID] = mapped_column(
-        ForeignKey("households.id", ondelete="CASCADE"), index=True
-    )
+    # The primary key leads with household_id, so it serves the lookups an index would.
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
     name: Mapped[str]
     servings: Mapped[int]
     steps: Mapped[str] = mapped_column(server_default="")
