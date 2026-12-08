@@ -794,7 +794,7 @@ Mail reaches the server through Cloudflare Email Routing on `EMAIL_INGEST_MAIL_D
 | `OFF_URL` | `https://world.openfoodfacts.org` (the default) | Open Food Facts server; tests point it at a stub |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Phase 2, push |
 | `EMAIL_INGEST_SECRET` | 32 random bytes, base64 | The Cloudflare Email Worker sends it with each receipt mail |
-| `EMAIL_INGEST_MAIL_DOMAIN` | `bon-speis.jsorial.com` | The domain of the household receipt addresses |
+| `EMAIL_INGEST_MAIL_DOMAIN` | `bon.speis.jsorial.com` | The domain of the household receipt addresses |
 | `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |
 
 ## Build and deployment

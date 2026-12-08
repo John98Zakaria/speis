@@ -6,7 +6,7 @@ When Speis does not answer with a 2xx status, the worker throws. Cloudflare then
 
 ## Setup
 
-1. In Cloudflare, open the zone of `PUBLIC_URL` and enable **Email Routing** on the subdomain that `EMAIL_INGEST_MAIL_DOMAIN` names, for example `bon-speis.jsorial.com`. Keep it one level below the zone: the free plan cannot cover `bon.speis.jsorial.com`. Cloudflare adds the MX and SPF records for it.
+1. In Cloudflare, open the zone of `PUBLIC_URL` and enable **Email Routing** on the subdomain that `EMAIL_INGEST_MAIL_DOMAIN` names, for example `bon.speis.jsorial.com`. A nested subdomain works: it needs only MX records on that one name, no wildcard. Cloudflare adds the MX and SPF records for it.
 2. Generate the secret once: `openssl rand -base64 32`. Set it as `EMAIL_INGEST_SECRET` in Coolify, together with `EMAIL_INGEST_MAIL_DOMAIN`, and redeploy Speis.
 3. Deploy the worker from this folder: `npx wrangler deploy`. Set `SPEIS_URL` and `EMAIL_INGEST_MAIL_DOMAIN` in `wrangler.toml` first; the domain must equal the one Speis has.
 4. Give the worker the same secret: `npx wrangler secret put EMAIL_INGEST_SECRET`.
