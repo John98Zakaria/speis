@@ -103,7 +103,10 @@ function Unpack() {
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
-  const [importing, setImporting] = useState(false);
+  /** The receipt being read, so the page says it is busy: OCR of a photo takes seconds. */
+  const [importing, setImporting] = useState<{ kind: ReceiptUpload["kind"]; count: number } | null>(
+    null,
+  );
   const latestImport = useRef(0);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
@@ -235,7 +238,7 @@ function Unpack() {
 
   const importReceipt = async (kind: ReceiptUpload["kind"], files: File[]) => {
     const ticket = ++latestImport.current;
-    setImporting(true);
+    setImporting({ kind, count: files.length });
     try {
       const read = await readReceipt(
         kind === "pdf"
@@ -256,7 +259,7 @@ function Unpack() {
         }),
       });
     } finally {
-      if (ticket === latestImport.current) setImporting(false);
+      if (ticket === latestImport.current) setImporting(null);
     }
   };
 
@@ -474,19 +477,32 @@ function Unpack() {
                 kind="pdf"
                 label={t("add.receipt.import")}
                 hint={receiptHint}
-                disabled={importing}
+                disabled={importing !== null}
                 onFile={importReceipt}
               />
               <ReceiptInput
                 kind="photo"
                 label={t("add.receipt.photo")}
                 hint={receiptHint}
-                disabled={importing}
+                disabled={importing !== null}
                 onFile={importReceipt}
               />
             </div>
             <p id={receiptHint} className="m-0 text-right text-xs font-semibold text-ink-2">
               {t("add.receipt.hint")}
+            </p>
+            <p role="status" className="m-0 empty:hidden">
+              {importing && (
+                <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
+                  <span
+                    aria-hidden="true"
+                    className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+                  />
+                  {importing.kind === "pdf"
+                    ? t("add.receipt.reading")
+                    : t("add.receipt.readingPhotos", { count: importing.count })}
+                </span>
+              )}
             </p>
           </div>
           {draft ? (
