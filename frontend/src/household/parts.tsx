@@ -31,6 +31,7 @@ export function useServerChange() {
       onError?.();
       const detail = error instanceof ApiError ? error.detail : null;
       toast({
+        tone: "error",
         message: isKnown(detail)
           ? t(`household.errors.${detail}`)
           : error instanceof ApiError

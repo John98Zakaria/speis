@@ -397,8 +397,11 @@ test("a photo of no receipt names the stores it reads from a photo", async ({ pa
     ),
   );
 
+  // A failure is an alert, red with a warning sign, never the green check of a success.
   await expect(
-    page.getByText("Speis liest Fotos und Screenshots von Kassenbons von Aldi, REWE und EDEKA."),
+    page
+      .getByRole("alert")
+      .getByText("Speis liest Fotos und Screenshots von Kassenbons von Aldi, REWE und EDEKA."),
   ).toBeVisible({
     timeout: 30_000,
   });

@@ -246,11 +246,12 @@ function Unpack() {
           : { kind, files: await shrinkPhotos(files) },
       );
       if (ticket !== latestImport.current) return;
-      if (read.items.length === 0) toast({ message: t("add.receipt.empty") });
+      if (read.items.length === 0) toast({ message: t("add.receipt.empty"), tone: "error" });
       else if (context) setOverlay({ kind: "review", review: receiptReview(read, context) });
     } catch (error) {
       if (ticket !== latestImport.current) return;
       toast({
+        tone: "error",
         message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
           stores: storeList(
             language,
