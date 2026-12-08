@@ -768,7 +768,7 @@ How the features in [the design's Next features](design.md#next-features) are bu
 
 ### Receipts by email
 
-Mail reaches the server through Cloudflare Email Routing on `EMAIL_INGEST_MAIL_DOMAIN`, a subdomain of a zone that Cloudflare already serves. A catch-all rule sends every address to an Email Worker of about twenty lines in `mail/worker.js`. The worker rejects mail over 5 MB and posts the raw message to `POST /api/inbound/receipts` with `Authorization: Bearer <EMAIL_INGEST_SECRET>`, the recipient in `X-Speis-To`, and the envelope sender in `X-Speis-From`. The worker parses nothing; the backend does.
+Mail reaches the server through Cloudflare Email Routing on `EMAIL_INGEST_MAIL_DOMAIN`, a subdomain of a zone that Cloudflare already serves. A catch-all rule sends every address to an Email Worker of about twenty lines in `mail/worker.js`. The catch-all covers the whole zone, so the worker rejects mail for any other domain (those addresses keep bouncing) and mail over 5 MB, and posts the raw message to `POST /api/inbound/receipts` with `Authorization: Bearer <EMAIL_INGEST_SECRET>`, the recipient in `X-Speis-To`, and the envelope sender in `X-Speis-From`. The worker parses nothing; the backend does.
 
 - `households` gains `receipt_address: str | None`, unique: `bon-` and 12 Crockford base32 characters (60 bits), made on first view of the Household screen. `POST .../receipt-address` replaces it.
 - The inbound route compares the secret in constant time and answers `401` otherwise. An unknown address answers `204` and stores nothing, so the route does not tell which addresses exist.
@@ -794,7 +794,7 @@ Mail reaches the server through Cloudflare Email Routing on `EMAIL_INGEST_MAIL_D
 | `OFF_URL` | `https://world.openfoodfacts.org` (the default) | Open Food Facts server; tests point it at a stub |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Phase 2, push |
 | `EMAIL_INGEST_SECRET` | 32 random bytes, base64 | The Cloudflare Email Worker sends it with each receipt mail |
-| `EMAIL_INGEST_MAIL_DOMAIN` | `speis.jsorial.com` | The domain of the household receipt addresses |
+| `EMAIL_INGEST_MAIL_DOMAIN` | `bon-speis.jsorial.com` | The domain of the household receipt addresses |
 | `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |
 
 ## Build and deployment

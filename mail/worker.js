@@ -3,6 +3,11 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 export default {
   async email(message, env) {
+    // The catch-all covers the whole zone; other domains keep their bounce.
+    if (!message.to.toLowerCase().endsWith(`@${env.EMAIL_INGEST_MAIL_DOMAIN}`)) {
+      message.setReject("Address does not exist");
+      return;
+    }
     if (message.rawSize > MAX_BYTES) {
       message.setReject("Message too large");
       return;
