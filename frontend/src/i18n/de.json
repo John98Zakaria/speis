@@ -388,12 +388,15 @@
     "perPack": "Pro Packung",
     "waiting": {
       "label": "Kassenbons zum Ansehen",
+      "count_one": "{{count}} Kassenbon wartet",
+      "count_other": "{{count}} Kassenbons warten",
+      "fold": "Einklappen",
+      "unfold": "Aufklappen",
       "title": "{{store}}-Kassenbon",
       "arrived": "{{when}} angekommen",
       "items_one": "{{count}} Artikel",
       "items_other": "{{count}} Artikel",
       "review": "Ansehen",
-      "notNow": "Nicht jetzt",
       "throwAway": "Wegwerfen",
       "thrownAway": "Kassenbon weggeworfen",
       "gone": "Dieser Kassenbon ist nicht mehr da. Jemand anderes hat ihn schon erledigt."

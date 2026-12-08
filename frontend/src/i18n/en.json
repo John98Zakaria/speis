@@ -388,12 +388,15 @@
     "perPack": "Per pack",
     "waiting": {
       "label": "Receipts waiting for review",
+      "count_one": "{{count}} receipt waiting",
+      "count_other": "{{count}} receipts waiting",
+      "fold": "Collapse",
+      "unfold": "Expand",
       "title": "{{store}} receipt",
       "arrived": "arrived {{when}}",
       "items_one": "{{count}} item",
       "items_other": "{{count}} items",
       "review": "Review",
-      "notNow": "Not now",
       "throwAway": "Throw away",
       "thrownAway": "Receipt thrown away",
       "gone": "This receipt is gone. Someone else took care of it."
