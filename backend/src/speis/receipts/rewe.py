@@ -1,4 +1,5 @@
-"""REWE receipt rules, for the text of an eBon PDF and of a photo. Pure: no database, no network."""
+"""REWE receipt rules, for the text of an eBon PDF and of a photo, and for Nahkauf, whose tills
+print REWE's eBon. Pure: no database, no network."""
 
 import re
 from collections.abc import Callable
@@ -56,6 +57,8 @@ _PDF = _Rules(
     total=re.compile(rf"SUMME\s+EUR\s+{AMOUNT}"),
     item=_pdf_item,
 )
+# Nahkauf prints its name letter-spaced, `N A H K A U F`, above REWE's eBon.
+_NAHKAUF = _PDF._replace(store=re.compile(r"\bN ?A ?H ?K ?A ?U ?F\b"))
 # The paper curls, so OCR reads prices a line off or as junk, the `x` of `2 Stk x` as a
 # multiplication sign, and `REWE` as `RENE` at times. An item is the first column of any line
 # with two letters.
@@ -72,6 +75,11 @@ def parse_rewe(text: str) -> ParsedReceipt:
     return _parse(text, _PDF)
 
 
+def parse_nahkauf(text: str) -> ParsedReceipt:
+    """The items of a Nahkauf eBon PDF."""
+    return _parse(text, _NAHKAUF)
+
+
 def parse_rewe_photo(text: str) -> ParsedReceipt:
     """The items of a photo of a paper receipt. Its prices play no part."""
     return _parse(text, _PHOTO)
@@ -79,7 +87,7 @@ def parse_rewe_photo(text: str) -> ParsedReceipt:
 
 def _parse(text: str, rules: _Rules) -> ParsedReceipt:
     """The bought items between the `EUR` header and the total, when a line above the header
-    names REWE: other stores print the same `EUR` and `SUMME`. A count line sets the units of
+    names the store: other stores print the same `EUR` and `SUMME`. A count line sets the units of
     the item line above it, across lines that are neither, such as a page break or a weight."""
     head = takewhile(lambda line: not _HEADER.fullmatch(line.strip()), text.splitlines())
     if not any(map(rules.store.search, head)):
