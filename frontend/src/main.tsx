@@ -11,9 +11,11 @@ import { createApiData } from "./data/api";
 import { type Speis, SpeisContext } from "./data/queries";
 import { createSync } from "./data/sync";
 import { listenForInstall } from "./pwa/install";
+import { keepUpdated } from "./pwa/update";
 import { routeTree } from "./routeTree.gen";
 
 listenForInstall();
+keepUpdated();
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
