@@ -340,7 +340,7 @@
       "import": "Kassenbon einlesen",
       "photo": "Foto oder Screenshots vom Bon",
       "stores": "Kassenbons von",
-      "hint": "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
+      "hint": "Den digitalen eBon als PDF, einen Bon von Aldi, REWE oder EDEKA als Foto, den Bon in der EDEKA-App als Screenshots.",
       "reading": "Kassenbon wird gelesen …",
       "readingPhotos_one": "Foto wird gelesen … Das dauert ein paar Sekunden.",
       "readingPhotos_other": "{{count}} Bilder werden gelesen … Das dauert ein paar Sekunden pro Bild.",
@@ -365,7 +365,7 @@
       "errors": {
         "unsupported_receipt": "Speis liest Kassenbons von {{stores}}.",
         "unsupported_photo": "Speis liest Fotos und Screenshots von Kassenbons von {{stores}}.",
-        "scanned_receipt": "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto und den Bon in der EDEKA-App als Screenshots.",
+        "scanned_receipt": "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, REWE oder EDEKA als Foto und den Bon in der EDEKA-App als Screenshots.",
         "not_a_pdf": "Das ist kein PDF.",
         "not_an_image": "Das ist kein Foto.",
         "receipt_too_large": "Die Datei ist zu groß für einen Kassenbon.",
