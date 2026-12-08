@@ -63,3 +63,11 @@ async def test_unknown_api_paths_are_not_the_app_shell(site: AsyncTestClient, pa
 
     assert response.status_code == 404
     assert response.text != INDEX
+
+
+@pytest.mark.parametrize("path", ["/.env", "/.git/config", "/h/123/.env", "/.well-known/x"])
+async def test_dotfiles_are_not_the_app_shell(site: AsyncTestClient, path: str) -> None:
+    response = await site.get(path)
+
+    assert response.status_code == 404
+    assert response.text != INDEX

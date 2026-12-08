@@ -8,6 +8,7 @@ from msgspec import Struct
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.access_log import log_access
 from speis.auth.origin import OriginCheck
 from speis.auth.routes import AuthController, dev_login
 from speis.auth.sessions import refresh_session_cookie, session_guard
@@ -24,6 +25,7 @@ from speis.households.routes import (
     new_household,
     update_me,
 )
+from speis.logs import logging_config
 from speis.receipts.inbound import (
     ReceiptAddressController,
     forget_old_receipts_hourly,
@@ -81,7 +83,8 @@ def create_app(settings: Settings | None = None) -> Litestar:
     return Litestar(
         route_handlers=[public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],
-        before_send=[refresh_session_cookie],
+        logging_config=logging_config(settings.log_format),
+        before_send=[refresh_session_cookie, log_access],
         lifespan=[forget_old_receipts_hourly(alchemy)],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={"settings": Provide(lambda: settings, sync_to_thread=False)},

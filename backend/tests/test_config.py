@@ -72,3 +72,13 @@ def test_receipts_by_email_is_off_unless_configured() -> None:
 def test_receipts_by_email_needs_both_settings(name: str) -> None:
     with pytest.raises(ConfigError, match="EMAIL_INGEST_SECRET and EMAIL_INGEST_MAIL_DOMAIN"):
         load_settings({**VALID_ENV, name: RECEIPT_MAIL[name]})
+
+
+def test_logs_are_json_unless_text_is_asked_for() -> None:
+    assert load_settings(VALID_ENV).log_format == "json"
+    assert load_settings({**VALID_ENV, "LOG_FORMAT": "text"}).log_format == "text"
+
+
+def test_rejects_an_unknown_log_format() -> None:
+    with pytest.raises(ConfigError, match="LOG_FORMAT"):
+        load_settings({**VALID_ENV, "LOG_FORMAT": "xml"})

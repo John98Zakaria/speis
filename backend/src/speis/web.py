@@ -15,9 +15,13 @@ NO_CACHE = CacheControlHeader(no_cache=True)
 
 
 def resolve_static_file(static_dir: Path, path: str) -> Path | None:
-    """The built file at `path`, the SPA entry point for client routes, or None for API paths."""
+    """The built file at `path`, the SPA entry point for client routes, or None for API paths
+    and dotfiles. Scanners probe for `/.env` and `/.git/config`, and the app shell would answer
+    them with 200."""
     relative = path.strip("/")
     if relative == "api" or relative.startswith("api/"):
+        return None
+    if any(part.startswith(".") for part in relative.split("/")):
         return None
     root = static_dir.resolve()
     candidate = (root / relative).resolve()
