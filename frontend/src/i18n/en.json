@@ -340,7 +340,7 @@
       "import": "Import receipt",
       "photo": "Photo or screenshots of receipt",
       "stores": "Receipts from",
-      "hint": "The digital eBon as a PDF, an Aldi or REWE receipt as a photo, the receipt in the EDEKA app as screenshots.",
+      "hint": "The digital eBon as a PDF, an Aldi, REWE or EDEKA receipt as a photo, the receipt in the EDEKA app as screenshots.",
       "reading": "Reading the receipt…",
       "readingPhotos_one": "Reading the photo… This takes a few seconds.",
       "readingPhotos_other": "Reading {{count}} images… This takes a few seconds each.",
@@ -365,7 +365,7 @@
       "errors": {
         "unsupported_receipt": "Speis reads receipts from {{stores}}.",
         "unsupported_photo": "Speis reads photos and screenshots of receipts from {{stores}}.",
-        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi or REWE receipt as a photo, and the receipt in the EDEKA app as screenshots.",
+        "scanned_receipt": "That looks like a scan. Speis reads the digital eBon as a PDF, an Aldi, REWE or EDEKA receipt as a photo, and the receipt in the EDEKA app as screenshots.",
         "not_a_pdf": "That is not a PDF.",
         "not_an_image": "That is not a photo.",
         "receipt_too_large": "That file is too big for a receipt.",
