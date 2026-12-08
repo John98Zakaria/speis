@@ -122,6 +122,21 @@ export function useFoods(householdId: string) {
   return { data };
 }
 
+/** Loads the foods as `useFoods` has them, for a choice that cannot wait for the next render:
+ * the catalog once it has arrived, with the outbox on top. */
+export function useLoadFoods(householdId: string) {
+  const speis = useSpeis();
+  const queryClient = useQueryClient();
+  return useCallback(async (): Promise<FoodChoice[]> => {
+    const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
+    const pending = speis.sync
+      .entries()
+      .filter((e) => e.householdId === householdId)
+      .map((e) => e.command);
+    return toFoods(catalog, pending);
+  }, [speis, queryClient, householdId]);
+}
+
 export function useWaste(householdId: string, month: string) {
   const { data } = useSpeis();
   return useQuery({

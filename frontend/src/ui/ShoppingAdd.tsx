@@ -1,7 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type ShoppingTarget, shoppingAddCommand, shoppingTarget } from "../data/commands";
-import { useCommands, useFoods } from "../data/queries";
+import { shoppingAddCommand, shoppingTarget } from "../data/commands";
+import { useCommands, useFoods, useLoadFoods } from "../data/queries";
 import { Icon } from "./Icon";
 import {
   type FoodChoice,
@@ -33,6 +33,7 @@ export function ShoppingAdd({
   const language = useLanguage();
   const { send } = useCommands(householdId);
   const foods = useFoods(householdId).data;
+  const loadFoods = useLoadFoods(householdId);
   const [text, setText] = useState("");
   // The highlighted option by its key, so a list that reorders under it never moves the choice.
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -49,20 +50,27 @@ export function ShoppingAdd({
   const open = !hidden && options.length > 0;
   const listed = new Map(items.flatMap((item) => (item.foodId ? [[item.foodId, item]] : [])));
 
-  const add = (target: ShoppingTarget) => {
-    send(shoppingAddCommand(target, quantity));
+  const clear = () => {
     setText("");
     setActiveKey(null);
     input.current?.focus();
   };
-  const pick = (option: Option) =>
-    add(option.kind === "food" ? { food_id: option.food.id } : { text: option.text });
+  const pick = (option: Option) => {
+    const target = option.kind === "food" ? { food_id: option.food.id } : { text: option.text };
+    send(shoppingAddCommand(target, quantity));
+    clear();
+  };
 
-  const submit = (event: FormEvent) => {
+  /** What was typed is a food with exactly that name, or else a note. Before the catalog has
+   * arrived that is not known yet, so the entry waits for it rather than become a note. */
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     const chosen = options[active];
-    if (chosen) pick(chosen);
-    else if (query) add(shoppingTarget(query, foods ?? []));
+    if (chosen) return pick(chosen);
+    if (!query) return;
+    clear();
+    const known = foods ?? (await loadFoods().catch(() => []));
+    send(shoppingAddCommand(shoppingTarget(query, known), quantity));
   };
 
   const move = (step: number) => {
@@ -91,7 +99,7 @@ export function ShoppingAdd({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <form onSubmit={submit} className="flex gap-2">
+      <form onSubmit={(event) => void submit(event)} className="flex gap-2">
         <label className="flex h-[50px] flex-1 items-center rounded-[14px] border border-line bg-card px-3.5 focus-within:border-brand">
           <span className="sr-only">{t("shopping.addLabel")}</span>
           <input

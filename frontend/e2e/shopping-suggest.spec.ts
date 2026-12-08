@@ -91,10 +91,21 @@ test("a number in front or behind says how many to buy", async ({ page }) => {
 });
 
 test("a food in the basket goes back on the list with a tap", async ({ page }) => {
+  // The catalog arrives only after Zwiebeln is typed, as on a slow phone. The entry is still the
+  // food, not a note that only reads the same.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/api\/households\/[^/]+\/foods$/, async (route) => {
+    await held;
+    await route.continue();
+  });
   const { field, suggestions, entry } = await openShopping(page);
 
   await field.fill("Zwiebeln");
   await field.press("Enter");
+  release();
   await entry("Zwiebeln").click();
   await expect(entry("Zwiebeln")).toBeChecked();
 
