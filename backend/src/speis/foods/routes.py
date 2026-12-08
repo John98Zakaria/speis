@@ -41,7 +41,8 @@ class FoodOut(Struct):
     opened_days: int | None
     date_kind: DateKind
     add_count: int
-    staple: bool
+    min_quantity: int
+    """The packs the household always wants at home."""
     default_location_id: UUID | None
     predicted_days: dict[UUID, int]
     variants: list[str]
@@ -99,7 +100,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         opened_days=food.opened_days,
         date_kind=food.date_kind,
         add_count=habit.add_count if habit else 0,
-        staple=habit.staple if habit else True,
+        min_quantity=habit.min_quantity if habit else 1,
         default_location_id=default_location(food, habit, locations),
         predicted_days=predicted,
         variants=food.variants,

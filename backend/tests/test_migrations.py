@@ -1,5 +1,6 @@
 import asyncio
 from pathlib import Path
+from typing import Any
 
 from alembic import command
 from alembic.config import Config
@@ -7,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
+from speis.foods.catalog import built_in_food_id
 
 
 def alembic_config(settings: Settings) -> Config:
@@ -83,3 +85,40 @@ async def test_existing_users_skip_the_welcome_steps(settings: Settings) -> None
         ).one()
         assert tuple(row) == (True, "08:00:00")
     await engine.dispose()
+
+
+async def test_staple_flags_become_minimum_quantities_and_back(settings: Settings) -> None:
+    config = alembic_config(settings)
+    milk, cream = built_in_food_id("milk"), built_in_food_id("cream")
+    engine = create_async_engine(settings.database_url)
+
+    async def habits(column: str) -> dict[Any, Any]:
+        async with engine.connect() as connection:
+            rows = await connection.execute(text(f"select food_id, {column} from food_habits"))
+            return {food_id: value for food_id, value in rows}
+
+    await asyncio.to_thread(command.downgrade, config, "8b3f5d7a9c21")
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "insert into households (id, name) values"
+                " ('00000000-0000-0000-0000-0000000000a2', 'Staples')"
+            )
+        )
+        await connection.execute(
+            text(
+                "insert into food_habits (household_id, food_id, staple) values"
+                " ('00000000-0000-0000-0000-0000000000a2', :milk, true),"
+                " ('00000000-0000-0000-0000-0000000000a2', :cream, false)"
+            ),
+            {"milk": milk, "cream": cream},
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    upgraded = await habits("min_quantity")
+    await asyncio.to_thread(command.downgrade, config, "8b3f5d7a9c21")
+    downgraded = await habits("staple")
+    await asyncio.to_thread(command.upgrade, config, "head")
+    await engine.dispose()
+
+    assert upgraded == {milk: 1, cream: 0}
+    assert downgraded == {milk: True, cream: False}
