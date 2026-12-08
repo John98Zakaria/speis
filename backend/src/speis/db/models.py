@@ -378,4 +378,6 @@ class WaitingReceipt(Base):
     )
     store: Mapped[str]
     lines: Mapped[list[dict[str, object]]] = mapped_column(JSONB())
+    # What the receipt shows was not read, as `ParsedReceipt.missing`.
+    missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())

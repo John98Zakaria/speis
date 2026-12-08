@@ -1,5 +1,6 @@
 import random
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -7,10 +8,10 @@ import pytest
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import pdf, routes
 from speis.receipts.kaufland import parse_kaufland
-from speis.receipts.lines import NotAReceipt, ReceiptLine, receipt_text
-from speis.receipts.rewe import parse_rewe
+from speis.receipts.lines import NotAReceipt, ParsedReceipt, ReceiptLine, receipt_text
+from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.routes import MAX_BYTES
-from speis.receipts.stores import parse_receipt
+from speis.receipts.stores import PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -24,36 +25,20 @@ from tests.stock_helpers import (
 )
 
 CHICKEN = str(built_in_food_id("chicken_breast"))
-FIXTURES = Path(__file__).parent / "fixtures"
-ITEMS = (FIXTURES / "rewe-items.txt").read_text()
-KAUFLAND_ITEMS = (FIXTURES / "kaufland-items.txt").read_text()
+CORPUS = Path(__file__).parent / "receipts" / "corpus"
+ITEMS = (CORPUS / "rewe-ebon" / "receipt.txt").read_text()
+# An EDEKA eBon: the same `EUR` header and a `SUMME` line as REWE.
+EDEKA_ITEMS = (CORPUS / "edeka-b-ebon" / "receipt.txt").read_text()
 
 
-def test_the_items_of_a_rewe_receipt() -> None:
-    assert [(line.text, line.units) for line in parse_rewe(ITEMS)] == [
-        ("HA-BRUSTFILET", 1),
-        ("UNGAR. SALAMI", 1),
-        ("HAEHNCHENSALAMI", 1),
-        ("HAEHNCHENBRUST", 1),
-        ("EIER FH WEISS", 1),
-        ("H-MILCH MINUS L", 2),
-        ("ALMIGHURT ERD.", 1),
-        ("YOPRO BLAUBEERE", 1),
-        ("YOPRO STRACI", 1),
-        ("PROTEINPUDD. SCH", 1),
-        ("PROTEINPUDD. VAN", 1),
-        ("BIO TK KAISERG.", 1),
-        ("LINGUINE NO.7", 1),
-        ("SPAGHETTI NO.12", 2),
-        ("FUSILLI NR.34", 1),
-        ("W.SUESS SCHOKO", 1),
-        ("GEROLST. MEDIUM", 2),
-        ("NATURELLE", 2),
-    ]
+def line(text: str, units: int) -> ReceiptLine:
+    """A line of a store that prints no article number: its key is its name."""
+    return ReceiptLine(text, text, units)
 
 
 def test_weight_discounts_and_coupons() -> None:
     text = """
+      REWE Markt GmbH
         EUR
     BANANE                            1,23 B
          0,850 kg x    1,45 EUR/kg
@@ -66,11 +51,12 @@ def test_weight_discounts_and_coupons() -> None:
     SUMME                   EUR       2,30
     """
 
-    assert parse_rewe(text) == [ReceiptLine("BANANE", 1), ReceiptLine("BIO VOLLMILCH", 1)]
+    assert parse_rewe(text).lines == [line("BANANE", 1), line("BIO VOLLMILCH", 1)]
 
 
 def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
     text = """
+      REWE Markt GmbH
         EUR
     SUMMER ROLLS                      2,49 B
     ----------------------------------------
@@ -80,11 +66,12 @@ def test_a_name_like_the_total_and_a_page_break_keep_the_items() -> None:
     SUMME                   EUR       3,68
     """
 
-    assert parse_rewe(text) == [ReceiptLine("SUMMER ROLLS", 1), ReceiptLine("MILCH", 1)]
+    assert parse_rewe(text).lines == [line("SUMMER ROLLS", 1), line("MILCH", 1)]
 
 
 def test_units_reach_their_item_across_other_lines() -> None:
     text = """
+      REWE Markt GmbH
         EUR
     H-MILCH MINUS L                   3,78 B
     Seite 1 von 2
@@ -98,11 +85,12 @@ def test_units_reach_their_item_across_other_lines() -> None:
     SUMME                   EUR       7,97
     """
 
-    assert parse_rewe(text) == [ReceiptLine("H-MILCH MINUS L", 2), ReceiptLine("BANANE", 3)]
+    assert parse_rewe(text).lines == [line("H-MILCH MINUS L", 2), line("BANANE", 3)]
 
 
 def test_units_stay_in_the_range_an_add_accepts() -> None:
     text = """
+      REWE Markt GmbH
         EUR
     SAHNE                             0,00 B
                  0 Stk x    0,99
@@ -111,44 +99,12 @@ def test_units_stay_in_the_range_an_add_accepts() -> None:
     SUMME                   EUR     150,00
     """
 
-    assert parse_rewe(text) == [ReceiptLine("SAHNE", 1), ReceiptLine("WASSER", 999)]
+    assert parse_rewe(text).lines == [line("SAHNE", 1), line("WASSER", 999)]
 
 
 def test_a_long_line_is_cut_to_what_a_link_accepts() -> None:
     assert receipt_text("x" * 100) == "X" * 80
     assert receipt_text("a" * 79 + " b") == "A" * 79
-
-
-def test_the_items_of_a_kaufland_receipt() -> None:
-    assert [(line.text, line.units) for line in parse_kaufland(KAUFLAND_ITEMS)] == [
-        ("MEHRWEGTASCHE", 1),
-        ("VOLVIC NATURELLE", 2),
-        ("GEROLST.MEDIUM", 2),
-        ("KPUR.H.BRUSTFILET", 1),
-        ("GRIESSKLÖSSCHEN", 1),
-        ("PROTEIN SCHEIBEN", 1),
-        ("HE. WINTERMÜTZE SZ", 1),
-        ("DA. HANDSCHUHE SZ", 1),
-        ("BACKPINSEL SILIKON", 1),
-        ("TATSY BACKFÖRMCHEN", 1),
-        ("TEIGSCHABER", 1),
-        ("KGOLD.SPIAN.PICC.", 1),
-        ("KBIOROHRZUCKER 1KG", 1),
-        ("KNOBLAUCH 200G ST", 1),
-        ("TCH.DA. THERMOSTRU", 1),
-        ("TCH.KK.JU. PYJAMAL", 1),
-        ("ZWIEBELBAGUETTE", 1),
-        ("KABA 400G", 1),
-        ("DANONE YOPRO", 1),
-        ("MA.GAT STERNCHENS.", 1),
-        ("MA.GAT HÜHNERSUPPE", 1),
-        ("MAXI MIX KALENDER", 2),
-        ("DANONE YOPRO", 1),
-        ("MELONEN HONIG ST.", 1),
-        ("KLC STUFU EXOTIC", 1),
-        ("BARILLA PESTO GENO", 1),
-        ("PESTO GENOVESE", 1),
-    ]
 
 
 def test_a_kaufland_count_under_a_line_without_a_price_belongs_to_that_line() -> None:
@@ -163,20 +119,10 @@ def test_a_kaufland_count_under_a_line_without_a_price_belongs_to_that_line() ->
      Summe                             3,11
     """
 
-    assert parse_kaufland(text) == [
-        ReceiptLine("MILCH 3,5%", 1),
-        ReceiptLine("VOLVIC NATURELLE", 3),
+    assert parse_kaufland(text).lines == [
+        line("MILCH 3,5%", 1),
+        line("VOLVIC NATURELLE", 3),
     ]
-
-
-@pytest.mark.parametrize(
-    ("text", "store"), [(ITEMS, "rewe"), (KAUFLAND_ITEMS, "kaufland")], ids=["rewe", "kaufland"]
-)
-def test_every_store_reads_through_one_parser(text: str, store: str) -> None:
-    receipt = parse_receipt(text)
-
-    assert receipt.store == store
-    assert receipt.lines
 
 
 @pytest.mark.parametrize("text", ["", "Hello", "EUR\nMILCH  1,19 B\n", "MILCH 1,19 B\nSUMME 1,19"])
@@ -193,9 +139,50 @@ def test_text_that_is_not_a_kaufland_receipt(text: str) -> None:
         parse_kaufland(text)
 
 
+@pytest.mark.parametrize("parse", [parse_rewe, parse_rewe_photo, parse_kaufland])
+def test_an_edeka_receipt_is_not_read_as_another_store(
+    parse: Callable[[str], ParsedReceipt],
+) -> None:
+    with pytest.raises(NotAReceipt):
+        parse(EDEKA_ITEMS)
+
+
+def test_a_rewe_layout_without_rewe_above_it_is_not_a_rewe_receipt() -> None:
+    with pytest.raises(NotAReceipt):
+        parse_rewe(ITEMS.replace("REWE", "EDEKA"))
+
+
+def test_lines_with_the_same_text_are_one_row_with_their_units() -> None:
+    """Kaufland prints `EHRM.PROTEIN PUDD.` as 1, then 3, then 1 further down."""
+    text = """
+                                Preis EUR
+     Ehrm.Protein Pudd.                1,29 B
+     Milch 3,5%                        1,19 B
+     Ehrm.Protein Pudd. 3 * 1,29       3,87 B
+     Ehrm.Protein Pudd.                1,29 B
+     Summe                             7,64
+    """
+
+    assert parse_receipt(text, PARSERS).lines == [
+        line("EHRM.PROTEIN PUDD.", 5),
+        line("MILCH 3,5%", 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("receipt", "store"),
+    [("rewe-ebon", "rewe"), ("kaufland-ebon", "kaufland"), ("edeka-b-ebon", "edeka")],
+)
+def test_a_receipt_names_the_store_that_read_it(receipt: str, store: str) -> None:
+    parsed = parse_receipt((CORPUS / receipt / "receipt.txt").read_text(), PARSERS)
+
+    assert parsed.store == store
+    assert parsed.lines
+
+
 def test_text_of_no_store_we_read_is_not_a_receipt() -> None:
     with pytest.raises(NotAReceipt):
-        parse_receipt("LIDL\nMilch 1,19 A\nzu zahlen 1,19")
+        parse_receipt("LIDL\nMilch 1,19 A\nzu zahlen 1,19", PARSERS)
 
 
 def test_one_key_for_every_spelling_of_a_line() -> None:
@@ -222,7 +209,8 @@ async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
     )
 
     assert response.status_code == 200, response.text
-    chicken, milk, nothing = response.json()
+    chicken, milk, nothing = response.json()["items"]
+    assert response.json()["missing"] is None
     assert chicken["text"] == "HAEHNCHENBRUST"
     assert chicken["match"]["type"] == "suggested"
     assert chicken["match"]["food_ids"][0] == CHICKEN
@@ -230,6 +218,7 @@ async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
     assert milk["units"] == 2
     assert nothing == {
         "text": "XQZJ VWKY",
+        "name": "XQZJ VWKY",
         "units": 1,
         "match": {"type": "unknown", "product": None},
     }
@@ -245,7 +234,7 @@ async def test_a_kaufland_receipt_suggests_foods_for_its_lines(anna: Home) -> No
     )
 
     assert response.status_code == 200, response.text
-    milk, water = response.json()
+    milk, water = response.json()["items"]
     assert (milk["text"], milk["units"]) == ("MILCH 3,5%", 1)
     assert milk["match"]["type"] == "suggested"
     assert milk["match"]["food_ids"][0] == MILK
@@ -262,7 +251,7 @@ async def test_a_receipt_tells_protein_products_and_cheeses_apart(anna: Home) ->
         )
     )
 
-    assert [line["match"]["food_ids"][0] for line in response.json()] == [
+    assert [line["match"]["food_ids"][0] for line in response.json()["items"]] == [
         str(built_in_food_id(key))
         for key in ("protein_pudding", "protein_drink", "cottage_cheese", "gouda")
     ]
@@ -275,22 +264,22 @@ async def test_a_linked_line_is_known_and_a_new_link_replaces_it(
     pdf = receipt_pdf("H-MILCH MINUS L     3,78 B")
 
     await anna.send(command("link_receipt_text", text="h-milch  minus l", food_id=CREAM))
-    first = (await anna.read_receipt(pdf)).json()
+    first = (await anna.read_receipt(pdf)).json()["items"]
     await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
-    second = (await anna.read_receipt(pdf)).json()
+    second = (await anna.read_receipt(pdf)).json()["items"]
 
     assert first[0]["match"] == {"type": "known", "food_id": CREAM, "variant": None}
     assert second[0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
-    assert (await ben.read_receipt(pdf)).json()[0]["match"]["type"] == "suggested"
+    assert (await ben.read_receipt(pdf)).json()["items"][0]["match"]["type"] == "suggested"
 
 
 async def test_a_line_marked_as_not_food_is_not_food_until_linked_to_a_food(anna: Home) -> None:
     pdf = receipt_pdf("TRAGETASCHE     0,20 B")
 
     [result] = await anna.send(command("link_receipt_text", text="Tragetasche", food_id=None))
-    first = (await anna.read_receipt(pdf)).json()
+    first = (await anna.read_receipt(pdf)).json()["items"]
     await anna.send(command("link_receipt_text", text="TRAGETASCHE", food_id=MILK))
-    second = (await anna.read_receipt(pdf)).json()
+    second = (await anna.read_receipt(pdf)).json()["items"]
 
     assert result["status"] == "applied"
     assert first[0]["match"] == {"type": "not_food"}
@@ -300,9 +289,9 @@ async def test_a_line_marked_as_not_food_is_not_food_until_linked_to_a_food(anna
 async def test_a_line_suggests_the_variety_it_names(anna: Home) -> None:
     pdf = receipt_pdf("ALMIGHURT ERD.      0,79 B", "ERDBEEREN 500G      2,99 B")
 
-    suggested = (await anna.read_receipt(pdf)).json()[0]["match"]
+    suggested = (await anna.read_receipt(pdf)).json()["items"][0]["match"]
     await anna.send(command("link_receipt_text", text="ALMIGHURT ERD.", food_id=YOGURT))
-    yogurt, strawberries = (await anna.read_receipt(pdf)).json()
+    yogurt, strawberries = (await anna.read_receipt(pdf)).json()["items"]
 
     assert (suggested["food_ids"][0], suggested["guessed_variant"]) == (YOGURT, "Erdbeere")
     assert yogurt["match"] == {
@@ -324,7 +313,7 @@ async def test_a_linked_line_remembers_its_variant(anna: Home) -> None:
             "link_receipt_text", text="PROTEIN PUDD.VANILLE", food_id=PUDDING, variant="Vanille"
         ),
     )
-    items = (await anna.read_receipt(pdf)).json()
+    items = (await anna.read_receipt(pdf)).json()["items"]
 
     assert [item["match"] for item in items] == [
         {"type": "known", "food_id": PUDDING, "variant": "Schoko"},
@@ -460,18 +449,18 @@ async def test_a_form_without_a_file_is_a_bad_request(anna: Home) -> None:
 async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> None:
     pdf = receipt_pdf("M" * 100 + "  1,19 B")
 
-    [line] = (await anna.read_receipt(pdf)).json()
+    [line] = (await anna.read_receipt(pdf)).json()["items"]
     [result] = await anna.send(command("link_receipt_text", text=line["text"], food_id=MILK))
 
     assert result["status"] == "applied"
-    assert (await anna.read_receipt(pdf)).json()[0]["match"] == {
+    assert (await anna.read_receipt(pdf)).json()["items"][0]["match"] == {
         "type": "known",
         "food_id": MILK,
         "variant": None,
     }
 
 
-async def test_a_text_printed_twice_is_searched_once(
+async def test_a_text_printed_twice_is_one_row_searched_once(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     searched: list[str] = []
@@ -487,6 +476,6 @@ async def test_a_text_printed_twice_is_searched_once(
         receipt_pdf("MILCH  1,19 B", "BROT  2,49 B", "MILCH  1,19 B")
     )
 
-    assert [item["text"] for item in response.json()] == ["MILCH", "BROT", "MILCH"]
-    assert response.json()[0]["match"] == response.json()[2]["match"]
+    items = [(item["text"], item["units"]) for item in response.json()["items"]]
+    assert items == [("MILCH", 2), ("BROT", 1)]
     assert searched == ["MILCH", "BROT"]

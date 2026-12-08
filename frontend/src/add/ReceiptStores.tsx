@@ -1,17 +1,25 @@
 import { useTranslation } from "react-i18next";
 import type { Language } from "../ui/model";
 
+type ReceiptStore = { name: string; logo?: string } & (
+  | { key: "kaufland"; byEmail: false }
+  | { key: "rewe" | "edeka"; byEmail: true }
+);
+
 /**
  * The stores whose PDF receipts the backend parses, keyed like `PARSERS` in `receipts/stores.py`.
- * `byEmail`: the store mails the eBon, so it can be forwarded to the household's receipt address.
- * Kaufland keeps it in its app.
+ * A store without a logo shows its name. `byEmail`: the store mails the eBon, so it can be
+ * forwarded to the household's receipt address. Kaufland keeps it in its app.
  */
-export const RECEIPT_STORES = [
+export const RECEIPT_STORES: readonly ReceiptStore[] = [
   { key: "kaufland", name: "Kaufland", logo: "/stores/kaufland.svg", byEmail: false },
   { key: "rewe", name: "REWE", logo: "/stores/rewe.svg", byEmail: true },
-] as const;
+  { key: "edeka", name: "EDEKA", byEmail: true },
+];
 
-type ReceiptStore = (typeof RECEIPT_STORES)[number];
+/** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`
+ * order. */
+export const PHOTO_STORES = ["Aldi", "REWE", "EDEKA"] as const;
 
 /** The stores that mail their eBon, each with a forwarding guide on the Household screen. */
 export const EMAIL_STORES = RECEIPT_STORES.filter(
@@ -24,10 +32,8 @@ export function storeName(key: string): string {
 }
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */
-export function storeList(language: Language) {
-  return new Intl.ListFormat(language, { type: "conjunction" }).format(
-    RECEIPT_STORES.map((store) => store.name),
-  );
+export function storeList(language: Language, stores: readonly string[]) {
+  return new Intl.ListFormat(language, { type: "conjunction" }).format(stores);
 }
 
 export function ReceiptStores() {
@@ -39,12 +45,18 @@ export function ReceiptStores() {
     >
       {RECEIPT_STORES.map((store) => (
         <li key={store.name} className="flex">
-          <img
-            src={store.logo}
-            alt={store.name}
-            title={store.name}
-            className="h-5 w-auto rounded-[4px]"
-          />
+          {store.logo ? (
+            <img
+              src={store.logo}
+              alt={store.name}
+              title={store.name}
+              className="h-5 w-auto rounded-[4px]"
+            />
+          ) : (
+            <span className="flex h-5 items-center rounded-[4px] bg-chip px-1 text-[11px] font-extrabold text-chip-ink">
+              {store.name}
+            </span>
+          )}
         </li>
       ))}
     </ul>

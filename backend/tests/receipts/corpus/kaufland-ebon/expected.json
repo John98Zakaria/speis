@@ -1,0 +1,31 @@
+{
+  "rows": [
+    {"text": "MEHRWEGTASCHE", "name": "MEHRWEGTASCHE", "units": 1},
+    {"text": "VOLVIC NATURELLE", "name": "VOLVIC NATURELLE", "units": 2},
+    {"text": "GEROLST.MEDIUM", "name": "GEROLST.MEDIUM", "units": 2},
+    {"text": "KPUR.H.BRUSTFILET", "name": "KPUR.H.BRUSTFILET", "units": 1},
+    {"text": "GRIESSKLÖSSCHEN", "name": "GRIESSKLÖSSCHEN", "units": 1},
+    {"text": "PROTEIN SCHEIBEN", "name": "PROTEIN SCHEIBEN", "units": 1},
+    {"text": "HE. WINTERMÜTZE SZ", "name": "HE. WINTERMÜTZE SZ", "units": 1},
+    {"text": "DA. HANDSCHUHE SZ", "name": "DA. HANDSCHUHE SZ", "units": 1},
+    {"text": "BACKPINSEL SILIKON", "name": "BACKPINSEL SILIKON", "units": 1},
+    {"text": "TATSY BACKFÖRMCHEN", "name": "TATSY BACKFÖRMCHEN", "units": 1},
+    {"text": "TEIGSCHABER", "name": "TEIGSCHABER", "units": 1},
+    {"text": "KGOLD.SPIAN.PICC.", "name": "KGOLD.SPIAN.PICC.", "units": 1},
+    {"text": "KBIOROHRZUCKER 1KG", "name": "KBIOROHRZUCKER 1KG", "units": 1},
+    {"text": "KNOBLAUCH 200G ST", "name": "KNOBLAUCH 200G ST", "units": 1},
+    {"text": "TCH.DA. THERMOSTRU", "name": "TCH.DA. THERMOSTRU", "units": 1},
+    {"text": "TCH.KK.JU. PYJAMAL", "name": "TCH.KK.JU. PYJAMAL", "units": 1},
+    {"text": "ZWIEBELBAGUETTE", "name": "ZWIEBELBAGUETTE", "units": 1},
+    {"text": "KABA 400G", "name": "KABA 400G", "units": 1},
+    {"text": "DANONE YOPRO", "name": "DANONE YOPRO", "units": 2},
+    {"text": "MA.GAT STERNCHENS.", "name": "MA.GAT STERNCHENS.", "units": 1},
+    {"text": "MA.GAT HÜHNERSUPPE", "name": "MA.GAT HÜHNERSUPPE", "units": 1},
+    {"text": "MAXI MIX KALENDER", "name": "MAXI MIX KALENDER", "units": 2},
+    {"text": "MELONEN HONIG ST.", "name": "MELONEN HONIG ST.", "units": 1},
+    {"text": "KLC STUFU EXOTIC", "name": "KLC STUFU EXOTIC", "units": 1},
+    {"text": "BARILLA PESTO GENO", "name": "BARILLA PESTO GENO", "units": 1},
+    {"text": "PESTO GENOVESE", "name": "PESTO GENOVESE", "units": 1}
+  ],
+  "missing": null
+}

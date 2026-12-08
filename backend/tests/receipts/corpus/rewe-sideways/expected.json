@@ -1,0 +1,23 @@
+{
+  "rows": [
+    {"text": "HA-BRUSTFILET", "name": "HA-BRUSTFILET", "units": 1},
+    {"text": "UNGAR. SALAMI", "name": "UNGAR. SALAMI", "units": 1},
+    {"text": "HAEHNCHENSALAMI", "name": "HAEHNCHENSALAMI", "units": 1},
+    {"text": "HAEHNCHENBRUST", "name": "HAEHNCHENBRUST", "units": 1},
+    {"text": "EIER FH WEISS", "name": "EIER FH WEISS", "units": 1},
+    {"text": "H-MILCH MINUS L", "name": "H-MILCH MINUS L", "units": 2},
+    {"text": "ALMIGHURT ERD.", "name": "ALMIGHURT ERD.", "units": 1},
+    {"text": "YOPRO BLAUBEERE", "name": "YOPRO BLAUBEERE", "units": 1},
+    {"text": "YOPRO STRACI", "name": "YOPRO STRACI", "units": 1},
+    {"text": "PROTEINPUDD. SCH", "name": "PROTEINPUDD. SCH", "units": 1},
+    {"text": "PROTEINPUDD. VAN", "name": "PROTEINPUDD. VAN", "units": 1},
+    {"text": "BIO TK KAISERG.", "name": "BIO TK KAISERG.", "units": 1},
+    {"text": "LINGUINE NO.7", "name": "LINGUINE NO.7", "units": 1},
+    {"text": "SPAGHETTI NO.12", "name": "SPAGHETTI NO.12", "units": 2},
+    {"text": "FUSILLI NR.34", "name": "FUSILLI NR.34", "units": 1},
+    {"text": "W. SUESS SCHOKO", "name": "W. SUESS SCHOKO", "units": 1},
+    {"text": "GEROLST. MEDIUM", "name": "GEROLST. MEDIUM", "units": 2},
+    {"text": "NATURELLE", "name": "NATURELLE", "units": 2}
+  ],
+  "missing": null
+}

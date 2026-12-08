@@ -11,7 +11,7 @@ export type ApiCatalog = Schemas["FoodCatalog"];
 export type ApiEvent = Schemas["EventOut"];
 export type ApiShoppingEntry = Schemas["ShoppingEntry"];
 export type Alias = Schemas["Alias"];
-export type ApiReceiptItem = Schemas["ReceiptItem"];
+export type ApiReceipt = Schemas["Receipt"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
@@ -34,12 +34,13 @@ export interface SpeisData {
   recipes(householdId: string): Promise<ApiRecipe[]>;
   events(householdId: string, foodId: string): Promise<Schemas["EventPage"]>;
   resolveBarcode(householdId: string, barcode: string): Promise<Resolution>;
-  readReceipt(householdId: string, pdf: File): Promise<ApiReceiptItem[]>;
+  readReceipt(householdId: string, pdf: Blob): Promise<ApiReceipt>;
+  readReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiReceipt>;
   /** Null while receipts by email is not set up on this server. */
   receiptAddress(householdId: string): Promise<string | null>;
   newReceiptAddress(householdId: string): Promise<string>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
-  openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceiptItem[]>;
+  openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   send(householdId: string, commands: Command[]): Promise<CommandResult[]>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;

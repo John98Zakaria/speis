@@ -11,8 +11,11 @@ dependencies = [
     "joserfc>=1.8.0",
     "litestar>=2.25.0",
     "msgspec>=0.23.0",
+    "onnxruntime>=1.32.0",
+    "pillow>=13.0.0",
     "pypdf>=7.2.0",
     "pyyaml>=6.0.4",
+    "rapidocr>=3.10.0",
     "uvicorn>=0.55.0",
 ]
 
@@ -36,7 +39,7 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
 
 [tool.pyright]
-include = ["src", "tests", "migrations"]
+include = ["src", "tests", "migrations", "scripts"]
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
@@ -46,3 +49,6 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 filterwarnings = ["ignore:The declarative_mixin decorator:DeprecationWarning"]
+markers = [
+    "ocr: runs the real OCR on receipt images, seconds each (`-m ocr` runs only these)",
+]

@@ -434,6 +434,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Photo */
+        post: operations["ApiHouseholdsHouseholdIdReceiptsPhotoPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/receipts": {
         parameters: {
             query?: never;
@@ -536,6 +553,12 @@ export interface components {
             food_id: string;
             variant: string | null;
             pack_size: number | null;
+        };
+        /** AmountMissing */
+        AmountMissing: {
+            cents: number;
+            /** @constant */
+            type: "amount_missing";
         };
         /** CategoryOut */
         CategoryOut: {
@@ -743,6 +766,12 @@ export interface components {
             expires_at: string;
             already_member: boolean;
         };
+        /** ItemsMissing */
+        ItemsMissing: {
+            count: number;
+            /** @constant */
+            type: "items_missing";
+        };
         /** Known */
         Known: {
             /** Format: uuid */
@@ -915,10 +944,19 @@ export interface components {
             /** @constant */
             type: "open";
         };
+        /** PhotoUpload */
+        PhotoUpload: {
+            file: string[];
+        };
         /** Product */
         Product: {
             name: string | null;
             quantity: string | null;
+        };
+        /** Receipt */
+        Receipt: {
+            items: components["schemas"]["ReceiptItem"][];
+            missing: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
         };
         /** ReceiptAddress */
         ReceiptAddress: {
@@ -926,7 +964,8 @@ export interface components {
         };
         /** ReceiptItem */
         ReceiptItem: {
-            text: string;
+            text: string | null;
+            name: string;
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
         };
@@ -2256,7 +2295,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReceiptItem"][];
+                    "application/json": components["schemas"]["Receipt"];
                 };
             };
             /** @description Bad request syntax or unsupported method */
@@ -2312,6 +2351,47 @@ export interface operations {
             };
         };
     };
+    ApiHouseholdsHouseholdIdReceiptsPhotoPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PhotoUpload"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
     ApiHouseholdsHouseholdIdReceiptsRead: {
         parameters: {
             query?: never;
@@ -2333,7 +2413,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReceiptItem"][];
+                    "application/json": components["schemas"]["Receipt"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

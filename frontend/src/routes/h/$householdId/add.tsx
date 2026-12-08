@@ -8,9 +8,10 @@ import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/Food
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { Homemade, type HomemadeAdd } from "../../../add/Homemade";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
+import { shrinkPhotos } from "../../../add/photo";
 import { QuickAdd, type QuickPick } from "../../../add/QuickAdd";
 import { ReceiptList } from "../../../add/ReceiptList";
-import { ReceiptStores, storeList } from "../../../add/ReceiptStores";
+import { PHOTO_STORES, RECEIPT_STORES, ReceiptStores, storeList } from "../../../add/ReceiptStores";
 import {
   commitReceipt,
   type ReceiptEvent,
@@ -33,7 +34,7 @@ import { ApiError } from "../../../data/api";
 import { newId, nowIso } from "../../../data/commands";
 import {
   keys,
-  type ReceiptSource,
+  type ReceiptUpload,
   useCommands,
   useFoods,
   useHousehold,
@@ -57,13 +58,25 @@ export const Route = createFileRoute("/h/$householdId/add")({
     typeof search.receipt === "string" ? { receipt: search.receipt } : {},
 });
 
-const RECEIPT_ERRORS = ["unsupported_receipt", "scanned_receipt", "not_a_pdf"] as const;
+const RECEIPT_ERRORS = [
+  "unsupported_receipt",
+  "scanned_receipt",
+  "not_a_pdf",
+  "not_an_image",
+] as const;
 
-function receiptError(error: unknown) {
+function receiptError(error: unknown, kind: ReceiptUpload["kind"]) {
   if (!(error instanceof ApiError)) return "offline";
   if (error.status === 413) return "receipt_too_large";
-  return RECEIPT_ERRORS.find((known) => known === error.detail) ?? "failed";
+  const known = RECEIPT_ERRORS.find((detail) => detail === error.detail) ?? "failed";
+  return known === "unsupported_receipt" && kind === "photo" ? "unsupported_photo" : known;
 }
+
+/** A receipt the user picks as a file. */
+type FileKind = Exclude<ReceiptUpload["kind"], "waiting">;
+
+/** What the status line says is being read. */
+type Importing = { kind: ReceiptUpload["kind"]; count: number };
 
 type Search = {
   query: string;
@@ -110,7 +123,8 @@ function Unpack() {
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
-  const [importing, setImporting] = useState(false);
+  /** The receipt being read, so the page says it is busy: OCR of a photo takes seconds. */
+  const [importing, setImporting] = useState<Importing | null>(null);
   const latestImport = useRef(0);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
@@ -240,41 +254,58 @@ function Unpack() {
     });
   };
 
-  const importReceipt = async (source: ReceiptSource) => {
+  /** Reads a receipt and opens its review. `upload` runs inside, so a photo that fails to
+   * shrink gets the same toast as one that fails to read. */
+  const readAndReview = async (status: Importing, upload: () => Promise<ReceiptUpload>) => {
     const ticket = ++latestImport.current;
-    setImporting(true);
-    const waitingId = "waitingId" in source ? source.waitingId : undefined;
+    setImporting(status);
+    const { kind } = status;
     try {
-      const items = await readReceipt(source);
+      const source = await upload();
+      const read = await readReceipt(source);
       if (ticket !== latestImport.current) return;
-      if (items.length === 0) toast({ message: t("add.receipt.empty") });
+      if (read.items.length === 0) toast({ message: t("add.receipt.empty") });
       else if (context) {
-        setOverlay({ kind: "review", review: receiptReview(items, context), waitingId });
+        const waitingId = source.kind === "waiting" ? source.id : undefined;
+        setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
       }
     } catch (error) {
       if (ticket !== latestImport.current) return;
-      if (waitingId && error instanceof ApiError && error.status === 404) {
+      if (kind === "waiting" && error instanceof ApiError && error.status === 404) {
         toast({ message: t("add.waiting.gone") });
         void queryClient.invalidateQueries({ queryKey: keys.waitingReceipts(householdId) });
         return;
       }
       toast({
-        message: t(`add.receipt.errors.${receiptError(error)}`, {
-          stores: storeList(language),
+        message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
+          stores: storeList(
+            language,
+            kind === "photo" ? PHOTO_STORES : RECEIPT_STORES.map((store) => store.name),
+          ),
         }),
       });
     } finally {
-      if (ticket === latestImport.current) setImporting(false);
+      if (ticket === latestImport.current) setImporting(null);
     }
   };
 
-  const importLatest = useRef(importReceipt);
-  importLatest.current = importReceipt;
+  const importReceipt = (kind: FileKind, files: File[]) =>
+    readAndReview({ kind, count: files.length }, async () =>
+      kind === "pdf"
+        ? { kind, file: files[0] as File }
+        : { kind, files: await shrinkPhotos(files) },
+    );
+
+  const openWaiting = (id: string) =>
+    readAndReview({ kind: "waiting", count: 1 }, async () => ({ kind: "waiting", id }));
+
+  const openLatest = useRef(openWaiting);
+  openLatest.current = openWaiting;
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!receiptToOpen || !context || opened.current === receiptToOpen) return;
     opened.current = receiptToOpen;
-    void importLatest.current({ waitingId: receiptToOpen });
+    void openLatest.current(receiptToOpen);
     void navigate({ search: {}, replace: true });
   }, [receiptToOpen, context, navigate]);
 
@@ -381,6 +412,7 @@ function Unpack() {
     return (
       <ReceiptList
         rows={review.rows}
+        missing={review.missing}
         householdId={householdId}
         locations={household.locations}
         onChange={changeReceipt}
@@ -396,7 +428,7 @@ function Unpack() {
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
           <WaitingReceipts
             cards={waitingCards}
-            onReview={(waiting) => void importReceipt({ waitingId: waiting.id })}
+            onReview={(waiting) => void openWaiting(waiting.id)}
           />
         </div>
       )}
@@ -494,27 +526,38 @@ function Unpack() {
         />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
           <div className="-my-2 flex flex-col items-end">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-0">
               <ReceiptStores />
-              <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
-                <Icon name="receipt" size={18} />
-                {t("add.receipt.import")}
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  aria-describedby={receiptHint}
-                  disabled={importing}
-                  className="sr-only"
-                  onChange={(event) => {
-                    const pdf = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    if (pdf) void importReceipt({ pdf });
-                  }}
-                />
-              </label>
+              <ReceiptInput
+                kind="pdf"
+                label={t("add.receipt.import")}
+                hint={receiptHint}
+                disabled={importing !== null}
+                onFile={importReceipt}
+              />
+              <ReceiptInput
+                kind="photo"
+                label={t("add.receipt.photo")}
+                hint={receiptHint}
+                disabled={importing !== null}
+                onFile={importReceipt}
+              />
             </div>
             <p id={receiptHint} className="m-0 text-right text-xs font-semibold text-ink-2">
               {t("add.receipt.hint")}
+            </p>
+            <p role="status" className="m-0 empty:hidden">
+              {importing && (
+                <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
+                  <span
+                    aria-hidden="true"
+                    className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+                  />
+                  {importing.kind === "photo"
+                    ? t("add.receipt.readingPhotos", { count: importing.count })
+                    : t("add.receipt.reading")}
+                </span>
+              )}
             </p>
           </div>
           {draft ? (
@@ -972,5 +1015,42 @@ function SessionList({
         ))}
       </ul>
     </Sheet>
+  );
+}
+
+/** A button that opens a file picker for a receipt PDF, or the back camera for a photo. */
+function ReceiptInput({
+  kind,
+  label,
+  hint,
+  disabled,
+  onFile,
+}: {
+  kind: FileKind;
+  label: string;
+  hint: string;
+  disabled: boolean;
+  onFile: (kind: FileKind, files: File[]) => void;
+}) {
+  return (
+    <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
+      <Icon name={kind === "pdf" ? "receipt" : "camera"} size={18} />
+      {label}
+      <input
+        type="file"
+        {...(kind === "pdf"
+          ? { accept: "application/pdf" }
+          : // No `capture`: the picker offers the gallery for screenshots next to the camera.
+            { accept: "image/*", multiple: true })}
+        aria-describedby={hint}
+        disabled={disabled}
+        className="sr-only"
+        onChange={(event) => {
+          const files = [...(event.currentTarget.files ?? [])];
+          event.currentTarget.value = "";
+          if (files.length > 0) onFile(kind, files);
+        }}
+      />
+    </label>
   );
 }

@@ -13,7 +13,7 @@ import msgspec
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Controller, Litestar, Request, get, post
 from litestar.di import NamedDependency
-from litestar.exceptions import NotAuthorizedException, NotFoundException
+from litestar.exceptions import ClientException, NotAuthorizedException, NotFoundException
 from litestar.params import FromPath, HeaderParameter
 from msgspec import Struct
 from sqlalchemy import delete, func, select
@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.config import Settings
 from speis.db.models import Household, Membership, User, WaitingReceipt
 from speis.receipts.mail import new_address, receipt_pdfs, recipient_local_part, verified_senders
-from speis.receipts.routes import MAX_BYTES, UnreadableReceipt, read_receipt
+from speis.receipts.routes import MAX_BYTES, read_receipt
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -113,7 +113,7 @@ async def inbound_receipts(
             continue
         try:
             receipt = await read_receipt(content)
-        except UnreadableReceipt:
+        except ClientException:
             continue
         if not receipt.lines:
             continue
@@ -122,6 +122,7 @@ async def inbound_receipts(
                 household_id=household_id,
                 store=receipt.store,
                 lines=msgspec.to_builtins(receipt.lines),
+                missing=msgspec.to_builtins(receipt.missing),
             )
         )
 

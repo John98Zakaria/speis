@@ -21,6 +21,7 @@ import type {
   Language,
   LocationKind,
   Me,
+  Receipt,
   ReceiptItem,
   ScanResult,
 } from "../ui/model";
@@ -30,7 +31,7 @@ import {
   toHistory,
   toHousehold,
   toMe,
-  toReceiptItems,
+  toReceipt,
   toScanResult,
   toShopping,
   toStockItems,
@@ -297,8 +298,14 @@ export function useResolveBarcode(householdId: string) {
   );
 }
 
-/** A receipt PDF to read, or a receipt that arrived by email. */
-export type ReceiptSource = { pdf: File } | { waitingId: string };
+/**
+ * A receipt to read: a PDF, a photo of a paper receipt or screenshots of one in order, or a
+ * receipt that arrived by email.
+ */
+export type ReceiptUpload =
+  | { kind: "pdf"; file: Blob }
+  | { kind: "photo"; files: Blob[] }
+  | { kind: "waiting"; id: string };
 
 /**
  * Reads a receipt on the server once the outbox has been sent, so the server has applied every
@@ -309,12 +316,14 @@ export function useReadReceipt(householdId: string) {
   const speis = useSpeis();
   const queryClient = useQueryClient();
   return useCallback(
-    async (source: ReceiptSource): Promise<ReceiptItem[]> => {
+    async (upload: ReceiptUpload): Promise<Receipt> => {
       await speis.sync.flush();
-      const items =
-        "pdf" in source
-          ? await speis.data.readReceipt(householdId, source.pdf)
-          : await speis.data.openWaitingReceipt(householdId, source.waitingId);
+      const answer =
+        upload.kind === "pdf"
+          ? await speis.data.readReceipt(householdId, upload.file)
+          : upload.kind === "photo"
+            ? await speis.data.readReceiptPhoto(householdId, upload.files)
+            : await speis.data.openWaitingReceipt(householdId, upload.id);
       const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
       const pending = speis.sync
         .entries()
@@ -322,7 +331,8 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      return toReceiptItems(items, map).map((item) => {
+      const { items, missing } = toReceipt(answer, map);
+      const withPending = items.map((item): ReceiptItem => {
         const linked = links.findLast((link) => link.text === item.text);
         if (!linked) return item;
         if (linked.food_id === null) return { ...item, match: { kind: "not_food" } };
@@ -330,6 +340,7 @@ export function useReadReceipt(householdId: string) {
         const variant = linked.variant ?? null;
         return food ? { ...item, match: { kind: "known", food, variant } } : item;
       });
+      return { items: withPending, missing };
     },
     [speis, queryClient, householdId],
   );

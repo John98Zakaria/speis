@@ -48,8 +48,16 @@ async def test_a_new_receipt_address_replaces_the_old_one(anna: Home) -> None:
     assert await receipt_address(anna) == response.json()["address"]
 
 
-ITEMS = (Path(__file__).parent / "fixtures" / "rewe-items.txt").read_text().splitlines()
-REWE_EBON = text_pdf("REWE Markt GmbH", *ITEMS)
+CORPUS = Path(__file__).parent / "receipts" / "corpus"
+REWE_EBON = text_pdf(*(CORPUS / "rewe-ebon" / "receipt.txt").read_text().splitlines())
+# An EDEKA eBon whose apples are not printed, so its total is 3,99 more than its lines.
+EDEKA_SHORT = text_pdf(
+    *(
+        line
+        for line in (CORPUS / "edeka-b-ebon" / "receipt.txt").read_text().splitlines()
+        if "AEPFEL" not in line
+    )
+)
 PASSED = (
     "mx.cloudflare.net; dkim=pass header.d=example.com header.s=s1"
     " (signature verified); dmarc=pass header.from=example.com; spf=none"
@@ -260,27 +268,30 @@ async def test_only_readable_pdfs_wait_and_at_most_three(
     assert len(await waiting(anna)) == 3
 
 
-async def test_reviewing_a_waiting_receipt_matches_its_lines_now(
-    anna: Home, client: AsyncTestClient
+@pytest.mark.parametrize("pdf", [REWE_EBON, EDEKA_SHORT], ids=["rewe", "edeka-missing-an-item"])
+async def test_reviewing_a_waiting_receipt_reads_like_an_upload_now(
+    anna: Home, client: AsyncTestClient, pdf: bytes
 ) -> None:
-    await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), await receipt_address(anna))
+    await deliver(client, receipt_mail(("eBon.pdf", pdf)), await receipt_address(anna))
     [waiting_receipt] = await waiting(anna)
     url = f"/api/households/{anna.id}/receipts/waiting/{waiting_receipt['id']}"
     await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
 
-    items = (await anna.client.get(url)).json()
+    opened = await anna.client.get(url)
 
-    assert [(item["text"], item["units"]) for item in items][:6] == [
-        ("HA-BRUSTFILET", 1),
-        ("UNGAR. SALAMI", 1),
-        ("HAEHNCHENSALAMI", 1),
-        ("HAEHNCHENBRUST", 1),
-        ("EIER FH WEISS", 1),
-        ("H-MILCH MINUS L", 2),
-    ]
-    assert len(items) == 18
-    assert items[5]["match"] == {"type": "known", "food_id": MILK, "variant": None}
-    assert items[0]["match"]["type"] == "suggested"
+    assert opened.status_code == 200, opened.text
+    assert opened.json() == (await anna.read_receipt(pdf)).json()
+
+
+async def test_a_waiting_receipt_keeps_what_it_misses(anna: Home, client: AsyncTestClient) -> None:
+    await deliver(client, receipt_mail(("eBon.pdf", EDEKA_SHORT)), await receipt_address(anna))
+    [waiting_receipt] = await waiting(anna)
+
+    opened = await anna.client.get(
+        f"/api/households/{anna.id}/receipts/waiting/{waiting_receipt['id']}"
+    )
+
+    assert opened.json()["missing"] == {"type": "amount_missing", "cents": 399}
 
 
 async def test_a_waiting_receipt_stays_in_its_household(

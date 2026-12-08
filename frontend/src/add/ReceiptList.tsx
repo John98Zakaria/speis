@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { normalizeVariant } from "../data/apply";
 import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import type { FoodChoice, Location } from "../ui/model";
-import { Checkbox, PrimaryButton, SectionTitle, Tile, useName } from "../ui/parts";
+import type { FoodChoice, Location, Missing } from "../ui/model";
+import { Checkbox, PrimaryButton, SectionTitle, Tile, useLanguage, useName } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine } from "./DraftForm";
 import { FoodSearch, Sheet } from "./FoodSearch";
@@ -34,6 +34,7 @@ function sections(rows: readonly ReceiptRow[]) {
  */
 export function ReceiptList({
   rows,
+  missing,
   householdId,
   locations,
   onChange,
@@ -41,6 +42,7 @@ export function ReceiptList({
   onClose,
 }: {
   rows: readonly ReceiptRow[];
+  missing: Missing | null;
   householdId: string;
   locations: readonly Location[];
   onChange: (event: ReceiptEvent) => void;
@@ -97,6 +99,14 @@ export function ReceiptList({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+        {missing && (
+          <p
+            role="status"
+            className="m-0 rounded-2xl bg-amber-fill px-3.5 py-3 text-sm font-bold text-amber-fill-ink"
+          >
+            <MissingNotice missing={missing} />
+          </p>
+        )}
         {needsFood.length > 0 && (
           <Group title={t("add.receipt.needsFood")}>
             {needsFood.map(({ row, index }) => (
@@ -114,7 +124,7 @@ export function ReceiptList({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block break-words font-bold leading-snug">
-                      {row.text}
+                      {row.name}
                       {row.units > 1 && ` ×${row.units}`}
                     </span>
                     <span className="block text-xs font-semibold text-brand-ink">
@@ -139,7 +149,7 @@ export function ReceiptList({
             {foods.map(({ row, line, index }) => (
               <FoodRow
                 key={index}
-                text={row.text}
+                name={row.name}
                 line={line}
                 onToggle={() => onChange({ type: "toggle", index })}
                 onOpen={() => setEditing(index)}
@@ -153,7 +163,7 @@ export function ReceiptList({
             {notFood.map(({ row, index }) => (
               <li key={index} className="flex min-h-14 items-center gap-2 py-1 pr-1.5 pl-3.5">
                 <span className="min-w-0 flex-1 break-words font-semibold text-ink-2">
-                  {row.text}
+                  {row.name}
                 </span>
                 <button
                   type="button"
@@ -175,13 +185,13 @@ export function ReceiptList({
       </div>
 
       {edited && (
-        <Sheet label={edited.row.text} onClose={() => setEditing(null)}>
+        <Sheet label={edited.row.name} onClose={() => setEditing(null)}>
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
             <DraftForm
               householdId={householdId}
               draft={edited.line.draft}
               locations={locations}
-              hint={edited.row.text}
+              hint={edited.row.name}
               onEdit={(edit) => onChange({ ...edit, index: edited.index })}
               onNotThis={() => setPicking(edited.index)}
               onSetDate={() => setDating(true)}
@@ -221,12 +231,12 @@ export function ReceiptList({
       {picking !== null && (
         <FoodSearch
           householdId={householdId}
-          initialQuery={picked?.line.kind === "food" ? "" : (picked?.text ?? "")}
+          initialQuery={picked?.line.kind === "food" ? "" : (picked?.name ?? "")}
           title={t(
             picked?.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
           )}
           onPick={pick}
-          newName={picked?.line.kind === "food" ? picked.text : undefined}
+          newName={picked?.line.kind === "food" ? picked.name : undefined}
           onCreate={(text) => {
             setCreating({ index: picking, name: text });
             setPicking(null);
@@ -291,12 +301,12 @@ function Group({
 }
 
 function FoodRow({
-  text,
+  name: printed,
   line,
   onToggle,
   onOpen,
 }: {
-  text: string;
+  name: string;
   line: FoodLine;
   onToggle: () => void;
   onOpen: () => void;
@@ -311,7 +321,7 @@ function FoodRow({
       <Checkbox
         checked={checked}
         onChange={onToggle}
-        label={`${label} · ${text}`}
+        label={`${label} · ${printed}`}
         className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
       />
       <button
@@ -342,7 +352,7 @@ function FoodRow({
               </span>
             )}
           </span>
-          <span className="block truncate text-xs font-semibold text-ink-2">{text}</span>
+          <span className="block truncate text-xs font-semibold text-ink-2">{printed}</span>
           <span className="block truncate text-xs font-semibold text-ink-2">
             {[
               ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),
@@ -354,4 +364,13 @@ function FoodRow({
       </button>
     </li>
   );
+}
+
+/** "2 Artikel auf dem Bon wurden nicht gelesen", or the amount the total has over the rows. */
+function MissingNotice({ missing }: { missing: Missing }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  if (missing.type === "items_missing") return t("add.receipt.unread", { count: missing.count });
+  const amount = new Intl.NumberFormat(language, { style: "currency", currency: "EUR" });
+  return t("add.receipt.amountMissing", { amount: amount.format(missing.cents / 100) });
 }

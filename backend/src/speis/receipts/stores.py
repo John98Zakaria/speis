@@ -1,29 +1,34 @@
 """Every store whose receipts Speis reads. Pure: no database, no network."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
-from msgspec import Struct
-
+from speis.receipts.aldi import parse_aldi
+from speis.receipts.edeka import parse_edeka, parse_edeka_pdf
 from speis.receipts.kaufland import parse_kaufland
-from speis.receipts.lines import NotAReceipt, ReceiptLine
-from speis.receipts.rewe import parse_rewe
+from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
+from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 
-PARSERS: dict[str, Callable[[str], list[ReceiptLine]]] = {
-    "kaufland": parse_kaufland,
-    "rewe": parse_rewe,
-}
+type Parser = Callable[[str], ParsedReceipt]
+type Parsers = Mapping[str, Parser]
+
+# Keyed by the store, as `RECEIPT_STORES` in the frontend names it. A PDF's text is exact. A
+# photo's prices are not, so a photo reads with rules that ignore them.
+PARSERS: Parsers = {"kaufland": parse_kaufland, "rewe": parse_rewe, "edeka": parse_edeka_pdf}
+PHOTO_PARSERS: Parsers = {"aldi": parse_aldi, "rewe": parse_rewe_photo, "edeka": parse_edeka}
 
 
-class ParsedReceipt(Struct, frozen=True):
+class StoreReceipt(ParsedReceipt, frozen=True, kw_only=True):
     store: str
-    lines: list[ReceiptLine]
 
 
-def parse_receipt(text: str) -> ParsedReceipt:
-    """The items of the first store whose header and total the text has."""
-    for store, parse in PARSERS.items():
+def parse_receipt(text: str, parsers: Parsers) -> StoreReceipt:
+    """The items of the first store that the text is a receipt of. Lines with the same text are
+    one row, whatever the store: Aldi prints a line per item, and Kaufland or EDEKA print the
+    same product again further down."""
+    for store, parse in parsers.items():
         try:
-            return ParsedReceipt(store, parse(text))
+            parsed = parse(text)
         except NotAReceipt:
             continue
+        return StoreReceipt(merged(parsed.lines), parsed.missing, store=store)
     raise NotAReceipt
