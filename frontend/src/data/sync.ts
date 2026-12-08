@@ -45,6 +45,14 @@ function isPermanent(error: unknown): boolean {
  * optimistic state never shows a command twice or not at all. A batch the server took whose
  * stock fetch failed stays in the outbox, marked `sent`, until a later fetch succeeds.
  */
+/** Commands that change what `/foods` returns for a food. */
+const FOOD_COMMANDS = new Set<Command["type"]>([
+  "create_food",
+  "rename_food",
+  "set_pack_size",
+  "set_min_quantity",
+]);
+
 export function createSync(data: SpeisData, queryClient: QueryClient) {
   let entries: readonly OutboxEntry[] = [];
   const inFlight = new Set<string>();
@@ -59,10 +67,21 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     for (const listener of listeners) listener();
   };
 
-  /** Fetches the stock and, in the same step, drops the commands in `contained` from the outbox. */
+  /**
+   * Fetches the stock and, in the same step, drops the commands in `contained` from the outbox.
+   * When one of them changed a food, the foods come along too, so a new name or minimum never
+   * shows the server's old value in between.
+   */
   async function refresh(householdId: string, contained: ReadonlySet<string>): Promise<ApiStock> {
-    const stock = await data.stock(householdId);
+    const changesFoods = entries.some(
+      (e) => contained.has(e.command.id) && FOOD_COMMANDS.has(e.command.type),
+    );
+    const [stock, foods] = await Promise.all([
+      data.stock(householdId),
+      changesFoods ? data.foods(householdId) : undefined,
+    ]);
     queryClient.setQueryData(keys.stock(householdId), stock);
+    if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
     if (contained.size === 0) return stock;
     const recipes = entries.some(
       (e) => contained.has(e.command.id) && e.command.type.endsWith("_recipe"),

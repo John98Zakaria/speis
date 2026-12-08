@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn, swipeLeft } from "./support";
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -19,22 +19,24 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
 
   await page.goto(`/h/${householdId}/food/${cream}`);
   await expect(page.getByRole("switch", { name: "Immer im Haus" })).toBeChecked();
-  for (let i = 0; i < 3; i++) {
+  const keep = page.getByText("Mindestens im Haus").locator("..");
+  for (const next of ["2", "3", "4"]) {
     await page.getByRole("button", { name: "Eins mehr im Haus" }).click();
+    await expect(keep.getByText(next, { exact: true })).toBeVisible();
   }
   await expect(
     page.getByText("Kommt auf die Einkaufsliste, wenn weniger als 4 da sind."),
   ).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/min-quantity.png` });
 
-  await page.goto(`/h/${householdId}`);
-  await swipeLeft(page, "Sahne");
-  await page.getByRole("button", { name: "Gegessen" }).click();
+  const eaten = page.getByRole("button", { name: "Gegessen" });
+  await eaten.click();
   await expect(page.getByText("Sahne gegessen, steht jetzt auf der Einkaufsliste")).toBeVisible();
-  await swipeLeft(page, "Sahne");
-  await page.getByRole("button", { name: "Gegessen" }).click();
+  await expect(page.getByText("3 im Haus")).toBeVisible();
+  await eaten.click();
   await expect(page.getByText("Sahne gegessen", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 im Haus")).toBeVisible();
 
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.goto(`/h/${householdId}/shopping`);
   await expect(page.getByRole("checkbox", { name: "Sahne×2 von selbst" })).toBeVisible();
 });
