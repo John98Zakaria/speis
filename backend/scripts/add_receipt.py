@@ -21,7 +21,7 @@ import msgspec
 from speis.receipts.lines import NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import pdf_text
 from speis.receipts.photo import photo_text
-from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
+from speis.receipts.stores import PARSERS, PHOTO_PARSERS, Parsers, parse_receipt
 
 CORPUS = Path(__file__).parents[1] / "tests" / "receipts" / "corpus"
 _NAME = re.compile(r"[a-z]+-[a-z0-9-]+")
@@ -85,7 +85,7 @@ def read(inputs: dict[str, bytes]) -> ParsedReceipt:
     return parse(photo_text(list(inputs.values())), PHOTO_PARSERS)
 
 
-def parse(text: str, parsers: tuple) -> ParsedReceipt:
+def parse(text: str, parsers: Parsers) -> ParsedReceipt:
     try:
         return parse_receipt(text, parsers)
     except NotAReceipt:

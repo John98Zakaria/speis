@@ -6,7 +6,7 @@ import { Icon } from "../ui/Icon";
 import { formatDayMonth, type Household, type Member } from "../ui/model";
 import { Avatar, SectionTitle, useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { ROW, SMALL_BUTTON, useServerChange } from "./parts";
+import { ROW, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
 export function Members({ household }: { household: Household }) {
   const { t } = useTranslation();
@@ -106,16 +106,8 @@ function InviteRow({ householdId }: { householdId: string }) {
   const language = useLanguage();
   const create = useCreateInvite(householdId);
   const invite = create.data;
-  const toast = useToast();
-
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast({ message: t("household.copied") });
-    } catch {
-      toast({ message: t("household.copyFailed") });
-    }
-  };
+  const copyText = useCopy();
+  const copy = (text: string) => copyText(text, t("household.copied"));
   const share = async () => {
     if (!invite) return;
     const payload = { title: "Speis", text: t("household.shareText"), url: invite.url };

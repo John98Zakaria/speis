@@ -284,6 +284,18 @@
       "last_location": "Ein Ort muss bleiben.",
       "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
       "offline": "Das geht nur mit Internet."
+    },
+    "receiptMail": {
+      "title": "Kassenbons per E-Mail",
+      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, an diese Adresse weiter. Der Kassenbon wartet dann unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
+      "address": "Kassenbon-Adresse eures Haushalts",
+      "copied": "Adresse kopiert",
+      "newAddress": "Neue Adresse",
+      "replaced": "Neue Adresse. Mails an die alte kommen nicht mehr an.",
+      "guide": {
+        "rewe": "Schalte in der REWE-App den eBon ein. REWE schickt dir dann jeden Kassenbon per Mail, und du leitest die Mail hierher weiter.",
+        "edeka": "Schalte in der EDEKA-App den digitalen Kassenbon per Mail ein, und leite die Mail mit dem eBon hierher weiter."
+      }
     }
   },
   "add": {
@@ -373,7 +385,19 @@
         "failed": "Das hat nicht geklappt. Versuch es noch einmal."
       }
     },
-    "perPack": "Pro Packung"
+    "perPack": "Pro Packung",
+    "waiting": {
+      "label": "Kassenbons zum Ansehen",
+      "title": "{{store}}-Kassenbon",
+      "arrived": "{{when}} angekommen",
+      "items_one": "{{count}} Artikel",
+      "items_other": "{{count}} Artikel",
+      "review": "Ansehen",
+      "notNow": "Nicht jetzt",
+      "throwAway": "Wegwerfen",
+      "thrownAway": "Kassenbon weggeworfen",
+      "gone": "Dieser Kassenbon ist nicht mehr da. Jemand anderes hat ihn schon erledigt."
+    }
   },
   "login": {
     "tagline": "Vorratskammer, Kühlschrank und Gefrierfach deines Haushalts.",

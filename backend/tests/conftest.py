@@ -25,6 +25,8 @@ from speis.cli import run_sync_foods
 from speis.config import Settings
 
 PUBLIC_URL = "https://speis.test"
+EMAIL_INGEST_SECRET = "test-inbound-secret-with-32-bytes"
+EMAIL_INGEST_MAIL_DOMAIN = "bon.speis.test"
 
 
 @pytest.fixture(scope="session")
@@ -35,6 +37,8 @@ def settings() -> Settings:
         google_client_id="test-client-id",
         google_client_secret="test-client-secret",
         cookie_secret=b"test-cookie-secret-with-32-bytes",
+        email_ingest_secret=EMAIL_INGEST_SECRET,
+        email_ingest_mail_domain=EMAIL_INGEST_MAIL_DOMAIN,
     )
 
 

@@ -56,3 +56,19 @@ def test_dev_login_is_rejected_on_a_public_url() -> None:
 def test_rejects_a_malformed_variable(name: str, value: str) -> None:
     with pytest.raises(ConfigError, match=name):
         load_settings({**VALID_ENV, name: value})
+
+
+RECEIPT_MAIL = {"EMAIL_INGEST_SECRET": "x" * 44, "EMAIL_INGEST_MAIL_DOMAIN": "bon.speis.example"}
+
+
+def test_receipts_by_email_is_off_unless_configured() -> None:
+    settings = load_settings({**VALID_ENV, **RECEIPT_MAIL})
+
+    assert settings.email_ingest_mail_domain == "bon.speis.example"
+    assert load_settings(VALID_ENV).email_ingest_mail_domain is None
+
+
+@pytest.mark.parametrize("name", sorted(RECEIPT_MAIL))
+def test_receipts_by_email_needs_both_settings(name: str) -> None:
+    with pytest.raises(ConfigError, match="EMAIL_INGEST_SECRET and EMAIL_INGEST_MAIL_DOMAIN"):
+        load_settings({**VALID_ENV, name: RECEIPT_MAIL[name]})

@@ -1,21 +1,55 @@
 import { useTranslation } from "react-i18next";
 import type { Language } from "../ui/model";
 
-/** The stores whose PDF receipts the backend parses, in `receipts/stores.py` order. A store
- * without a logo shows its name. */
-export const RECEIPT_STORES: readonly { name: string; logo?: string }[] = [
-  { name: "Kaufland", logo: "/stores/kaufland.svg" },
-  { name: "REWE", logo: "/stores/rewe.svg" },
-  { name: "EDEKA" },
+type ReceiptStore = { name: string; logo?: string } & (
+  | { key: "kaufland"; byEmail: false }
+  | { key: "rewe" | "edeka"; byEmail: true }
+);
+
+/**
+ * The stores whose PDF receipts the backend parses, keyed like `PARSERS` in `receipts/stores.py`.
+ * A store without a logo shows its name. `byEmail`: the store mails the eBon, so it can be
+ * forwarded to the household's receipt address. Kaufland keeps it in its app.
+ */
+export const RECEIPT_STORES: readonly ReceiptStore[] = [
+  { key: "kaufland", name: "Kaufland", logo: "/stores/kaufland.svg", byEmail: false },
+  { key: "rewe", name: "REWE", logo: "/stores/rewe.svg", byEmail: true },
+  { key: "edeka", name: "EDEKA", byEmail: true },
 ];
 
 /** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`
  * order. */
 export const PHOTO_STORES = ["Aldi", "REWE", "EDEKA"] as const;
 
+/** The stores that mail their eBon, each with a forwarding guide on the Household screen. */
+export const EMAIL_STORES = RECEIPT_STORES.filter(
+  (store): store is Extract<ReceiptStore, { byEmail: true }> => store.byEmail,
+);
+
+/** "REWE" for the backend's store key `rewe`. */
+export function storeName(key: string): string {
+  return RECEIPT_STORES.find((store) => store.key === key)?.name ?? key;
+}
+
 /** "Kaufland und REWE": the stores as one phrase, for a message. */
 export function storeList(language: Language, stores: readonly string[]) {
   return new Intl.ListFormat(language, { type: "conjunction" }).format(stores);
+}
+
+/** A store's logo, or its name where Speis has no logo. */
+export function StoreLogo({ store }: { store: ReceiptStore }) {
+  return store.logo ? (
+    <img
+      src={store.logo}
+      alt={store.name}
+      title={store.name}
+      className="h-5 w-auto rounded-[4px]"
+    />
+  ) : (
+    <span className="flex h-5 items-center rounded-[4px] bg-chip px-1 text-[11px] font-extrabold text-chip-ink">
+      {store.name}
+    </span>
+  );
 }
 
 export function ReceiptStores() {
@@ -27,18 +61,7 @@ export function ReceiptStores() {
     >
       {RECEIPT_STORES.map((store) => (
         <li key={store.name} className="flex">
-          {store.logo ? (
-            <img
-              src={store.logo}
-              alt={store.name}
-              title={store.name}
-              className="h-5 w-auto rounded-[4px]"
-            />
-          ) : (
-            <span className="flex h-5 items-center rounded-[4px] bg-chip px-1 text-[11px] font-extrabold text-chip-ink">
-              {store.name}
-            </span>
-          )}
+          <StoreLogo store={store} />
         </li>
       ))}
     </ul>

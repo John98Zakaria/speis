@@ -437,6 +437,18 @@ These constraints come from the browsers, not from the stack.
 - Camera access works in installed PWAs on current iOS and Android. The camera, service workers, and push all need HTTPS. Coolify provides HTTPS through Traefik and Let's Encrypt.
 - Open Food Facts asks clients to send a descriptive `User-Agent` and to stay under about 100 product reads per minute. The app looks up each barcode once per household, so it stays far below that limit.
 
+## Next features
+
+### Receipts by email
+
+REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes five steps to get it into Speis: open the mail, save the PDF, open Speis, tap **Kassenbon einlesen**, pick the file. That is too much to do after every shop.
+
+- **Each household has its own address.** The Household screen shows it, for example `bon-k7m2xq@speis.jsorial.com`, with **Copy** and a short guide for each store that mails its eBon, for forwarding that mail there from the address you sign in with. **New address** replaces it, and the old address stops working.
+- **Only members can send.** Speis takes a receipt only from the address a member signs in with, and only when the mail proves it came from there. A store cannot send to the address directly, and neither can anyone who learns it.
+- **A receipt waits.** A receipt that arrives by email does nothing to the stock on its own. The add screen shows it as a card above the camera, "REWE receipt, arrived today, 14 items", with **Review**. Review opens the same list as **Kassenbon einlesen**. The Eat soon screen shows the same card while a receipt waits, because people open Speis there.
+- **Receipts that were never reviewed go away.** After 14 days a waiting receipt disappears. Two waiting receipts show as two cards, newest first. **Not now** on a card hides it from this phone until the next receipt arrives; **Throw away** deletes it for everyone.
+- **Only receipts get in.** Mail with no PDF the parsers can read, or from anyone but a member, is dropped and leaves no trace in the app. Speis keeps only the receipt lines it read, never the mail or the PDF.
+
 ## Scope by phase
 
 ### Phase 0: risk prototype

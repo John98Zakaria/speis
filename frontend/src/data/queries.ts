@@ -23,6 +23,7 @@ import type {
   Receipt,
   ReceiptItem,
   ScanResult,
+  WaitingReceipt,
 } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import {
@@ -34,6 +35,7 @@ import {
   toScanResult,
   toShopping,
   toStockItems,
+  toWaitingReceipt,
 } from "./map";
 import { applyAll, type FoodFacts, snapshot } from "./optimistic";
 import type { Alias, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
@@ -297,8 +299,14 @@ export function useResolveBarcode(householdId: string) {
   );
 }
 
-/** A receipt to read: a PDF, or a photo of a paper receipt or screenshots of one, in order. */
-export type ReceiptUpload = { kind: "pdf"; file: Blob } | { kind: "photo"; files: Blob[] };
+/**
+ * A receipt to read: a PDF, a photo of a paper receipt or screenshots of one in order, or a
+ * receipt that arrived by email.
+ */
+export type ReceiptUpload =
+  | { kind: "pdf"; file: Blob }
+  | { kind: "photo"; files: Blob[] }
+  | { kind: "waiting"; id: string };
 
 /**
  * Reads a receipt on the server once the outbox has been sent, so the server has applied every
@@ -314,7 +322,9 @@ export function useReadReceipt(householdId: string) {
       const answer =
         upload.kind === "pdf"
           ? await speis.data.readReceipt(householdId, upload.file)
-          : await speis.data.readReceiptPhoto(householdId, upload.files);
+          : upload.kind === "photo"
+            ? await speis.data.readReceiptPhoto(householdId, upload.files)
+            : await speis.data.openWaitingReceipt(householdId, upload.id);
       const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
       const pending = speis.sync
         .entries()
@@ -335,6 +345,52 @@ export function useReadReceipt(householdId: string) {
     },
     [speis, queryClient, householdId],
   );
+}
+
+/** The receipts that arrived by email and wait for review. */
+export function useWaitingReceipts(householdId: string) {
+  const data = useData();
+  return useQuery({
+    queryKey: keys.waitingReceipts(householdId),
+    queryFn: async () => (await data.waitingReceipts(householdId)).map(toWaitingReceipt),
+    refetchOnMount: "always",
+  });
+}
+
+/** Deletes a waiting receipt for everyone. The card goes at once, and comes back if that fails. */
+export function useThrowAwayReceipt(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (receiptId: string) => {
+      const key = keys.waitingReceipts(householdId);
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData<WaitingReceipt[]>(key, (list) =>
+        list?.filter((r) => r.id !== receiptId),
+      );
+      try {
+        await data.throwAwayReceipt(householdId, receiptId);
+      } finally {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
+    },
+    [data, queryClient, householdId],
+  );
+}
+
+/** The household's receipt address, made on first view. Null while the server has none. */
+export function useReceiptAddress(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const address = useQuery({
+    queryKey: keys.receiptAddress(householdId),
+    queryFn: () => data.receiptAddress(householdId),
+  });
+  const replace = useMutation({
+    mutationFn: () => data.newReceiptAddress(householdId),
+    onSuccess: (next) => queryClient.setQueryData(keys.receiptAddress(householdId), next),
+  });
+  return { address: address.data, replace };
 }
 
 export function useCreateInvite(householdId: string) {

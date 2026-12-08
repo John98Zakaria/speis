@@ -17,6 +17,7 @@ import {
   shortNames,
   type TileHue,
   toIsoDate,
+  type WaitingReceipt,
 } from "../ui/model";
 import { keyOf, type Lot, lotId } from "./apply";
 import type {
@@ -28,6 +29,7 @@ import type {
   ApiReceipt,
   ApiShoppingEntry,
   ApiStats,
+  ApiWaitingReceipt,
   Command,
   Resolution,
 } from "./speis";
@@ -62,6 +64,7 @@ export function toMe(me: ApiMe): Me {
     id: me.id,
     name: me.display_name,
     language: me.locale,
+    email: me.email,
     mainHouseholdId: me.main_household_id,
     households: me.households.map((h) => ({
       id: h.id,
@@ -361,5 +364,14 @@ export function toReceipt(
           : (matchedFood(match, foods) ?? { kind: "unknown" }),
     })),
     missing,
+  };
+}
+
+export function toWaitingReceipt(receipt: ApiWaitingReceipt): WaitingReceipt {
+  return {
+    id: receipt.id,
+    store: receipt.store,
+    receivedAt: receipt.received_at,
+    lines: receipt.lines,
   };
 }

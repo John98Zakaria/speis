@@ -12,3 +12,4 @@ backend/static/
 frontend/.tanstack/
 test-results/
 playwright-report/
+.wrangler/

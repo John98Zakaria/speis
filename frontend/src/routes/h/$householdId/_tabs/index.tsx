@@ -1,6 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useWaitingCards, WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
@@ -45,6 +46,8 @@ function EatSoon() {
   const stock = useStock(householdId);
   const groups = groupByUrgency(stock.data ?? [], today);
   const urgent = groups.today.length + groups.next3.length;
+  const waitingCards = useWaitingCards(householdId);
+  const navigate = useNavigate();
 
   return (
     <div className="flex flex-col gap-3.5 px-4 pt-[max(24px,env(safe-area-inset-top))]">
@@ -76,6 +79,17 @@ function EatSoon() {
           </>
         ) : null}
       </header>
+
+      <WaitingReceipts
+        cards={waitingCards}
+        onReview={(receipt) =>
+          void navigate({
+            to: "/h/$householdId/add",
+            params: { householdId },
+            search: { receipt: receipt.id },
+          })
+        }
+      />
 
       {urgent > 0 && <CookTonight householdId={householdId} />}
 

@@ -41,6 +41,8 @@ export type Me = {
   id: string;
   name: string;
   language: Language;
+  /** The Google sign-in address, the only one Speis takes receipt mail from. */
+  email: string;
   mainHouseholdId: string;
   households: HouseholdRef[];
   onboarded: boolean;
@@ -165,6 +167,9 @@ export type Missing =
   | { type: "amount_missing"; cents: number };
 
 export type Receipt = { items: ReceiptItem[]; missing: Missing | null };
+
+/** A receipt that arrived by email and waits for someone to review it. */
+export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };
 
 /** "Proteinpudding · Schoko": how every screen names a lot. */
 export function withVariant(name: string, variant: string | null | undefined): string {

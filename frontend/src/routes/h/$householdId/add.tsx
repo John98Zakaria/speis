@@ -1,4 +1,5 @@
-import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,9 +29,11 @@ import {
   unpack,
 } from "../../../add/unpack";
 import { type CameraStatus, useCamera } from "../../../add/useCamera";
+import { useWaitingCards, WaitingReceipts } from "../../../add/WaitingReceipts";
 import { ApiError } from "../../../data/api";
 import { newId, nowIso } from "../../../data/commands";
 import {
+  keys,
   type ReceiptUpload,
   useCommands,
   useFoods,
@@ -38,6 +41,7 @@ import {
   useReadReceipt,
   useResolveBarcode,
   useShopping,
+  useThrowAwayReceipt,
 } from "../../../data/queries";
 import { Icon } from "../../../ui/Icon";
 import type { DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/model";
@@ -45,8 +49,13 @@ import { PrimaryButton, Tile, useLanguage, useName, useToday } from "../../../ui
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useToast } from "../../../ui/toast";
 
+/** `receipt` opens a receipt that arrived by email for review, as **Review** on Eat soon does. */
+type AddSearch = { receipt?: string };
+
 export const Route = createFileRoute("/h/$householdId/add")({
   component: Unpack,
+  validateSearch: (search: Record<string, unknown>): AddSearch =>
+    typeof search.receipt === "string" ? { receipt: search.receipt } : {},
 });
 
 const RECEIPT_ERRORS = [
@@ -63,6 +72,12 @@ function receiptError(error: unknown, kind: ReceiptUpload["kind"]) {
   return known === "unsupported_receipt" && kind === "photo" ? "unsupported_photo" : known;
 }
 
+/** A receipt the user picks as a file. */
+type FileKind = Exclude<ReceiptUpload["kind"], "waiting">;
+
+/** What the status line says is being read. */
+type Importing = { kind: ReceiptUpload["kind"]; count: number };
+
 type Search = {
   query: string;
   shoppingItem?: ShoppingItem;
@@ -78,7 +93,7 @@ type Page =
 /** What covers the scanner. One at a time: opening one closes the one before. */
 type Overlay =
   | Page
-  | { kind: "review"; review: ReceiptReview }
+  | { kind: "review"; review: ReceiptReview; waitingId?: string }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
   | { kind: "date"; target: DateTarget };
@@ -86,6 +101,9 @@ type Overlay =
 function Unpack() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
+  const { receipt: receiptToOpen } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const queryClient = useQueryClient();
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const toast = useToast();
@@ -97,6 +115,8 @@ function Unpack() {
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
   const readReceipt = useReadReceipt(householdId);
+  const waitingCards = useWaitingCards(householdId);
+  const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const language = useLanguage();
   const receiptHint = useId();
 
@@ -104,9 +124,7 @@ function Unpack() {
   const stateRef = useRef(initialUnpack);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** The receipt being read, so the page says it is busy: OCR of a photo takes seconds. */
-  const [importing, setImporting] = useState<{ kind: ReceiptUpload["kind"]; count: number } | null>(
-    null,
-  );
+  const [importing, setImporting] = useState<Importing | null>(null);
   const latestImport = useRef(0);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
@@ -236,20 +254,28 @@ function Unpack() {
     });
   };
 
-  const importReceipt = async (kind: ReceiptUpload["kind"], files: File[]) => {
+  /** Reads a receipt and opens its review. `upload` runs inside, so a photo that fails to
+   * shrink gets the same toast as one that fails to read. */
+  const readAndReview = async (status: Importing, upload: () => Promise<ReceiptUpload>) => {
     const ticket = ++latestImport.current;
-    setImporting({ kind, count: files.length });
+    setImporting(status);
+    const { kind } = status;
     try {
-      const read = await readReceipt(
-        kind === "pdf"
-          ? { kind, file: files[0] as File }
-          : { kind, files: await shrinkPhotos(files) },
-      );
+      const source = await upload();
+      const read = await readReceipt(source);
       if (ticket !== latestImport.current) return;
       if (read.items.length === 0) toast({ message: t("add.receipt.empty") });
-      else if (context) setOverlay({ kind: "review", review: receiptReview(read, context) });
+      else if (context) {
+        const waitingId = source.kind === "waiting" ? source.id : undefined;
+        setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
+      }
     } catch (error) {
       if (ticket !== latestImport.current) return;
+      if (kind === "waiting" && error instanceof ApiError && error.status === 404) {
+        toast({ message: t("add.waiting.gone") });
+        void queryClient.invalidateQueries({ queryKey: keys.waitingReceipts(householdId) });
+        return;
+      }
       toast({
         message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
           stores: storeList(
@@ -263,20 +289,41 @@ function Unpack() {
     }
   };
 
+  const importReceipt = (kind: FileKind, files: File[]) =>
+    readAndReview({ kind, count: files.length }, async () =>
+      kind === "pdf"
+        ? { kind, file: files[0] as File }
+        : { kind, files: await shrinkPhotos(files) },
+    );
+
+  const openWaiting = (id: string) =>
+    readAndReview({ kind: "waiting", count: 1 }, async () => ({ kind: "waiting", id }));
+
+  const openLatest = useRef(openWaiting);
+  openLatest.current = openWaiting;
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!receiptToOpen || !context || opened.current === receiptToOpen) return;
+    opened.current = receiptToOpen;
+    void openLatest.current(receiptToOpen);
+    void navigate({ search: {}, replace: true });
+  }, [receiptToOpen, context, navigate]);
+
   const changeReceipt = (event: ReceiptEvent) => {
     if (!context) return;
     setOverlay((current) =>
       current?.kind === "review"
-        ? { kind: "review", review: receipt(current.review, event, context) }
+        ? { ...current, review: receipt(current.review, event, context) }
         : current,
     );
   };
 
   const addReceipt = () => {
-    if (!review || !context) return;
+    if (overlay?.kind !== "review" || !context) return;
     const since = stateRef.current.session.length;
-    const { entries, send: commands } = commitReceipt(review, context);
+    const { entries, send: commands } = commitReceipt(overlay.review, context);
     send(...commands);
+    if (overlay.waitingId) void throwAwayReceipt(overlay.waitingId).catch(() => undefined);
     step({ type: "added", entries });
     setOverlay(null);
     toastAdded(t("flows.quick.added", { count: addedCount(entries) }), since);
@@ -377,6 +424,14 @@ function Unpack() {
 
   return (
     <div className="fixed inset-0 mx-auto flex max-w-md flex-col overflow-hidden bg-cam text-white">
+      {waitingCards.shown.length > 0 && !draft && (
+        <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3">
+          <WaitingReceipts
+            cards={waitingCards}
+            onReview={(waiting) => void openWaiting(waiting.id)}
+          />
+        </div>
+      )}
       <div
         className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
       >
@@ -498,9 +553,9 @@ function Unpack() {
                     aria-hidden="true"
                     className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
                   />
-                  {importing.kind === "pdf"
-                    ? t("add.receipt.reading")
-                    : t("add.receipt.readingPhotos", { count: importing.count })}
+                  {importing.kind === "photo"
+                    ? t("add.receipt.readingPhotos", { count: importing.count })
+                    : t("add.receipt.reading")}
                 </span>
               )}
             </p>
@@ -971,11 +1026,11 @@ function ReceiptInput({
   disabled,
   onFile,
 }: {
-  kind: ReceiptUpload["kind"];
+  kind: FileKind;
   label: string;
   hint: string;
   disabled: boolean;
-  onFile: (kind: ReceiptUpload["kind"], files: File[]) => void;
+  onFile: (kind: FileKind, files: File[]) => void;
 }) {
   return (
     <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
