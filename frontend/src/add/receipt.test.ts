@@ -27,7 +27,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     openedDays: null,
     dateKind: "best_before",
     addCount: 0,
-    staple: false,
+    minQuantity: 0,
     custom: false,
     homemade: false,
     aliases: [],

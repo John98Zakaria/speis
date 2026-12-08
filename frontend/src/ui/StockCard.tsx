@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { moveCommand, openCommand, takeOutCommand } from "../data/commands";
+import { foodShortfall } from "../data/optimistic";
 import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
@@ -68,8 +69,8 @@ export function partName(name: string, item: StockItem, units: number | undefine
 }
 
 /**
- * Runs a stock action with an undo toast. Taking out the last one of a staple also says that it
- * went on the shopping list, which is the server's rule, so nobody has to add it by hand.
+ * Runs a stock action with an undo toast. Taking a food below its minimum also says that it went
+ * on the shopping list, which is the server's rule, so nobody has to add it by hand.
  */
 export function useStockAction(householdId: string) {
   const { t } = useTranslation();
@@ -88,12 +89,18 @@ export function useStockAction(householdId: string) {
     const named = name(item.names, item.variant);
     const label = item.counted && units > 1 ? `${named} ×${units}` : named;
     const done = t(`actions.done.${action}`, { name: label });
-    const left = (stock ?? [])
-      .filter((other) => other.foodId === item.foodId)
-      .reduce((sum, other) => sum + other.units, 0);
+    const after = (stock ?? []).map((other) => ({
+      food_id: other.foodId,
+      units: other.id === item.id ? other.units - units : other.units,
+    }));
     const listed = (shopping ?? []).some((entry) => entry.foodId === item.foodId);
-    const staple = foods?.find((f) => f.id === item.foodId)?.staple ?? true;
-    const restocks = (action === "eaten" || action === "discarded") && left === units && staple;
+    const restocks =
+      (action === "eaten" || action === "discarded") &&
+      foodShortfall(
+        after,
+        item.foodId,
+        foods?.find((f) => f.id === item.foodId),
+      ) > 0;
     undoable(command, restocks && !listed ? t("actions.onList", { done }) : done);
   };
 }

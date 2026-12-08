@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Lot } from "./apply";
-import { applyAll, applyCommand, type OptimisticContext, snapshot } from "./optimistic";
+import {
+  applyAll,
+  applyCommand,
+  type FoodFacts,
+  type OptimisticContext,
+  shortfall,
+  snapshot,
+} from "./optimistic";
 import type { ApiStock, Command } from "./speis";
 
 const ANNA = "00000000-0000-4000-8000-00000000000a";
@@ -21,12 +28,9 @@ const lot: Lot = {
   last_confirmed_by: ANNA,
 };
 
-function context(snapshots = new Map(), staple = true): OptimisticContext {
-  return {
-    actor: ANNA,
-    foods: new Map([["milk", { staple, predictedDays: { [FRIDGE]: 7 } }]]),
-    snapshots,
-  };
+function context(snapshots = new Map(), facts: Partial<FoodFacts> = {}): OptimisticContext {
+  const milk = { minQuantity: 1, packSize: null, predictedDays: { [FRIDGE]: 7 }, ...facts };
+  return { actor: ANNA, foods: new Map([["milk", milk]]), snapshots };
 }
 
 const add: Command = {
@@ -42,13 +46,74 @@ const add: Command = {
 const eat: Command = { type: "use_up", id: "c-eat", occurred_at: at, lot: key, units: 1 };
 
 describe("applyCommand", () => {
-  it("puts the last unit of a staple on the shopping list, like the server", () => {
+  it("puts the last unit on the shopping list, and nothing with no minimum, like the server", () => {
     const after = applyCommand({ lots: [lot], shopping: [] }, eat, context());
     expect(after.lots).toEqual([]);
     expect(after.shopping).toMatchObject([{ food_id: "milk", auto: true, quantity: 1 }]);
     expect(
-      applyCommand({ lots: [lot], shopping: [] }, eat, context(new Map(), false)).shopping,
+      applyCommand({ lots: [lot], shopping: [] }, eat, context(new Map(), { minQuantity: 0 }))
+        .shopping,
     ).toEqual([]);
+  });
+
+  it("lists a food below its minimum for the difference, and an add takes it off", () => {
+    const four = context(new Map(), { minQuantity: 4 });
+    const home: ApiStock = { lots: [{ ...lot, units: 4 }], shopping: [] };
+    const eatTwo = applyCommand(home, { ...eat, units: 2 }, four);
+    expect(eatTwo.shopping).toMatchObject([{ food_id: "milk", quantity: 2, auto: true }]);
+    const eatOne = applyCommand(eatTwo, { ...eat, id: "c-eat-2" }, four);
+    expect(eatOne.shopping).toMatchObject([{ quantity: 3 }]);
+    expect(applyCommand(eatOne, { ...add, units: 3 }, four).shopping).toEqual([]);
+  });
+
+  it("raising the minimum tops up the list at once", () => {
+    const after = applyCommand(
+      { lots: [lot], shopping: [] },
+      { type: "set_min_quantity", id: "m", occurred_at: at, food_id: "milk", min_quantity: 4 },
+      context(),
+    );
+    expect(after.shopping).toMatchObject([{ food_id: "milk", quantity: 3, auto: true }]);
+  });
+
+  it("never lowers what the list already asks for", () => {
+    const entry = {
+      id: "s",
+      food_id: "milk",
+      text: null,
+      quantity: 5,
+      auto: false,
+      added_by: ANNA,
+      added_at: at,
+      checked_at: at,
+      checked_by: ANNA,
+    };
+    const home: ApiStock = { lots: [{ ...lot, units: 4 }], shopping: [entry] };
+    const after = applyCommand(home, { ...eat, units: 2 }, context(new Map(), { minQuantity: 4 }));
+    expect(after.shopping).toEqual([entry]);
+  });
+
+  it("undo puts back what the list asked for before", () => {
+    const four = context(new Map(), { minQuantity: 4 });
+    const before = applyCommand({ lots: [{ ...lot, units: 4 }], shopping: [] }, eat, four);
+    expect(before.shopping).toMatchObject([{ quantity: 1 }]);
+    const eatTwo: Command = { ...eat, id: "c-eat-2", units: 2 };
+    const server = applyCommand(before, eatTwo, four);
+    expect(server.shopping).toMatchObject([{ quantity: 3 }]);
+    const undone = applyCommand(
+      server,
+      { type: "undo", id: "u", occurred_at: at, event_id: "c-eat-2" },
+      context(new Map([["c-eat-2", snapshot(before, eatTwo)]]), { minQuantity: 4 }),
+    );
+    expect(undone).toEqual(before);
+  });
+
+  it("counts the minimum of a food counted by the piece in packs", () => {
+    const eggs = context(new Map(), { minQuantity: 2, packSize: 10 });
+    const after = applyCommand({ lots: [{ ...lot, units: 14 }], shopping: [] }, eat, eggs);
+    expect(after.shopping).toMatchObject([{ food_id: "milk", quantity: 1 }]);
+    expect(shortfall(2, 10, 13)).toBe(1);
+    expect(shortfall(2, 10, 20)).toBe(0);
+    expect(shortfall(4, 1, 1)).toBe(3);
   });
 
   it("sets the quantity of a list entry and leaves a missing entry off the list", () => {

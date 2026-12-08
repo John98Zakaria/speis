@@ -152,7 +152,7 @@ function useOptimisticStock(householdId: string): ApiStock | undefined {
     const facts = new Map<string, FoodFacts>(
       [...(foods?.values() ?? [])].map((f) => [
         f.id,
-        { staple: f.staple, predictedDays: f.predictedDays },
+        { minQuantity: f.minQuantity, packSize: f.packSize, predictedDays: f.predictedDays },
       ]),
     );
     return applyAll(server, pending, { actor, foods: facts, snapshots: speis.sync.snapshots });

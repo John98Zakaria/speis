@@ -1449,7 +1449,7 @@
                                             "$ref": "#/components/schemas/SetPackSize"
                                         },
                                         {
-                                            "$ref": "#/components/schemas/SetStaple"
+                                            "$ref": "#/components/schemas/SetMinQuantity"
                                         },
                                         {
                                             "$ref": "#/components/schemas/LinkBarcode"
@@ -3211,7 +3211,7 @@
                             "create_food",
                             "rename_food",
                             "set_pack_size",
-                            "set_staple",
+                            "set_min_quantity",
                             "link_barcode",
                             "link_receipt_text",
                             "shopping_add",
@@ -3304,7 +3304,7 @@
                                 "$ref": "#/components/schemas/SetPackSize"
                             },
                             {
-                                "$ref": "#/components/schemas/SetStaple"
+                                "$ref": "#/components/schemas/SetMinQuantity"
                             },
                             {
                                 "$ref": "#/components/schemas/LinkBarcode"
@@ -3490,8 +3490,8 @@
                     "add_count": {
                         "type": "integer"
                     },
-                    "staple": {
-                        "type": "boolean"
+                    "min_quantity": {
+                        "type": "integer"
                     },
                     "default_location_id": {
                         "oneOf": [
@@ -3538,13 +3538,13 @@
                     "id",
                     "key",
                     "location_kind",
+                    "min_quantity",
                     "name",
                     "opened_days",
                     "pack_size",
                     "predicted_days",
                     "shelf_life_days",
                     "short",
-                    "staple",
                     "variants"
                 ],
                 "title": "FoodOut"
@@ -4945,6 +4945,40 @@
                 ],
                 "title": "SetLevel"
             },
+            "SetMinQuantity": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "min_quantity": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 0.0
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_min_quantity"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "min_quantity",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "SetMinQuantity"
+            },
             "SetPackSize": {
                 "properties": {
                     "id": {
@@ -4985,38 +5019,6 @@
                     "type"
                 ],
                 "title": "SetPackSize"
-            },
-            "SetStaple": {
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "occurred_at": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "food_id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "staple": {
-                        "type": "boolean"
-                    },
-                    "type": {
-                        "type": "string",
-                        "const": "set_staple"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "food_id",
-                    "id",
-                    "occurred_at",
-                    "staple",
-                    "type"
-                ],
-                "title": "SetStaple"
             },
             "SetVariant": {
                 "properties": {

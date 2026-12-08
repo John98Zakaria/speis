@@ -82,7 +82,8 @@ export type FoodChoice = {
   openedDays: number | null;
   dateKind: DateKind;
   addCount: number;
-  staple: boolean;
+  /** The packs the household always wants at home. Below it, the food goes on the list. */
+  minQuantity: number;
   /** The household made this food, so it may rename it. */
   custom: boolean;
   /** A dish the household cooked: a custom food among the leftovers. */

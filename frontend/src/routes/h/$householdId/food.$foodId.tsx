@@ -5,8 +5,8 @@ import {
   renameFoodCommand,
   setExpiryCommand,
   setLevelCommand,
+  setMinQuantityCommand,
   setPackSizeCommand,
-  setStapleCommand,
   shoppingAddCommand,
 } from "../../../data/commands";
 import { useCommands, useFoods, useHistory, useShopping, useStock } from "../../../data/queries";
@@ -202,16 +202,38 @@ function SwitchRow({
   );
 }
 
+/** How many packs the household always wants at home: below that, the food goes on the list. */
 function StapleSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
+  const { minQuantity } = food;
+  const counted = food.packSize !== null;
   return (
-    <SwitchRow
-      title={t("detail.staple")}
-      line={food.staple ? t("detail.stapleOn") : t("detail.stapleOff")}
-      checked={food.staple}
-      onChange={(staple) => send(setStapleCommand(food.id, staple))}
-    />
+    <>
+      <SwitchRow
+        title={t("detail.staple")}
+        line={
+          minQuantity > 0
+            ? t(counted ? "detail.stapleOnPacks" : "detail.stapleOn", { count: minQuantity })
+            : t("detail.stapleOff")
+        }
+        checked={minQuantity > 0}
+        onChange={(on) => send(setMinQuantityCommand(food.id, on ? 1 : 0))}
+      />
+      {minQuantity > 0 && (
+        <div className="-mt-2 flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
+          <span className="text-base font-extrabold">
+            {t(counted ? "detail.keepAtLeastPacks" : "detail.keepAtLeast")}
+          </span>
+          <Stepper
+            value={minQuantity}
+            onChange={(next) => send(setMinQuantityCommand(food.id, next))}
+            fewer={t("detail.keepFewer")}
+            more={t("detail.keepMore")}
+          />
+        </div>
+      )}
+    </>
   );
 }
 
