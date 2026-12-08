@@ -385,6 +385,29 @@
         "failed": "That did not work. Try again."
       }
     },
+    "scan": {
+      "title": "Photograph a receipt",
+      "close": "Close the receipt camera",
+      "aim": "Hold the receipt in view.",
+      "found": "Receipt found. Take the photo.",
+      "taking": "Taking the photo…",
+      "shutter": "Take photo",
+      "gallery": "From gallery",
+      "galleryHint": "A photo of the receipt or the screenshots from the EDEKA app",
+      "noCamera": "A photo or screenshots from the gallery work without it.",
+      "check": "Check the corners",
+      "checkHint": "Drag the corners onto the corners of the receipt.",
+      "photo": "Photo of the receipt",
+      "keys": "The arrow keys move the corner, with Shift in bigger steps.",
+      "corner": {
+        "topLeft": "Top left corner",
+        "topRight": "Top right corner",
+        "bottomRight": "Bottom right corner",
+        "bottomLeft": "Bottom left corner"
+      },
+      "retake": "Retake",
+      "use": "Read receipt"
+    },
     "perPack": "Per pack",
     "waiting": {
       "label": "Receipts waiting for review",

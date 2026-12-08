@@ -72,7 +72,9 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   await expect(page.getByLabel("Kassenbon einlesen")).toHaveAccessibleDescription(
     "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
   );
-  await expect(page.getByLabel("Foto oder Screenshots vom Bon")).toHaveAccessibleDescription(
+  await expect(
+    page.getByRole("button", { name: "Foto oder Screenshots vom Bon" }),
+  ).toHaveAccessibleDescription(
     "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
   );
 });
@@ -309,9 +311,12 @@ test("a receipt line suggests the variety it names", async ({ page }) => {
   }
 });
 
-function uploadPhoto(page: Page, ...buffers: Buffer[]) {
-  return page
-    .getByLabel("Foto oder Screenshots vom Bon")
+/** Opens the receipt scanner and picks the images from the gallery. */
+async function uploadPhoto(page: Page, ...buffers: Buffer[]) {
+  await page.getByRole("button", { name: "Foto oder Screenshots vom Bon" }).click();
+  await page
+    .getByRole("region", { name: "Kassenbon fotografieren" })
+    .getByLabel("Aus der Galerie")
     .setInputFiles(
       buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
     );
