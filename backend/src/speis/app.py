@@ -28,6 +28,8 @@ from speis.households.routes import (
     update_me,
 )
 from speis.logs import log_server_error, logging_config
+from speis.notifications.push import PushSender, WebPush
+from speis.notifications.reminders import send_reminders_every_quarter_hour
 from speis.notifications.routes import PushSubscriptionController, push_key
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
@@ -52,7 +54,8 @@ async def health(db_session: NamedDependency[AsyncSession]) -> Health:
     return Health(status="ok")
 
 
-def create_app(settings: Settings | None = None) -> Litestar:
+def create_app(settings: Settings | None = None, push: PushSender | None = None) -> Litestar:
+    """`push` replaces the real push sender, for tests. With push off nothing is sent."""
     settings = settings or load_settings(os.environ)
     alchemy = SQLAlchemyAsyncConfig(
         connection_string=settings.database_url,
@@ -60,6 +63,14 @@ def create_app(settings: Settings | None = None) -> Litestar:
         before_send_handler="autocommit_include_redirects",
         session_dependency_key="alchemy_session",
         create_all=False,
+    )
+    sender = None
+    if settings.vapid_private_key is not None:
+        sender = push or WebPush(settings.vapid_private_key, settings.public_url)
+    reminders = (
+        [send_reminders_every_quarter_hour(alchemy.create_session_maker(), sender)]
+        if sender
+        else []
     )
     public_handlers = [
         health,
@@ -104,7 +115,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
         logging_config=logging_config(settings.log_format),
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},
         before_send=[refresh_session_cookie, log_access],
-        lifespan=[forget_old_receipts_hourly(alchemy)],
+        lifespan=[forget_old_receipts_hourly(alchemy), *reminders],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
             "settings": Provide(lambda: settings, sync_to_thread=False),

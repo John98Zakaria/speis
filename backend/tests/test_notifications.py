@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -6,14 +7,17 @@ import msgspec
 import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from speis.app import create_app
 from speis.config import Settings
 from speis.domain import DateKind, Locale
 from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slot
+from speis.notifications.push import Push, Sessions
+from speis.notifications.reminders import send_due_reminders
 from speis.notifications.text import TEXTS, render
-from tests.conftest import PUBLIC_URL, VAPID_PUBLIC_KEY, MakeUser
+from tests.conftest import PUBLIC_URL, VAPID_PUBLIC_KEY, FakePush, MakeUser
+from tests.stock_helpers import CREAM, MILK, SALT, Home
 
 TODAY = date(2026, 12, 8)
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -243,3 +247,129 @@ async def test_signing_off_removes_only_the_callers_phone(
     )
     assert by_anna.status_code == 204
     assert await subscriptions(settings) == [("Ben", other, "key-1")]
+
+
+@pytest.fixture
+async def sessions(settings: Settings) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    engine = create_async_engine(settings.database_url)
+    yield async_sessionmaker(engine)
+    await engine.dispose()
+
+
+async def subscribed(home: Home, endpoint: str = ENDPOINT) -> Home:
+    response = await home.client.put("/api/me/push-subscriptions", json=subscription(endpoint))
+    assert response.status_code == 204
+    return home
+
+
+async def digest_days(settings: Settings) -> list[tuple[date | None, date | None]]:
+    engine = create_async_engine(settings.database_url)
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text("select digest_sent_on, unsure_nudged_on from memberships")
+        )
+        result = [tuple(row) for row in rows]
+    await engine.dispose()
+    return result
+
+
+# Anna's reminder time is 08:00 and her household is in Berlin. The lots were added on 4 December.
+MORNING = datetime(2026, 12, 9, 8, 30, tzinfo=BERLIN)
+
+
+async def test_a_lot_expiring_tomorrow_brings_one_reminder_that_day(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+
+    first = await send_due_reminders(sessions, MORNING, pushes)
+    again = await send_due_reminders(sessions, MORNING + timedelta(minutes=15), pushes)
+
+    assert (first, again) == (1, 0)
+    assert pushes.sent == [
+        (
+            ENDPOINT,
+            Push(
+                title="Bald essen",
+                body="Milch läuft bis morgen ab.",
+                url=f"/h/{anna.id}",
+                tag=f"digest:{anna.id}",
+            ),
+        )
+    ]
+    assert await digest_days(settings) == [(date(2026, 12, 9), None)]
+
+
+async def test_a_day_with_nothing_to_say_sends_nothing_and_stays_open(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    await anna.send(anna.add(MILK, expires_on="2026-12-20"))
+
+    assert await send_due_reminders(sessions, MORNING, pushes) == 0
+    assert pushes.sent == []
+    assert await digest_days(settings) == [(None, None)]
+
+
+async def test_lots_nobody_has_seen_open_the_fridge_check_at_most_weekly(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    later = "2027-03-01"
+    await anna.send(*(anna.add(food, expires_on=later) for food in (MILK, CREAM, SALT)))
+    four_weeks_on = MORNING + timedelta(days=22)
+
+    sent = await send_due_reminders(sessions, four_weeks_on, pushes)
+    next_day = await send_due_reminders(sessions, four_weeks_on + timedelta(days=1), pushes)
+
+    assert (sent, next_day) == (1, 0)
+    assert pushes.sent == [
+        (
+            ENDPOINT,
+            Push(
+                title="Fridge check",
+                body="3 items nobody has seen in 3 weeks. Quick check?",
+                url=f"/h/{anna.id}/check?unsure=true",
+                tag=f"digest:{anna.id}",
+            ),
+        )
+    ]
+    assert await digest_days(settings) == [(date(2026, 12, 31), date(2026, 12, 31))]
+
+
+async def test_outside_the_three_hours_after_the_time_nothing_is_sent(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+
+    early = await send_due_reminders(sessions, MORNING - timedelta(minutes=31), pushes)
+    late = await send_due_reminders(sessions, MORNING + timedelta(hours=2, minutes=30), pushes)
+
+    assert (early, late) == (0, 0)
+    assert pushes.sent == []
+
+
+async def test_a_phone_the_push_service_forgot_is_dropped(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    other = "https://fcm.googleapis.com/fcm/send/phone-2"
+    anna = await subscribed(await subscribed(await Home.of(await make_user("Anna"))), other)
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+    pushes.answers[ENDPOINT] = "gone"
+
+    await send_due_reminders(sessions, MORNING, pushes)
+
+    assert sorted(endpoint for endpoint, _ in pushes.sent) == [ENDPOINT, other]
+    assert await subscriptions(settings) == [("Anna", other, "key-1")]
+
+
+async def test_a_member_without_a_phone_signed_up_gets_nothing(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+
+    assert await send_due_reminders(sessions, MORNING, pushes) == 0
+    assert await digest_days(settings) == [(None, None)]
