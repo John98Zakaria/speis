@@ -53,7 +53,9 @@ def receipt_pdfs(message: EmailMessage) -> list[bytes]:
 
 def verified_senders(message: EmailMessage, envelope_from: str) -> set[str]:
     """The lower-case addresses Cloudflare vouches sent this mail: the header From with a
-    passing DMARC, or DKIM signed by its domain, and the envelope sender with a passing SPF."""
+    passing DMARC, or DKIM signed by its domain, and the envelope sender with a passing SPF.
+    Cloudflare checks the HELO name too, as `spf=… smtp.helo=…`; only the result for
+    `smtp.mailfrom` speaks for the envelope."""
     results = _cloudflare_results(message)
     senders: set[str] = set()
     header_from = parseaddr(str(message.get("From", "")))[1].lower()
@@ -66,7 +68,7 @@ def verified_senders(message: EmailMessage, envelope_from: str) -> set[str]:
         senders.add(header_from)
     envelope = parseaddr(envelope_from)[1].lower()
     if "@" in envelope and any(
-        method == "spf" and result == "pass" and props.get("smtp.mailfrom", envelope) == envelope
+        method == "spf" and result == "pass" and props.get("smtp.mailfrom") == envelope
         for method, result, props in results
     ):
         senders.add(forwarding_mailbox(envelope))
@@ -159,6 +161,13 @@ def _text(message: EmailMessage) -> str:
     return html.unescape(content) if isinstance(content, str) else ""
 
 
+def _unquoted(value: str) -> str:
+    """A property value without its quotes. Cloudflare quotes `smtp.mailfrom` when the address
+    holds a `=`, as Gmail's forwarding envelope `anna+caf_=bon-…=bon.speis.example@gmail.com`
+    does."""
+    return value[1:-1] if len(value) >= 2 and value[0] == value[-1] == '"' else value
+
+
 def _cloudflare_results(message: EmailMessage) -> list[tuple[str, str, dict[str, str]]]:
     """Each `method=result` of Cloudflare's Authentication-Results field (RFC 8601) with its
     lower-case properties, such as `("dkim", "pass", {"header.d": "example.com"})`."""
@@ -176,6 +185,9 @@ def _cloudflare_results(message: EmailMessage) -> list[tuple[str, str, dict[str,
         if not statement or "=" not in statement[0]:
             continue
         method, _, result = statement[0].partition("=")
-        props = {key: value for key, _, value in (token.partition("=") for token in statement[1:])}
+        props = {
+            key: _unquoted(value)
+            for key, _, value in (token.partition("=") for token in statement[1:])
+        }
         results.append((method, result, props))
     return results

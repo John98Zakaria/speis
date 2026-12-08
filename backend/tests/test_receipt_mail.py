@@ -391,6 +391,49 @@ async def test_an_ebon_a_members_mailbox_forwarded_automatically_waits(
     assert [r["store"] for r in await waiting(anna)] == ["rewe"]
 
 
+async def test_a_gmail_forward_with_the_mailfrom_cloudflare_quotes_waits(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    """Cloudflare's field from a real Gmail forward: the HELO result comes first, and the
+    envelope is quoted because it holds a `=`."""
+    envelope = "anna+caf_=bon-x=bon.speis.test@example.com"
+    authentication = (
+        "mx.cloudflare.net; dkim=pass header.d=rewe.example header.s=s1 header.b=Fs4nOPkC;"
+        " dmarc=pass header.from=rewe.example policy.dmarc=reject;"
+        " spf=none (mx.cloudflare.net: no SPF records found for mail-qt1.example.com)"
+        " smtp.helo=mail-qt1.example.com;"
+        " spf=pass (mx.cloudflare.net: domain of anna+caf_bon-x@example.com designates"
+        f' 2607:f8b0::82c as permitted sender) smtp.mailfrom="{envelope}";'
+        ' arc=pass smtp.remote-ip="2607:f8b0::82c"'
+    )
+    raw = receipt_mail(
+        ("eBon.pdf", REWE_EBON), sender="ebon@rewe.example", authentication=[authentication]
+    )
+
+    await deliver(client, raw, await receipt_address(anna), envelope_from=envelope)
+
+    assert [r["store"] for r in await waiting(anna)] == ["rewe"]
+
+
+async def test_a_passing_helo_does_not_vouch_for_the_envelope(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    """A stranger's server passes SPF for its own HELO name while it forges a member's
+    envelope."""
+    envelope = "anna+caf_=bon-x=bon.speis.test@example.com"
+    authentication = (
+        "mx.cloudflare.net; spf=pass smtp.helo=mail.stranger.example;"
+        f' spf=fail smtp.mailfrom="{envelope}"'
+    )
+    raw = receipt_mail(
+        ("eBon.pdf", REWE_EBON), sender="ebon@rewe.example", authentication=[authentication]
+    )
+
+    await deliver(client, raw, await receipt_address(anna), envelope_from=envelope)
+
+    assert await waiting(anna) == []
+
+
 @pytest.mark.parametrize(
     ("envelope", "spf"),
     [("anna+receipts@example.com", "pass"), ("anna+caf_=bon-x=bon.speis.test@example.com", "fail")],
