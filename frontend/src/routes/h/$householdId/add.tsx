@@ -1,5 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useCanGoBack,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,7 +13,6 @@ import { CameraBlocked } from "../../../add/CameraBlocked";
 import { DraftForm, useExpiryLine } from "../../../add/DraftForm";
 import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
-import { Homemade, type HomemadeAdd } from "../../../add/Homemade";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { shrinkPhotos } from "../../../add/photo";
 import { QuickAdd, type QuickPick } from "../../../add/QuickAdd";
@@ -93,7 +98,7 @@ type DateTarget = { kind: "draft" } | { kind: "entry"; id: string };
 
 type Page =
   | { kind: "new"; barcode: string | null; name: string; units: number }
-  | { kind: "quick" | "cooked" };
+  | { kind: "quick" };
 
 /** What covers the scanner. One at a time: opening one closes the one before. */
 type Overlay =
@@ -124,13 +129,14 @@ function Unpack() {
   const waiting = useWaitingReceipts(householdId).data ?? [];
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const language = useLanguage();
-  const receiptHint = useId();
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   /** The receipt being read, so the page says it is busy: OCR of a photo takes seconds. */
   const [importing, setImporting] = useState<Importing | null>(null);
+  // The camera stays off until someone asks to scan: most adds come from the grid or a receipt.
+  const [scanning, setScanning] = useState(false);
   const latestImport = useRef(0);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
@@ -190,7 +196,7 @@ function Unpack() {
   const camera = useCamera(video, {
     onRead,
     armed: !modalOpen && state.sheet.kind === "empty",
-    paused: covered,
+    paused: covered || !scanning,
   });
 
   useEffect(() => {
@@ -392,20 +398,6 @@ function Unpack() {
     );
   };
 
-  const addCooked = ({ food, create, units, location, expiresOn }: HomemadeAdd) => {
-    const since = stateRef.current.session.length;
-    step({
-      type: "add_now",
-      food,
-      units,
-      location,
-      expiry: { expiresOn, dateKind: "use_by", estimated: true },
-      before: create ? [create] : [],
-    });
-    setOverlay(null);
-    toastAdded(t("flows.homemade.added", { name: name(food.names) }), since);
-  };
-
   const saveDate = (target: DateTarget, expiresOn: IsoDate, dateKind: DateKind) => {
     if (target.kind === "draft") step({ type: "set_expiry", expiresOn, dateKind });
     else step({ type: "set_date", entryId: target.id, expiresOn, dateKind });
@@ -459,15 +451,17 @@ function Unpack() {
         </div>
       )}
       <div
-        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
+        className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${!scanning ? "h-[calc(84px+env(safe-area-inset-top))]" : draft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
       >
-        <CameraView
-          videoRef={video}
-          status={camera.status}
-          flash={flash}
-          compact={!draft}
-          onWake={camera.wake}
-        />
+        {scanning && (
+          <CameraView
+            videoRef={video}
+            status={camera.status}
+            flash={flash}
+            compact={!draft}
+            onWake={camera.wake}
+          />
+        )}
 
         <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center justify-between gap-2">
           <button
@@ -493,87 +487,40 @@ function Unpack() {
           <button
             type="button"
             onClick={typeIt}
-            className={`pressable inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition-colors duration-150 ${camera.struggling ? "bg-white text-[#1f4d36]" : "bg-black/40"}`}
+            className={`pressable inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-bold transition-colors duration-150 ${camera.struggling ? "bg-white text-[#1f4d36]" : "bg-black/40"}`}
           >
             <Icon name="keyboard" size={18} />
             {t("add.typeIt")}
           </button>
         </div>
 
-        <p className="absolute inset-x-4 bottom-[76px] m-0 text-center text-sm font-semibold text-[#e8ece8]">
-          {camera.struggling ? (
-            <button
-              type="button"
-              onClick={typeIt}
-              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-black/45 px-3 font-bold"
-            >
-              {t("add.struggling")}
-              <Icon name="chevronRight" size={16} />
-            </button>
-          ) : camera.status === "live" && live.length > 0 && !draft ? (
-            t("flows.add.keepScanning")
-          ) : (
-            statusLine(camera.status, t)
-          )}
-        </p>
-
-        <fieldset
-          aria-label={t("flows.add.modeLabel")}
-          className="absolute inset-x-4 bottom-[18px] m-0 flex min-w-0 gap-1 rounded-2xl border-0 bg-black/40 p-1"
-        >
-          {(
-            [
-              { icon: "scan", label: t("flows.add.scan"), page: null },
-              { icon: "leaf", label: t("flows.add.noBarcode"), page: { kind: "quick" } },
-              { icon: "pot", label: t("flows.add.cooked"), page: { kind: "cooked" } },
-            ] as const
-          ).map((mode) => (
-            <button
-              key={mode.icon}
-              type="button"
-              aria-pressed={mode.page === null}
-              onClick={mode.page ? () => setOverlay(mode.page) : undefined}
-              className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-extrabold ${mode.page ? "pressable" : "bg-white text-[#1f4d36]"}`}
-            >
-              <Icon name={mode.icon} size={18} />
-              {mode.label}
-            </button>
-          ))}
-        </fieldset>
+        {scanning && (
+          <p className="absolute inset-x-4 bottom-[30px] m-0 text-center text-sm font-semibold text-[#e8ece8]">
+            {camera.struggling ? (
+              <button
+                type="button"
+                onClick={typeIt}
+                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-black/45 px-3 font-bold"
+              >
+                {t("add.struggling")}
+                <Icon name="chevronRight" size={16} />
+              </button>
+            ) : camera.status === "live" && live.length > 0 && !draft ? (
+              t("flows.add.keepScanning")
+            ) : (
+              statusLine(camera.status, t)
+            )}
+          </p>
+        )}
       </div>
 
       <section
         aria-label={draft ? t("add.sheetLabel") : t("flows.add.scanned")}
         className="relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink"
       >
-        <span
-          aria-hidden="true"
-          className="mt-2.5 h-[5px] w-10 shrink-0 self-center rounded-[3px] bg-bar-off"
-        />
+        <SheetHandle scanning={scanning} onScanning={setScanning} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-          <div className="-my-2 flex flex-col items-end">
-            <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-0">
-              <ReceiptStores />
-              <PdfInput
-                label={t("add.receipt.import")}
-                hint={receiptHint}
-                disabled={importing !== null}
-                onFile={importPdf}
-              />
-              <button
-                type="button"
-                aria-describedby={receiptHint}
-                disabled={importing !== null}
-                onClick={() => setOverlay({ kind: "scan" })}
-                className="pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink disabled:opacity-50"
-              >
-                <Icon name="camera" size={18} />
-                {t("add.receipt.photo")}
-              </button>
-            </div>
-            <p id={receiptHint} className="m-0 text-right text-xs font-semibold text-ink-2">
-              {t("add.receipt.hint")}
-            </p>
+          <div className="-my-2 flex flex-col items-end empty:hidden">
             <p role="status" className="m-0 empty:hidden">
               {importing && (
                 <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
@@ -667,6 +614,17 @@ function Unpack() {
             </>
           )}
         </div>
+        {!draft && state.sheet.kind !== "resolving" && (
+          <ReceiptDock
+            householdId={householdId}
+            compact={scanning || live.length > 0}
+            scanning={scanning}
+            busy={importing !== null}
+            onScanning={setScanning}
+            onPdf={importPdf}
+            onPhoto={() => setOverlay({ kind: "scan" })}
+          />
+        )}
       </section>
 
       {search && (
@@ -710,14 +668,6 @@ function Unpack() {
           onAdd={addQuick}
         />
       )}
-      {household && overlay?.kind === "cooked" && (
-        <Homemade
-          householdId={householdId}
-          locations={household.locations}
-          onBack={() => setOverlay(null)}
-          onAdd={addCooked}
-        />
-      )}
       {overlay?.kind === "scan" && (
         <ReceiptScanner
           onPhoto={importScan}
@@ -746,6 +696,51 @@ function statusLine(status: CameraStatus, t: TFunction): string {
   if (status === "starting") return t("add.camera.starting");
   return "";
 }
+
+/**
+ * The grab bar on top of the sheet: dragged up it hides the camera, dragged down it shows it, and a
+ * tap or Enter switches between the two.
+ */
+function SheetHandle({
+  scanning,
+  onScanning,
+}: {
+  scanning: boolean;
+  onScanning: (on: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const from = useRef<number | null>(null);
+  const dragged = useRef(false);
+  return (
+    <button
+      type="button"
+      aria-label={t(scanning ? "add.hideCamera" : "add.showCamera")}
+      onPointerDown={(event) => {
+        from.current = event.clientY;
+        dragged.current = false;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerUp={(event) => {
+        if (from.current === null) return;
+        const dy = event.clientY - from.current;
+        from.current = null;
+        if (Math.abs(dy) < DRAG_PX) return;
+        dragged.current = true;
+        onScanning(dy > 0);
+      }}
+      onClick={() => {
+        if (dragged.current) dragged.current = false;
+        else onScanning(!scanning);
+      }}
+      className="flex h-6 w-full shrink-0 touch-none items-end justify-center"
+    >
+      <span className="h-[5px] w-10 rounded-[3px] bg-bar-off" />
+    </button>
+  );
+}
+
+// How far the grab bar has to move to count as a drag and not a tap.
+const DRAG_PX = 24;
 
 function CameraView({
   videoRef,
@@ -1028,25 +1023,133 @@ function SessionList({
   );
 }
 
+const DOCK_PRIMARY =
+  "pressable flex cursor-pointer items-center justify-center gap-2 rounded-[18px] bg-brand font-extrabold text-white has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2";
+const DOCK_QUIET =
+  "pressable flex items-center justify-center gap-2 rounded-2xl bg-card font-extrabold text-ink disabled:opacity-50 aria-pressed:bg-brand-soft aria-pressed:text-brand-ink";
+
+/**
+ * The ways in, in the thumb zone. The eBon import leads: it adds a whole shop at once. On an
+ * empty screen it says so and shows the stores; once something is added or the camera is on, it
+ * shrinks to one row so the list keeps the room.
+ */
+function ReceiptDock({
+  householdId,
+  compact,
+  scanning,
+  busy,
+  onScanning,
+  onPdf,
+  onPhoto,
+}: {
+  householdId: string;
+  compact: boolean;
+  scanning: boolean;
+  busy: boolean;
+  onScanning: (on: boolean) => void;
+  onPdf: (files: File[]) => void;
+  onPhoto: () => void;
+}) {
+  const { t } = useTranslation();
+  const hint = useId();
+  const pdf = (className: string, label: string) => (
+    <PdfInput
+      label={label}
+      name={t("add.receipt.import")}
+      hint={hint}
+      disabled={busy}
+      onFile={onPdf}
+      className={className}
+    />
+  );
+  const barcode = (className: string) => (
+    <button
+      type="button"
+      aria-pressed={scanning}
+      onClick={() => onScanning(!scanning)}
+      className={className}
+    >
+      <Icon name="scan" size={20} />
+      {t("add.scanBarcode")}
+    </button>
+  );
+  const photo = (className: string) => (
+    <button
+      type="button"
+      aria-describedby={hint}
+      disabled={busy}
+      onClick={onPhoto}
+      className={className}
+    >
+      <Icon name="camera" size={20} />
+      {t("add.receipt.photo")}
+    </button>
+  );
+  return (
+    <div className="shrink-0 border-line border-t bg-canvas px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+      <p id={hint} className="sr-only">
+        {t("add.receipt.hint")}
+      </p>
+      {compact ? (
+        <div className="grid grid-cols-[1fr_1.3fr_1fr] gap-2">
+          {barcode(`${DOCK_QUIET} min-h-14 flex-col gap-0.5 text-[13px]`)}
+          {pdf(
+            `${DOCK_PRIMARY} min-h-14 flex-col gap-0.5 text-[13px]`,
+            t("add.receipt.importShort"),
+          )}
+          {photo(`${DOCK_QUIET} min-h-14 flex-col gap-0.5 text-[13px]`)}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-center text-[17px] font-extrabold">{t("add.receipt.lead")}</p>
+          {pdf(`${DOCK_PRIMARY} min-h-14 text-[17px]`, t("add.receipt.import"))}
+          <div className="flex justify-center pt-1 pb-2">
+            <ReceiptStores />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {barcode(`${DOCK_QUIET} min-h-14 text-[15px]`)}
+            {photo(`${DOCK_QUIET} min-h-14 text-[15px]`)}
+          </div>
+          <Link
+            to="/h/$householdId/settings"
+            params={{ householdId }}
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 text-[15px] font-extrabold text-brand-ink"
+          >
+            <Icon name="share" size={18} />
+            {t("add.receipt.byMail")}
+            <Icon name="chevronRight" size={16} />
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** A button that opens a file picker for a receipt PDF. */
 function PdfInput({
   label,
+  name,
   hint,
   disabled,
   onFile,
+  className,
 }: {
   label: string;
+  /** The input's accessible name, the same however short the visible label is. */
+  name: string;
   hint: string;
   disabled: boolean;
   onFile: (files: File[]) => void;
+  className: string;
 }) {
   return (
-    <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
-      <Icon name="receipt" size={18} />
+    <label className={className}>
+      <Icon name="receipt" size={20} />
       {label}
       <input
         type="file"
         accept="application/pdf"
+        aria-label={name}
         aria-describedby={hint}
         disabled={disabled}
         className="sr-only"

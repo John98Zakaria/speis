@@ -26,6 +26,7 @@ test("each variety is its own row, and a linked barcode adds its variety", async
   ]);
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("button", { name: "Barcode", exact: true }).click();
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
   await expect(
     list.getByRole("button", { name: /^Proteinpudding · Schoko .*gerade eben/ }),

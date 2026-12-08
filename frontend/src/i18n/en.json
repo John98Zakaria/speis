@@ -342,7 +342,7 @@
     "typeIt": "Type it",
     "struggling": "Not scanning? Type it",
     "sheetLabel": "Just scanned",
-    "emptyHint": "Hold a barcode up to the camera or tap a food.",
+    "emptyHint": "Tap a food, search for it, or scan its barcode.",
     "searchPlaceholder": "Search foods",
     "frequent": "Frequent",
     "unknownTitle": "Unknown barcode",
@@ -386,8 +386,11 @@
     },
     "addedOnClose": "{{name}} added",
     "receipt": {
-      "import": "Import receipt",
-      "photo": "Photo or screenshots of receipt",
+      "import": "Import eBon (PDF)",
+      "photo": "Receipt photo",
+      "importShort": "eBon PDF",
+      "lead": "Got the eBon? Add the whole shop.",
+      "byMail": "Or get eBons by mail, nothing to tap",
       "stores": "Receipts from",
       "hint": "The digital eBon as a PDF, an Aldi or REWE receipt as a photo, the receipt in the EDEKA app as screenshots.",
       "reading": "Reading the receipt…",
@@ -460,7 +463,10 @@
       "throwAway": "Throw away",
       "thrownAway": "Receipt thrown away",
       "gone": "This receipt is gone. Someone else took care of it."
-    }
+    },
+    "scanBarcode": "Barcode",
+    "showCamera": "Show the camera",
+    "hideCamera": "Hide the camera"
   },
   "login": {
     "tagline": "Your household's pantry, fridge, and freezer.",
@@ -551,10 +557,6 @@
       "more": "One more"
     },
     "add": {
-      "modeLabel": "How to add",
-      "scan": "Scan",
-      "noBarcode": "No barcode",
-      "cooked": "Cooked it",
       "fromList_one": "{{count}} of {{total}} from your list",
       "fromList_other": "{{count}} of {{total}} from your list",
       "scanned": "Scanned this unpack",
@@ -606,26 +608,7 @@
       "added_other": "{{count}} items added"
     },
     "homemade": {
-      "title": "Something you cooked",
-      "back": "Back to add",
       "mark": "Homemade",
-      "markLine": "Homemade items carry the pot mark",
-      "what": "What is it?",
-      "recent": "Recent dishes",
-      "placeholder": "Bolognese",
-      "portions": "Portions",
-      "portionsHint": "Instead of a fill level",
-      "fewer": "One portion fewer",
-      "more": "One portion more",
-      "cooked": "Cooked",
-      "today": "Today",
-      "yesterday": "Yesterday",
-      "twoDays": "2 days ago",
-      "fridgeBody": "Cooked food is use by: once past, bin it. Freeze what you will not finish.",
-      "freezerBody": "Frozen stops the clock. We will remind you before it gets old.",
-      "add": "Add",
-      "added": "{{name}} added",
-      "change": "Change",
       "portionCount_one": "{{count}} portion",
       "portionCount_other": "{{count}} portions"
     },
@@ -722,12 +705,12 @@
           "title": "Scan as you unpack",
           "body": "The quickest way in. Speis reads the barcode, knows the food, and guesses when it goes off.",
           "s1": "Tap + at the bottom",
-          "s1Hint": "It opens “Add or scan” with the camera on.",
+          "s1Hint": "It opens “Add or scan”. Tap “Barcode” to turn on the camera.",
           "s2": "Hold the barcode up to the camera",
           "s2Hint": "Speis scans by itself. There is no button to press.",
           "s3": "Check it and add",
           "s3Hint": "Fix the place or the date if Speis guessed wrong, then tap “Add & scan next”.",
-          "tip": "No barcode? Tomatoes, bread or leftovers are under “No barcode”. Search the food and tap it."
+          "tip": "No barcode? Tomatoes, bread or leftovers are in the grid under the camera. Tap one, or search for it."
         },
         "pdf": {
           "title": "Your receipt is already in your app",
@@ -736,7 +719,7 @@
           "s1Hint": "In the REWE or Kaufland app, at your last purchase.",
           "s2": "Save it as a PDF",
           "s2Hint": "With the share button, to your files for example.",
-          "s3": "Tap “Import receipt” and pick it",
+          "s3": "Tap “Import eBon (PDF)” and pick it",
           "s3Hint": "Under +. Speis lists every item. Check the list, then tap “Add”.",
           "tip": "eBons from Nahkauf, EDEKA and Wolt Market work the same way."
         },
@@ -754,7 +737,7 @@
         "photo": {
           "title": "Photograph the paper receipt",
           "body": "Only got paper? Speis reads the receipt from a photo.",
-          "s1": "Tap “Photo or screenshots of receipt”",
+          "s1": "Tap “Receipt photo”",
           "s1Hint": "Under +. The receipt camera opens.",
           "s2": "Lay it flat and hold it in view",
           "s2Hint": "In good light, with the whole receipt in the picture. Speis tells you when it has found it.",

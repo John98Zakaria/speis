@@ -9,6 +9,7 @@ test.use({ launchOptions: fakeCamera(UNKNOWN) });
 test("a package nobody scanned yet asks for the food once, then knows it", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("button", { name: "Barcode", exact: true }).click();
 
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await expect(product.getByText(`Den Barcode ${UNKNOWN} kennen wir noch nicht`)).toBeVisible({
@@ -27,6 +28,7 @@ test("a package nobody scanned yet asks for the food once, then knows it", async
   await expect(page.getByText("Joghurt", { exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("button", { name: "Barcode", exact: true }).click();
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
   await expect(list.getByRole("button", { name: /^Joghurt .*gerade eben/ })).toBeVisible({
     timeout: 20_000,
@@ -38,6 +40,7 @@ test("a new product gets a name and a category, and its estimate comes from the 
 }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("button", { name: "Barcode", exact: true }).click();
 
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await product.getByLabel("Name").fill("Bio Feldsalat", { timeout: 20_000 });

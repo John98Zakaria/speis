@@ -342,7 +342,7 @@
     "typeIt": "Eintippen",
     "struggling": "Klappt nicht? Eintippen",
     "sheetLabel": "Gescannt",
-    "emptyHint": "Halte einen Barcode vor die Kamera oder tippe auf ein Lebensmittel.",
+    "emptyHint": "Tipp auf ein Lebensmittel, such es oder scann seinen Barcode.",
     "searchPlaceholder": "Lebensmittel suchen",
     "frequent": "Häufig",
     "unknownTitle": "Unbekannter Barcode",
@@ -386,8 +386,11 @@
     },
     "addedOnClose": "{{name}} hinzugefügt",
     "receipt": {
-      "import": "Kassenbon einlesen",
-      "photo": "Foto oder Screenshots vom Bon",
+      "import": "eBon einlesen (PDF)",
+      "photo": "Bon-Foto",
+      "importShort": "eBon-PDF",
+      "lead": "eBon da? Trag den ganzen Einkauf ein.",
+      "byMail": "Oder eBons per Mail bekommen, ohne Tippen",
       "stores": "Kassenbons von",
       "hint": "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
       "reading": "Kassenbon wird gelesen …",
@@ -460,7 +463,10 @@
       "throwAway": "Wegwerfen",
       "thrownAway": "Kassenbon weggeworfen",
       "gone": "Dieser Kassenbon ist nicht mehr da. Jemand anderes hat ihn schon erledigt."
-    }
+    },
+    "scanBarcode": "Barcode",
+    "showCamera": "Kamera zeigen",
+    "hideCamera": "Kamera ausblenden"
   },
   "login": {
     "tagline": "Vorratskammer, Kühlschrank und Gefrierfach deines Haushalts.",
@@ -551,10 +557,6 @@
       "more": "Eins mehr"
     },
     "add": {
-      "modeLabel": "Wie hinzufügen",
-      "scan": "Scannen",
-      "noBarcode": "Ohne Code",
-      "cooked": "Gekocht",
       "fromList_one": "{{count}} von {{total}} aus deiner Liste",
       "fromList_other": "{{count}} von {{total}} aus deiner Liste",
       "scanned": "In diesem Einkauf gescannt",
@@ -606,26 +608,7 @@
       "added_other": "{{count}} Teile dazu"
     },
     "homemade": {
-      "title": "Selbst gekocht",
-      "back": "Zurück zum Hinzufügen",
       "mark": "Selbst gemacht",
-      "markLine": "Selbst Gekochtes trägt das Topf-Zeichen",
-      "what": "Was ist es?",
-      "recent": "Zuletzt gekocht",
-      "placeholder": "Bolognese",
-      "portions": "Portionen",
-      "portionsHint": "Statt eines Füllstands",
-      "fewer": "Eine Portion weniger",
-      "more": "Eine Portion mehr",
-      "cooked": "Gekocht",
-      "today": "Heute",
-      "yesterday": "Gestern",
-      "twoDays": "Vor 2 Tagen",
-      "fridgeBody": "Gekochtes ist zu verbrauchen bis: ist es vorbei, wirf es weg. Friere ein, was ihr nicht schafft.",
-      "freezerBody": "Einfrieren hält die Uhr an. Wir erinnern dich, bevor es zu alt wird.",
-      "add": "Hinzufügen",
-      "added": "{{name}} hinzugefügt",
-      "change": "Ändern",
       "portionCount_one": "{{count}} Portion",
       "portionCount_other": "{{count}} Portionen"
     },
@@ -722,12 +705,12 @@
           "title": "Beim Auspacken scannen",
           "body": "Der schnellste Weg. Speis liest den Barcode, erkennt das Lebensmittel und schätzt, wann es schlecht wird.",
           "s1": "Unten auf + tippen",
-          "s1Hint": "Das öffnet „Auspacken oder scannen“ mit der Kamera.",
+          "s1Hint": "Das öffnet „Auspacken oder scannen“. Tipp auf „Barcode“, dann geht die Kamera an.",
           "s2": "Barcode vor die Kamera halten",
           "s2Hint": "Speis scannt von selbst. Du musst nichts drücken.",
           "s3": "Prüfen und eintragen",
           "s3Hint": "Korrigier Ort oder Datum, falls Speis falsch liegt, dann tipp auf „Hinzufügen & weiter“.",
-          "tip": "Kein Barcode? Tomaten, Brot oder Reste findest du unter „Ohne Code“. Such das Lebensmittel und tipp darauf."
+          "tip": "Kein Barcode? Tomaten, Brot oder Reste findest du im Raster unter der Kamera. Tipp darauf oder such danach."
         },
         "pdf": {
           "title": "Dein Bon ist schon in deiner App",
@@ -736,7 +719,7 @@
           "s1Hint": "In der REWE- oder Kaufland-App, bei deinem letzten Einkauf.",
           "s2": "Speicher ihn als PDF",
           "s2Hint": "Über das Teilen-Symbol, zum Beispiel in deine Dateien.",
-          "s3": "Tipp auf „Kassenbon einlesen“ und wähl ihn",
+          "s3": "Tipp auf „eBon einlesen (PDF)“ und wähl ihn",
           "s3Hint": "Unter +. Speis listet alles auf. Prüf die Liste, dann tipp auf „Hinzufügen“.",
           "tip": "eBons von Nahkauf, EDEKA und Wolt Market klappen genauso."
         },
@@ -754,7 +737,7 @@
         "photo": {
           "title": "Papierbon fotografieren",
           "body": "Nur Papier? Speis liest den Bon von einem Foto.",
-          "s1": "Tipp auf „Foto oder Screenshots vom Bon“",
+          "s1": "Tipp auf „Bon-Foto“",
           "s1Hint": "Unter +. Die Bon-Kamera geht auf.",
           "s2": "Leg ihn flach hin und halt ihn ins Bild",
           "s2Hint": "Bei gutem Licht, der ganze Bon im Bild. Speis sagt dir, wenn es ihn gefunden hat.",
