@@ -306,7 +306,7 @@ food_habits (
   recent_shelf_lives jsonb not null default '{}',   -- {location_id: [days, ...]}, last 5 per location
   add_count int not null default 0,
   last_added_at timestamptz,
-  staple boolean not null default true,  -- goes on the shopping list when the last one runs out
+  min_quantity int not null default 1 check (min_quantity >= 0),  -- packs always wanted at home, 0: never listed by itself
   primary key (household_id, food_id)
 )
 
@@ -379,7 +379,7 @@ shopping_entries (
   food_id uuid references foods on delete cascade,
   text text,                             -- free text for things that are not foods
   quantity int not null check (quantity > 0),
-  auto boolean not null,                 -- put there because a staple ran out
+  auto boolean not null,                 -- put there because the food fell below its minimum
   added_by uuid references users,
   added_at timestamptz not null,
   checked_at timestamptz,                -- in the basket
@@ -419,7 +419,7 @@ Two constraints in this schema carry domain rules:
 
 ## Stock changes are commands
 
-Every write to the stock, the shopping list, aliases, custom foods, and staple flags goes through one endpoint:
+Every write to the stock, the shopping list, aliases, custom foods, and minimum quantities goes through one endpoint:
 
 ```
 POST /api/households/{household_id}/commands
@@ -447,7 +447,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `create_food` | `name`, `category`, `location_kind`, `date_kind = best_before` | A custom food. The command id becomes the food id, so the phone can add it right away. |
 | `rename_food` | `food_id`, `name` | Renames a custom food of this household, for search too. A built-in food id is `food_not_found`. |
 | `set_pack_size` | `food_id`, `pack_size` or null | Counts a custom food of this household by the piece, with `pack_size` pieces in a pack, or by its fill level again with null. Also replaces the pack the household remembers. A built-in food id is `food_not_found`: the catalog's `pack_size` decides for built-in foods. |
-| `set_staple` | `food_id`, `staple` | Staple foods go on the shopping list when they run out. Every food is a staple until a member turns it off. |
+| `set_min_quantity` | `food_id`, `min_quantity` (0 or more) | How many packs of the food the household always wants at home. Below it, the food goes on the shopping list for the difference (see below), and raising it tops the list up at once. A food without a habit keeps 1, so it goes on the list when it runs out. 0 keeps it off the list. |
 | `shopping_add` | `food_id` or `text`, `quantity = 1` | Adds an entry, or adds to the quantity of the entry that exists and unchecks it. Text entries match without regard to case. |
 | `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock. |
 | `shopping_set_quantity` | `food_id` or `text`, `quantity` | Sets how many to buy. An entry that is not on the list stays off it. |
@@ -471,8 +471,8 @@ All commands in one request run in one database transaction, in list order. Each
 5. Write the difference: delete, update, and insert lots. A lot whose `units` reaches zero is deleted.
 6. Run the effects:
    - `add` updates `food_habits` and fulfils the shopping list: an entry for the food loses `units` from its quantity and goes away at zero, checked or not.
-   - `use_up`, `discard`, or `gone` that removes a food's last lot in the household puts the food on the shopping list with `auto = true`, if it is a staple and not on the list yet.
-7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_pack_size`, `set_staple`, `link_barcode`, `link_receipt_text`, `save_recipe`, `delete_recipe`, and `undo` itself cannot be undone (`cannot_undo`). The phone undoes a recipe delete by saving the recipe again. Undo does not lower `add_count`.
+   - `use_up`, `discard`, `gone`, and `set_min_quantity` top up the shopping list to the food's minimum. `left` is the sum of `units` over the household's lots of the food, and a pack is `pack_size` units for a food counted by the piece, else 1. The food is short `max(0, ceil((min_quantity * pack - left) / pack))` packs (`shortfall()` in `stock/service.py`). When that is more than 0, the food's entry gets that quantity if it asked for less, keeping its checked state, `auto`, and `added_by`; with no entry, a new one gets it with `auto = true`. The quantity of an entry never goes down here. Kept at 4, cream with 2 left is on the list ×2.
+7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_pack_size`, `set_min_quantity`, `link_barcode`, `link_receipt_text`, `save_recipe`, `delete_recipe`, and `undo` itself cannot be undone (`cannot_undo`). The phone undoes a recipe delete by saving the recipe again. Undo does not lower `add_count`.
 
 The response has one result per command:
 
@@ -604,7 +604,7 @@ The command `litestar speis sync-foods` upserts every entry into `foods` and reb
 `GET /foods` returns everything the add screen needs offline, in one response:
 
 - `categories`: key, names, tile colours.
-- `foods`: every built-in food and the household's custom foods, each with the household's `add_count`, `staple` flag, `default_location_id` (the habit, else the first location of the food's kind), and `predicted_days`, a map from location id to the predicted shelf life in days. The frontend reads the prediction from this map and needs no prediction rule of its own.
+- `foods`: every built-in food and the household's custom foods, each with the household's `add_count`, `min_quantity` (1 without a habit), `default_location_id` (the habit, else the first location of the food's kind), and `predicted_days`, a map from location id to the predicted shelf life in days. The frontend reads the prediction from this map and needs no prediction rule of its own.
 - `frequent`: the ids for the add grid, the 24 foods with the highest `add_count`, topped up with the starter set.
 
 Each food also has `variants`, the varieties the catalog suggests. A food in `foods.yaml` may list them, as flour lists its types `405`, `550`, `630`, `1050`, and `Tipo 00`; every other food has none. The add sheet's Sorte chips show the varieties the household uses for the food first, from its lots and its barcode links, then these suggestions, each once (`variantChips()` in `add/variants.ts`). A suggestion is never set on its own.
@@ -769,7 +769,7 @@ Chrome fires `beforeinstallprompt` once per page load, often before any screen m
 - The service worker precaches the built app shell. It does not cache API responses.
 - A new version takes over as soon as it is installed and reloads the page once (`pwa/update.ts`), so a deploy shows after one refresh. The installed app also looks for one when it comes back after 10 minutes or more.
 - TanStack Query persists its cache to IndexedDB (`speis.cache`). A cold start offline renders the last known stock, foods, and aliases.
-- The outbox is a list of commands in IndexedDB (`speis.outbox`). A user action appends its command to the outbox and starts a flush. The cache keeps the server's `/stock` untouched. The screens show the server stock with every outbox command applied on top by `optimistic.ts`, which runs `apply.ts` and the server's shopping effects: an add takes the food off the list, the last unit of a staple puts it on the list.
+- The outbox is a list of commands in IndexedDB (`speis.outbox`). A user action appends its command to the outbox and starts a flush. The cache keeps the server's `/stock` untouched. The screens show the server stock with every outbox command applied on top by `optimistic.ts`, which runs `apply.ts` and the server's shopping effects: an add takes the food off the list, and a food below its minimum goes on it for the difference (`shortfall()` in `optimistic.ts`, the same rule as the server's).
 - A flush sends the outbox to `/commands`, one batch per household. It runs after each action, on the `online` event, when the app becomes visible, and every 30 seconds while the outbox has commands. iOS has no Background Sync API, so the app cannot flush while closed.
 - After a batch, the app fetches `/stock` and, in one step, stores it and removes the batch from the outbox. The optimistic state therefore never shows a command twice or not at all. A `/stock` refetch waits for a running flush for the same reason.
 - When the server took a batch but the `/stock` fetch after it fails, for example because the connection dropped in between, the batch stays in the outbox marked `sent`. It keeps showing and is not sent again, and undo treats it as a command the server has. The next `/stock` fetch that succeeds, from the next flush or any refetch, removes it in the same step.
