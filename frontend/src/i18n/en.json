@@ -287,7 +287,26 @@
     },
     "receiptMail": {
       "title": "Receipts by email",
-      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with. The receipt then waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
+      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or let Gmail, Outlook, or Yahoo forward it automatically. The receipt then waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
+      "forwarding": {
+        "asks": "{{service}} asks before {{email}} forwards mail here.",
+        "confirm": "Confirm in {{service}}",
+        "code": "Or enter the code {{code}} in {{service}}.",
+        "done": "Done"
+      },
+      "gmail": {
+        "title": "Set up Gmail",
+        "intro": "Let Gmail forward your eBons from {{email}} here automatically. They then wait on Eat soon until someone reviews them. Mail from other addresses is dropped.",
+        "add": "Add Speis as a forwarding address",
+        "addHow": "Only on a computer, not in the Gmail app on a phone. Open “Forwarding and POP/IMAP”, click “Add a forwarding address”, paste the address above, then “Next” and “Proceed”.",
+        "openSettings": "Open Gmail settings",
+        "confirm": "Confirm forwarding",
+        "waiting": "Gmail then sends a confirmation to the address above. It shows up here once it arrives.",
+        "keepDisabled": "Leave “Disable forwarding” selected in Gmail, or Gmail forwards all your mail.",
+        "filter": "Forward only eBons",
+        "filterHow": "Open an eBon, then ⋮ > “Filter messages like this” > “Create filter”. Tick “Forward it to”, pick the address above, and click “Create filter”.",
+        "findEbon": "Find an eBon in Gmail"
+      },
       "address": "Your household's receipt address",
       "copied": "Address copied",
       "newAddress": "New address",

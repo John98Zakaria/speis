@@ -355,3 +355,175 @@ async def test_waiting_receipts_list_newest_first(anna: Home, client: AsyncTestC
     await deliver(client, receipt_mail(("r.pdf", REWE_EBON)), address)
 
     assert [r["store"] for r in await waiting(anna)] == ["rewe", "kaufland"]
+
+
+@pytest.mark.parametrize(
+    "envelope",
+    [
+        "anna+caf_=bon-x=bon.speis.test@example.com",
+        "anna+SRS=44ldt=IX=rewe.example=ebon@example.com",
+    ],
+    ids=["gmail", "microsoft-srs"],
+)
+async def test_an_ebon_a_members_mailbox_forwarded_automatically_waits(
+    anna: Home, client: AsyncTestClient, envelope: str
+) -> None:
+    """The forward keeps the store's From, and the mail service puts its forwarding tag on the
+    member's address in the envelope."""
+    authentication = (
+        "mx.cloudflare.net; dkim=pass header.d=rewe.example; dmarc=pass header.from=rewe.example;"
+        f" spf=pass smtp.mailfrom={envelope.lower()}"
+    )
+    raw = receipt_mail(
+        ("eBon.pdf", REWE_EBON), sender="ebon@rewe.example", authentication=[authentication]
+    )
+
+    await deliver(client, raw, await receipt_address(anna), envelope_from=envelope)
+
+    assert [r["store"] for r in await waiting(anna)] == ["rewe"]
+
+
+@pytest.mark.parametrize(
+    ("envelope", "spf"),
+    [("anna+receipts@example.com", "pass"), ("anna+caf_=bon-x=bon.speis.test@example.com", "fail")],
+    ids=["other-tag", "spf-failed"],
+)
+async def test_a_forward_needs_a_forwarding_tag_and_a_passing_spf(
+    anna: Home, client: AsyncTestClient, envelope: str, spf: str
+) -> None:
+    authentication = f"mx.cloudflare.net; spf={spf} smtp.mailfrom={envelope}"
+    raw = receipt_mail(
+        ("eBon.pdf", REWE_EBON), sender="ebon@rewe.example", authentication=[authentication]
+    )
+
+    await deliver(client, raw, await receipt_address(anna), envelope_from=envelope)
+
+    assert await waiting(anna) == []
+
+
+GOOGLE = "mx.cloudflare.net; dkim=pass header.d=google.com; dmarc=pass header.from=google.com"
+GMAIL_LINK = "https://mail-settings.google.com/mail/vf-%5BANGjdJ8x%5D-abc_DEF"
+
+
+def gmail_confirmation(
+    requester: str = "anna@example.com",
+    code: str = "123456789",
+    link: str = GMAIL_LINK,
+    authentication: str = GOOGLE,
+    sender: str = "Gmail Team <forwarding-noreply@google.com>",
+) -> bytes:
+    message = EmailMessage()
+    message["Authentication-Results"] = authentication
+    message["From"] = sender
+    message["Subject"] = f"(#{code}) Gmail Forwarding Confirmation - Receive Mail from {requester}"
+    message.set_content(
+        f"{requester} has requested to automatically forward mail to your email address"
+        " bon-x@bon.speis.test.\n\nTo allow forwarding, click the link below:\n\n"
+        f"{link}\n\nhttps://support.google.com/mail/answer/10957\n"
+    )
+    return message.as_bytes()
+
+
+async def forwarding_requests(home: Home) -> list[dict[str, Any]]:
+    response = await home.client.get(f"/api/households/{home.id}/forwarding-confirmations")
+    assert response.status_code == 200
+    return response.json()
+
+
+async def test_gmails_forwarding_confirmation_waits_for_the_household(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    response = await deliver(
+        client,
+        gmail_confirmation(requester="Anna@Example.com"),
+        await receipt_address(anna),
+        envelope_from="forwarding-noreply@google.com",
+    )
+
+    assert response.status_code == 204
+    [request] = await forwarding_requests(anna)
+    assert (request["service"], request["requester"], request["link"], request["code"]) == (
+        "gmail",
+        "anna@example.com",
+        GMAIL_LINK,
+        "123456789",
+    )
+    assert await waiting(anna) == []
+
+
+async def test_a_new_confirmation_replaces_the_members_last_one(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    address = await receipt_address(anna)
+    await deliver(client, gmail_confirmation(code="111111111"), address)
+
+    await deliver(client, gmail_confirmation(code="222222222", link=f"{GMAIL_LINK}2"), address)
+
+    assert [(r["code"], r["link"]) for r in await forwarding_requests(anna)] == [
+        ("222222222", f"{GMAIL_LINK}2")
+    ]
+
+
+async def test_a_done_confirmation_is_gone_for_everyone(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    await deliver(client, gmail_confirmation(), await receipt_address(anna))
+    [request] = await forwarding_requests(anna)
+
+    for _ in range(2):
+        response = await anna.client.delete(
+            f"/api/households/{anna.id}/forwarding-confirmations/{request['id']}"
+        )
+        assert response.status_code == 204
+
+    assert await forwarding_requests(anna) == []
+
+
+@pytest.mark.parametrize(
+    "mail",
+    [
+        gmail_confirmation(requester="eve@example.com"),
+        gmail_confirmation(authentication="mx.cloudflare.net; dkim=fail header.d=google.com"),
+        gmail_confirmation(
+            sender="someone@google.com",
+            authentication="mx.cloudflare.net; dmarc=pass header.from=google.com",
+        ),
+        gmail_confirmation(link="https://evil.example/mail/vf-abc"),
+    ],
+    ids=["not-a-member", "not-verified", "not-the-forwarding-sender", "no-google-link"],
+)
+async def test_only_a_verified_confirmation_for_a_member_waits(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser, mail: bytes
+) -> None:
+    await make_user("Eve")
+
+    await deliver(client, mail, await receipt_address(anna))
+
+    assert await forwarding_requests(anna) == []
+
+
+async def test_yahoos_forwarding_confirmation_waits_too(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    link = "https://mail.yahoo.com/verify-forwarding?token=abc&amp;lang=de"
+    message = EmailMessage()
+    message["Authentication-Results"] = (
+        "mx.cloudflare.net; dkim=pass header.d=yahoo-inc.com;"
+        " dmarc=pass header.from=cc.yahoo-inc.com"
+    )
+    message["From"] = "Yahoo <no-reply@cc.yahoo-inc.com>"
+    message["Subject"] = "Verify your forwarding address"
+    message.set_content(
+        f'<p>anna@example.com wants to forward mail here.</p><a href="{link}">Verify</a>'
+        '<a href="https://help.yahoo.com/kb/SLN36684.html">Help</a>',
+        subtype="html",
+    )
+
+    await deliver(client, message.as_bytes(), await receipt_address(anna))
+
+    [request] = await forwarding_requests(anna)
+    assert (request["service"], request["link"], request["code"]) == (
+        "yahoo",
+        "https://mail.yahoo.com/verify-forwarding?token=abc&lang=de",
+        None,
+    )

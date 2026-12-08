@@ -27,6 +27,7 @@ from speis.households.routes import (
 )
 from speis.logs import logging_config
 from speis.receipts.inbound import (
+    ForwardingConfirmationController,
     ReceiptAddressController,
     forget_old_receipts_hourly,
     inbound_receipts,
@@ -70,6 +71,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
             BarcodesController,
             ReceiptsController,
             ReceiptAddressController,
+            ForwardingConfirmationController,
             RecipesController,
         ],
         guards=[membership_guard(alchemy)],
