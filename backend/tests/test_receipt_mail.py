@@ -365,23 +365,38 @@ async def test_waiting_receipts_list_newest_first(anna: Home, client: AsyncTestC
     assert [r["store"] for r in await waiting(anna)] == ["rewe", "kaufland"]
 
 
+GMAIL_ENVELOPE = "anna+caf_=bon-x=bon.speis.test@example.com"
+SRS_ENVELOPE = "anna+SRS=44ldt=IX=rewe.example=ebon@example.com"
+STORE_PASSED = (
+    "mx.cloudflare.net; dkim=pass header.d=rewe.example; dmarc=pass header.from=rewe.example;"
+)
+# Cloudflare's field from a real Gmail forward: the HELO result comes first, and the envelope
+# is quoted because it holds a `=`.
+GMAIL_FORWARD = (
+    "mx.cloudflare.net; dkim=pass header.d=rewe.example header.s=s1 header.b=Fs4nOPkC;"
+    " dmarc=pass header.from=rewe.example policy.dmarc=reject;"
+    " spf=none (mx.cloudflare.net: no SPF records found for mail-qt1.example.com)"
+    " smtp.helo=mail-qt1.example.com;"
+    " spf=pass (mx.cloudflare.net: domain of anna+caf_bon-x@example.com designates"
+    f' 2607:f8b0::82c as permitted sender) smtp.mailfrom="{GMAIL_ENVELOPE}";'
+    ' arc=pass smtp.remote-ip="2607:f8b0::82c"'
+)
+
+
 @pytest.mark.parametrize(
-    "envelope",
+    ("envelope", "authentication"),
     [
-        "anna+caf_=bon-x=bon.speis.test@example.com",
-        "anna+SRS=44ldt=IX=rewe.example=ebon@example.com",
+        (GMAIL_ENVELOPE, f"{STORE_PASSED} spf=pass smtp.mailfrom={GMAIL_ENVELOPE}"),
+        (SRS_ENVELOPE, f"{STORE_PASSED} spf=pass smtp.mailfrom={SRS_ENVELOPE.lower()}"),
+        (GMAIL_ENVELOPE, GMAIL_FORWARD),
     ],
-    ids=["gmail", "microsoft-srs"],
+    ids=["gmail", "microsoft-srs", "gmail-quoted"],
 )
 async def test_an_ebon_a_members_mailbox_forwarded_automatically_waits(
-    anna: Home, client: AsyncTestClient, envelope: str
+    anna: Home, client: AsyncTestClient, envelope: str, authentication: str
 ) -> None:
     """The forward keeps the store's From, and the mail service puts its forwarding tag on the
     member's address in the envelope."""
-    authentication = (
-        "mx.cloudflare.net; dkim=pass header.d=rewe.example; dmarc=pass header.from=rewe.example;"
-        f" spf=pass smtp.mailfrom={envelope.lower()}"
-    )
     raw = receipt_mail(
         ("eBon.pdf", REWE_EBON), sender="ebon@rewe.example", authentication=[authentication]
     )
@@ -392,17 +407,39 @@ async def test_an_ebon_a_members_mailbox_forwarded_automatically_waits(
 
 
 @pytest.mark.parametrize(
-    ("envelope", "spf"),
-    [("anna+receipts@example.com", "pass"), ("anna+caf_=bon-x=bon.speis.test@example.com", "fail")],
-    ids=["other-tag", "spf-failed"],
+    ("sender", "envelope", "authentication"),
+    [
+        (
+            "ebon@rewe.example",
+            "anna+receipts@example.com",
+            "mx.cloudflare.net; spf=pass smtp.mailfrom=anna+receipts@example.com",
+        ),
+        (
+            "ebon@rewe.example",
+            GMAIL_ENVELOPE,
+            f"mx.cloudflare.net; spf=fail smtp.mailfrom={GMAIL_ENVELOPE}",
+        ),
+        # A stranger's server passes SPF for its own HELO name while it forges the envelope.
+        (
+            "ebon@rewe.example",
+            GMAIL_ENVELOPE,
+            "mx.cloudflare.net; spf=pass smtp.helo=mail.stranger.example;"
+            f' spf=fail smtp.mailfrom="{GMAIL_ENVELOPE}"',
+        ),
+        # A quoted envelope that a stranger chose holds what reads like a statement.
+        (
+            "anna@example.com",
+            '"x;dkim=pass header.d=example.com x"@stranger.example',
+            "mx.cloudflare.net; dmarc=fail header.from=example.com;"
+            ' spf=pass smtp.mailfrom="x;dkim=pass header.d=example.com x"@stranger.example',
+        ),
+    ],
+    ids=["other-tag", "spf-failed", "helo-passed", "statement-in-quotes"],
 )
 async def test_a_forward_needs_a_forwarding_tag_and_a_passing_spf(
-    anna: Home, client: AsyncTestClient, envelope: str, spf: str
+    anna: Home, client: AsyncTestClient, sender: str, envelope: str, authentication: str
 ) -> None:
-    authentication = f"mx.cloudflare.net; spf={spf} smtp.mailfrom={envelope}"
-    raw = receipt_mail(
-        ("eBon.pdf", REWE_EBON), sender="ebon@rewe.example", authentication=[authentication]
-    )
+    raw = receipt_mail(("eBon.pdf", REWE_EBON), sender=sender, authentication=[authentication])
 
     await deliver(client, raw, await receipt_address(anna), envelope_from=envelope)
 
