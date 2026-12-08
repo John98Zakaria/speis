@@ -1,10 +1,148 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_STORES, StoreLogo } from "../add/ReceiptStores";
-import { useMe, useReceiptAddress } from "../data/queries";
+import { useForwardingRequests, useMe, useReceiptAddress } from "../data/queries";
+import type { ApiForwardingRequest } from "../data/speis";
 import { Icon } from "../ui/Icon";
 import { SectionTitle } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { SMALL_BUTTON, useCopy, useServerChange } from "./parts";
+
+// The names of the mail services the server knows, by their key.
+const SERVICES: Record<string, string> = { gmail: "Gmail", yahoo: "Yahoo" };
+
+// The mail services Speis walks a member through, by the domain of the address they sign in
+// with.
+type Guide = "gmail";
+const GUIDES: Record<string, Guide> = { "gmail.com": "gmail", "googlemail.com": "gmail" };
+
+function guideFor(email: string): Guide | undefined {
+  return GUIDES[email.slice(email.lastIndexOf("@") + 1).toLowerCase()];
+}
+
+/** A mail service asking, before a member's mailbox forwards here, for a click on the link it
+ * mailed to the receipt address. */
+function ForwardingRequest({
+  request,
+  done,
+  pending,
+}: {
+  request: ApiForwardingRequest;
+  done: () => void;
+  pending: boolean;
+}) {
+  const { t } = useTranslation();
+  const service = SERVICES[request.service] ?? request.service;
+  return (
+    <>
+      <p className="m-0 text-sm font-bold">
+        {t("household.receiptMail.forwarding.asks", { service, email: request.requester })}
+      </p>
+      {request.code && (
+        <p className="m-0 text-[13px] font-semibold text-ink-2">
+          {t("household.receiptMail.forwarding.code", { service, code: request.code })}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <a href={request.link} target="_blank" rel="noreferrer" className={SMALL_BUTTON}>
+          <Icon name="check" size={16} />
+          {t("household.receiptMail.forwarding.confirm", { service })}
+        </a>
+        <button type="button" disabled={pending} onClick={done} className={SMALL_BUTTON}>
+          {t("household.receiptMail.forwarding.done")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+const TEXT = "m-0 text-[13px] font-semibold text-ink-2";
+
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <li className="flex gap-3 border-divider border-t px-3.5 py-3">
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-extrabold text-brand-ink">
+        {n}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="m-0 text-sm font-bold">{title}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** Gmail's three steps to forward only eBons here, from a computer. The second waits for
+ * Gmail's confirmation mail and then shows it. */
+function GmailGuide({ email, confirmation }: { email: string; confirmation: ReactNode }) {
+  const { t } = useTranslation();
+  // `authuser` opens the member's own account when a browser is signed in to several.
+  const gmail = `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(email)}`;
+  const link = `${SMALL_BUTTON} self-start`;
+  return (
+    <ol className="m-0 list-none p-0" aria-label={t("household.receiptMail.gmail.title")}>
+      <Step n={1} title={t("household.receiptMail.gmail.add")}>
+        <p className={TEXT}>{t("household.receiptMail.gmail.addHow")}</p>
+        <a href={`${gmail}#settings/fwdandpop`} target="_blank" rel="noreferrer" className={link}>
+          <Icon name="gear" size={16} />
+          {t("household.receiptMail.gmail.openSettings")}
+        </a>
+      </Step>
+      <Step n={2} title={t("household.receiptMail.gmail.confirm")}>
+        {confirmation ?? <p className={TEXT}>{t("household.receiptMail.gmail.waiting")}</p>}
+        <p className={TEXT}>{t("household.receiptMail.gmail.keepDisabled")}</p>
+      </Step>
+      <Step n={3} title={t("household.receiptMail.gmail.filter")}>
+        <p className={TEXT}>{t("household.receiptMail.gmail.filterHow")}</p>
+        <a href={`${gmail}#search/eBon`} target="_blank" rel="noreferrer" className={link}>
+          <Icon name="search" size={16} />
+          {t("household.receiptMail.gmail.findEbon")}
+        </a>
+      </Step>
+    </ol>
+  );
+}
+
+/** Gmail's steps for a Gmail member, and the confirmations mail services sent. */
+function Forwarding({
+  householdId,
+  email,
+  guide,
+}: {
+  householdId: string;
+  email: string;
+  guide: Guide | undefined;
+}) {
+  const { requests, done } = useForwardingRequests(householdId);
+  const own =
+    guide &&
+    requests.find(
+      (request) =>
+        request.service === guide && request.requester.toLowerCase() === email.toLowerCase(),
+    );
+  const card = (request: ApiForwardingRequest) => (
+    <ForwardingRequest
+      request={request}
+      done={() => done.mutate(request.id)}
+      pending={done.isPending}
+    />
+  );
+  return (
+    <>
+      {guide === "gmail" && <GmailGuide email={email} confirmation={own ? card(own) : null} />}
+      {requests
+        .filter((request) => request !== own)
+        .map((request) => (
+          <div
+            key={request.id}
+            className="flex flex-col gap-2 border-divider border-t bg-brand-soft/40 px-3.5 py-3"
+          >
+            {card(request)}
+          </div>
+        ))}
+    </>
+  );
+}
 
 /** The household's receipt address, and how to forward an eBon there. Hidden while the server
  * has receipts by email turned off. */
@@ -16,6 +154,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
   const email = useMe().data?.email;
   const { address, replace } = useReceiptAddress(householdId);
   if (!address || !email) return null;
+  const guide = guideFor(email);
 
   const renew = async () => {
     if (await change(() => replace.mutateAsync())) {
@@ -53,10 +192,13 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
               {t("household.receiptMail.newAddress")}
             </button>
           </div>
-          <p className="m-0 text-[13px] font-semibold text-ink-2">
-            {t("household.receiptMail.hint", { email })}
+          <p className={TEXT}>
+            {t(guide ? `household.receiptMail.${guide}.intro` : "household.receiptMail.hint", {
+              email,
+            })}
           </p>
         </div>
+        <Forwarding householdId={householdId} email={email} guide={guide} />
         <ul className="m-0 list-none p-0">
           {EMAIL_STORES.map((store) => (
             <li

@@ -393,6 +393,24 @@ export function useReceiptAddress(householdId: string) {
   return { address: address.data, replace };
 }
 
+/** Mail services that ask a member to confirm forwarding to the receipt address, newest first.
+ * Done drops one for everyone. */
+export function useForwardingRequests(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.forwardingRequests(householdId);
+  const requests = useQuery({
+    queryKey: key,
+    queryFn: () => data.forwardingRequests(householdId),
+    refetchOnMount: "always",
+  });
+  const done = useMutation({
+    mutationFn: (requestId: string) => data.forwardingDone(householdId, requestId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+  return { requests: requests.data ?? [], done };
+}
+
 export function useCreateInvite(householdId: string) {
   const data = useData();
   return useMutation({ mutationFn: () => data.createInvite(householdId) });

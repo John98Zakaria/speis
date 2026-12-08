@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { receiptPdf, signIn } from "./support";
+import { asGmail, receiptPdf, signIn } from "./support";
 
 /** A forwarded eBon mail as Cloudflare Email Routing hands it on: its results field first. */
 function ebonMail(from: string, ...items: string[]): string {
@@ -75,4 +75,103 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await page.goto(`/h/${householdId}`);
   await expect(page.getByText("H-Milch")).toBeVisible();
   await expect(card).toBeHidden();
+});
+
+/** The signed-in member's real address and the household's receipt address, as the server
+ * has them. */
+async function addresses(page: Page, householdId: string) {
+  const me = await (await page.request.get("/api/me")).json();
+  const mail = await (
+    await page.request.get(`/api/households/${householdId}/receipt-address`)
+  ).json();
+  return { email: me.email as string, address: mail.address as string };
+}
+
+/** Sends Gmail's mail that asks the receipt address to confirm forwarding from `email`. */
+async function gmailConfirmation(page: Page, email: string, address: string, link: string) {
+  const response = await page.request.post("/api/inbound/receipts", {
+    headers: {
+      authorization: `Bearer ${process.env.EMAIL_INGEST_SECRET}`,
+      "x-speis-to": address,
+      "x-speis-from": "forwarding-noreply@google.com",
+    },
+    data: [
+      "Authentication-Results: mx.cloudflare.net; dkim=pass header.d=google.com; dmarc=pass header.from=google.com",
+      "From: Gmail Team <forwarding-noreply@google.com>",
+      `Subject: (#987654321) Gmail Forwarding Confirmation - Receive Mail from ${email}`,
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      `${email} has requested to automatically forward mail to your email address ${address}.`,
+      "",
+      link,
+      "",
+    ].join("\r\n"),
+  });
+  expect(response.status()).toBe(204);
+}
+
+test("Gmail's forwarding confirmation shows on the Household screen", async ({ page }) => {
+  const householdId = await signIn(page);
+  const { email, address } = await addresses(page, householdId);
+  const link = "https://mail-settings.google.com/mail/vf-%5BABC%5D-e2e";
+  await gmailConfirmation(page, email, address, link);
+
+  await page.goto(`/h/${householdId}/settings`);
+  await expect(page.getByText(/^Leite eine eBon-Mail von /)).toBeVisible();
+  await expect(page.getByRole("list", { name: "Gmail einrichten" })).toHaveCount(0);
+  await expect(
+    page.getByText(`Gmail fragt, bevor ${email} Mails hierher weiterleitet.`),
+  ).toBeVisible();
+  await expect(page.getByText("Oder gib in Gmail den Code 987654321 ein.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "In Gmail bestätigen" })).toHaveAttribute(
+    "href",
+    link,
+  );
+  await page.screenshot({ path: "test-results/forwarding-confirmation.png", fullPage: true });
+
+  await page.getByRole("button", { name: "Erledigt" }).click();
+  await expect(page.getByText("In Gmail bestätigen")).toBeHidden();
+});
+
+test("a Gmail member sets up forwarding step by step", async ({ page }) => {
+  await asGmail(page);
+  const householdId = await signIn(page);
+  const { email, address } = await addresses(page, householdId);
+  const gmail = email.replace("@dev.localhost", "@gmail.com");
+  const account = `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(gmail)}`;
+
+  await page.goto(`/h/${householdId}/settings`);
+  const steps = page.getByRole("list", { name: "Gmail einrichten" });
+  const card = page.locator("section").filter({ has: steps });
+  await expect(steps.getByRole("listitem")).toHaveText([
+    /^1Speis als Weiterleitungsadresse hinzufügen/,
+    /^2Weiterleitung bestätigen/,
+    /^3Nur eBons weiterleiten/,
+  ]);
+  await expect(steps.getByRole("link", { name: "Gmail-Einstellungen öffnen" })).toHaveAttribute(
+    "href",
+    `${account}#settings/fwdandpop`,
+  );
+  await expect(steps.getByRole("link", { name: "eBon in Gmail suchen" })).toHaveAttribute(
+    "href",
+    `${account}#search/eBon`,
+  );
+  await expect(steps.getByText(/^Gmail schickt dann eine Bestätigung/)).toBeVisible();
+  await card.screenshot({
+    path: "test-results/gmail-steps-waiting.png",
+    style: "nav { display: none }",
+  });
+
+  const link = "https://mail-settings.google.com/mail/vf-%5BABC%5D-gmail";
+  await gmailConfirmation(page, email, address, link);
+  await page.reload();
+  const confirm = page.getByRole("link", { name: "In Gmail bestätigen" });
+  await expect(confirm).toHaveCount(1);
+  await expect(steps.getByRole("listitem").nth(1).getByRole("link")).toHaveAttribute("href", link);
+  await expect(steps.getByText("Oder gib in Gmail den Code 987654321 ein.")).toBeVisible();
+  await expect(steps.getByText(/^Gmail schickt dann eine Bestätigung/)).toBeHidden();
+  await card.screenshot({
+    path: "test-results/gmail-steps-confirmation.png",
+    style: "nav { display: none }",
+  });
 });

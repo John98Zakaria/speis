@@ -17,6 +17,16 @@ export async function signIn(page: Page, name?: string): Promise<string> {
   return new URL(page.url()).pathname.split("/")[2] as string;
 }
 
+/** Shows the page the signed-in person's address at gmail.com instead of dev.localhost, the only
+ * domain dev sign-in makes; the server keeps the real address. */
+export async function asGmail(page: Page) {
+  await page.route(/\/api\/(me|households\/[^/]+\/forwarding-confirmations)$/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll("@dev.localhost", "@gmail.com");
+    await route.fulfill({ response, body });
+  });
+}
+
 /** Sends commands as the signed-in person, the way the app's outbox does. */
 export async function sendCommands(page: Page, householdId: string, commands: object[]) {
   const results = await page.evaluate(

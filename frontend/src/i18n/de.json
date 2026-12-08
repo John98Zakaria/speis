@@ -287,7 +287,26 @@
     },
     "receiptMail": {
       "title": "Kassenbons per E-Mail",
-      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, an diese Adresse weiter. Der Kassenbon wartet dann unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
+      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, an diese Adresse weiter, oder lass Gmail, Outlook oder Yahoo sie automatisch weiterleiten. Der Kassenbon wartet dann unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
+      "forwarding": {
+        "asks": "{{service}} fragt, bevor {{email}} Mails hierher weiterleitet.",
+        "confirm": "In {{service}} bestätigen",
+        "code": "Oder gib in {{service}} den Code {{code}} ein.",
+        "done": "Erledigt"
+      },
+      "gmail": {
+        "title": "Gmail einrichten",
+        "intro": "Lass Gmail deine eBons von {{email}} automatisch hierher weiterleiten. Sie warten dann unter Bald essen, bis jemand sie ansieht. Mails von anderen Adressen kommen nicht an.",
+        "add": "Speis als Weiterleitungsadresse hinzufügen",
+        "addHow": "Geht nur am Computer, nicht in der Gmail-App auf dem Handy. Öffne „Weiterleitung und POP/IMAP“, klicke auf „Weiterleitungsadresse hinzufügen“, füge die Adresse oben ein, dann „Weiter“ und „Fortfahren“.",
+        "openSettings": "Gmail-Einstellungen öffnen",
+        "confirm": "Weiterleitung bestätigen",
+        "waiting": "Gmail schickt dann eine Bestätigung an die Adresse oben. Sie erscheint hier, sobald sie ankommt.",
+        "keepDisabled": "Lass in Gmail „Weiterleitung deaktivieren“ ausgewählt, sonst leitet Gmail alle Mails weiter.",
+        "filter": "Nur eBons weiterleiten",
+        "filterHow": "Öffne einen eBon, dann ⋮ > „Ähnliche Nachrichten filtern“ > „Filter erstellen“. Hake „Weiterleiten an“ an, wähle die Adresse oben und klicke auf „Filter erstellen“.",
+        "findEbon": "eBon in Gmail suchen"
+      },
       "address": "Kassenbon-Adresse eures Haushalts",
       "copied": "Adresse kopiert",
       "newAddress": "Neue Adresse",
