@@ -3,6 +3,9 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 import msgspec
+from litestar import Request, Response
+from litestar.exceptions import HTTPException, InternalServerException
+from litestar.exceptions.responses import create_exception_response
 from litestar.logging import LoggingConfig
 
 LogFormat = Literal["json", "text"]
@@ -56,3 +59,16 @@ def logging_config(log_format: LogFormat) -> LoggingConfig:
             "uvicorn.access": {"level": "WARNING"},
         },
     )
+
+
+errors = logging.getLogger("speis.errors")
+
+
+def log_server_error(request: Request[Any, Any, Any], exc: Exception) -> Response[Any]:
+    """Logs a crash with its traceback, then answers 500 as Litestar would, which logs one only
+    in debug mode. An HTTPException is an answer the code chose, such as Litestar's 500 for a
+    client that disconnected before its request arrived, so it goes out unlogged."""
+    if isinstance(exc, HTTPException):
+        return create_exception_response(request, exc)
+    errors.error("%s %s failed", request.method, request.url.path, exc_info=exc)
+    return create_exception_response(request, InternalServerException())

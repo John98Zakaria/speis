@@ -4,6 +4,7 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig, SQLAlche
 from litestar import Litestar, Router, get
 from litestar.di import NamedDependency, Provide
 from litestar.openapi import OpenAPIConfig
+from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 from msgspec import Struct
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,7 +27,7 @@ from speis.households.routes import (
     new_household,
     update_me,
 )
-from speis.logs import logging_config
+from speis.logs import log_server_error, logging_config
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
     ReceiptAddressController,
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None) -> Litestar:
         route_handlers=[public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],
         logging_config=logging_config(settings.log_format),
+        exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},
         # Commits here rather than through the plugin, whose hook would run after the access log
         # and so log the status from before a failed commit. Its own hook then finds no session.
         before_send=[

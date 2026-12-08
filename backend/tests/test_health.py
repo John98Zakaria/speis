@@ -1,4 +1,19 @@
+import logging
+from collections.abc import Iterator
+
+import pytest
 from litestar.testing import AsyncTestClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+@pytest.fixture
+def errors() -> Iterator[list[logging.LogRecord]]:
+    records: list[logging.LogRecord] = []
+    handler = logging.Handler()
+    handler.emit = records.append  # type: ignore[method-assign]
+    logging.getLogger("speis.errors").addHandler(handler)
+    yield records
+    logging.getLogger("speis.errors").removeHandler(handler)
 
 
 async def test_health_answers_ok(client: AsyncTestClient) -> None:
@@ -6,3 +21,25 @@ async def test_health_answers_ok(client: AsyncTestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+async def test_a_failing_request_logs_its_traceback(
+    client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch, errors: list[logging.LogRecord]
+) -> None:
+    async def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(AsyncSession, "execute", broken)
+    response = await client.get("/api/health")
+
+    assert (response.status_code, response.json()["status_code"]) == (500, 500)
+    assert [str(r.exc_info[1]) for r in errors if r.exc_info] == ["database went away"]
+
+
+async def test_a_refused_request_logs_no_error(
+    client: AsyncTestClient, errors: list[logging.LogRecord]
+) -> None:
+    response = await client.get("/api/me")
+
+    assert response.status_code == 401
+    assert errors == []
