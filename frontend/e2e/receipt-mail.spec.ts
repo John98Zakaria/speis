@@ -56,6 +56,12 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await forward(page, householdId, "H-MILCH MINUS L     1,89 B", "SCHLAGSAHNE    0,99 B");
   await page.reload();
   await expect(card).toHaveCount(2);
+  await page.getByRole("button", { name: "2 Kassenbons warten Einklappen" }).click();
+  await expect(card).toBeHidden();
+  await page.reload();
+  await expect(card).toBeHidden();
+  await page.getByRole("button", { name: "2 Kassenbons warten Aufklappen" }).click();
+  await expect(card).toHaveCount(2);
   await card.filter({ hasText: "1 Artikel" }).getByRole("button", { name: "Wegwerfen" }).click();
   await expect(card).toHaveCount(1);
 

@@ -388,6 +388,10 @@
     "perPack": "Per pack",
     "waiting": {
       "label": "Receipts waiting for review",
+      "count_one": "{{count}} receipt waiting",
+      "count_other": "{{count}} receipts waiting",
+      "fold": "Collapse",
+      "unfold": "Expand",
       "title": "{{store}} receipt",
       "arrived": "arrived {{when}}",
       "items_one": "{{count}} item",

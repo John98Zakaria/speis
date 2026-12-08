@@ -388,6 +388,10 @@
     "perPack": "Pro Packung",
     "waiting": {
       "label": "Kassenbons zum Ansehen",
+      "count_one": "{{count}} Kassenbon wartet",
+      "count_other": "{{count}} Kassenbons warten",
+      "fold": "Einklappen",
+      "unfold": "Aufklappen",
       "title": "{{store}}-Kassenbon",
       "arrived": "{{when}} angekommen",
       "items_one": "{{count}} Artikel",
