@@ -79,6 +79,21 @@ class UserSession(Base):
     expires_at: Mapped[datetime]
 
 
+class PushSubscription(Base):
+    """One phone's browser that receives pushes for its user. The last person signed in on that
+    browser owns it."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(unique=True)
+    p256dh: Mapped[str]
+    auth: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_sent_at: Mapped[datetime | None]
+
+
 class Household(Base):
     __tablename__ = "households"
 
@@ -102,6 +117,9 @@ class Membership(Base):
     role: Mapped[Role] = mapped_column(Text())
     notify_expiry: Mapped[bool]
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # The household-local day of the last daily reminder, and of the last one about unsure lots.
+    digest_sent_on: Mapped[date | None]
+    unsure_nudged_on: Mapped[date | None]
 
 
 class Invite(Base):
