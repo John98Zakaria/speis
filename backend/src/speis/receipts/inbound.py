@@ -4,25 +4,33 @@ import hmac
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 import anyio
 import msgspec
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
-from litestar import Controller, Litestar, Request, get, post
+from litestar import Controller, Litestar, Request, delete, get, post
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotAuthorizedException, NotFoundException
 from litestar.params import FromPath, HeaderParameter
 from msgspec import Struct
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete as sql_delete
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
-from speis.db.models import Household, Membership, User, WaitingReceipt
-from speis.receipts.mail import new_address, receipt_pdfs, recipient_local_part, verified_senders
+from speis.db.models import ForwardingConfirmation, Household, Membership, User, WaitingReceipt
+from speis.receipts.mail import (
+    forwarding_confirmation,
+    new_address,
+    receipt_pdfs,
+    recipient_local_part,
+    verified_senders,
+)
 from speis.receipts.routes import MAX_BYTES, read_receipt
 
 # The mail worker rejects bigger mail before it gets here.
@@ -77,6 +85,55 @@ class ReceiptAddressController(Controller):
         return _receipt_address(settings, address)
 
 
+class ForwardingRequest(Struct):
+    id: UUID
+    # The key of the mail service, such as `gmail` or `yahoo`.
+    service: str
+    requester: str
+    link: str
+    code: str | None
+    received_at: datetime
+
+
+class ForwardingConfirmationController(Controller):
+    """Mail services that ask, before a member's mailbox forwards to the receipt address, for a
+    click on a link in a mail to that address. Speis shows the link to the household."""
+
+    path = "/forwarding-confirmations"
+
+    @get("")
+    async def list_requests(
+        self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
+    ) -> list[ForwardingRequest]:
+        """Newest first."""
+        rows = await db_session.scalars(
+            select(ForwardingConfirmation)
+            .where(ForwardingConfirmation.household_id == household_id)
+            .order_by(ForwardingConfirmation.received_at.desc(), ForwardingConfirmation.id)
+        )
+        return [
+            ForwardingRequest(
+                row.id, row.service, row.requester, row.link, row.code, row.received_at
+            )
+            for row in rows
+        ]
+
+    @delete("/{confirmation_id:uuid}", status_code=204)
+    async def done(
+        self,
+        household_id: FromPath[UUID],
+        confirmation_id: FromPath[UUID],
+        db_session: NamedDependency[AsyncSession],
+    ) -> None:
+        """Gone for everyone. One that is already gone answers the same."""
+        await db_session.execute(
+            sql_delete(ForwardingConfirmation).where(
+                ForwardingConfirmation.id == confirmation_id,
+                ForwardingConfirmation.household_id == household_id,
+            )
+        )
+
+
 @post(
     "/inbound/receipts",
     status_code=204,
@@ -92,9 +149,10 @@ async def inbound_receipts(
     db_session: NamedDependency[AsyncSession],
 ) -> None:
     """A raw mail from the Cloudflare Email Worker. Each PDF receipt it carries waits for review
-    in the household that owns the recipient address, when a member sent it. Any other mail
-    answers 204 too and stores nothing, so the answer tells nothing about addresses or members.
-    Speis never replies to a mail."""
+    in the household that owns the recipient address, when a member sent it or a member's
+    mailbox forwarded it. A mail service's request to confirm a member's forwarding waits for
+    the household too. Any other mail answers 204 too and stores nothing, so the answer tells
+    nothing about addresses or members. Speis never replies to a mail."""
     expected = f"Bearer {settings.email_ingest_secret}".encode()
     given = request.headers.get("authorization", "").encode()
     if settings.email_ingest_secret is None or not hmac.compare_digest(expected, given):
@@ -108,12 +166,36 @@ async def inbound_receipts(
     if household_id is None:
         return
     message = email.message_from_bytes(await request.body(), policy=email.policy.default)
-    members = await db_session.scalars(
-        select(func.lower(User.email))
-        .join(Membership, Membership.user_id == User.id)
-        .where(Membership.household_id == household_id)
+    members = set(
+        await db_session.scalars(
+            select(func.lower(User.email))
+            .join(Membership, Membership.user_id == User.id)
+            .where(Membership.household_id == household_id)
+        )
     )
-    if verified_senders(message, envelope_from).isdisjoint(members):
+    senders = verified_senders(message, envelope_from)
+    if senders.isdisjoint(members):
+        confirmation = forwarding_confirmation(message, senders, members)
+        if confirmation is None:
+            # Says how a dropped mail came, so a new mail service's forwarding can be added.
+            logger.info(
+                "Dropped receipt mail from %r, envelope %r: %s",
+                str(message.get("From", "")),
+                envelope_from,
+                str((message.get_all("Authentication-Results") or [""])[0]),
+            )
+            return
+        fields = {
+            "service": confirmation.service,
+            "link": confirmation.link,
+            "code": confirmation.code,
+            "received_at": func.now(),
+        }
+        await db_session.execute(
+            insert(ForwardingConfirmation)
+            .values(household_id=household_id, requester=confirmation.requester, **fields)
+            .on_conflict_do_update(constraint="uq_forwarding_confirmations_requester", set_=fields)
+        )
         return
     for content in receipt_pdfs(message):
         if len(content) > MAX_BYTES:
@@ -135,10 +217,10 @@ async def inbound_receipts(
 
 
 async def forget_old_receipts(db: AsyncSession) -> None:
-    """Receipts nobody reviewed in KEEP_WAITING go away."""
-    await db.execute(
-        delete(WaitingReceipt).where(WaitingReceipt.received_at < func.now() - KEEP_WAITING)
-    )
+    """Receipts nobody reviewed in KEEP_WAITING go away, and so do requests to confirm
+    forwarding."""
+    for table in (WaitingReceipt, ForwardingConfirmation):
+        await db.execute(sql_delete(table).where(table.received_at < func.now() - KEEP_WAITING))
 
 
 def forget_old_receipts_hourly(

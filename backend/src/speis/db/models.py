@@ -381,3 +381,25 @@ class WaitingReceipt(Base):
     # What the receipt shows was not read, as `ParsedReceipt.missing`.
     missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ForwardingConfirmation(Base):
+    """A mail service's request to confirm that a member's mailbox may forward to the
+    household's receipt address. One per member's address; a newer request replaces it."""
+
+    __tablename__ = "forwarding_confirmations"
+    __table_args__ = (
+        UniqueConstraint("household_id", "requester", name="uq_forwarding_confirmations_requester"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    # The key of the service in `FORWARDING_SERVICES`, such as `gmail`.
+    service: Mapped[str]
+    # The member's address that asks to forward, lower case.
+    requester: Mapped[str]
+    link: Mapped[str]
+    code: Mapped[str | None]
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
