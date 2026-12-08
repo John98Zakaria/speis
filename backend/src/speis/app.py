@@ -28,6 +28,7 @@ from speis.households.routes import (
     update_me,
 )
 from speis.logs import log_server_error, logging_config
+from speis.notifications.routes import PushSubscriptionController, push_key
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
     ReceiptAddressController,
@@ -85,7 +86,16 @@ def create_app(settings: Settings | None = None) -> Litestar:
     )
     private_api = Router(
         path="/api",
-        route_handlers=[me, update_me, new_household, invite_preview, accept_invite, household_api],
+        route_handlers=[
+            me,
+            update_me,
+            new_household,
+            invite_preview,
+            accept_invite,
+            PushSubscriptionController,
+            *([push_key] if settings.push_on else []),
+            household_api,
+        ],
         guards=[session_guard(alchemy)],
     )
     return Litestar(

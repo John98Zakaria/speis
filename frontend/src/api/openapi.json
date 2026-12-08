@@ -514,6 +514,146 @@
                 "deprecated": false
             }
         },
+        "/api/me/push-subscriptions": {
+            "put": {
+                "summary": "SignUp",
+                "operationId": "ApiMePushSubscriptionsSignUp",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewSubscription"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            },
+            "delete": {
+                "summary": "SignOff",
+                "operationId": "ApiMePushSubscriptionsSignOff",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OldSubscription"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/push/key": {
+            "get": {
+                "summary": "PushKey",
+                "operationId": "ApiPushKeyPushKey",
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PushKey"
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/locations": {
             "post": {
                 "summary": "AddLocation",
@@ -4775,6 +4915,24 @@
                 ],
                 "title": "NewMailbox"
             },
+            "NewSubscription": {
+                "properties": {
+                    "endpoint": {
+                        "type": "string",
+                        "maxLength": 2048,
+                        "pattern": "^https://"
+                    },
+                    "keys": {
+                        "$ref": "#/components/schemas/SubscriptionKeys"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "endpoint",
+                    "keys"
+                ],
+                "title": "NewSubscription"
+            },
             "NotFood": {
                 "properties": {
                     "type": {
@@ -4787,6 +4945,20 @@
                     "type"
                 ],
                 "title": "NotFood"
+            },
+            "OldSubscription": {
+                "properties": {
+                    "endpoint": {
+                        "type": "string",
+                        "maxLength": 2048,
+                        "pattern": "^https://"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "endpoint"
+                ],
+                "title": "OldSubscription"
             },
             "Open": {
                 "properties": {
@@ -4872,6 +5044,18 @@
                     "quantity"
                 ],
                 "title": "Product"
+            },
+            "PushKey": {
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "key"
+                ],
+                "title": "PushKey"
             },
             "Receipt": {
                 "properties": {
@@ -5672,6 +5856,26 @@
                     "shopping"
                 ],
                 "title": "Stock"
+            },
+            "SubscriptionKeys": {
+                "properties": {
+                    "p256dh": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "minLength": 1
+                    },
+                    "auth": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "minLength": 1
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "auth",
+                    "p256dh"
+                ],
+                "title": "SubscriptionKeys"
             },
             "Suggested": {
                 "properties": {

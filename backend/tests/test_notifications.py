@@ -1,11 +1,19 @@
 from datetime import date, datetime, time, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
+import msgspec
 import pytest
+from litestar.testing import AsyncTestClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
+from speis.app import create_app
+from speis.config import Settings
 from speis.domain import DateKind, Locale
 from speis.notifications.digest import Digest, DigestLot, Expiring, Unsure, digest, due_slot
 from speis.notifications.text import TEXTS, render
+from tests.conftest import PUBLIC_URL, VAPID_PUBLIC_KEY, MakeUser
 
 TODAY = date(2026, 12, 8)
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -110,7 +118,7 @@ def test_both_languages_have_the_same_texts() -> None:
 
 
 @pytest.mark.parametrize(
-    ("message", "locale", "text"),
+    ("message", "locale", "words"),
     [
         (
             Expiring(count=3, first="Joghurt"),
@@ -142,6 +150,96 @@ def test_both_languages_have_the_same_texts() -> None:
     ],
 )
 def test_renders_the_message_in_the_recipients_language(
-    message: Digest, locale: Locale, text: tuple[str, str]
+    message: Digest, locale: Locale, words: tuple[str, str]
 ) -> None:
-    assert render(message, locale) == text
+    assert render(message, locale) == words
+
+
+ENDPOINT = "https://fcm.googleapis.com/fcm/send/phone-1"
+
+
+def subscription(endpoint: str = ENDPOINT, p256dh: str = "key-1") -> dict[str, Any]:
+    return {"endpoint": endpoint, "expirationTime": None, "keys": {"p256dh": p256dh, "auth": "a1"}}
+
+
+async def subscriptions(settings: Settings) -> list[tuple[str, str, str]]:
+    """Each row's owner, endpoint and p256dh key."""
+    engine = create_async_engine(settings.database_url)
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text(
+                "select u.display_name, s.endpoint, s.p256dh from push_subscriptions s"
+                " join users u on u.id = s.user_id order by u.display_name, s.endpoint"
+            )
+        )
+        result = [tuple(row) for row in rows]
+    await engine.dispose()
+    return result
+
+
+async def test_the_push_key_is_the_public_vapid_key(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+
+    response = await anna.get("/api/push/key")
+
+    assert response.status_code == 200
+    assert response.json() == {"key": VAPID_PUBLIC_KEY}
+
+
+async def test_without_vapid_keys_there_is_no_push_key(settings: Settings) -> None:
+    off = msgspec.structs.replace(settings, vapid_public_key=None, vapid_private_key=None)
+    async with AsyncTestClient(app=create_app(off), base_url=PUBLIC_URL) as client:
+        response = await client.get("/api/push/key")
+
+    assert response.status_code == 404
+
+
+async def test_a_phone_signs_up_once_and_again_with_new_keys(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna = await make_user("Anna")
+
+    first = await anna.put("/api/me/push-subscriptions", json=subscription())
+    again = await anna.put("/api/me/push-subscriptions", json=subscription(p256dh="key-2"))
+
+    assert (first.status_code, again.status_code) == (204, 204)
+    assert await subscriptions(settings) == [("Anna", ENDPOINT, "key-2")]
+
+
+async def test_a_phone_moves_to_the_person_who_signed_up_last(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    await anna.put("/api/me/push-subscriptions", json=subscription())
+
+    await ben.put("/api/me/push-subscriptions", json=subscription())
+
+    assert await subscriptions(settings) == [("Ben", ENDPOINT, "key-1")]
+
+
+@pytest.mark.parametrize("endpoint", ["http://push.example/1", "javascript:alert(1)", ""])
+async def test_an_endpoint_must_be_https(make_user: MakeUser, endpoint: str) -> None:
+    anna = await make_user("Anna")
+
+    response = await anna.put("/api/me/push-subscriptions", json=subscription(endpoint))
+
+    assert response.status_code == 400
+
+
+async def test_signing_off_removes_only_the_callers_phone(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    anna, ben = await make_user("Anna"), await make_user("Ben")
+    other = "https://fcm.googleapis.com/fcm/send/phone-2"
+    await anna.put("/api/me/push-subscriptions", json=subscription())
+    await ben.put("/api/me/push-subscriptions", json=subscription(other))
+
+    by_ben = await ben.request("DELETE", "/api/me/push-subscriptions", json={"endpoint": ENDPOINT})
+    assert by_ben.status_code == 204
+    assert await subscriptions(settings) == [("Anna", ENDPOINT, "key-1"), ("Ben", other, "key-1")]
+
+    by_anna = await anna.request(
+        "DELETE", "/api/me/push-subscriptions", json={"endpoint": ENDPOINT}
+    )
+    assert by_anna.status_code == 204
+    assert await subscriptions(settings) == [("Ben", other, "key-1")]

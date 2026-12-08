@@ -1,6 +1,7 @@
 import pytest
 
 from speis.config import ConfigError, load_settings
+from tests.conftest import VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY
 
 VALID_ENV = {
     "DATABASE_URL": "postgresql+asyncpg://speis:speis@db:5432/speis",
@@ -84,12 +85,7 @@ def test_rejects_an_unknown_log_format() -> None:
         load_settings({**VALID_ENV, "LOG_FORMAT": "xml"})
 
 
-PUSH = {
-    "VAPID_PUBLIC_KEY": (
-        "BFjRzAdWVt5dQ7-rp1XZvCATQPaJ9vlP4dtIbuMyaaVXx4wyUR4hl9ZSrm5vSkE047zSPVWlvtUBGzYptEEko8U"
-    ),
-    "VAPID_PRIVATE_KEY": "DSPiyVvdSK_YK4AtmsomRE5WaYVM7oKILVf89acLPyE",
-}
+PUSH = {"VAPID_PUBLIC_KEY": VAPID_PUBLIC_KEY, "VAPID_PRIVATE_KEY": VAPID_PRIVATE_KEY}
 OTHER_PUBLIC_KEY = (
     "BMl7Y3qGl0SpxaqPt7pBdpwO07QkxFJeH6fQnB_tUM0r9fOAqxbjeOr1ajvzDiwFdybpCoMvC7CSzkQypM2WdKU"
 )

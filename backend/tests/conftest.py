@@ -27,6 +27,10 @@ from speis.config import Settings
 PUBLIC_URL = "https://speis.test"
 EMAIL_INGEST_SECRET = "test-inbound-secret-with-32-bytes"
 EMAIL_INGEST_MAIL_DOMAIN = "bon.speis.test"
+VAPID_PUBLIC_KEY = (
+    "BFjRzAdWVt5dQ7-rp1XZvCATQPaJ9vlP4dtIbuMyaaVXx4wyUR4hl9ZSrm5vSkE047zSPVWlvtUBGzYptEEko8U"
+)
+VAPID_PRIVATE_KEY = "DSPiyVvdSK_YK4AtmsomRE5WaYVM7oKILVf89acLPyE"
 
 
 @pytest.fixture(scope="session")
@@ -39,6 +43,8 @@ def settings() -> Settings:
         cookie_secret=b"test-cookie-secret-with-32-bytes",
         email_ingest_secret=EMAIL_INGEST_SECRET,
         email_ingest_mail_domain=EMAIL_INGEST_MAIL_DOMAIN,
+        vapid_public_key=VAPID_PUBLIC_KEY,
+        vapid_private_key=VAPID_PRIVATE_KEY,
     )
 
 
