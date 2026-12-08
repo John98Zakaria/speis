@@ -385,6 +385,29 @@
         "failed": "Das hat nicht geklappt. Versuch es noch einmal."
       }
     },
+    "scan": {
+      "title": "Kassenbon fotografieren",
+      "close": "Kamera für den Kassenbon schließen",
+      "aim": "Halte den Bon ins Bild.",
+      "found": "Bon erkannt. Foto aufnehmen.",
+      "taking": "Foto wird aufgenommen …",
+      "shutter": "Foto aufnehmen",
+      "gallery": "Aus der Galerie",
+      "galleryHint": "Ein Foto vom Bon oder die Screenshots aus der EDEKA-App",
+      "noCamera": "Ein Foto oder Screenshots aus der Galerie gehen auch ohne.",
+      "check": "Ecken prüfen",
+      "checkHint": "Zieh die Ecken auf die Ecken des Bons.",
+      "photo": "Foto vom Kassenbon",
+      "keys": "Die Pfeiltasten schieben die Ecke, mit Umschalt in größeren Schritten.",
+      "corner": {
+        "topLeft": "Ecke oben links",
+        "topRight": "Ecke oben rechts",
+        "bottomRight": "Ecke unten rechts",
+        "bottomLeft": "Ecke unten links"
+      },
+      "retake": "Neues Foto",
+      "use": "Bon lesen"
+    },
     "perPack": "Pro Packung",
     "waiting": {
       "label": "Kassenbons zum Ansehen",

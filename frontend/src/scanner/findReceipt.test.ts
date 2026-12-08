@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import { type Found, findReceipt, type Pixels } from "./findReceipt";
+import { frame, homography, type Point, project, type Quad } from "./quad";
+
+type Rgb = [number, number, number];
+
+/** A photo of a receipt: `paper` inside `sheet` with rows of words on it, each a row of thin
+ * strokes like letters, on a `table` with a little grain. */
+function photo({
+  width = 240,
+  height = 360,
+  sheet,
+  paper,
+  table,
+  ink = [40, 40, 45],
+  grainy = true,
+}: {
+  width?: number;
+  height?: number;
+  sheet: Quad;
+  paper: Rgb;
+  table: Rgb;
+  ink?: Rgb;
+  grainy?: boolean;
+}): Pixels {
+  const toSheet = homography(sheet, frame(1, 1));
+  const data = new Uint8ClampedArray(width * height * 4);
+  let seed = 7;
+  const grain = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return (seed / 2147483648 - 0.5) * 12;
+  };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const { x: u, y: v } = project(toSheet, { x: x + 0.5, y: y + 0.5 });
+      const onSheet = u >= 0 && u <= 1 && v >= 0 && v <= 1;
+      const row = (v - 0.08) / 0.03;
+      const word = Math.floor(u * 9);
+      const stroke = u * 50;
+      const printed =
+        onSheet &&
+        u > 0.1 &&
+        u < 0.9 &&
+        v > 0.08 &&
+        v < 0.85 &&
+        row - Math.floor(row) < 0.5 &&
+        stroke - Math.floor(stroke) < 0.35 &&
+        (word + Math.floor(row)) % 4 !== 0;
+      const color = printed ? ink : onSheet ? paper : table;
+      const noise = onSheet || !grainy ? 0 : grain();
+      const i = (y * width + x) * 4;
+      data[i] = color[0] + noise;
+      data[i + 1] = color[1] + noise;
+      data[i + 2] = color[2] + noise;
+      data[i + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
+const WHITE: Rgb = [235, 233, 226];
+/** Recycled thermal paper: grey with a blue cast. */
+const ECO: Rgb = [150, 156, 168];
+const DARK_TABLE: Rgb = [45, 50, 60];
+const WOOD: Rgb = [205, 180, 140];
+
+/** A receipt turned a little and seen at an angle: narrower at its far end. */
+const ANGLED: Quad = [
+  { x: 70, y: 40 },
+  { x: 180, y: 50 },
+  { x: 205, y: 320 },
+  { x: 35, y: 310 },
+];
+
+function quadOf(found: Found | null): Quad {
+  if (!found) throw new Error("no receipt found");
+  return found.quad;
+}
+
+function expectCornersNear(found: readonly Point[], expected: Quad, tolerance: number) {
+  found.forEach((p: Point, i) => {
+    const q = expected[i] as Point;
+    expect(Math.hypot(p.x - q.x, p.y - q.y), `corner ${i}`).toBeLessThan(tolerance);
+  });
+}
+
+describe("findReceipt", () => {
+  it("finds white paper on a dark table by its edge", () => {
+    const found = findReceipt(photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE }));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
+  it("finds grey eco paper on a dark table", () => {
+    const found = findReceipt(photo({ sheet: ANGLED, paper: ECO, table: DARK_TABLE }));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
+  it("finds grey eco paper on a table lighter than the paper", () => {
+    const found = findReceipt(photo({ sheet: ANGLED, paper: ECO, table: WOOD }));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
+  it("finds a receipt that runs off the bottom of the frame up to the frame", () => {
+    const sheet: Quad = [
+      { x: 40, y: 60 },
+      { x: 200, y: 60 },
+      { x: 200, y: 520 },
+      { x: 40, y: 520 },
+    ];
+    const found = findReceipt(photo({ sheet, paper: ECO, table: DARK_TABLE }));
+
+    expect(found?.by).toBe("paper");
+    const [tl, tr, br, bl] = quadOf(found);
+    expectCornersNear([tl, tr], sheet, 12);
+    expect(br.y).toBe(360);
+    expect(bl.y).toBe(360);
+  });
+
+  it("falls back to the print on paper the colour of the table", () => {
+    const found = findReceipt(photo({ sheet: ANGLED, paper: ECO, table: ECO, grainy: false }));
+
+    expect(found?.by).toBe("print");
+    // The outline holds the print, which runs from 10 % to 90 % across the sheet.
+    const xs = quadOf(found).map((p) => p.x);
+    expect(Math.min(...xs)).toBeLessThan(60);
+    expect(Math.max(...xs)).toBeGreaterThan(180);
+  });
+
+  it("finds nothing without print", () => {
+    const blank = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE, ink: WHITE });
+
+    expect(findReceipt(blank)).toBeNull();
+  });
+});

@@ -1,0 +1,424 @@
+import { type PointerEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { convex, type Point, type Quad } from "../scanner/quad";
+import { Icon } from "../ui/Icon";
+import { CameraBlocked } from "./CameraBlocked";
+import { flatPhoto, frameLooker, look, preview, takeStill } from "./scan";
+import { useCameraStream } from "./useCamera";
+
+/** How often the live view looks for the receipt. */
+const LOOK_MS = 125;
+/** A receipt not seen for this many looks in a row loses its outline. */
+const LOST_LOOKS = 6;
+/** A receipt line in a 1280 x 720 frame is a few pixels tall, so the scanner asks for 4K. */
+const IDEAL = { width: 3840, height: 2160 };
+
+type Phase =
+  | { kind: "live" }
+  | { kind: "taking" }
+  | { kind: "check"; still: ImageBitmap; quad: Quad; shown: Blob; url: string; busy: boolean };
+
+/**
+ * A receipt scanner over the add screen. The camera shows the receipt it sees outlined, the
+ * shutter takes a still, and the user checks its corners before the flat receipt goes to be
+ * read. **Aus der Galerie** picks a photo or the screenshots of a receipt as they are.
+ */
+export function ReceiptScanner({
+  onPhoto,
+  onFiles,
+  onClose,
+}: {
+  onPhoto: (photo: Blob) => void;
+  onFiles: (files: File[]) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const video = useRef<HTMLVideoElement>(null);
+  const [phase, setPhase] = useState<Phase>({ kind: "live" });
+  const camera = useCameraStream(video, phase.kind !== "check", IDEAL);
+  const outline = useOutline(video, camera.status === "live" && phase.kind === "live");
+
+  // The still and its picture are freed when the scanner closes or takes another.
+  const still = phase.kind === "check" ? phase.still : null;
+  const url = phase.kind === "check" ? phase.url : null;
+  useEffect(() => () => still?.close(), [still]);
+  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url]);
+
+  // The shutter takes the still. Closing the scanner meanwhile drops it.
+  useEffect(() => {
+    const element = video.current;
+    if (phase.kind !== "taking" || !element) return;
+    let cancelled = false;
+    void (async () => {
+      let taken: ImageBitmap | undefined;
+      try {
+        taken = await takeStill(element);
+        const showing = preview(taken);
+        const found = look(taken);
+        const shown = await showing;
+        if (cancelled) throw new Error("closed");
+        setPhase({
+          kind: "check",
+          still: taken,
+          quad: found?.quad ?? insetFrame(taken.width, taken.height),
+          shown,
+          url: URL.createObjectURL(shown),
+          busy: false,
+        });
+      } catch {
+        taken?.close();
+        if (!cancelled) setPhase({ kind: "live" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [phase.kind]);
+
+  const use = async () => {
+    if (phase.kind !== "check") return;
+    setPhase({ ...phase, busy: true });
+    // Should the phone fail to flatten it, the photo goes as it is, like one from the gallery.
+    onPhoto(await flatPhoto(phase.still, phase.quad).catch(() => phase.shown));
+  };
+
+  return (
+    <section
+      aria-label={t("add.scan.title")}
+      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-cam text-white motion-safe:animate-[fade-in_150ms_ease-out]"
+    >
+      {phase.kind === "check" ? (
+        <Check
+          url={phase.url}
+          width={phase.still.width}
+          height={phase.still.height}
+          quad={phase.quad}
+          busy={phase.busy}
+          onChange={(quad) => setPhase({ ...phase, quad })}
+          onRetake={() => setPhase({ kind: "live" })}
+          onUse={() => void use()}
+        />
+      ) : (
+        <>
+          <div className="relative min-h-0 flex-1 overflow-hidden bg-cam-2">
+            <video
+              ref={video}
+              muted
+              playsInline
+              className={`absolute inset-0 size-full object-cover transition-opacity duration-200 ${camera.status === "live" ? "opacity-100" : "opacity-0"}`}
+            />
+            {outline && camera.size && (
+              <svg
+                aria-hidden="true"
+                viewBox={`0 0 ${camera.size.width} ${camera.size.height}`}
+                preserveAspectRatio="xMidYMid slice"
+                className="pointer-events-none absolute inset-0 size-full"
+              >
+                <polygon
+                  points={outline.map((p) => `${p.x},${p.y}`).join(" ")}
+                  fill="rgba(127,224,166,.16)"
+                  stroke="#7fe0a6"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            )}
+            <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t("add.scan.close")}
+                className="pressable flex size-11 items-center justify-center rounded-full bg-black/40"
+              >
+                <Icon name="close" size={22} />
+              </button>
+            </div>
+            <p
+              role="status"
+              className="absolute inset-x-4 bottom-4 m-0 text-center text-sm font-semibold text-[#e8ece8]"
+            >
+              {camera.status === "live" ? (
+                <span className="rounded-full bg-black/45 px-3 py-1.5">
+                  {phase.kind === "taking"
+                    ? t("add.scan.taking")
+                    : outline
+                      ? t("add.scan.found")
+                      : t("add.scan.aim")}
+                </span>
+              ) : camera.status === "starting" ? (
+                t("add.camera.starting")
+              ) : null}
+            </p>
+            {(camera.status === "denied" ||
+              camera.status === "unavailable" ||
+              camera.status === "failed") && (
+              <CameraBlocked
+                status={camera.status}
+                body={t("add.scan.noCamera")}
+                onRetry={camera.retry}
+                className="top-[calc(env(safe-area-inset-top)+76px)]"
+              />
+            )}
+          </div>
+          <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))]">
+            <GalleryInput onFiles={onFiles} />
+            <button
+              type="button"
+              aria-label={t("add.scan.shutter")}
+              disabled={camera.status !== "live" || phase.kind !== "live"}
+              onClick={() => setPhase({ kind: "taking" })}
+              className="pressable flex size-[72px] shrink-0 items-center justify-center rounded-full border-4 border-white disabled:opacity-40"
+            >
+              <span className="size-[56px] rounded-full bg-white" />
+            </button>
+            <span aria-hidden="true" className="w-[104px] shrink" />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The corners a little inside the photo's edges, where they are easy to grab. */
+function insetFrame(width: number, height: number): Quad {
+  const dx = width * 0.08;
+  const dy = height * 0.08;
+  return [
+    { x: dx, y: dy },
+    { x: width - dx, y: dy },
+    { x: width - dx, y: height - dy },
+    { x: dx, y: height - dy },
+  ];
+}
+
+function GalleryInput({ onFiles }: { onFiles: (files: File[]) => void }) {
+  const { t } = useTranslation();
+  const hint = useId();
+  return (
+    <label className="pressable flex w-[104px] shrink cursor-pointer flex-col items-center gap-1 rounded-xl py-1 text-center text-xs font-extrabold has-[:focus-visible]:outline-2">
+      <Icon name="image" size={24} />
+      {t("add.scan.gallery")}
+      <span id={hint} className="sr-only">
+        {t("add.scan.galleryHint")}
+      </span>
+      <input
+        type="file"
+        accept="image/*"
+        multiple
+        aria-describedby={hint}
+        className="sr-only"
+        onChange={(event) => {
+          const files = [...(event.currentTarget.files ?? [])];
+          event.currentTarget.value = "";
+          if (files.length > 0) onFiles(files);
+        }}
+      />
+    </label>
+  );
+}
+
+const CORNERS = ["topLeft", "topRight", "bottomRight", "bottomLeft"] as const;
+
+/** The still with the receipt's four corners to drag where the receipt's corners are. */
+function Check({
+  url,
+  width,
+  height,
+  quad,
+  busy,
+  onChange,
+  onRetake,
+  onUse,
+}: {
+  url: string;
+  width: number;
+  height: number;
+  quad: Quad;
+  busy: boolean;
+  onChange: (quad: Quad) => void;
+  onRetake: () => void;
+  onUse: () => void;
+}) {
+  const { t } = useTranslation();
+  const svg = useRef<SVGSVGElement>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const keysHint = useId();
+  const long = Math.max(width, height);
+  const valid = convex(quad);
+  const edge = valid ? "#7fe0a6" : "#f0c27a";
+
+  const move = (corner: number, to: Point) => {
+    const next = [...quad] as Quad;
+    next[corner] = {
+      x: Math.min(width, Math.max(0, to.x)),
+      y: Math.min(height, Math.max(0, to.y)),
+    };
+    onChange(next);
+  };
+  const toImage = (event: PointerEvent): Point | null => {
+    const matrix = svg.current?.getScreenCTM()?.inverse();
+    if (!matrix) return null;
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
+    return { x: p.x, y: p.y };
+  };
+
+  return (
+    <>
+      <div className="shrink-0 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3">
+        <h1 className="m-0 text-[22px] font-extrabold leading-tight">{t("add.scan.check")}</h1>
+        <p className="m-0 text-[13px] font-semibold text-[#dfe5df]">{t("add.scan.checkHint")}</p>
+      </div>
+      <div className="relative min-h-0 flex-1 px-3">
+        <svg
+          ref={svg}
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="xMidYMid meet"
+          className="size-full touch-none select-none"
+          onPointerMove={(event) => {
+            if (dragging === null) return;
+            const p = toImage(event);
+            if (p) move(dragging, p);
+          }}
+          onPointerUp={() => setDragging(null)}
+          onPointerCancel={() => setDragging(null)}
+        >
+          <title>{t("add.scan.photo")}</title>
+          <image href={url} width={width} height={height} />
+          <path
+            d={`M0 0H${width}V${height}H0Z M${quad.map((p) => `${p.x} ${p.y}`).join(" L")}Z`}
+            fill="rgba(0,0,0,.45)"
+            fillRule="evenodd"
+          />
+          <polygon
+            points={quad.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill="none"
+            stroke={edge}
+            strokeWidth={3}
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+          {CORNERS.map((corner, i) => {
+            const p = quad[i] as Point;
+            return (
+              // biome-ignore lint/a11y/useSemanticElements: an SVG handle cannot be a <button>
+              <g
+                key={corner}
+                role="button"
+                tabIndex={0}
+                aria-label={t(`add.scan.corner.${corner}`)}
+                aria-describedby={keysHint}
+                className="cursor-grab outline-none focus-visible:[&>circle:last-child]:stroke-white"
+                onPointerDown={(event) => {
+                  event.currentTarget.setPointerCapture?.(event.pointerId);
+                  setDragging(i);
+                }}
+                onKeyDown={(event) => {
+                  const step = long * (event.shiftKey ? 0.05 : 0.01);
+                  const by: Record<string, Point> = {
+                    ArrowLeft: { x: -step, y: 0 },
+                    ArrowRight: { x: step, y: 0 },
+                    ArrowUp: { x: 0, y: -step },
+                    ArrowDown: { x: 0, y: step },
+                  };
+                  const d = by[event.key];
+                  if (!d) return;
+                  event.preventDefault();
+                  move(i, { x: p.x + d.x, y: p.y + d.y });
+                }}
+              >
+                <circle cx={p.x} cy={p.y} r={long * 0.06} fill="transparent" />
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={long * 0.022}
+                  fill={dragging === i ? "#7fe0a6" : "rgba(255,255,255,.25)"}
+                  stroke={edge}
+                  strokeWidth={3}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </g>
+            );
+          })}
+        </svg>
+        <p id={keysHint} className="sr-only">
+          {t("add.scan.keys")}
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-2 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          onClick={onRetake}
+          disabled={busy}
+          className="pressable flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-[16px] bg-white/15 text-[15px] font-extrabold disabled:opacity-50"
+        >
+          <Icon name="camera" size={20} />
+          {t("add.scan.retake")}
+        </button>
+        <button
+          type="button"
+          onClick={onUse}
+          disabled={busy || !valid}
+          className="pressable flex min-h-[52px] flex-[1.4] items-center justify-center gap-1.5 rounded-[16px] bg-white text-[15px] font-extrabold text-[#1f4d36] disabled:opacity-50"
+        >
+          {busy ? (
+            <span
+              aria-hidden="true"
+              className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+            />
+          ) : (
+            <Icon name="check" size={20} />
+          )}
+          {t("add.scan.use")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The receipt's outline in the video, in video pixels, while `running`: looked for a few
+ * times a second, and eased so it glides. */
+function useOutline(video: RefObject<HTMLVideoElement | null>, running: boolean): Quad | null {
+  const [outline, setOutline] = useState<Quad | null>(null);
+  useEffect(() => {
+    const element = video.current;
+    if (!element || !running) {
+      setOutline(null);
+      return;
+    }
+    const looker = frameLooker();
+    let stopped = false;
+    let timer = 0;
+    let missed = 0;
+    let current: Quad | null = null;
+    // One frame at a time: a slow phone looks less often instead of falling behind.
+    const step = async () => {
+      const started = performance.now();
+      if (element.readyState >= 2 && element.videoWidth > 0) {
+        const found = await looker.look(element).catch(() => null);
+        if (stopped) return;
+        if (found) {
+          missed = 0;
+          current = current ? halfway(current, found.quad) : found.quad;
+        } else if (++missed >= LOST_LOOKS) current = null;
+        setOutline(current);
+      }
+      timer = window.setTimeout(step, Math.max(0, LOOK_MS - (performance.now() - started)));
+    };
+    timer = window.setTimeout(step, LOOK_MS);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      looker.stop();
+    };
+  }, [video, running]);
+  return outline;
+}
+
+/** The quad halfway from `from` to `to`, so the outline glides instead of jumping. */
+function halfway(from: Quad, to: Quad): Quad {
+  return from.map((p, i) => {
+    const q = to[i] as Point;
+    return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+  }) as Quad;
+}

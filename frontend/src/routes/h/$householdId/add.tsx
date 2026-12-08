@@ -3,6 +3,7 @@ import { createFileRoute, useCanGoBack, useNavigate, useRouter } from "@tanstack
 import type { TFunction } from "i18next";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CameraBlocked } from "../../../add/CameraBlocked";
 import { DraftForm, useExpiryLine } from "../../../add/DraftForm";
 import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
@@ -11,6 +12,7 @@ import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { shrinkPhotos } from "../../../add/photo";
 import { QuickAdd, type QuickPick } from "../../../add/QuickAdd";
 import { ReceiptList } from "../../../add/ReceiptList";
+import { ReceiptScanner } from "../../../add/ReceiptScanner";
 import { PHOTO_STORES, RECEIPT_STORES, ReceiptStores, storeList } from "../../../add/ReceiptStores";
 import {
   commitReceipt,
@@ -74,7 +76,6 @@ function receiptError(error: unknown, kind: ReceiptUpload["kind"]) {
 }
 
 /** A receipt the user picks as a file. */
-type FileKind = Exclude<ReceiptUpload["kind"], "waiting">;
 
 /** What the status line says is being read. */
 type Importing = { kind: ReceiptUpload["kind"]; count: number };
@@ -95,6 +96,7 @@ type Page =
 type Overlay =
   | Page
   | { kind: "review"; review: ReceiptReview; waitingId?: string }
+  | { kind: "scan" }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
   | { kind: "date"; target: DateTarget };
@@ -137,8 +139,8 @@ function Unpack() {
   const review = overlay?.kind === "review" ? overlay.review : null;
   const search = overlay?.kind === "search" ? overlay : null;
   const dating = overlay?.kind === "date" ? overlay.target : null;
-  /** A receipt list in place of the camera: the camera pauses and nothing reads. */
-  const covered = review !== null;
+  /** A receipt list or the receipt scanner in place of the camera: it pauses and nothing reads. */
+  const covered = review !== null || overlay?.kind === "scan";
   const modalOpen = overlay !== null || state.sheet.kind === "unknown";
   const newProduct =
     state.sheet.kind === "unknown"
@@ -290,12 +292,24 @@ function Unpack() {
     }
   };
 
-  const importReceipt = (kind: FileKind, files: File[]) =>
-    readAndReview({ kind, count: files.length }, async () =>
-      kind === "pdf"
-        ? { kind, file: files[0] as File }
-        : { kind, files: await shrinkPhotos(files) },
-    );
+  const importPdf = (files: File[]) =>
+    readAndReview({ kind: "pdf", count: 1 }, async () => ({ kind: "pdf", file: files[0] as File }));
+
+  /** Images from the gallery go as they are, a photo from the scanner flat. */
+  const importImages = (files: File[]) => {
+    setOverlay(null);
+    void readAndReview({ kind: "photo", count: files.length }, async () => ({
+      kind: "photo",
+      files: await shrinkPhotos(files),
+    }));
+  };
+  const importScan = (photo: Blob) => {
+    setOverlay(null);
+    void readAndReview({ kind: "photo", count: 1 }, async () => ({
+      kind: "photo",
+      files: [photo],
+    }));
+  };
 
   const openWaiting = (id: string) =>
     readAndReview({ kind: "waiting", count: 1 }, async () => ({ kind: "waiting", id }));
@@ -529,20 +543,22 @@ function Unpack() {
           <div className="-my-2 flex flex-col items-end">
             <div className="flex flex-wrap items-center justify-end gap-x-1 gap-y-0">
               <ReceiptStores />
-              <ReceiptInput
-                kind="pdf"
+              <PdfInput
                 label={t("add.receipt.import")}
                 hint={receiptHint}
                 disabled={importing !== null}
-                onFile={importReceipt}
+                onFile={importPdf}
               />
-              <ReceiptInput
-                kind="photo"
-                label={t("add.receipt.photo")}
-                hint={receiptHint}
+              <button
+                type="button"
+                aria-describedby={receiptHint}
                 disabled={importing !== null}
-                onFile={importReceipt}
-              />
+                onClick={() => setOverlay({ kind: "scan" })}
+                className="pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+              >
+                <Icon name="camera" size={18} />
+                {t("add.receipt.photo")}
+              </button>
             </div>
             <p id={receiptHint} className="m-0 text-right text-xs font-semibold text-ink-2">
               {t("add.receipt.hint")}
@@ -691,6 +707,13 @@ function Unpack() {
           onAdd={addCooked}
         />
       )}
+      {overlay?.kind === "scan" && (
+        <ReceiptScanner
+          onPhoto={importScan}
+          onFiles={importImages}
+          onClose={() => setOverlay(null)}
+        />
+      )}
       {overlay?.kind === "session" && (
         <SessionList entries={state.session} onUndo={undoEntry} onClose={() => setOverlay(null)} />
       )}
@@ -782,31 +805,6 @@ function CameraView({
           />
         </div>
       )}
-    </div>
-  );
-}
-
-function CameraBlocked({ status, onRetry }: { status: CameraStatus; onRetry: () => void }) {
-  const { t } = useTranslation();
-  const key = status === "denied" ? "denied" : status === "unavailable" ? "unavailable" : "failed";
-  return (
-    <div className="absolute inset-x-5 top-[calc(env(safe-area-inset-top)+68px)] flex gap-3 rounded-2xl bg-black/35 p-3.5">
-      <Icon name="cameraOff" size={26} className="mt-0.5 text-[#f0c27a]" />
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="m-0 text-[15px] font-extrabold">{t(`add.camera.${key}.title`)}</p>
-        <p className="m-0 text-[13px] font-semibold leading-snug text-[#dfe5df]">
-          {t(`add.camera.${key}.body`)}
-        </p>
-        {status !== "unavailable" && (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="pressable mt-0.5 min-h-9 self-start rounded-full bg-white/90 px-3.5 text-sm font-extrabold text-[#1f4d36]"
-          >
-            {t("add.camera.retry")}
-          </button>
-        )}
-      </div>
     </div>
   );
 }
@@ -1019,37 +1017,32 @@ function SessionList({
   );
 }
 
-/** A button that opens a file picker for a receipt PDF, or the back camera for a photo. */
-function ReceiptInput({
-  kind,
+/** A button that opens a file picker for a receipt PDF. */
+function PdfInput({
   label,
   hint,
   disabled,
   onFile,
 }: {
-  kind: FileKind;
   label: string;
   hint: string;
   disabled: boolean;
-  onFile: (kind: FileKind, files: File[]) => void;
+  onFile: (files: File[]) => void;
 }) {
   return (
     <label className="pressable inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2">
-      <Icon name={kind === "pdf" ? "receipt" : "camera"} size={18} />
+      <Icon name="receipt" size={18} />
       {label}
       <input
         type="file"
-        {...(kind === "pdf"
-          ? { accept: "application/pdf" }
-          : // No `capture`: the picker offers the gallery for screenshots next to the camera.
-            { accept: "image/*", multiple: true })}
+        accept="application/pdf"
         aria-describedby={hint}
         disabled={disabled}
         className="sr-only"
         onChange={(event) => {
           const files = [...(event.currentTarget.files ?? [])];
           event.currentTarget.value = "";
-          if (files.length > 0) onFile(kind, files);
+          if (files.length > 0) onFile(files);
         }}
       />
     </label>
