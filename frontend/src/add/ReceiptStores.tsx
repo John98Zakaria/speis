@@ -3,7 +3,7 @@ import type { Language } from "../ui/model";
 
 type ReceiptStore = { name: string; logo?: string } & (
   | { key: "kaufland"; byEmail: false }
-  | { key: "rewe" | "edeka" | "wolt"; byEmail: true }
+  | { key: "rewe" | "nahkauf" | "edeka" | "wolt"; byEmail: true }
 );
 
 /**
@@ -15,6 +15,7 @@ type ReceiptStore = { name: string; logo?: string } & (
 export const RECEIPT_STORES: readonly ReceiptStore[] = [
   { key: "kaufland", name: "Kaufland", logo: "/stores/kaufland.svg", byEmail: false },
   { key: "rewe", name: "REWE", logo: "/stores/rewe.svg", byEmail: true },
+  { key: "nahkauf", name: "Nahkauf", byEmail: true },
   { key: "edeka", name: "EDEKA", byEmail: true },
   { key: "wolt", name: "Wolt Market", byEmail: true },
 ];

@@ -6,7 +6,7 @@ from speis.receipts.aldi import parse_aldi
 from speis.receipts.edeka import parse_edeka, parse_edeka_pdf
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
-from speis.receipts.rewe import parse_rewe, parse_rewe_photo
+from speis.receipts.rewe import parse_nahkauf, parse_rewe, parse_rewe_photo
 from speis.receipts.wolt import parse_wolt
 
 type Parser = Callable[[str], ParsedReceipt]
@@ -17,6 +17,7 @@ type Parsers = Mapping[str, Parser]
 PARSERS: Parsers = {
     "kaufland": parse_kaufland,
     "rewe": parse_rewe,
+    "nahkauf": parse_nahkauf,
     "edeka": parse_edeka_pdf,
     "wolt": parse_wolt,
 }

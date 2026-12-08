@@ -321,6 +321,7 @@
       "replaced": "New address. Mail to the old one is dropped.",
       "guide": {
         "rewe": "Turn on the eBon in the REWE app. REWE then mails each receipt to you, and you forward that mail here.",
+        "nahkauf": "Nahkauf mails its eBon through the REWE app. Turn on the eBon there, and forward the mail here.",
         "edeka": "Turn on the digital receipt by mail in the EDEKA app, and forward the mail with the eBon here.",
         "wolt": "Wolt mails a receipt PDF after each Wolt Market order. Forward that mail here. Restaurant orders are skipped."
       },
