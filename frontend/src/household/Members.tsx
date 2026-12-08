@@ -113,7 +113,7 @@ function InviteRow({ householdId }: { householdId: string }) {
       await navigator.clipboard.writeText(text);
       toast({ message: t("household.copied") });
     } catch {
-      toast({ message: t("household.copyFailed") });
+      toast({ message: t("household.copyFailed"), tone: "error" });
     }
   };
   const share = async () => {

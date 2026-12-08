@@ -15,6 +15,8 @@ import { Icon } from "./Icon";
 type Toast = {
   id: number;
   message: string;
+  /** An error is red with a warning sign, so a failure never looks like a success. */
+  tone?: "error";
   undo?: () => void;
   /** Runs when the toast goes away without an undo: the deferred half of a destructive action. */
   commit?: () => void;
@@ -72,10 +74,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast && (
           <div
             key={toast.id}
-            role="status"
-            className="pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] motion-safe:animate-[toast-in_160ms_ease-out] dark:bg-[#edeae2] dark:text-[#1e2621]"
+            role={toast.tone === "error" ? "alert" : "status"}
+            className={`pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl py-1.5 pr-1.5 pl-4 text-[15px] font-bold shadow-[0_8px_20px_rgba(30,38,33,.3)] motion-safe:animate-[toast-in_160ms_ease-out] ${
+              toast.tone === "error"
+                ? "bg-danger text-white"
+                : "bg-[#1e2621] text-white dark:bg-[#edeae2] dark:text-[#1e2621]"
+            }`}
           >
-            <Icon name="check" size={20} className="shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]" />
+            <Icon
+              name={toast.tone === "error" ? "warn" : "check"}
+              size={20}
+              className={
+                toast.tone === "error"
+                  ? "shrink-0 text-white"
+                  : "shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]"
+              }
+            />
             <span className="min-w-0 flex-1">{toast.message}</span>
             {toast.undo && (
               <button
@@ -93,7 +107,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             )}
             <span
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-[#9fd3b4] animate-[toast-progress_5s_linear_forwards] dark:bg-[#2e6a4c]"
+              className={`absolute inset-x-0 bottom-0 h-[3px] origin-left animate-[toast-progress_5s_linear_forwards] ${
+                toast.tone === "error" ? "bg-white/60" : "bg-[#9fd3b4] dark:bg-[#2e6a4c]"
+              }`}
             />
           </div>
         )}
