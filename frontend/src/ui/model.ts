@@ -82,7 +82,10 @@ export type FoodChoice = {
   openedDays: number | null;
   dateKind: DateKind;
   addCount: number;
-  /** The packs the household always wants at home. Below it, the food goes on the list. */
+  /**
+   * The units always wanted at home: pieces for a food counted by the piece, else containers.
+   * Below it, the food goes on the list.
+   */
   minQuantity: number;
   /** The household made this food, so it may rename it. */
   custom: boolean;

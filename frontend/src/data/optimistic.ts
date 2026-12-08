@@ -15,11 +15,12 @@ export type FoodFacts = {
 };
 
 /**
- * The packs to buy to get back to `minQuantity` packs with `left` units at home. A pack holds
- * `pack` units: the pieces of a food counted by the piece, else 1. The server's `shortfall`.
+ * The packs to buy to get back to `minQuantity` units with `left` units at home. A unit is a
+ * piece for a food counted by the piece, else a container, and a pack holds `pack` units. The
+ * server's `shortfall`.
  */
 export function shortfall(minQuantity: number, pack: number, left: number): number {
-  return Math.max(0, Math.ceil((minQuantity * pack - left) / pack));
+  return Math.ceil(Math.max(0, minQuantity - left) / pack);
 }
 
 /** The packs to buy of a food after these lots, by its minimum: 0 when it has enough. */

@@ -539,10 +539,26 @@ async def test_undo_puts_back_what_the_list_asked_for_before(anna: Home) -> None
     assert [lot["units"] for lot in await anna.lots()] == [3]
 
 
-async def test_a_food_counted_by_the_piece_counts_its_minimum_in_packs(anna: Home) -> None:
-    await anna.send(anna.add(EGGS, units=13, pack_size=10))
+async def test_a_food_counted_by_the_piece_counts_its_minimum_in_pieces(anna: Home) -> None:
+    eggs = anna.key(EGGS)
+    await anna.send(
+        anna.add(EGGS, units=13, pack_size=10),
+        command("set_min_quantity", food_id=EGGS, min_quantity=10),
+    )
+    assert await anna.shopping() == []
 
-    await anna.send(command("set_min_quantity", food_id=EGGS, min_quantity=2))
+    await anna.send(command("use_up", lot=eggs, units=7))
+
+    assert listed(await anna.shopping()) == [(EGGS, 1, True)]
+
+
+async def test_pieces_stay_off_the_list_by_default_while_any_are_left(anna: Home) -> None:
+    eggs = anna.key(EGGS)
+    await anna.send(anna.add(EGGS, units=4, pack_size=10))
+
+    await anna.send(command("use_up", lot=eggs, units=3))
+    assert await anna.shopping() == []
+    await anna.send(command("use_up", lot=eggs))
 
     assert listed(await anna.shopping()) == [(EGGS, 1, True)]
 

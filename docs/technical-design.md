@@ -306,7 +306,7 @@ food_habits (
   recent_shelf_lives jsonb not null default '{}',   -- {location_id: [days, ...]}, last 5 per location
   add_count int not null default 0,
   last_added_at timestamptz,
-  min_quantity int not null default 1 check (min_quantity >= 0),  -- packs always wanted at home, 0: never listed by itself
+  min_quantity int not null default 1 check (min_quantity >= 0),  -- units always wanted at home (pieces for a food counted by the piece), 0: never listed by itself
   primary key (household_id, food_id)
 )
 
@@ -447,7 +447,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `create_food` | `name`, `category`, `location_kind`, `date_kind = best_before` | A custom food. The command id becomes the food id, so the phone can add it right away. |
 | `rename_food` | `food_id`, `name` | Renames a custom food of this household, for search too. A built-in food id is `food_not_found`. |
 | `set_pack_size` | `food_id`, `pack_size` or null | Counts a custom food of this household by the piece, with `pack_size` pieces in a pack, or by its fill level again with null. Also replaces the pack the household remembers. A built-in food id is `food_not_found`: the catalog's `pack_size` decides for built-in foods. |
-| `set_min_quantity` | `food_id`, `min_quantity` (0 or more) | How many packs of the food the household always wants at home. Below it, the food goes on the shopping list for the difference (see below), and raising it tops the list up at once. A food without a habit keeps 1, so it goes on the list when it runs out. 0 keeps it off the list. |
+| `set_min_quantity` | `food_id`, `min_quantity` (0 or more) | How many units of the food the household always wants at home: pieces for a food counted by the piece, else containers. Below it, the food goes on the shopping list for the packs that make up the difference (see below), and raising it tops the list up at once. A food without a habit keeps 1, so it goes on the list when it runs out. 0 keeps it off the list. |
 | `shopping_add` | `food_id` or `text`, `quantity = 1` | Adds an entry, or adds to the quantity of the entry that exists and unchecks it. Text entries match without regard to case. |
 | `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock. |
 | `shopping_set_quantity` | `food_id` or `text`, `quantity` | Sets how many to buy. An entry that is not on the list stays off it. |
@@ -471,7 +471,7 @@ All commands in one request run in one database transaction, in list order. Each
 5. Write the difference: delete, update, and insert lots. A lot whose `units` reaches zero is deleted.
 6. Run the effects:
    - `add` updates `food_habits` and fulfils the shopping list: an entry for the food loses `units` from its quantity and goes away at zero, checked or not.
-   - `use_up`, `discard`, `gone`, and `set_min_quantity` top up the shopping list to the food's minimum. `left` is the sum of `units` over the household's lots of the food, and a pack is `pack_size` units for a food counted by the piece, else 1. The food is short `max(0, ceil((min_quantity * pack - left) / pack))` packs (`shortfall()` in `stock/service.py`). When that is more than 0, the food's entry gets that quantity if it asked for less, keeping its checked state, `auto`, and `added_by`; with no entry, a new one gets it with `auto = true`. The quantity of an entry never goes down here. Kept at 4, cream with 2 left is on the list ×2.
+   - `use_up`, `discard`, `gone`, and `set_min_quantity` top up the shopping list to the food's minimum. `left` is the sum of `units` over the household's lots of the food, so the minimum counts pieces for a food counted by the piece and containers otherwise. A pack is `pack_size` units for a food counted by the piece, else 1. The food is short `ceil(max(0, min_quantity - left) / pack)` packs (`shortfall()` in `stock/service.py`). Eggs kept at 10 in packs of 10 go on the list ×1 with 6 left and stay off it with 13. At the default of 1, a food goes on the list only when none is left. When that is more than 0, the food's entry gets that quantity if it asked for less, keeping its checked state, `auto`, and `added_by`; with no entry, a new one gets it with `auto = true`. The quantity of an entry never goes down here. Kept at 4, cream with 2 left is on the list ×2.
 7. Store the command, the touched lots before it, and the touched list entries before it in the event payload. `undo` restores exactly this state. An undo of an event that was already undone changes nothing. `create_food`, `rename_food`, `set_pack_size`, `set_min_quantity`, `link_barcode`, `link_receipt_text`, `save_recipe`, `delete_recipe`, and `undo` itself cannot be undone (`cannot_undo`). The phone undoes a recipe delete by saving the recipe again. Undo does not lower `add_count`.
 
 The response has one result per command:

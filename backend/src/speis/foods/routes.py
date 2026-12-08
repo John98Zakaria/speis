@@ -42,7 +42,7 @@ class FoodOut(Struct):
     date_kind: DateKind
     add_count: int
     min_quantity: int
-    """The packs the household always wants at home."""
+    """The units the household always wants at home: pieces for a food counted by the piece."""
     default_location_id: UUID | None
     predicted_days: dict[UUID, int]
     variants: list[str]

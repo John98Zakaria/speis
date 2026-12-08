@@ -475,9 +475,9 @@ async def _fulfil_shopping(
 
 
 def shortfall(min_quantity: int, pack: int, left: int) -> int:
-    """The packs to buy to get back to `min_quantity` packs with `left` units at home. A pack
-    holds `pack` units: the pieces of a food counted by the piece, else 1."""
-    return max(0, ceil((min_quantity * pack - left) / pack))
+    """The packs to buy to get back to `min_quantity` units with `left` units at home. A unit is a
+    piece for a food counted by the piece, else a container, and a pack holds `pack` units."""
+    return ceil(max(0, min_quantity - left) / pack)
 
 
 async def _top_up(

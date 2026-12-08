@@ -107,13 +107,27 @@ describe("applyCommand", () => {
     expect(undone).toEqual(before);
   });
 
-  it("counts the minimum of a food counted by the piece in packs", () => {
-    const eggs = context(new Map(), { minQuantity: 2, packSize: 10 });
-    const after = applyCommand({ lots: [{ ...lot, units: 14 }], shopping: [] }, eat, eggs);
-    expect(after.shopping).toMatchObject([{ food_id: "milk", quantity: 1 }]);
-    expect(shortfall(2, 10, 13)).toBe(1);
-    expect(shortfall(2, 10, 20)).toBe(0);
+  it("counts the minimum of a food counted by the piece in pieces, and buys packs", () => {
+    const eggs = context(new Map(), { minQuantity: 10, packSize: 10 });
+    const home: ApiStock = { lots: [{ ...lot, units: 13 }], shopping: [] };
+    expect(applyCommand(home, { ...eat, units: 3 }, eggs).shopping).toEqual([]);
+    expect(applyCommand(home, { ...eat, units: 7 }, eggs).shopping).toMatchObject([
+      { food_id: "milk", quantity: 1, auto: true },
+    ]);
+    expect(shortfall(10, 10, 13)).toBe(0);
+    expect(shortfall(10, 10, 6)).toBe(1);
     expect(shortfall(4, 1, 1)).toBe(3);
+  });
+
+  it("keeps pieces off the list by default while any are left", () => {
+    const eggs = context(new Map(), { packSize: 10 });
+    const home: ApiStock = { lots: [{ ...lot, units: 4 }], shopping: [] };
+    expect(applyCommand(home, { ...eat, units: 3 }, eggs).shopping).toEqual([]);
+    expect(applyCommand(home, { ...eat, units: 4 }, eggs).shopping).toMatchObject([
+      { quantity: 1 },
+    ]);
+    expect(shortfall(1, 10, 4)).toBe(0);
+    expect(shortfall(1, 10, 0)).toBe(1);
   });
 
   it("sets the quantity of a list entry and leaves a missing entry off the list", () => {

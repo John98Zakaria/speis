@@ -59,8 +59,9 @@ class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
 
 
 class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
-    """The packs of a food the household always wants at home. With fewer left, the food goes on
-    the shopping list for the difference. 0 keeps it off the list."""
+    """The units of a food the household always wants at home: pieces for a food counted by the
+    piece, else containers. With fewer left, the food goes on the shopping list for the packs
+    that make up the difference. 0 keeps it off the list."""
 
     id: UUID
     occurred_at: datetime
