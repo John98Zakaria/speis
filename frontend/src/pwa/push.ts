@@ -37,6 +37,9 @@ export function pushState(inputs: PushInputs): PushState {
 
 const ENDPOINT_KEY = "speis.pushEndpoint";
 
+/** Screens showing the push state, told when a sign-up or sign-off elsewhere changed it. */
+const listeners = new Set<() => void>();
+
 function remembered(): string | null {
   try {
     return localStorage.getItem(ENDPOINT_KEY);
@@ -94,8 +97,18 @@ async function readInputs(data: SpeisData): Promise<PushInputs> {
   };
 }
 
-/** Subscribes this browser with the server's key and sends the subscription to the server. */
-export async function signUp(data: SpeisData): Promise<void> {
+let signingUp: Promise<void> | null = null;
+
+/** Subscribes this browser with the server's key and sends the subscription to the server. A
+ * call while one runs joins it: two subscribe() calls at once can leave two endpoints. */
+export function signUp(data: SpeisData): Promise<void> {
+  signingUp ??= subscribe(data).finally(() => {
+    signingUp = null;
+  });
+  return signingUp;
+}
+
+async function subscribe(data: SpeisData): Promise<void> {
   const key = await data.pushKey();
   if (!key) throw new Error("Push is off on this server");
   const { pushManager } = await navigator.serviceWorker.ready;
@@ -109,6 +122,7 @@ export async function signUp(data: SpeisData): Promise<void> {
   if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error("The browser gave no keys");
   await data.signUpForPush({ endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
   remember(endpoint);
+  for (const listener of listeners) listener();
 }
 
 let keptSignedUp = false;
@@ -142,6 +156,11 @@ export function usePush(data: SpeisData) {
   const refresh = useCallback(async () => setState(pushState(await readInputs(data))), [data]);
   useEffect(() => {
     void refresh();
+    const listener = () => void refresh();
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   }, [refresh]);
   const run = useCallback(
     async (action: () => Promise<unknown>) => {
