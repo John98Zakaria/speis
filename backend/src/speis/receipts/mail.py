@@ -27,7 +27,13 @@ MAX_ATTACHMENTS = 3
 # Cloudflare Email Routing checks SPF, DKIM, and DMARC and prepends its results as the first
 # Authentication-Results field. Later fields came with the mail and prove nothing.
 AUTHSERV_ID = "mx.cloudflare.net"
-_COMMENT = re.compile(r"\([^()]*\)")
+# One piece of an Authentication-Results field: a quoted string, a parenthesis of a comment, a
+# `;` between statements, or a run of other characters. A quoted string is one piece, so a `;`,
+# a space, or a parenthesis inside it, such as in a quoted `smtp.mailfrom`, splits nothing.
+_LEXEME = re.compile(
+    r'"(?P<quoted>(?:[^"\\]|\\.)*)"|(?P<paren>[()])|(?P<semicolon>;)|(?P<bare>[^\s;"()]+)'
+)
+_ESCAPED = re.compile(r"\\(.)")
 
 
 def recipient_local_part(recipient: str, domain: str) -> str | None:
@@ -161,23 +167,13 @@ def _text(message: EmailMessage) -> str:
     return html.unescape(content) if isinstance(content, str) else ""
 
 
-def _unquoted(value: str) -> str:
-    """A property value without its quotes. Cloudflare quotes `smtp.mailfrom` when the address
-    holds a `=`, as Gmail's forwarding envelope `anna+caf_=bon-…=bon.speis.example@gmail.com`
-    does."""
-    return value[1:-1] if len(value) >= 2 and value[0] == value[-1] == '"' else value
-
-
 def _cloudflare_results(message: EmailMessage) -> list[tuple[str, str, dict[str, str]]]:
     """Each `method=result` of Cloudflare's Authentication-Results field (RFC 8601) with its
     lower-case properties, such as `("dkim", "pass", {"header.d": "example.com"})`."""
     fields = message.get_all("Authentication-Results") or []
     if not fields:
         return []
-    text = str(fields[0])
-    while _COMMENT.search(text):
-        text = _COMMENT.sub(" ", text)
-    authserv_id, *statements = (part.split() for part in text.lower().split(";"))
+    authserv_id, *statements = _statements(str(fields[0]).lower())
     if authserv_id[:1] != [AUTHSERV_ID]:
         return []
     results: list[tuple[str, str, dict[str, str]]] = []
@@ -185,9 +181,32 @@ def _cloudflare_results(message: EmailMessage) -> list[tuple[str, str, dict[str,
         if not statement or "=" not in statement[0]:
             continue
         method, _, result = statement[0].partition("=")
-        props = {
-            key: _unquoted(value)
-            for key, _, value in (token.partition("=") for token in statement[1:])
-        }
+        props = {key: value for key, _, value in (word.partition("=") for word in statement[1:])}
         results.append((method, result, props))
     return results
+
+
+def _statements(field: str) -> list[list[str]]:
+    """The words of each `;`-separated statement, without comments. Quoted strings lose their
+    quotes and escapes and join the pieces they touch: Cloudflare quotes the envelope of a Gmail
+    forward, `smtp.mailfrom="anna+caf_=bon-…@gmail.com"`, since it holds a `=`."""
+    statements: list[list[str]] = [[]]
+    depth = 0
+    word_end = -1
+    for lexeme in _LEXEME.finditer(field):
+        if lexeme["paren"]:
+            depth = max(depth + (1 if lexeme["paren"] == "(" else -1), 0)
+        elif depth:
+            continue
+        elif lexeme["semicolon"]:
+            statements.append([])
+        else:
+            quoted = lexeme["quoted"]
+            piece = _ESCAPED.sub(r"\1", quoted) if quoted is not None else lexeme["bare"]
+            words = statements[-1]
+            if words and lexeme.start() == word_end:
+                words[-1] += piece
+            else:
+                words.append(piece)
+            word_end = lexeme.end()
+    return statements
