@@ -14,17 +14,25 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Controller, Litestar, Request, delete, get, post
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotAuthorizedException, NotFoundException
-from litestar.params import FromPath, HeaderParameter
-from msgspec import Struct
+from litestar.params import FromPath, HeaderParameter, JSONBody
+from msgspec import Meta, Struct
+from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy import delete as sql_delete
-from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
-from speis.db.models import ForwardingConfirmation, Household, Membership, User, WaitingReceipt
+from speis.db.models import (
+    ForwardingConfirmation,
+    Household,
+    Membership,
+    ReceiptMailbox,
+    User,
+    WaitingReceipt,
+)
 from speis.receipts.mail import (
+    ADDRESS_PATTERN,
     forwarding_confirmation,
     new_address,
     receipt_pdfs,
@@ -134,6 +142,87 @@ class ForwardingConfirmationController(Controller):
         )
 
 
+# A household's other mailboxes, of all its members together.
+MAX_MAILBOXES = 5
+MailboxAddress = Annotated[str, Meta(pattern=f"^{ADDRESS_PATTERN}$", max_length=254)]
+
+
+class NewMailbox(Struct):
+    address: MailboxAddress
+
+
+class ReceiptMailboxController(Controller):
+    """The caller's other mailboxes, such as one at web.de or iCloud, whose mail counts as
+    theirs at the receipt address. A member signs in with Google, and their eBons may go
+    elsewhere. Each member sees and changes only their own."""
+
+    path = "/receipt-mailboxes"
+
+    @get("")
+    async def list_mailboxes(
+        self, membership: NamedDependency[Membership], db_session: NamedDependency[AsyncSession]
+    ) -> list[str]:
+        """Sorted."""
+        return list(await db_session.scalars(_own_mailboxes(membership)))
+
+    @post("", status_code=200)
+    async def add(
+        self,
+        data: JSONBody[NewMailbox],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> list[str]:
+        """Adding one twice keeps one. Answers with the caller's mailboxes, and 409 when the
+        household already has MAX_MAILBOXES. The household row is locked, so two adds at once
+        count each other."""
+        await db_session.execute(
+            select(Household.id).where(Household.id == membership.household_id).with_for_update()
+        )
+        address = data.address.lower()
+        mailboxes = list(await db_session.scalars(_own_mailboxes(membership)))
+        if address in mailboxes:
+            return mailboxes
+        in_household = await db_session.scalar(
+            select(func.count())
+            .select_from(ReceiptMailbox)
+            .where(ReceiptMailbox.household_id == membership.household_id)
+        )
+        if (in_household or 0) >= MAX_MAILBOXES:
+            raise ClientException("too_many_mailboxes", status_code=409)
+        db_session.add(
+            ReceiptMailbox(
+                user_id=membership.user_id, household_id=membership.household_id, address=address
+            )
+        )
+        return sorted([*mailboxes, address])
+
+    @delete("/{address:str}", status_code=200)
+    async def remove(
+        self,
+        address: FromPath[str],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> list[str]:
+        """One that is already gone answers the same. Answers with the caller's mailboxes."""
+        await db_session.execute(
+            sql_delete(ReceiptMailbox).where(
+                *_own(membership), ReceiptMailbox.address == address.lower()
+            )
+        )
+        return list(await db_session.scalars(_own_mailboxes(membership)))
+
+
+def _own(membership: Membership) -> tuple[ColumnElement[bool], ...]:
+    return (
+        ReceiptMailbox.user_id == membership.user_id,
+        ReceiptMailbox.household_id == membership.household_id,
+    )
+
+
+def _own_mailboxes(membership: Membership) -> Select[str]:
+    return select(ReceiptMailbox.address).where(*_own(membership)).order_by(ReceiptMailbox.address)
+
+
 @post(
     "/inbound/receipts",
     status_code=204,
@@ -171,6 +260,9 @@ async def inbound_receipts(
             select(func.lower(User.email))
             .join(Membership, Membership.user_id == User.id)
             .where(Membership.household_id == household_id)
+            .union_all(
+                select(ReceiptMailbox.address).where(ReceiptMailbox.household_id == household_id)
+            )
         )
     )
     senders = verified_senders(message, envelope_from)

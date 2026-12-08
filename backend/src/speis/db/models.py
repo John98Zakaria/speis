@@ -415,3 +415,23 @@ def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
     if food.pack_size is None:
         return None
     return (habit.pack_size if habit else None) or food.pack_size
+
+
+class ReceiptMailbox(Base):
+    """Another mailbox of a member, such as one at web.de, whose mail counts as the member's
+    at the household's receipt address. It goes when the member leaves."""
+
+    __tablename__ = "receipt_mailboxes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("address = lower(address)", name="lower_case"),
+    )
+
+    # Household first, so the primary key also finds a household's mailboxes.
+    household_id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    address: Mapped[str] = mapped_column(primary_key=True)

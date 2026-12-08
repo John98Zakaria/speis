@@ -27,13 +27,26 @@ function ebonMail(from: string, ...items: string[]): string {
   ].join("\r\n");
 }
 
-/** Sends an eBon to the household's address the way the mail worker does. */
+/** Sends an eBon to the household's address the way the mail worker does, from the member's
+ * own address unless `from` names another. */
 async function forward(page: Page, householdId: string, ...items: string[]) {
-  const { email, address } = await page.evaluate(async (id) => {
-    const me = await (await fetch("/api/me")).json();
-    const mail = await (await fetch(`/api/households/${id}/receipt-address`)).json();
-    return { email: me.email as string, address: mail.address as string };
-  }, householdId);
+  await forwardFrom(page, householdId, undefined, ...items);
+}
+
+async function forwardFrom(
+  page: Page,
+  householdId: string,
+  from: string | undefined,
+  ...items: string[]
+) {
+  const { email, address } = await page.evaluate(
+    async ([id, from]) => {
+      const me = await (await fetch("/api/me")).json();
+      const mail = await (await fetch(`/api/households/${id}/receipt-address`)).json();
+      return { email: (from ?? me.email) as string, address: mail.address as string };
+    },
+    [householdId, from] as const,
+  );
   const response = await page.request.post("/api/inbound/receipts", {
     headers: {
       authorization: `Bearer ${process.env.EMAIL_INGEST_SECRET}`,
@@ -174,4 +187,26 @@ test("a Gmail member sets up forwarding step by step", async ({ page }) => {
     path: "test-results/gmail-steps-confirmation.png",
     style: "nav { display: none }",
   });
+});
+
+test("an eBon from a member's other mailbox arrives once they add it", async ({ page }) => {
+  const householdId = await signIn(page);
+  const card = page.getByRole("article", { name: "REWE-Kassenbon" });
+  await forwardFrom(page, householdId, "anna@web.de", "H-MILCH MINUS L     1,89 B");
+
+  await page.goto(`/h/${householdId}/settings`);
+  await page.getByLabel("Ein anderes Postfach von dir").fill(" Anna@Web.de ");
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await expect(page.getByText("anna@web.de", { exact: true })).toBeVisible();
+  await page
+    .locator("section")
+    .filter({ hasText: "Deine anderen Postfächer" })
+    .screenshot({ path: "test-results/other-mailboxes.png", style: "nav { display: none }" });
+  await forwardFrom(page, householdId, "anna@web.de", "H-MILCH MINUS L     1,89 B");
+
+  await page.goto(`/h/${householdId}`);
+  await expect(card).toHaveCount(1);
+  await page.goto(`/h/${householdId}/settings`);
+  await page.getByRole("button", { name: "anna@web.de entfernen" }).click();
+  await expect(page.getByText("anna@web.de", { exact: true })).toBeHidden();
 });
