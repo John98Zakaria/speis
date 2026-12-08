@@ -14,8 +14,6 @@
 #   as a flour's type; never set on their own), pack_size (optional: the food is counted by the
 #   piece, and this many pieces come in a usual pack).
 # starter: what the add grid shows a household that has not added anything yet.
-# flavors: name, words. A scanned product or receipt line that holds one of the words, written
-#   out or abbreviated to at least three letters ("ERD."), suggests the name as its variety.
 
 categories:
   - {key: dairy, name: {de: Milchprodukte & Eier, en: Dairy & eggs}, tile: ["#E3EEF4", "#2F5266"], shelf_life_days: {fridge: 7, freezer: 60, pantry: 30}}
@@ -63,7 +61,7 @@ foods:
   - {key: emmental, name: {de: Emmentaler, en: Emmental}, aliases: [Emmentaler, Bergkäse, Swiss cheese], category: cheese, location: fridge, shelf_life_days: {fridge: 30, freezer: 90}, opened_days: 14, off_categories: ["en:emmentaler"]}
   - {key: grated_cheese, name: {de: Reibekäse, en: Grated cheese}, aliases: [geriebener Käse, Pizzakäse, Streukäse, shredded cheese], category: cheese, location: fridge, shelf_life_days: {fridge: 21, freezer: 90}, opened_days: 5, off_categories: ["en:grated-cheese"]}
   - {key: parmesan, name: {de: Parmesan, en: Parmesan}, aliases: [Grana Padano, Parmigiano, Hartkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 60}, opened_days: 30, off_categories: ["en:parmigiano-reggiano", "en:grana-padano"]}
-  - {key: mozzarella, name: {de: Mozzarella, en: Mozzarella}, aliases: [Mozarella, Büffelmozzarella, Burrata], category: cheese, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 2, off_categories: ["en:mozzarella"]}
+  - {key: mozzarella, name: {de: Mozzarella, en: Mozzarella}, aliases: [Mozarella, Büffelmozzarella, Burrata, Mozzarella gerieben, geriebener Mozzarella], category: cheese, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 2, off_categories: ["en:mozzarella", "en:grated-mozzarella"]}
   - {key: feta, name: {de: Feta, en: Feta}, aliases: [Schafskäse, Hirtenkäse, Salzlakenkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 30}, opened_days: 5, off_categories: ["en:feta"]}
   - {key: cream_cheese, name: {de: Frischkäse, en: Cream cheese}, aliases: [Philadelphia, Kräuterfrischkäse, Doppelrahmfrischkäse], category: cheese, location: fridge, shelf_life_days: {fridge: 30}, opened_days: 7, off_categories: ["en:cream-cheeses"]}
   - {key: camembert, name: {de: Camembert, en: Camembert}, aliases: [Brie, Weichkäse, soft cheese], category: cheese, location: fridge, shelf_life_days: {fridge: 21}, opened_days: 5, off_categories: ["en:camemberts", "en:bries"]}
@@ -185,7 +183,9 @@ foods:
   - {key: tea, name: {de: Tee, en: Tea}, aliases: [Schwarztee, Grüntee, Kräutertee, Pfefferminztee, Früchtetee, green tea], category: pantry, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:teas"]}
   - {key: cocoa, name: {de: Kakao, en: Cocoa}, aliases: [Kakaopulver, Trinkschokolade, Kaba, hot chocolate], category: pantry, location: pantry, shelf_life_days: {pantry: 540}, off_categories: ["en:cocoa-powders", "en:chocolate-powders"]}
   # Canned food
-  - {key: canned_tomatoes, name: {de: Dosentomaten, en: Canned tomatoes}, aliases: [Tomaten Dose, gehackte Tomaten, Passata, passierte Tomaten, Tomatenmark, tomato paste], short: {de: To, en: To}, category: canned, location: pantry, shelf_life_days: {pantry: 730}, opened_days: 4, off_categories: ["en:canned-tomatoes", "en:tomato-purees", "en:tomato-pastes"]}
+  - {key: canned_tomatoes, name: {de: Dosentomaten, en: Canned tomatoes}, aliases: [Tomaten Dose, gehackte Tomaten, stückige Tomaten, geschälte Tomaten, Pizzatomaten, chopped tomatoes], short: {de: To, en: To}, category: canned, location: pantry, shelf_life_days: {pantry: 730}, opened_days: 4, off_categories: ["en:canned-tomatoes"]}
+  - {key: passata, name: {de: Passata, en: Passata}, aliases: [passierte Tomaten, Tomatenpüree, Tomatenpassata, sieved tomatoes, tomato puree], short: {de: Ps, en: Ps}, category: canned, location: pantry, shelf_life_days: {pantry: 540}, opened_days: 4, off_categories: ["en:tomato-purees"]}
+  - {key: tomato_paste, name: {de: Tomatenmark, en: Tomato paste}, aliases: [Tomatenkonzentrat, Tomatenmark Tube, tomato concentrate], short: {de: Tm, en: Tp}, category: canned, location: pantry, shelf_life_days: {pantry: 730}, opened_days: 21, off_categories: ["en:tomato-pastes"]}
   - {key: beans_can, name: {de: Bohnen (Dose), en: Canned beans}, aliases: [Kidneybohnen, Kichererbsen, weiße Bohnen, Linsen, chickpeas, lentils], short: {de: Bo, en: Be}, category: canned, location: pantry, shelf_life_days: {pantry: 1095}, opened_days: 3, off_categories: ["en:canned-legumes", "en:chickpeas", "en:lentils", "en:kidney-beans"]}
   - {key: corn_can, name: {de: Mais (Dose), en: Sweetcorn}, aliases: [Mais, Maiskolben, corn, sweet corn], short: {de: Ma, en: Co}, category: canned, location: pantry, shelf_life_days: {pantry: 730}, opened_days: 3, off_categories: ["en:sweet-corns", "en:canned-corn"]}
   - {key: tuna_can, name: {de: Thunfisch (Dose), en: Canned tuna}, aliases: [Thunfisch, Thunfischdose, tuna], short: {de: Th, en: Tu}, category: canned, location: pantry, shelf_life_days: {pantry: 1095}, opened_days: 2, off_categories: ["en:canned-tunas", "en:tunas"]}
@@ -224,22 +224,3 @@ foods:
   - {key: soft_drinks, name: {de: Limonade, en: Soft drinks}, aliases: [Limo, Cola, Spezi, Fanta, Eistee, iced tea, soda], category: drinks, location: pantry, shelf_life_days: {pantry: 270}, opened_days: 3, off_categories: ["en:sodas", "en:soft-drinks", "en:colas"]}
   - {key: beer, name: {de: Bier, en: Beer}, aliases: [Pils, Weizen, Helles, Radler, alkoholfreies Bier], category: drinks, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:beers"]}
   - {key: wine, name: {de: Wein, en: Wine}, aliases: [Rotwein, Weißwein, Rosé, Sekt, Prosecco, red wine, white wine], category: drinks, location: pantry, shelf_life_days: {pantry: 1095}, opened_days: 4, off_categories: ["en:wines", "en:sparkling-wines"]}
-
-flavors:
-  - {name: Erdbeere, words: [erdbeer, strawberr]}
-  - {name: Himbeere, words: [himbeer, raspberr]}
-  - {name: Blaubeere, words: [blaubeer, heidelbeer, blueberr]}
-  - {name: Kirsche, words: [kirsch, cherr]}
-  - {name: Pfirsich, words: [pfirsich, peach]}
-  - {name: Aprikose, words: [aprikos, apricot]}
-  - {name: Mango, words: [mango]}
-  - {name: Banane, words: [banane, banana]}
-  - {name: Waldfrucht, words: [waldfrucht]}
-  - {name: Zitrone, words: [zitron, lemon]}
-  - {name: Kokos, words: [kokos, coconut]}
-  - {name: Haselnuss, words: [haselnuss, hazelnut]}
-  - {name: Stracciatella, words: [stracciatella]}
-  - {name: Karamell, words: [karamel, caramel]}
-  - {name: Vanille, words: [vanill]}
-  - {name: Schoko, words: [schoko, chocolat]}
-  - {name: Natur, words: [natur, plain]}

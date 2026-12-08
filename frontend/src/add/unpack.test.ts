@@ -38,6 +38,7 @@ function food(
     staple: true,
     custom: false,
     homemade: false,
+    aliases: [],
     variants: [],
     packSize: null,
   };
@@ -109,6 +110,7 @@ describe("unpack session", () => {
         expiresOn: "2026-12-11",
         dateKind: "use_by",
         productName: "Schlagsahne 30 %",
+        variant: "Schlagsahne 30 %",
         units: 1,
       },
     });

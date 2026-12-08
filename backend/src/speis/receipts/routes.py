@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias, WaitingReceipt
-from speis.foods.terms import guess_variants, search_foods
+from speis.foods.terms import search_foods
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import NotAPdf, TooManyPages, pdf_text
 from speis.receipts.photo import NotAnImage, TooLarge, photo_text
@@ -236,30 +236,11 @@ async def match_receipt(db: AsyncSession, household_id: UUID, parsed: ParsedRece
         for text, name in names.items()
         if text not in aliases
     }
-    # The variety a line names, such as "Erdbeere" for "ALMIGHURT ERD.", for a suggested
-    # line and for a known line whose link remembers none.
-    guesses = await guess_variants(
-        db,
-        {names[text]: ids[0] for text, ids in found.items() if ids}
-        | {
-            names[text]: food_id
-            for text, (food_id, variant) in aliases.items()
-            if food_id is not None and variant is None
-        },
-    )
     matches: dict[str, Resolution | NotFood] = {}
     for text, (food_id, variant) in aliases.items():
-        matches[text] = (
-            NotFood()
-            if food_id is None
-            else Known(food_id, variant, guessed_variant=guesses.get(names[text]))
-        )
+        matches[text] = NotFood() if food_id is None else Known(food_id, variant)
     for text, ids in found.items():
-        matches[text] = (
-            Suggested(food_ids=ids, product=None, guessed_variant=guesses.get(names[text]))
-            if ids
-            else Unknown(product=None)
-        )
+        matches[text] = Suggested(food_ids=ids, product=None) if ids else Unknown(product=None)
     return Receipt(
         items=[
             ReceiptItem(

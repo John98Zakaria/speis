@@ -67,6 +67,8 @@ export type Household = {
 export type FoodChoice = {
   id: string;
   names: Names;
+  /** Other names and common spellings, such as "Mozarella", that search finds it by. */
+  aliases: readonly string[];
   /** The two letters on its tile. The catalog sets them where two foods would look alike. */
   short: Names;
   category: Category;
@@ -142,8 +144,6 @@ export type FoodMatch = {
   food: FoodChoice;
   /** The variety a known code or line remembers. */
   variant: string | null;
-  /** The variety its product name or line names, to fill in when it remembers none. */
-  guess?: string | null;
 };
 
 /** `packSize` is what the code's package holds, when the link or the product says so. */
@@ -453,21 +453,22 @@ function fold(text: string): string {
     .replace(/gh/g, "g");
 }
 
-/** Matches both languages and common spellings, so "Jogurt", "Joghurt" and "yogurt" match. */
 /**
- * Foods whose name contains the query. When none does, foods whose name is inside the query,
- * longest first, so a typed "Milch vom Bauern" or "Bio-Eier" still offers Milch or Eier.
+ * Foods whose name or alias contains the query. When none does, foods whose name or alias is
+ * inside the query, longest first, so a typed "Milch vom Bauern" or "Bio-Eier" still offers
+ * Milch or Eier.
  */
-export function searchFoods<T extends { names: Names }>(foods: readonly T[], query: string): T[] {
-  const direct = foods.filter((food) => matchesQuery(food.names, query));
-  if (direct.length > 0) return direct;
+export function searchFoods<T extends { names: Names; aliases?: readonly string[] }>(
+  foods: readonly T[],
+  query: string,
+): T[] {
   const q = fold(query.trim());
+  const terms = (food: T) => [...Object.values(food.names), ...(food.aliases ?? [])].map(fold);
+  const direct = foods.filter((food) => terms(food).some((term) => term.includes(q)));
+  if (direct.length > 0) return direct;
   const longest = (food: T) =>
     Math.max(
-      ...Object.values(food.names).map((name) => {
-        const n = fold(name);
-        return n.length >= 3 && q.includes(n) ? n.length : 0;
-      }),
+      ...terms(food).map((term) => (term.length >= 3 && q.includes(term) ? term.length : 0)),
     );
   return foods
     .map((food) => ({ food, score: longest(food) }))
@@ -520,12 +521,6 @@ export function splitQuantity(text: string): { quantity: number; name: string } 
   const quantity = Number(before?.[1] ?? after?.[2] ?? after?.[3]);
   const name = (before?.[2] ?? after?.[1] ?? "").trim();
   return quantity >= 1 && name ? { quantity, name } : { quantity: 1, name: trimmed };
-}
-
-export function matchesQuery(names: Names, query: string): boolean {
-  const q = fold(query.trim());
-  if (q === "") return true;
-  return Object.values(names).some((name) => fold(name).includes(q));
 }
 
 /** A use by item nobody answered for this long is logged as gone: unknown, not waste. */
