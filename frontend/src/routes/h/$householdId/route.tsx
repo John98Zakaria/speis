@@ -2,7 +2,8 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
-import { householdQuery, meQuery, useMe } from "../../../data/queries";
+import { householdQuery, meQuery, useData, useMe } from "../../../data/queries";
+import { keepSignedUp } from "../../../pwa/push";
 
 export const Route = createFileRoute("/h/$householdId")({
   beforeLoad: async ({ context, params, location }) => {
@@ -28,8 +29,12 @@ export const Route = createFileRoute("/h/$householdId")({
 function HouseholdLayout() {
   const { householdId } = Route.useParams();
   const { i18n } = useTranslation();
+  const data = useData();
   const language = useMe().data?.language;
   useEffect(() => rememberHousehold(householdId), [householdId]);
+  useEffect(() => {
+    void keepSignedUp(data).catch(() => undefined);
+  }, [data]);
   useEffect(() => {
     if (language) void i18n.changeLanguage(language);
   }, [language, i18n]);

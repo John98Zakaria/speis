@@ -1,6 +1,7 @@
 import pytest
 
 from speis.config import ConfigError, load_settings
+from tests.conftest import VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY
 
 VALID_ENV = {
     "DATABASE_URL": "postgresql+asyncpg://speis:speis@db:5432/speis",
@@ -82,3 +83,25 @@ def test_logs_are_json_unless_text_is_asked_for() -> None:
 def test_rejects_an_unknown_log_format() -> None:
     with pytest.raises(ConfigError, match="LOG_FORMAT"):
         load_settings({**VALID_ENV, "LOG_FORMAT": "xml"})
+
+
+PUSH = {"VAPID_PUBLIC_KEY": VAPID_PUBLIC_KEY, "VAPID_PRIVATE_KEY": VAPID_PRIVATE_KEY}
+OTHER_PUBLIC_KEY = (
+    "BMl7Y3qGl0SpxaqPt7pBdpwO07QkxFJeH6fQnB_tUM0r9fOAqxbjeOr1ajvzDiwFdybpCoMvC7CSzkQypM2WdKU"
+)
+
+
+def test_push_is_off_unless_configured() -> None:
+    assert load_settings({**VALID_ENV, **PUSH}).push_on
+    assert not load_settings(VALID_ENV).push_on
+
+
+@pytest.mark.parametrize("name", sorted(PUSH))
+def test_push_needs_both_keys(name: str) -> None:
+    with pytest.raises(ConfigError, match="VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY"):
+        load_settings({**VALID_ENV, name: PUSH[name]})
+
+
+def test_push_rejects_a_public_key_of_another_private_key() -> None:
+    with pytest.raises(ConfigError, match="does not belong"):
+        load_settings({**VALID_ENV, **PUSH, "VAPID_PUBLIC_KEY": OTHER_PUBLIC_KEY})

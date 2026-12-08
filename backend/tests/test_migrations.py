@@ -128,3 +128,41 @@ async def test_the_models_match_the_migrations(settings: Settings) -> None:
     config = alembic_config(settings)
     await asyncio.to_thread(command.upgrade, config, "head")
     await asyncio.to_thread(command.check, config)
+
+
+async def test_joined_members_get_the_reminder(settings: Settings) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "6d1f4b8e2a93")
+    engine = create_async_engine(settings.database_url)
+    household, owner, joined = (
+        "00000000-0000-0000-0000-0000000000a3",
+        "00000000-0000-0000-0000-0000000000b3",
+        "00000000-0000-0000-0000-0000000000b4",
+    )
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("insert into households (id, name) values (:h, 'Shared')"), {"h": household}
+        )
+        for user, sub in ((owner, "dev:owner"), (joined, "dev:joined")):
+            await connection.execute(
+                text(
+                    "insert into users (id, google_sub, email, display_name, locale,"
+                    " main_household_id) values (:u, :sub, :sub, 'Someone', 'en', :h)"
+                ),
+                {"u": user, "sub": sub, "h": household},
+            )
+        await connection.execute(
+            text(
+                "insert into memberships (user_id, household_id, role, notify_expiry) values"
+                " (:owner, :h, 'owner', false), (:joined, :h, 'member', false)"
+            ),
+            {"owner": owner, "joined": joined, "h": household},
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text("select role, notify_expiry from memberships where household_id = :h"),
+            {"h": household},
+        )
+        assert sorted(tuple(row) for row in rows) == [("member", True), ("owner", False)]
+    await engine.dispose()
