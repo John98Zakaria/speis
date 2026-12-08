@@ -31,7 +31,7 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     openedDays: null,
     dateKind: "best_before",
     addCount: 0,
-    staple: true,
+    minQuantity: 1,
     custom: false,
     homemade: false,
     aliases: [],

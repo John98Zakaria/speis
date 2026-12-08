@@ -35,7 +35,7 @@ function food(
     openedDays: null,
     dateKind,
     addCount: 0,
-    staple: true,
+    minQuantity: 1,
     custom: false,
     homemade: false,
     aliases: [],

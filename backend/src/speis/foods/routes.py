@@ -9,7 +9,7 @@ from msgspec import Struct
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodHabit, Location
+from speis.db.models import Food, FoodHabit, Location, pack_size
 from speis.domain import Category, DateKind, LocationKind
 from speis.foods.catalog import Names, ShelfLife, catalog_shelf_life, load_catalog
 from speis.foods.predict import predicted_shelf_life
@@ -41,7 +41,8 @@ class FoodOut(Struct):
     opened_days: int | None
     date_kind: DateKind
     add_count: int
-    staple: bool
+    min_quantity: int
+    """The units the household always wants at home: pieces for a food counted by the piece."""
     default_location_id: UUID | None
     predicted_days: dict[UUID, int]
     variants: list[str]
@@ -64,13 +65,6 @@ def default_location(
     same_kind = [loc for loc in locations if loc.kind == food.location_kind]
     chosen = same_kind or list(locations)
     return chosen[0].id if chosen else None
-
-
-def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
-    """The household's own pack size for a food counted by the piece, else the usual one."""
-    if food.pack_size is None:
-        return None
-    return (habit.pack_size if habit else None) or food.pack_size
 
 
 def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location]) -> FoodOut:
@@ -99,7 +93,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         opened_days=food.opened_days,
         date_kind=food.date_kind,
         add_count=habit.add_count if habit else 0,
-        staple=habit.staple if habit else True,
+        min_quantity=habit.min_quantity if habit else 1,
         default_location_id=default_location(food, habit, locations),
         predicted_days=predicted,
         variants=food.variants,

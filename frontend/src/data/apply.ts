@@ -24,6 +24,8 @@ export type Outcome = { stock: Lot[]; units: number };
 const LEVEL_ORDER = { low: 0, half: 1, full: 2 } as const;
 
 export const VARIANT_LENGTH = 40;
+/** The most units one command may name, the server's `MAX_UNITS`. */
+export const MAX_UNITS = 999;
 
 /** A variant as it is stored and compared: one space between words, and null for no text. */
 export function normalizeVariant(text: string | null | undefined): string | null {

@@ -45,7 +45,7 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "opened_days": 3,
         "date_kind": "best_before",
         "add_count": 0,
-        "staple": True,
+        "min_quantity": 1,
         "default_location_id": locations["fridge"],
         "predicted_days": {locations["fridge"]: 8, locations["freezer"]: 90},
         "variants": [],

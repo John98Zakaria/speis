@@ -187,7 +187,10 @@ class FoodTerm(Base):
 
 class FoodHabit(Base):
     __tablename__ = "food_habits"
-    __table_args__ = (CheckConstraint("pack_size > 0", name="pack_size"),)
+    __table_args__ = (
+        CheckConstraint("pack_size > 0", name="pack_size"),
+        CheckConstraint("min_quantity >= 0", name="min_quantity"),
+    )
 
     household_id: Mapped[UUID] = mapped_column(
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
@@ -201,7 +204,9 @@ class FoodHabit(Base):
     recent_shelf_lives: Mapped[dict[str, list[int]]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
-    staple: Mapped[bool] = mapped_column(server_default="true")
+    # The units always wanted at home: pieces for a food counted by the piece, else containers.
+    # Below it, the food goes on the shopping list.
+    min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")
     # The pieces in the pack this household added last, for a food counted by the piece.
     pack_size: Mapped[int | None]
 
@@ -403,3 +408,10 @@ class ForwardingConfirmation(Base):
     link: Mapped[str]
     code: Mapped[str | None]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
+    """The household's own pack size for a food counted by the piece, else the usual one."""
+    if food.pack_size is None:
+        return None
+    return (habit.pack_size if habit else None) or food.pack_size

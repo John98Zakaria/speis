@@ -21,6 +21,7 @@ from speis.db.models import (
     LotRow,
     ReceiptAlias,
     ShoppingEntryRow,
+    pack_size,
 )
 from speis.foods.catalog import catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
@@ -51,8 +52,8 @@ from speis.stock.commands import (
     LinkReceiptText,
     Rejected,
     RenameFood,
+    SetMinQuantity,
     SetPackSize,
-    SetStaple,
     ShoppingAdd,
     ShoppingCheck,
     ShoppingCommand,
@@ -205,10 +206,12 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             food.pack_size = command.pack_size
             await _upsert_habit(db, ctx, food.id, pack_size=command.pack_size)
             return Record(food_id=food.id)
-        case SetStaple():
-            await _require_food(db, ctx, command.food_id)
-            await _upsert_habit(db, ctx, command.food_id, staple=command.staple)
-            return Record(food_id=command.food_id)
+        case SetMinQuantity():
+            food = await _require_food(db, ctx, command.food_id)
+            await _upsert_habit(db, ctx, food.id, min_quantity=command.min_quantity)
+            return Record(
+                food_id=food.id, shopping=await _top_up(db, ctx, food, command.occurred_at)
+            )
         case ShoppingAdd() | ShoppingCheck() | ShoppingSetQuantity() | ShoppingRemove():
             return await _shopping(db, ctx, command)
         case SaveRecipe():
@@ -351,8 +354,9 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             command.units if command.pack_size is None else ceil(command.units / command.pack_size)
         )
         record.shopping = await _fulfil_shopping(db, ctx, command.food_id, packs)
-    elif isinstance(command, UseUp | Discard | Gone) and source in before and source not in after:
-        record.shopping = await _restock_if_out(db, ctx, source.food_id, command.occurred_at)
+    elif isinstance(command, UseUp | Discard | Gone) and source in before:
+        food = await _require_food(db, ctx, source.food_id)
+        record.shopping = await _top_up(db, ctx, food, command.occurred_at)
     return record
 
 
@@ -470,31 +474,47 @@ async def _fulfil_shopping(
     ]
 
 
-async def _restock_if_out(
-    db: AsyncSession, ctx: Context, food_id: UUID, at: datetime
+def shortfall(min_quantity: int, pack: int, left: int) -> int:
+    """The packs to buy to get back to `min_quantity` units with `left` units at home. A unit is a
+    piece for a food counted by the piece, else a container, and a pack holds `pack` units."""
+    return ceil(max(0, min_quantity - left) / pack)
+
+
+async def _top_up(
+    db: AsyncSession, ctx: Context, food: Food, at: datetime
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
-    """The last unit of a staple food is gone: it goes on the shopping list."""
+    """With fewer than its minimum at home, a food goes on the shopping list for the difference.
+    An entry that already asks for as much or more stays as it is."""
+    food_id = food.id
+    habit = await db.get(FoodHabit, (ctx.household_id, food_id), populate_existing=True)
     left = await db.scalar(
-        select(func.count())
-        .select_from(LotRow)
-        .where(LotRow.household_id == ctx.household_id, LotRow.food_id == food_id)
+        select(func.coalesce(func.sum(LotRow.units), 0)).where(
+            LotRow.household_id == ctx.household_id, LotRow.food_id == food_id
+        )
     )
-    habit = await db.get(FoodHabit, (ctx.household_id, food_id))
-    key = ShoppingKey(food_id, None)
-    if left or (habit is not None and not habit.staple) or await _find_entry(db, ctx, key):
+    missing = shortfall(habit.min_quantity if habit else 1, pack_size(food, habit) or 1, left or 0)
+    if missing == 0:
         return []
-    entry = ShoppingEntry(
-        id=uuid4(),
-        food_id=food_id,
-        text=None,
-        quantity=1,
-        auto=True,
-        added_by=None,
-        added_at=at,
-        checked_at=None,
-        checked_by=None,
+    key = ShoppingKey(food_id, None)
+    entry = await _find_entry(db, ctx, key)
+    if entry is not None and entry.quantity >= missing:
+        return []
+    new = (
+        structs.replace(entry, quantity=missing)
+        if entry is not None
+        else ShoppingEntry(
+            id=uuid4(),
+            food_id=food_id,
+            text=None,
+            quantity=missing,
+            auto=True,
+            added_by=None,
+            added_at=at,
+            checked_at=None,
+            checked_by=None,
+        )
     )
-    return [await _replace_entry(db, ctx, key, entry)]
+    return [await _replace_entry(db, ctx, key, new)]
 
 
 async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) -> Record:

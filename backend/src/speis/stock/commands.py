@@ -7,6 +7,7 @@ from msgspec import Meta, Struct
 from speis.domain import Category, DateKind, LocationKind, NormalizesVariant, Variant
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.stock.apply import (
+    MAX_UNITS,
     Add,
     Confirm,
     Discard,
@@ -57,13 +58,15 @@ class SetPackSize(Struct, tag="set_pack_size", kw_only=True):
     pack_size: Units | None
 
 
-class SetStaple(Struct, tag="set_staple", kw_only=True):
-    """Staple foods go on the shopping list when the last unit is used up or thrown away."""
+class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
+    """The units of a food the household always wants at home: pieces for a food counted by the
+    piece, else containers. With fewer left, the food goes on the shopping list for the packs
+    that make up the difference. 0 keeps it off the list."""
 
     id: UUID
     occurred_at: datetime
     food_id: UUID
-    staple: bool
+    min_quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
 
 
 class ShoppingAdd(Struct, tag="shopping_add", kw_only=True):
@@ -150,7 +153,7 @@ Command = (
     | CreateFood
     | RenameFood
     | SetPackSize
-    | SetStaple
+    | SetMinQuantity
     | LinkBarcode
     | LinkReceiptText
     | ShoppingAdd
@@ -178,7 +181,7 @@ CommandKind = Literal[
     "create_food",
     "rename_food",
     "set_pack_size",
-    "set_staple",
+    "set_min_quantity",
     "link_barcode",
     "link_receipt_text",
     "shopping_add",
