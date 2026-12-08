@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { EMAIL_STORES } from "../add/ReceiptStores";
+import { EMAIL_STORES, StoreLogo } from "../add/ReceiptStores";
 import { useMe, useReceiptAddress } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { SectionTitle } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { SMALL_BUTTON, useServerChange } from "./parts";
+import { SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
 /** The household's receipt address, and how to forward an eBon there. Hidden while the server
  * has receipts by email turned off. */
@@ -12,18 +12,11 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const change = useServerChange();
+  const copy = useCopy();
   const email = useMe().data?.email;
   const { address, replace } = useReceiptAddress(householdId);
   if (!address || !email) return null;
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(address);
-      toast({ message: t("household.receiptMail.copied") });
-    } catch {
-      toast({ message: t("household.copyFailed") });
-    }
-  };
   const renew = async () => {
     if (await change(() => replace.mutateAsync())) {
       toast({ message: t("household.receiptMail.replaced") });
@@ -42,7 +35,11 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
             <span className="block break-all text-lg font-extrabold">{address}</span>
           </span>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void copy()} className={SMALL_BUTTON}>
+            <button
+              type="button"
+              onClick={() => void copy(address, t("household.receiptMail.copied"))}
+              className={SMALL_BUTTON}
+            >
               <Icon name="copy" size={16} />
               {t("household.copy")}
             </button>
@@ -66,7 +63,9 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
               key={store.key}
               className="flex items-start gap-3 border-divider border-t px-3.5 py-3"
             >
-              <img src={store.logo} alt={store.name} className="mt-0.5 h-5 w-auto rounded-[4px]" />
+              <span className="mt-0.5 flex shrink-0">
+                <StoreLogo store={store} />
+              </span>
               <span className="min-w-0 flex-1 text-[13px] font-semibold">
                 {t(`household.receiptMail.guide.${store.key}`)}
               </span>

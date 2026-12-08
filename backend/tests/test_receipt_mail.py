@@ -172,7 +172,7 @@ async def test_mail_to_another_domain_reaches_no_household(
     anna: Home, client: AsyncTestClient
 ) -> None:
     response = await anna.client.post("/api/households", json={"name": "Ferienwohnung"})
-    without_address = Home(anna.client, response.json()["id"], "", "", "")
+    without_address = await Home.of(anna.client, response.json()["id"])
     local_part = (await receipt_address(anna)).split("@")[0]
 
     await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), f"{local_part}@elsewhere.test")

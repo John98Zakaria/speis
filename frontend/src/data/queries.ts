@@ -13,7 +13,6 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import type { WaitingReceipt } from "../add/waiting";
 import { toRecipes } from "../recipes/model";
 import type {
   FoodChoice,
@@ -24,6 +23,7 @@ import type {
   Receipt,
   ReceiptItem,
   ScanResult,
+  WaitingReceipt,
 } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import {
@@ -35,6 +35,7 @@ import {
   toScanResult,
   toShopping,
   toStockItems,
+  toWaitingReceipt,
 } from "./map";
 import { applyAll, type FoodFacts, snapshot } from "./optimistic";
 import type { Alias, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
@@ -351,13 +352,7 @@ export function useWaitingReceipts(householdId: string) {
   const data = useData();
   return useQuery({
     queryKey: keys.waitingReceipts(householdId),
-    queryFn: async (): Promise<WaitingReceipt[]> =>
-      (await data.waitingReceipts(householdId)).map((r) => ({
-        id: r.id,
-        store: r.store,
-        receivedAt: r.received_at,
-        lines: r.lines,
-      })),
+    queryFn: async () => (await data.waitingReceipts(householdId)).map(toWaitingReceipt),
     refetchOnMount: "always",
   });
 }
@@ -390,7 +385,6 @@ export function useReceiptAddress(householdId: string) {
   const address = useQuery({
     queryKey: keys.receiptAddress(householdId),
     queryFn: () => data.receiptAddress(householdId),
-    refetchOnMount: "always",
   });
   const replace = useMutation({
     mutationFn: () => data.newReceiptAddress(householdId),

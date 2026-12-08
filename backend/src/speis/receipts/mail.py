@@ -40,7 +40,9 @@ def receipt_pdfs(message: EmailMessage) -> list[bytes]:
         content = part.get_payload(decode=True) if is_pdf and not part.is_multipart() else None
         if isinstance(content, bytes) and content:
             pdfs.append(content)
-    return pdfs[:MAX_ATTACHMENTS]
+            if len(pdfs) == MAX_ATTACHMENTS:
+                break
+    return pdfs
 
 
 def verified_senders(message: EmailMessage, envelope_from: str) -> set[str]:

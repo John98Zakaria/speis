@@ -4,11 +4,12 @@ import { localDate } from "../data/map";
 import { useThrowAwayReceipt, useWaitingReceipts } from "../data/queries";
 import { SMALL_BUTTON, useServerChange } from "../household/parts";
 import { Icon } from "../ui/Icon";
+import type { WaitingReceipt } from "../ui/model";
 import { relativeDay } from "../ui/model";
 import { useLanguage, useToday } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { storeName } from "./ReceiptStores";
-import { hideReceipt, type NotNow, shownReceipts, type WaitingReceipt } from "./waiting";
+import { hideReceipt, type NotNow, shownReceipts } from "./waiting";
 
 const notNowKey = (householdId: string) => `speis.waiting.notNow.${householdId}`;
 

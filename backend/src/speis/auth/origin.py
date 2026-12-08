@@ -4,22 +4,20 @@ from litestar.middleware import ASGIMiddleware
 from litestar.types import ASGIApp, Receive, Scope, Send
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-INBOUND_PATH = "/api/inbound/receipts"
+# A route with this in its `opt` proves itself another way, such as a secret.
+SKIP_ORIGIN_CHECK = "skip_origin_check"
 
 
 def is_origin_allowed(method: str, path: str, origin: str | None, public_url: str) -> bool:
-    """Unsafe requests must come from the app's own origin. Amazon signs Alexa requests, and
-    the mail worker sends a secret."""
-    if (
-        method in SAFE_METHODS
-        or path in ("/api/alexa", INBOUND_PATH)
-        or path.startswith("/api/alexa/")
-    ):
+    """Unsafe requests must come from the app's own origin. Amazon signs Alexa requests."""
+    if method in SAFE_METHODS or path == "/api/alexa" or path.startswith("/api/alexa/"):
         return True
     return origin == public_url
 
 
 class OriginCheck(ASGIMiddleware):
+    exclude_opt_key = SKIP_ORIGIN_CHECK
+
     def __init__(self, public_url: str) -> None:
         self.public_url = public_url
 

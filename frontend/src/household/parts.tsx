@@ -19,6 +19,20 @@ function isKnown(detail: string | null): detail is KnownError {
   return KNOWN_ERRORS.some((code) => code === detail);
 }
 
+/** Copies text and says in a toast that it did, or that it could not. */
+export function useCopy() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  return async (text: string, copied: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ message: copied });
+    } catch {
+      toast({ message: t("household.copyFailed") });
+    }
+  };
+}
+
 /** Runs a server change and says in one line what went wrong, in kitchen words. */
 export function useServerChange() {
   const { t } = useTranslation();

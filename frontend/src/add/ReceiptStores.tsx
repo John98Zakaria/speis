@@ -36,6 +36,22 @@ export function storeList(language: Language, stores: readonly string[]) {
   return new Intl.ListFormat(language, { type: "conjunction" }).format(stores);
 }
 
+/** A store's logo, or its name where Speis has no logo. */
+export function StoreLogo({ store }: { store: ReceiptStore }) {
+  return store.logo ? (
+    <img
+      src={store.logo}
+      alt={store.name}
+      title={store.name}
+      className="h-5 w-auto rounded-[4px]"
+    />
+  ) : (
+    <span className="flex h-5 items-center rounded-[4px] bg-chip px-1 text-[11px] font-extrabold text-chip-ink">
+      {store.name}
+    </span>
+  );
+}
+
 export function ReceiptStores() {
   const { t } = useTranslation();
   return (
@@ -45,18 +61,7 @@ export function ReceiptStores() {
     >
       {RECEIPT_STORES.map((store) => (
         <li key={store.name} className="flex">
-          {store.logo ? (
-            <img
-              src={store.logo}
-              alt={store.name}
-              title={store.name}
-              className="h-5 w-auto rounded-[4px]"
-            />
-          ) : (
-            <span className="flex h-5 items-center rounded-[4px] bg-chip px-1 text-[11px] font-extrabold text-chip-ink">
-              {store.name}
-            </span>
-          )}
+          <StoreLogo store={store} />
         </li>
       ))}
     </ul>

@@ -578,7 +578,7 @@ Handlers and the `stock` module never check access again. They receive a househo
 
 ### Cross-site request protection
 
-The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, and has the `__Host-` prefix. Every request that changes data must also carry an `Origin` header equal to `PUBLIC_URL`. A small middleware rejects all other requests that change data. `/api/alexa` is exempt because Amazon signs those requests.
+The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, and has the `__Host-` prefix. Every request that changes data must also carry an `Origin` header equal to `PUBLIC_URL`. A small middleware rejects all other requests that change data. `/api/alexa` is exempt because Amazon signs those requests, and so is a route whose `opt` sets `skip_origin_check`: the mail worker's `POST /api/inbound/receipts` carries a secret instead.
 
 ## Google sign-in
 

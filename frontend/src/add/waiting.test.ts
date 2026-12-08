@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hideReceipt, shownReceipts, type WaitingReceipt } from "./waiting";
+import type { WaitingReceipt } from "../ui/model";
+import { hideReceipt, shownReceipts } from "./waiting";
 
 const receipt = (id: string, receivedAt: string): WaitingReceipt => ({
   id,

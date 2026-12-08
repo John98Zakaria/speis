@@ -168,6 +168,9 @@ export type Missing =
 
 export type Receipt = { items: ReceiptItem[]; missing: Missing | null };
 
+/** A receipt that arrived by email and waits for someone to review it. */
+export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };
+
 /** "Proteinpudding · Schoko": how every screen names a lot. */
 export function withVariant(name: string, variant: string | null | undefined): string {
   return variant ? `${name} · ${variant}` : name;

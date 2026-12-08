@@ -19,6 +19,7 @@ from msgspec import Struct
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
 from speis.db.models import Household, Membership, User, WaitingReceipt
 from speis.receipts.mail import new_address, receipt_pdfs, recipient_local_part, verified_senders
@@ -36,10 +37,10 @@ class ReceiptAddress(Struct):
     address: str
 
 
-def _mail_domain(settings: Settings) -> str:
+def _receipt_address(settings: Settings, local_part: str) -> ReceiptAddress:
     if settings.email_ingest_mail_domain is None:
         raise NotFoundException()
-    return settings.email_ingest_mail_domain
+    return ReceiptAddress(f"{local_part}@{settings.email_ingest_mail_domain}")
 
 
 class ReceiptAddressController(Controller):
@@ -55,12 +56,13 @@ class ReceiptAddressController(Controller):
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> ReceiptAddress:
-        """Made on first view."""
-        domain = _mail_domain(settings)
-        household = await db_session.get_one(Household, household_id, with_for_update=True)
+        """Made on first view. Only then is the row locked, so two first views make one."""
+        household = await db_session.get_one(Household, household_id)
+        if household.receipt_address is None:
+            await db_session.refresh(household, with_for_update=True)
         if household.receipt_address is None:
             household.receipt_address = new_address()
-        return ReceiptAddress(f"{household.receipt_address}@{domain}")
+        return _receipt_address(settings, household.receipt_address)
 
     @post("", status_code=200)
     async def replace(
@@ -70,13 +72,18 @@ class ReceiptAddressController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> ReceiptAddress:
         """A new address. Mail to the old one is dropped from now on."""
-        domain = _mail_domain(settings)
         household = await db_session.get_one(Household, household_id)
-        household.receipt_address = new_address()
-        return ReceiptAddress(f"{household.receipt_address}@{domain}")
+        household.receipt_address = address = new_address()
+        return _receipt_address(settings, address)
 
 
-@post("/inbound/receipts", status_code=204, request_max_body_size=MAX_MAIL_BYTES)
+@post(
+    "/inbound/receipts",
+    status_code=204,
+    request_max_body_size=MAX_MAIL_BYTES,
+    include_in_schema=False,
+    opt={SKIP_ORIGIN_CHECK: True},
+)
 async def inbound_receipts(
     request: Request,
     recipient: Annotated[str, HeaderParameter(name="X-Speis-To")],

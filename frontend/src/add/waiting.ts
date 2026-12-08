@@ -1,5 +1,4 @@
-/** A receipt that arrived by email and waits for someone to review it. */
-export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };
+import type { WaitingReceipt } from "../ui/model";
 
 /** The receipts that **Not now** hid on this phone, and when the newest receipt then arrived. */
 export type NotNow = { ids: readonly string[]; newest: number };
