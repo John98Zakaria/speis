@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 @pytest.fixture
 def errors() -> Iterator[list[logging.LogRecord]]:
+    """What speis.errors logs. caplog misses it, as the app's logging config resets root."""
     records: list[logging.LogRecord] = []
     handler = logging.Handler()
     handler.emit = records.append  # type: ignore[method-assign]

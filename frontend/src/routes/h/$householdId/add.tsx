@@ -61,6 +61,9 @@ export const Route = createFileRoute("/h/$householdId/add")({
     typeof search.receipt === "string" ? { receipt: search.receipt } : {},
 });
 
+/** The largest receipt PDF the server reads, as `MAX_BYTES` in receipts/routes.py. */
+const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
+
 const RECEIPT_ERRORS = [
   "unsupported_receipt",
   "scanned_receipt",
@@ -292,8 +295,16 @@ function Unpack() {
     }
   };
 
-  const importPdf = (files: File[]) =>
-    readAndReview({ kind: "pdf", count: 1 }, async () => ({ kind: "pdf", file: files[0] as File }));
+  const importPdf = (files: File[]) => {
+    const file = files[0] as File;
+    // The server refuses it too, but only once the upload is through, and a proxy may turn that
+    // early answer into a dropped connection.
+    if (file.size > MAX_RECEIPT_BYTES) {
+      toast({ message: t("add.receipt.errors.receipt_too_large") });
+      return;
+    }
+    return readAndReview({ kind: "pdf", count: 1 }, async () => ({ kind: "pdf", file }));
+  };
 
   /** Images from the gallery go as they are, a photo from the scanner flat. */
   const importImages = (files: File[]) => {

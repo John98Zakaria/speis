@@ -232,8 +232,10 @@ test("a line marked as not food is not food on the next receipt", async ({ page 
   await expect(list.getByText("XQZJ TRAGETASCHE")).toBeVisible();
 });
 
-test("a file over 2 MB is too large for a receipt", async ({ page }) => {
+test("a file over 2 MB is too large for a receipt, and does not go up", async ({ page }) => {
   await openAdd(page);
+  const uploads: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && uploads.push(r.url()));
 
   await upload(
     page,
@@ -242,6 +244,7 @@ test("a file over 2 MB is too large for a receipt", async ({ page }) => {
   );
 
   await expect(page.getByText("Die Datei ist zu groß für einen Kassenbon.")).toBeVisible();
+  expect(uploads.filter((url) => url.endsWith("/receipts"))).toEqual([]);
 });
 
 test("a receipt read before the foods arrive still finds its foods", async ({ page }) => {
