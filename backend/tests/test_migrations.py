@@ -97,7 +97,7 @@ async def test_staple_flags_become_minimum_quantities_and_back(settings: Setting
             rows = await connection.execute(text(f"select food_id, {column} from food_habits"))
             return {food_id: value for food_id, value in rows}
 
-    await asyncio.to_thread(command.downgrade, config, "8b3f5d7a9c21")
+    await asyncio.to_thread(command.downgrade, config, "3c7e9a1b5d42")
     async with engine.begin() as connection:
         await connection.execute(
             text(
@@ -115,7 +115,7 @@ async def test_staple_flags_become_minimum_quantities_and_back(settings: Setting
         )
     await asyncio.to_thread(command.upgrade, config, "head")
     upgraded = await habits("min_quantity")
-    await asyncio.to_thread(command.downgrade, config, "8b3f5d7a9c21")
+    await asyncio.to_thread(command.downgrade, config, "3c7e9a1b5d42")
     downgraded = await habits("staple")
     await asyncio.to_thread(command.upgrade, config, "head")
     await engine.dispose()

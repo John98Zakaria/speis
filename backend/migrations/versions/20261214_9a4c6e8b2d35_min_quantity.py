@@ -1,8 +1,8 @@
 """a food's minimum quantity replaces the staple flag
 
 Revision ID: 9a4c6e8b2d35
-Revises: 8b3f5d7a9c21
-Create Date: 2026-12-13 09:00:00
+Revises: 3c7e9a1b5d42
+Create Date: 2026-12-14 09:00:00
 """
 
 from collections.abc import Sequence
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "9a4c6e8b2d35"
-down_revision: str | Sequence[str] | None = "8b3f5d7a9c21"
+down_revision: str | Sequence[str] | None = "3c7e9a1b5d42"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
