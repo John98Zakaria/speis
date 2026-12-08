@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MAX_UNITS } from "../../../data/apply";
 import {
   renameFoodCommand,
   setExpiryCommand,
@@ -9,6 +10,7 @@ import {
   setPackSizeCommand,
   shoppingAddCommand,
 } from "../../../data/commands";
+import { isCounted } from "../../../data/map";
 import { useCommands, useFoods, useHistory, useShopping, useStock } from "../../../data/queries";
 import { Stepper } from "../../../recipes/CookSheet";
 import { Icon, type IconName } from "../../../ui/Icon";
@@ -92,7 +94,7 @@ function FoodDetail() {
               units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")
             }`}
           />
-          {food && <StapleSwitch householdId={householdId} food={food} />}
+          {food && <MinQuantity householdId={householdId} food={food} />}
           {food?.custom && !food.homemade && (
             <CountedSwitch householdId={householdId} food={food} />
           )}
@@ -203,11 +205,11 @@ function SwitchRow({
 }
 
 /** How many the household always wants at home, in pieces for a food counted by the piece. */
-function StapleSwitch({ householdId, food }: { householdId: string; food: FoodChoice }) {
+function MinQuantity({ householdId, food }: { householdId: string; food: FoodChoice }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
   const { minQuantity } = food;
-  const counted = food.packSize !== null;
+  const counted = isCounted(food);
   return (
     <>
       <SwitchRow
@@ -230,7 +232,7 @@ function StapleSwitch({ householdId, food }: { householdId: string; food: FoodCh
             onChange={(next) => send(setMinQuantityCommand(food.id, next))}
             fewer={t("detail.keepFewer")}
             more={t("detail.keepMore")}
-            max={counted ? 999 : 99}
+            max={MAX_UNITS}
           />
         </div>
       )}

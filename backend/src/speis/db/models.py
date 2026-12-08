@@ -408,3 +408,10 @@ class ForwardingConfirmation(Base):
     link: Mapped[str]
     code: Mapped[str | None]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+def pack_size(food: Food, habit: FoodHabit | None) -> int | None:
+    """The household's own pack size for a food counted by the piece, else the usual one."""
+    if food.pack_size is None:
+        return None
+    return (habit.pack_size if habit else None) or food.pack_size

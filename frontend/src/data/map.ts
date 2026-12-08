@@ -115,6 +115,11 @@ function memberRef(household: Household, userId: string | null): MemberRef | nul
   return member ? { name: member.name, initial: member.initial, hue: member.hue } : null;
 }
 
+/** Its units are pieces or portions that go one at a time, not packs with a fill level. */
+export function isCounted(food: Pick<FoodChoice, "homemade" | "packSize">): boolean {
+  return food.homemade || food.packSize !== null;
+}
+
 export function toFood(food: ApiFood): FoodChoice {
   return {
     id: food.id,
@@ -240,7 +245,7 @@ export function toStockItems(
         needsReview: lot.needs_review,
         estimated: lot.estimated,
         homemade: food.homemade,
-        counted: food.homemade || food.packSize !== null,
+        counted: isCounted(food),
         predictedDays: food.predictedDays,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),

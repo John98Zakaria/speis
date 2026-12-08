@@ -21,10 +21,10 @@ from speis.db.models import (
     LotRow,
     ReceiptAlias,
     ShoppingEntryRow,
+    pack_size,
 )
 from speis.foods.catalog import catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
-from speis.foods.routes import pack_size
 from speis.foods.terms import insert_terms
 from speis.receipts.lines import receipt_text
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
@@ -207,11 +207,10 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await _upsert_habit(db, ctx, food.id, pack_size=command.pack_size)
             return Record(food_id=food.id)
         case SetMinQuantity():
-            await _require_food(db, ctx, command.food_id)
-            await _upsert_habit(db, ctx, command.food_id, min_quantity=command.min_quantity)
+            food = await _require_food(db, ctx, command.food_id)
+            await _upsert_habit(db, ctx, food.id, min_quantity=command.min_quantity)
             return Record(
-                food_id=command.food_id,
-                shopping=await _top_up(db, ctx, command.food_id, command.occurred_at),
+                food_id=food.id, shopping=await _top_up(db, ctx, food, command.occurred_at)
             )
         case ShoppingAdd() | ShoppingCheck() | ShoppingSetQuantity() | ShoppingRemove():
             return await _shopping(db, ctx, command)
@@ -355,8 +354,9 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             command.units if command.pack_size is None else ceil(command.units / command.pack_size)
         )
         record.shopping = await _fulfil_shopping(db, ctx, command.food_id, packs)
-    elif isinstance(command, UseUp | Discard | Gone):
-        record.shopping = await _top_up(db, ctx, source.food_id, command.occurred_at)
+    elif isinstance(command, UseUp | Discard | Gone) and source in before:
+        food = await _require_food(db, ctx, source.food_id)
+        record.shopping = await _top_up(db, ctx, food, command.occurred_at)
     return record
 
 
@@ -481,11 +481,11 @@ def shortfall(min_quantity: int, pack: int, left: int) -> int:
 
 
 async def _top_up(
-    db: AsyncSession, ctx: Context, food_id: UUID, at: datetime
+    db: AsyncSession, ctx: Context, food: Food, at: datetime
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
     """With fewer than its minimum at home, a food goes on the shopping list for the difference.
     An entry that already asks for as much or more stays as it is."""
-    food = await _require_food(db, ctx, food_id)
+    food_id = food.id
     habit = await db.get(FoodHabit, (ctx.household_id, food_id), populate_existing=True)
     left = await db.scalar(
         select(func.coalesce(func.sum(LotRow.units), 0)).where(
@@ -493,9 +493,11 @@ async def _top_up(
         )
     )
     missing = shortfall(habit.min_quantity if habit else 1, pack_size(food, habit) or 1, left or 0)
+    if missing == 0:
+        return []
     key = ShoppingKey(food_id, None)
     entry = await _find_entry(db, ctx, key)
-    if missing == 0 or (entry is not None and entry.quantity >= missing):
+    if entry is not None and entry.quantity >= missing:
         return []
     new = (
         structs.replace(entry, quantity=missing)

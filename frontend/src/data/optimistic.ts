@@ -24,13 +24,14 @@ export function shortfall(minQuantity: number, pack: number, left: number): numb
 }
 
 /** The packs to buy of a food after these lots, by its minimum: 0 when it has enough. */
-export function foodShortfall(
+function foodShortfall(
   lots: readonly Pick<Lot, "food_id" | "units">[],
   foodId: string,
-  facts: Pick<FoodFacts, "minQuantity" | "packSize"> | undefined,
+  minQuantity: number,
+  packSize: number | null,
 ): number {
   const left = lots.reduce((sum, lot) => (lot.food_id === foodId ? sum + lot.units : sum), 0);
-  return shortfall(facts?.minQuantity ?? 1, facts?.packSize ?? 1, left);
+  return shortfall(minQuantity, packSize ?? 1, left);
 }
 
 export type OptimisticContext = {
@@ -187,12 +188,10 @@ function topUp(
   missing: number,
   command: Pick<Command, "id" | "occurred_at">,
 ): ApiShoppingEntry[] {
-  const id = shoppingId({ food_id: foodId });
-  const entry = entries.find((e) => shoppingId(e) === id);
-  if (missing === 0 || (entry && entry.quantity >= missing)) return entries;
-  return setEntry(entries, id, () =>
+  if (missing === 0) return entries;
+  return setEntry(entries, shoppingId({ food_id: foodId }), (entry) =>
     entry
-      ? { ...entry, quantity: missing }
+      ? { ...entry, quantity: Math.max(entry.quantity, missing) }
       : {
           id: command.id,
           food_id: foodId,
@@ -218,11 +217,8 @@ export function applyCommand(
     return saved ? restore(stock, saved) : stock;
   }
   if (command.type === "set_min_quantity") {
-    const facts = context.foods.get(command.food_id);
-    const missing = foodShortfall(stock.lots, command.food_id, {
-      minQuantity: command.min_quantity,
-      packSize: facts?.packSize ?? null,
-    });
+    const packSize = context.foods.get(command.food_id)?.packSize ?? null;
+    const missing = foodShortfall(stock.lots, command.food_id, command.min_quantity, packSize);
     return { lots: stock.lots, shopping: topUp(stock.shopping, command.food_id, missing, command) };
   }
   if (!isLotCommand(command))
@@ -237,7 +233,8 @@ export function applyCommand(
 
   if (command.type === "use_up" || command.type === "discard" || command.type === "gone") {
     const foodId = command.lot.food_id;
-    const missing = foodShortfall(lots, foodId, context.foods.get(foodId));
+    const facts = context.foods.get(foodId);
+    const missing = foodShortfall(lots, foodId, facts?.minQuantity ?? 1, facts?.packSize ?? null);
     return { lots, shopping: topUp(entries, foodId, missing, command) };
   }
   return { lots, shopping: entries };

@@ -39,12 +39,6 @@ function isPermanent(error: unknown): boolean {
   );
 }
 
-/**
- * Commands wait in an IndexedDB outbox until a stock fetched from the server contains them. That
- * stock replaces the cached stock in the same step that removes them from the outbox, so the
- * optimistic state never shows a command twice or not at all. A batch the server took whose
- * stock fetch failed stays in the outbox, marked `sent`, until a later fetch succeeds.
- */
 /** Commands that change what `/foods` returns for a food. */
 const FOOD_COMMANDS = new Set<Command["type"]>([
   "create_food",
@@ -52,6 +46,13 @@ const FOOD_COMMANDS = new Set<Command["type"]>([
   "set_pack_size",
   "set_min_quantity",
 ]);
+
+/**
+ * Commands wait in an IndexedDB outbox until a stock fetched from the server contains them. That
+ * stock replaces the cached stock in the same step that removes them from the outbox, so the
+ * optimistic state never shows a command twice or not at all. A batch the server took whose
+ * stock fetch failed stays in the outbox, marked `sent`, until a later fetch succeeds.
+ */
 
 export function createSync(data: SpeisData, queryClient: QueryClient) {
   let entries: readonly OutboxEntry[] = [];
