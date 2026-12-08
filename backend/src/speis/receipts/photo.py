@@ -1,6 +1,8 @@
 """Receipt photos and screenshots as text. Runs in a worker process like `pdf.py`, and only the
-worker imports the OCR engine: it holds about 600 MB while it reads."""
+worker imports the OCR engine: it holds about 500 MB while it reads."""
 
+import ctypes
+import os
 from collections.abc import Iterable
 from io import BytesIO
 from statistics import median
@@ -13,11 +15,17 @@ from PIL import Image, ImageOps
 MAX_PIXELS = 50_000_000
 # The long edge OCR reads. A receipt line of a whole-receipt photo stays about 20 px tall.
 LONG_EDGE = 2000
+# The long edge that text detection looks at. It needs about 100 MB per megapixel, and a
+# 1080 x 2000 screenshot finds the same lines at 1600. At 1280 photos lose lines.
+DETECT_EDGE = 1600
 # Upright, OCR is sure of nearly every box: the median score is 0.98 or more on every sample.
 # Upside down it reads junk at 0.79 or less.
 SURE = 0.9
 # A box this close to where one screenshot meets the next was cut by it.
 EDGE = 4
+OCR_THREADS = min(4, os.process_cpu_count() or 1)
+# glibc keeps memory that OCR freed until the worker exits. Other C libraries have no call for it.
+_malloc_trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
 
 _engine: Any = None
 
@@ -50,8 +58,13 @@ class Read(NamedTuple):
 
 def photo_text(images: list[bytes]) -> str:
     """The receipt's lines as text, from one photo or from screenshots scrolled down it in
-    order. The engine loads its models once per worker process."""
-    pages = [upright(image) for image in images]
+    order. The engine loads its models once per worker process, and the worker gives back the
+    memory OCR freed."""
+    try:
+        pages = [upright(image) for image in images]
+    finally:
+        if _malloc_trim:
+            _malloc_trim(0)
     last = len(pages) - 1
     return "\n".join(
         stitch(
@@ -93,13 +106,36 @@ def upright(content: bytes) -> tuple[list[Word], int]:
 def ocr(image: Image.Image) -> Read:
     global _engine
     if _engine is None:
-        from rapidocr import RapidOCR
-
-        _engine = RapidOCR()
+        _engine = load_engine()
     result = _engine(image, use_cls=False)
     if result.boxes is None:
         return Read([], 0)
     return Read(list(zip(result.txts, result.boxes, strict=True)), median(result.scores))
+
+
+def load_engine() -> Any:
+    from rapidocr import RapidOCR
+    from rapidocr.inference_engine.onnxruntime.main import OrtInferSession
+
+    # ONNX keeps a memory plan for each image size it has seen, about 100 MB for each turn
+    # of a sideways photo. RapidOCR has no setting for it.
+    session_options = OrtInferSession._init_sess_opts
+
+    def without_memory_pattern(cfg: Any) -> Any:
+        options = session_options(cfg)
+        options.enable_mem_pattern = False
+        return options
+
+    OrtInferSession._init_sess_opts = staticmethod(without_memory_pattern)
+    # ONNX scales to about 4 threads on a receipt. Left to take every core, its threads
+    # contend: on 22 cores a photo read about 20% slower than on 4.
+    return RapidOCR(
+        params={
+            "EngineConfig.onnxruntime.intra_op_num_threads": OCR_THREADS,
+            "Det.limit_type": "max",
+            "Det.limit_side_len": DETECT_EDGE,
+        }
+    )
 
 
 def sideways(boxes: list[tuple[str, Any]]) -> bool:

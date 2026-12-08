@@ -351,8 +351,11 @@ test("a photo of an Aldi receipt opens as a list of its items", async ({ page })
 
   await uploadPhoto(page, ALDI_PHOTO);
 
+  const reading = page.getByRole("status").filter({ hasText: "Foto wird gelesen" });
+  await expect(reading).toBeVisible();
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 30_000 });
+  await expect(reading).toBeHidden();
   await expect(list.getByRole("status")).toBeHidden();
   await expect(
     list.getByRole("checkbox", { name: "Garnelen · Natur · GARNELEN ASC NATUR" }),
