@@ -40,12 +40,14 @@ self.addEventListener("push", (event) => {
 async function open(url: string) {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const speis = windows.find((client) => new URL(client.url).origin === self.location.origin);
-  if (!speis) {
-    await self.clients.openWindow(url);
-    return;
-  }
-  await speis.focus();
-  await speis.navigate(url);
+  // `navigate` rejects for a window this worker does not control, so that tap opens a new one.
+  const navigated =
+    speis &&
+    (await speis
+      .focus()
+      .then((w) => w.navigate(url))
+      .catch(() => null));
+  if (!navigated) await self.clients.openWindow(url);
 }
 
 self.addEventListener("notificationclick", (event) => {
