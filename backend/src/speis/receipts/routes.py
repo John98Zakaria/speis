@@ -33,7 +33,8 @@ MAX_IMAGES = 8
 # OCR of an upright image takes about 2 s on one core, and one taken sideways or upside down
 # is read up to three times.
 OCR_SECONDS = 90
-# OCR holds about 600 MB, so one photo is read at a time and the others wait their turn.
+# OCR holds hundreds of MB (see photo.py), so one photo is read at a time and the others wait
+# their turn.
 OCR_LIMITER = anyio.CapacityLimiter(1)
 # Each distinct line is one search. A big shop fills well under a hundred.
 MAX_LINES = 200
