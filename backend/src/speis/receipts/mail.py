@@ -19,6 +19,10 @@ def new_address() -> str:
     return ADDRESS_PREFIX + "".join(secrets.choice(ALPHABET.lower()) for _ in range(ADDRESS_LENGTH))
 
 
+# An address as Speis finds it in a mail and takes it from a member.
+ADDRESS_PATTERN = r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"
+_ADDRESS = re.compile(ADDRESS_PATTERN)
+
 MAX_ATTACHMENTS = 3
 # Cloudflare Email Routing checks SPF, DKIM, and DMARC and prepends its results as the first
 # Authentication-Results field. Later fields came with the mail and prove nothing.
@@ -146,9 +150,6 @@ def forwarding_confirmation(
             service.name, requester, link.group(0), code.group(1) if code else None
         )
     return None
-
-
-_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 def _text(message: EmailMessage) -> str:

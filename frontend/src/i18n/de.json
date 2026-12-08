@@ -290,11 +290,12 @@
       "location_not_empty": "Da liegt noch etwas drin.",
       "last_location": "Ein Ort muss bleiben.",
       "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
-      "offline": "Das geht nur mit Internet."
+      "offline": "Das geht nur mit Internet.",
+      "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen."
     },
     "receiptMail": {
       "title": "Kassenbons per E-Mail",
-      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, an diese Adresse weiter, oder lass Gmail, Outlook oder Yahoo sie automatisch weiterleiten. Der Kassenbon wartet dann unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
+      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, oder von einem Postfach, das du unten hinzufügst, an diese Adresse weiter. Gmail, Outlook und Yahoo können sie auch automatisch weiterleiten. Der Kassenbon wartet dann unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
       "forwarding": {
         "asks": "{{service}} fragt, bevor {{email}} Mails hierher weiterleitet.",
         "confirm": "In {{service}} bestätigen",
@@ -303,7 +304,7 @@
       },
       "gmail": {
         "title": "Gmail einrichten",
-        "intro": "Lass Gmail deine eBons von {{email}} automatisch hierher weiterleiten. Sie warten dann unter Bald essen, bis jemand sie ansieht. Mails von anderen Adressen kommen nicht an.",
+        "intro": "Lass Gmail deine eBons von {{email}} automatisch hierher weiterleiten. Sie warten dann unter Bald essen, bis jemand sie ansieht. Mails von anderen Adressen kommen nicht an, außer du fügst sie unten hinzu.",
         "add": "Speis als Weiterleitungsadresse hinzufügen",
         "addHow": "Geht nur am Computer, nicht in der Gmail-App auf dem Handy. Öffne „Weiterleitung und POP/IMAP“, klicke auf „Weiterleitungsadresse hinzufügen“, füge die Adresse oben ein, dann „Weiter“ und „Fortfahren“.",
         "openSettings": "Gmail-Einstellungen öffnen",
@@ -321,6 +322,14 @@
       "guide": {
         "rewe": "Schalte in der REWE-App den eBon ein. REWE schickt dir dann jeden Kassenbon per Mail, und du leitest die Mail hierher weiter.",
         "edeka": "Schalte in der EDEKA-App den digitalen Kassenbon per Mail ein, und leite die Mail mit dem eBon hierher weiter."
+      },
+      "mailboxes": {
+        "title": "Deine anderen Postfächer",
+        "hint": "Kommen deine eBons an eine andere Adresse, etwa bei web.de, GMX oder iCloud? Füge sie hinzu, dann zählt Mail von dort als deine. Euer Haushalt kann bis zu 5 hinzufügen.",
+        "label": "Ein anderes Postfach von dir",
+        "placeholder": "du@web.de",
+        "add": "Hinzufügen",
+        "remove": "{{email}} entfernen"
       }
     }
   },

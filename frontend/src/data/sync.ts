@@ -24,6 +24,7 @@ export const keys = {
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
+  receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
 };
 
 /** A batch the server will never take: drop it instead of retrying forever. */

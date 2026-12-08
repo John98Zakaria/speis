@@ -426,6 +426,26 @@ export function useForwardingRequests(householdId: string) {
   return { requests: requests.data ?? [], done };
 }
 
+/** The caller's other mailboxes, such as one at web.de, whose mail counts as theirs at the
+ * receipt address. */
+export function useReceiptMailboxes(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.receiptMailboxes(householdId);
+  const mailboxes = useQuery({ queryKey: key, queryFn: () => data.receiptMailboxes(householdId) });
+  // Both answer with the caller's mailboxes as they are now.
+  const update = (next: string[]) => queryClient.setQueryData(key, next);
+  const add = useMutation({
+    mutationFn: (address: string) => data.addReceiptMailbox(householdId, address),
+    onSuccess: update,
+  });
+  const remove = useMutation({
+    mutationFn: (address: string) => data.removeReceiptMailbox(householdId, address),
+    onSuccess: update,
+  });
+  return { mailboxes: mailboxes.data ?? [], add, remove };
+}
+
 export function useCreateInvite(householdId: string) {
   const data = useData();
   return useMutation({ mutationFn: () => data.createInvite(householdId) });

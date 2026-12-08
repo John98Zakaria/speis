@@ -1,12 +1,17 @@
-import type { ReactNode } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_STORES, StoreLogo } from "../add/ReceiptStores";
-import { useForwardingRequests, useMe, useReceiptAddress } from "../data/queries";
+import {
+  useForwardingRequests,
+  useMe,
+  useReceiptAddress,
+  useReceiptMailboxes,
+} from "../data/queries";
 import type { ApiForwardingRequest } from "../data/speis";
 import { Icon } from "../ui/Icon";
 import { SectionTitle } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { SMALL_BUTTON, useCopy, useServerChange } from "./parts";
+import { IconButton, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
 // The names of the mail services the server knows, by their key.
 const SERVICES: Record<string, string> = { gmail: "Gmail", yahoo: "Yahoo" };
@@ -100,6 +105,61 @@ function GmailGuide({ email, confirmation }: { email: string; confirmation: Reac
         </a>
       </Step>
     </ol>
+  );
+}
+
+/** The member's other mailboxes, such as one at web.de, whose mail counts as theirs here. A
+ * member signs in with Google, and their eBons may arrive somewhere else. */
+function OtherMailboxes({ householdId }: { householdId: string }) {
+  const { t } = useTranslation();
+  const change = useServerChange();
+  const { mailboxes, add, remove } = useReceiptMailboxes(householdId);
+  const [address, setAddress] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = address.trim();
+    if (!trimmed || add.isPending) return;
+    if (await change(() => add.mutateAsync(trimmed))) setAddress("");
+  };
+  return (
+    <div className="flex flex-col gap-2 border-divider border-t px-3.5 py-3">
+      <p className="m-0 text-sm font-bold">{t("household.receiptMail.mailboxes.title")}</p>
+      <p className={TEXT}>{t("household.receiptMail.mailboxes.hint")}</p>
+      {mailboxes.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {mailboxes.map((mailbox) => (
+            <li key={mailbox} className="flex min-h-11 items-center gap-2">
+              <span className="min-w-0 flex-1 break-all text-sm font-semibold">{mailbox}</span>
+              <IconButton
+                icon="bin"
+                label={t("household.receiptMail.mailboxes.remove", { email: mailbox })}
+                disabled={remove.isPending}
+                onClick={() => void change(() => remove.mutateAsync(mailbox))}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={(event) => void submit(event)} className="flex gap-2">
+        <label className="flex h-11 min-w-0 flex-1 items-center rounded-xl border border-line bg-canvas px-3 focus-within:border-brand">
+          <span className="sr-only">{t("household.receiptMail.mailboxes.label")}</span>
+          <input
+            type="email"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder={t("household.receiptMail.mailboxes.placeholder")}
+            autoComplete="email"
+            enterKeyHint="done"
+            maxLength={254}
+            className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-2"
+          />
+        </label>
+        <button type="submit" disabled={!address.trim() || add.isPending} className={SMALL_BUTTON}>
+          <Icon name="plus" size={16} />
+          {t("household.receiptMail.mailboxes.add")}
+        </button>
+      </form>
+    </div>
   );
 }
 
@@ -198,6 +258,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
             })}
           </p>
         </div>
+        <OtherMailboxes householdId={householdId} />
         <Forwarding householdId={householdId} email={email} guide={guide} />
         <ul className="m-0 list-none p-0">
           {EMAIL_STORES.map((store) => (

@@ -12,7 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from speis.config import Settings
 from speis.receipts.inbound import forget_old_receipts
 from tests.conftest import EMAIL_INGEST_SECRET, MakeUser
-from tests.stock_helpers import MILK, Home, command, kaufland_pdf, receipt_pdf, text_pdf
+from tests.stock_helpers import (
+    MILK,
+    Home,
+    command,
+    join,
+    kaufland_pdf,
+    receipt_pdf,
+    text_pdf,
+)
 
 
 @pytest.fixture
@@ -527,3 +535,91 @@ async def test_yahoos_forwarding_confirmation_waits_too(
         "https://mail.yahoo.com/verify-forwarding?token=abc&lang=de",
         None,
     )
+
+
+WEB_DE = (
+    "mx.cloudflare.net; dkim=pass header.d=web.example header.s=s1;"
+    " dmarc=pass header.from=web.example; spf=none"
+)
+
+
+async def mailboxes(home: Home) -> list[str]:
+    response = await home.client.get(f"/api/households/{home.id}/receipt-mailboxes")
+    assert response.status_code == 200
+    return response.json()
+
+
+async def add_mailbox(home: Home, address: str) -> Response:
+    return await home.client.post(
+        f"/api/households/{home.id}/receipt-mailboxes", json={"address": address}
+    )
+
+
+async def test_an_ebon_from_a_members_other_mailbox_waits_once_they_add_it(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    """Anna signs in with Google, and REWE mails her eBons to web.de."""
+    address = await receipt_address(anna)
+    raw = receipt_mail(("eBon.pdf", REWE_EBON), sender="anna@web.example", authentication=[WEB_DE])
+    await deliver(client, raw, address)
+    assert await waiting(anna) == []
+
+    added = await add_mailbox(anna, "Anna@Web.example")
+    await deliver(client, raw, address)
+
+    assert (added.status_code, added.json()) == (200, ["anna@web.example"])
+    assert [r["store"] for r in await waiting(anna)] == ["rewe"]
+
+
+async def test_a_member_sees_and_removes_only_their_own_mailboxes(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    await add_mailbox(anna, "anna@web.example")
+    await add_mailbox(anna, "anna@web.example")
+    await add_mailbox(ben, "ben@web.example")
+
+    removed = await anna.client.delete(
+        f"/api/households/{anna.id}/receipt-mailboxes/ben@web.example"
+    )
+
+    assert (removed.status_code, removed.json()) == (200, ["anna@web.example"])
+    assert await mailboxes(anna) == ["anna@web.example"]
+    assert await mailboxes(ben) == ["ben@web.example"]
+    await anna.client.delete(f"/api/households/{anna.id}/receipt-mailboxes/ANNA@web.example")
+    assert await mailboxes(anna) == []
+
+
+async def test_a_mailbox_goes_when_its_member_leaves(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    await add_mailbox(ben, "ben@web.example")
+    ben_id = (await ben.client.get("/api/me")).json()["id"]
+
+    await ben.client.delete(f"/api/households/{anna.id}/members/{ben_id}")
+    raw = receipt_mail(("eBon.pdf", REWE_EBON), sender="ben@web.example", authentication=[WEB_DE])
+    await deliver(client, raw, await receipt_address(anna))
+
+    assert await waiting(anna) == []
+
+
+@pytest.mark.parametrize("address", ["anna", "anna@", "an na@web.example", "a@b@web.example"])
+async def test_a_mailbox_must_be_an_address(anna: Home, address: str) -> None:
+    response = await add_mailbox(anna, address)
+
+    assert response.status_code == 400
+    assert await mailboxes(anna) == []
+
+
+async def test_a_household_has_at_most_five_mailboxes(anna: Home, make_user: MakeUser) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    for home, name in [(anna, "a"), (anna, "b"), (anna, "c"), (ben, "d"), (ben, "e")]:
+        assert (await add_mailbox(home, f"{name}@web.example")).status_code == 200
+
+    again = await add_mailbox(ben, "e@web.example")
+    sixth = await add_mailbox(anna, "f@web.example")
+
+    assert (again.status_code, again.json()) == (200, ["d@web.example", "e@web.example"])
+    assert (sixth.status_code, sixth.json()["detail"]) == (409, "too_many_mailboxes")
+    assert await mailboxes(anna) == ["a@web.example", "b@web.example", "c@web.example"]
