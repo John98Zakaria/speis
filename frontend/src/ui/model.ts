@@ -61,6 +61,8 @@ export type Household = {
   thisMonth: MonthStats;
   lastMonthDiscarded: number;
   rescuedThisWeek: number;
+  /** A member's mail has reached the receipt address, so receipts by email are set up. */
+  getsReceiptMail: boolean;
 };
 
 /** A generic food the user can add: from the frequent grid, search, a scan, or the shopping list. */

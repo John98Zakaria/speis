@@ -78,6 +78,8 @@ class HouseholdDetail(Struct):
     role: Role
     locations: list[LocationOut]
     members: list[Member]
+    # When a member's mail first reached the receipt address. Null until then.
+    receipt_mail_at: datetime | None
 
 
 class NewHousehold(Struct):
@@ -173,6 +175,7 @@ async def household_detail(db: AsyncSession, household_id: UUID, role: Role) -> 
         role=role,
         locations=[LocationOut(loc.id, loc.name, loc.kind, loc.sort_order) for loc in locations],
         members=[Member(*row) for row in members],
+        receipt_mail_at=household.receipt_mail_at,
     )
 
 

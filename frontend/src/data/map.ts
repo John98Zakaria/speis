@@ -107,6 +107,7 @@ export function toHousehold(
     },
     lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
+    getsReceiptMail: detail.receipt_mail_at != null,
   };
 }
 

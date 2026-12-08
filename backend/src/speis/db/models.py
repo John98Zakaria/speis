@@ -87,6 +87,8 @@ class Household(Base):
     timezone: Mapped[str] = mapped_column(server_default="Europe/Berlin")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     receipt_address: Mapped[str | None] = mapped_column(unique=True)
+    # When mail from a member first reached the receipt address, so forwarding is set up.
+    receipt_mail_at: Mapped[datetime | None]
 
 
 class Membership(Base):

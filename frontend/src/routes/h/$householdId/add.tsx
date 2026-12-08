@@ -617,6 +617,7 @@ function Unpack() {
         {!draft && state.sheet.kind !== "resolving" && (
           <ReceiptDock
             householdId={householdId}
+            mailPrompt={household?.getsReceiptMail === false && waiting.length === 0}
             compact={scanning || live.length > 0}
             scanning={scanning}
             busy={importing !== null}
@@ -1029,12 +1030,13 @@ const DOCK_QUIET =
   "pressable flex items-center justify-center gap-2 rounded-2xl bg-card font-extrabold text-ink disabled:opacity-50 aria-pressed:bg-brand-soft aria-pressed:text-brand-ink";
 
 /**
- * The ways in, in the thumb zone. The eBon import leads: it adds a whole shop at once. On an
- * empty screen it says so and shows the stores; once something is added or the camera is on, it
- * shrinks to one row so the list keeps the room.
+ * The ways in, in the thumb zone. Until a member's mail has arrived, a row asks to set up eBons
+ * by mail, which need no tap at all. Then the eBon PDF, which adds a whole shop at once. Once
+ * something is added or the camera is on, the dock shrinks to one row so the list keeps the room.
  */
 function ReceiptDock({
   householdId,
+  mailPrompt,
   compact,
   scanning,
   busy,
@@ -1043,6 +1045,8 @@ function ReceiptDock({
   onPhoto,
 }: {
   householdId: string;
+  /** Asks to set up eBons by mail, until a member's mail has arrived. */
+  mailPrompt: boolean;
   compact: boolean;
   scanning: boolean;
   busy: boolean;
@@ -1101,24 +1105,28 @@ function ReceiptDock({
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="m-0 text-center text-[17px] font-extrabold">{t("add.receipt.lead")}</p>
+          {mailPrompt && (
+            <Link
+              to="/h/$householdId/settings"
+              params={{ householdId }}
+              className="pressable flex min-h-12 items-center gap-2.5 rounded-2xl border border-brand bg-brand-soft px-3.5 text-brand-ink"
+            >
+              <Icon name="mail" size={20} />
+              <span className="flex-1 text-[15px] font-extrabold">
+                {t("add.receipt.mailTitle")}
+              </span>
+              <span className="text-[13px] font-bold">{t("add.receipt.mailSetUp")}</span>
+              <Icon name="chevronRight" size={16} />
+            </Link>
+          )}
           {pdf(`${DOCK_PRIMARY} min-h-14 text-[17px]`, t("add.receipt.import"))}
-          <div className="flex justify-center pt-1 pb-2">
+          <div className="flex justify-center py-1">
             <ReceiptStores />
           </div>
           <div className="grid grid-cols-2 gap-2">
             {barcode(`${DOCK_QUIET} min-h-14 text-[15px]`)}
             {photo(`${DOCK_QUIET} min-h-14 text-[15px]`)}
           </div>
-          <Link
-            to="/h/$householdId/settings"
-            params={{ householdId }}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 text-[15px] font-extrabold text-brand-ink"
-          >
-            <Icon name="share" size={18} />
-            {t("add.receipt.byMail")}
-            <Icon name="chevronRight" size={16} />
-          </Link>
         </div>
       )}
     </div>

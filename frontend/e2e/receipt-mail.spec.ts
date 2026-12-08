@@ -90,6 +90,19 @@ test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ pag
   await expect(card).toBeHidden();
 });
 
+test("the Add screen stops asking to set up mail once an eBon arrived", async ({ page }) => {
+  const householdId = await signIn(page);
+  const setUp = page.getByRole("link", { name: /eBons per Mail bekommen/ });
+
+  await page.goto(`/h/${householdId}/add`);
+  await expect(setUp).toBeVisible();
+
+  await forward(page, householdId, "H-MILCH MINUS L     1,89 B");
+  await page.reload();
+  await expect(page.getByLabel("eBon einlesen (PDF)")).toBeVisible();
+  await expect(setUp).toBeHidden();
+});
+
 /** The signed-in member's real address and the household's receipt address, as the server
  * has them. */
 async function addresses(page: Page, householdId: string) {

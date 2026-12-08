@@ -219,7 +219,7 @@ const TOUR: Record<
   scan: { icon: "scan", stores: [] },
   pdf: { icon: "receipt", stores: RECEIPT_STORES },
   photo: { icon: "camera", stores: PHOTO_STORES.map(storeByName) },
-  mail: { icon: "share", stores: EMAIL_STORES },
+  mail: { icon: "mail", stores: EMAIL_STORES },
 };
 
 /** Steps 2 to 5: one page for each way food gets into Speis, so the receipt import is no secret. */
