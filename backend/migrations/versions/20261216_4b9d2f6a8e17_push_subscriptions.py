@@ -40,6 +40,8 @@ def upgrade() -> None:
     op.create_index("ix_push_subscriptions_user_id", "push_subscriptions", ["user_id"])
     op.add_column("memberships", sa.Column("digest_sent_on", sa.Date(), nullable=True))
     op.add_column("memberships", sa.Column("unsure_nudged_on", sa.Date(), nullable=True))
+    # Joining used to leave the reminder off, with no way to turn it on. Now it starts on.
+    op.execute("update memberships set notify_expiry = true where role = 'member'")
 
 
 def downgrade() -> None:
