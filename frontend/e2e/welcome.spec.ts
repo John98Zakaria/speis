@@ -7,16 +7,25 @@ test("someone new names their household and picks when the reminder comes", asyn
 }) => {
   await context.grantPermissions(["notifications"]);
   await signUp(page);
-  await expect(
-    page.getByRole("heading", { name: "Iss, was da ist, bevor es schlecht wird." }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nichts vergessen, alles essen." })).toBeVisible();
   const name = page.getByLabel("Haushalt anlegen");
   await expect(name).toHaveValue("Zuhause");
   await name.fill("WG Küche");
   await page.getByRole("button", { name: "Haushalt erstellen" }).click();
 
+  await expect(page.getByRole("img", { name: "Schritt 2 von 6" })).toBeVisible();
+  for (const title of [
+    "Beim Auspacken scannen",
+    "Dein Bon ist schon in deiner App",
+    "Noch einfacher: eBons per Mail",
+    "Papierbon fotografieren",
+  ]) {
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await page.getByRole("button", { name: "Weiter" }).click();
+  }
+
   await expect(page.getByRole("heading", { name: "Ein Hinweis am Tag, nie mehr" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Schritt 2 von 2" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 6 von 6" })).toBeVisible();
   await page.getByRole("button", { name: "17:00" }).click();
   await expect(page.getByRole("img", { name: "Beispiel-Mitteilung" })).toContainText("17:00");
   await page.getByRole("button", { name: "Mitteilungen erlauben" }).click();
@@ -50,8 +59,10 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await guest.getByLabel("Mit Einladungscode beitreten").fill(code.toLowerCase());
   await guest.getByRole("button", { name: "Beitreten" }).click();
 
+  await expect(guest.getByRole("img", { name: "Schritt 2 von 7" })).toBeVisible();
+  await guest.getByRole("button", { name: "Tour überspringen" }).click();
   await expect(guest.getByRole("heading", { name: "Speis auf den Home-Bildschirm" })).toBeVisible();
-  await expect(guest.getByRole("img", { name: "Schritt 2 von 3" })).toBeVisible();
+  await expect(guest.getByRole("img", { name: "Schritt 6 von 7" })).toBeVisible();
   await guest.getByRole("button", { name: "Später, im Browser weiter" }).click();
   await guest.getByRole("button", { name: "Nicht jetzt" }).click();
 

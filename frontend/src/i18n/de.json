@@ -703,7 +703,7 @@
     },
     "welcome": {
       "progress": "Schritt {{step}} von {{of}}",
-      "tagline": "Iss, was da ist, bevor es schlecht wird.",
+      "tagline": "Nichts vergessen, alles essen.",
       "sub": "Eine gemeinsame Liste für alle zu Hause.",
       "start": "Haushalt anlegen",
       "defaultName": "Zuhause",
@@ -714,6 +714,55 @@
       "joinHint": "Den Code finden die anderen unter Haushalt.",
       "badCode": "Dieser Code passt nicht. Prüf ihn oder lass dir einen neuen geben.",
       "failed": "Das hat nicht geklappt. Versuch es nochmal.",
+      "tour": {
+        "next": "Weiter",
+        "skip": "Tour überspringen",
+        "worksWith": "Klappt mit",
+        "scan": {
+          "title": "Beim Auspacken scannen",
+          "body": "Der schnellste Weg. Speis liest den Barcode, erkennt das Lebensmittel und schätzt, wann es schlecht wird.",
+          "s1": "Unten auf + tippen",
+          "s1Hint": "Das öffnet „Auspacken oder scannen“ mit der Kamera.",
+          "s2": "Barcode vor die Kamera halten",
+          "s2Hint": "Speis scannt von selbst. Du musst nichts drücken.",
+          "s3": "Prüfen und eintragen",
+          "s3Hint": "Korrigier Ort oder Datum, falls Speis falsch liegt, dann tipp auf „Hinzufügen & weiter“.",
+          "tip": "Kein Barcode? Tomaten, Brot oder Reste findest du unter „Ohne Code“. Such das Lebensmittel und tipp darauf."
+        },
+        "pdf": {
+          "title": "Dein Bon ist schon in deiner App",
+          "body": "REWE und Kaufland speichern jeden Einkauf als eBon in ihrer Kundenkarten-App. Speicher ihn als PDF, und Speis liest den ganzen Einkauf in Sekunden.",
+          "s1": "Öffne den eBon in der App des Ladens",
+          "s1Hint": "In der REWE- oder Kaufland-App, bei deinem letzten Einkauf.",
+          "s2": "Speicher ihn als PDF",
+          "s2Hint": "Über das Teilen-Symbol, zum Beispiel in deine Dateien.",
+          "s3": "Tipp auf „Kassenbon einlesen“ und wähl ihn",
+          "s3Hint": "Unter +. Speis listet alles auf. Prüf die Liste, dann tipp auf „Hinzufügen“.",
+          "tip": "eBons von Nahkauf, EDEKA und Wolt Market klappen genauso."
+        },
+        "mail": {
+          "title": "Noch einfacher: eBons per Mail",
+          "body": "REWE, EDEKA und Wolt mailen dir jeden eBon. Leite ihn an Speis weiter oder lass das dein Postfach machen, dann liest du nie mehr selbst ein.",
+          "s1": "Schalt den eBon per Mail ein",
+          "s1Hint": "In der REWE- oder EDEKA-App. Wolt mailt ihn nach jeder Market-Bestellung.",
+          "s2": "Leite ihn an deinen Haushalt weiter",
+          "s2Hint": "Die Adresse steht unter Haushalt, bei „Kassenbons per E-Mail“. Der eBon wartet dann unter Bald essen.",
+          "s3": "Lass dein Postfach das machen",
+          "s3Hint": "Gmail, Outlook und Yahoo leiten automatisch weiter. Unter Haushalt steht Schritt für Schritt, wie.",
+          "tip": "Speis nimmt nur Mails von deiner Anmelde-Adresse und den Postfächern an, die du hinzufügst. Sonst kann niemand deine Liste füllen."
+        },
+        "photo": {
+          "title": "Papierbon fotografieren",
+          "body": "Nur Papier? Speis liest den Bon von einem Foto.",
+          "s1": "Tipp auf „Foto oder Screenshots vom Bon“",
+          "s1Hint": "Unter +. Die Bon-Kamera geht auf.",
+          "s2": "Leg ihn flach hin und halt ihn ins Bild",
+          "s2Hint": "Bei gutem Licht, der ganze Bon im Bild. Speis sagt dir, wenn es ihn gefunden hat.",
+          "s3": "Foto machen, Ecken prüfen",
+          "s3Hint": "Zieh eine Ecke auf den Bon, falls sie danebenliegt, dann tipp auf „Bon lesen“.",
+          "tip": "Bon in der EDEKA-App? Mach Screenshots von oben nach unten und wähl sie alle aus der Galerie. Speis macht eine Liste daraus."
+        }
+      },
       "home": {
         "title": "Speis auf den Home-Bildschirm",
         "body": "Auf dem iPhone kommt die tägliche Erinnerung nur vom Home-Bildschirm. Das sind drei Tipps in Safari.",

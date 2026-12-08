@@ -37,7 +37,7 @@ export function rememberDeviceWelcomed() {
   }
 }
 
-export type WelcomeStep = "household" | "home" | "notify";
+export type WelcomeStep = "household" | "scan" | "pdf" | "mail" | "photo" | "home" | "notify";
 
 /**
  * Where a signed in person has to start the welcome steps, or null when there is nothing to show.

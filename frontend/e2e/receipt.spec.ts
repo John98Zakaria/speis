@@ -68,9 +68,9 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   await openAdd(page);
 
   const stores = page.getByRole("list", { name: "Kassenbons von" });
-  await expect(stores.getByRole("img", { name: "REWE" })).toBeVisible();
-  await expect(stores.getByRole("img", { name: "Kaufland" })).toBeVisible();
-  await expect(stores.getByText("EDEKA")).toBeVisible();
+  for (const store of ["Kaufland", "REWE", "Nahkauf", "EDEKA", "Wolt Market"]) {
+    await expect(stores.getByRole("img", { name: store })).toBeVisible();
+  }
   await expect(page.getByLabel("Kassenbon einlesen")).toHaveAccessibleDescription(
     "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
   );

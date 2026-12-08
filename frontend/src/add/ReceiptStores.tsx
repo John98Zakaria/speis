@@ -15,9 +15,9 @@ type ReceiptStore = { name: string; logo?: string } & (
 export const RECEIPT_STORES: readonly ReceiptStore[] = [
   { key: "kaufland", name: "Kaufland", logo: "/stores/kaufland.svg", byEmail: false },
   { key: "rewe", name: "REWE", logo: "/stores/rewe.svg", byEmail: true },
-  { key: "nahkauf", name: "Nahkauf", byEmail: true },
-  { key: "edeka", name: "EDEKA", byEmail: true },
-  { key: "wolt", name: "Wolt Market", byEmail: true },
+  { key: "nahkauf", name: "Nahkauf", logo: "/stores/nahkauf.svg", byEmail: true },
+  { key: "edeka", name: "EDEKA", logo: "/stores/edeka.svg", byEmail: true },
+  { key: "wolt", name: "Wolt Market", logo: "/stores/wolt.svg", byEmail: true },
 ];
 
 /** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`
@@ -28,6 +28,12 @@ export const PHOTO_STORES = ["Aldi", "REWE", "EDEKA"] as const;
 export const EMAIL_STORES = RECEIPT_STORES.filter(
   (store): store is Extract<ReceiptStore, { byEmail: true }> => store.byEmail,
 );
+
+/** A store by its name, with its logo where Speis has one: Aldi is read only from a photo. */
+export function storeByName(name: string): { name: string; logo?: string } {
+  if (name === "Aldi") return { name, logo: "/stores/aldi.svg" };
+  return RECEIPT_STORES.find((store) => store.name === name) ?? { name };
+}
 
 /** "REWE" for the backend's store key `rewe`. */
 export function storeName(key: string): string {
@@ -40,7 +46,7 @@ export function storeList(language: Language, stores: readonly string[]) {
 }
 
 /** A store's logo, or its name where Speis has no logo. */
-export function StoreLogo({ store }: { store: ReceiptStore }) {
+export function StoreLogo({ store }: { store: { name: string; logo?: string } }) {
   return store.logo ? (
     <img
       src={store.logo}

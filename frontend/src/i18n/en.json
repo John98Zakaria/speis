@@ -703,7 +703,7 @@
     },
     "welcome": {
       "progress": "Step {{step}} of {{of}}",
-      "tagline": "Eat what you have, before it turns.",
+      "tagline": "Cook it before you chuck it.",
       "sub": "One shared list for everyone at home.",
       "start": "Start a household",
       "defaultName": "Home",
@@ -714,6 +714,55 @@
       "joinHint": "Your partner finds the code under Household.",
       "badCode": "This code does not work. Check it or ask for a new one.",
       "failed": "That did not work. Try again.",
+      "tour": {
+        "next": "Next",
+        "skip": "Skip the tour",
+        "worksWith": "Works with",
+        "scan": {
+          "title": "Scan as you unpack",
+          "body": "The quickest way in. Speis reads the barcode, knows the food, and guesses when it goes off.",
+          "s1": "Tap + at the bottom",
+          "s1Hint": "It opens “Add or scan” with the camera on.",
+          "s2": "Hold the barcode up to the camera",
+          "s2Hint": "Speis scans by itself. There is no button to press.",
+          "s3": "Check it and add",
+          "s3Hint": "Fix the place or the date if Speis guessed wrong, then tap “Add & scan next”.",
+          "tip": "No barcode? Tomatoes, bread or leftovers are under “No barcode”. Search the food and tap it."
+        },
+        "pdf": {
+          "title": "Your receipt is already in your app",
+          "body": "REWE and Kaufland keep every shop as an eBon in their loyalty app. Save it as a PDF, and Speis reads the whole shop in seconds.",
+          "s1": "Open the eBon in the store's app",
+          "s1Hint": "In the REWE or Kaufland app, at your last purchase.",
+          "s2": "Save it as a PDF",
+          "s2Hint": "With the share button, to your files for example.",
+          "s3": "Tap “Import receipt” and pick it",
+          "s3Hint": "Under +. Speis lists every item. Check the list, then tap “Add”.",
+          "tip": "eBons from Nahkauf, EDEKA and Wolt Market work the same way."
+        },
+        "mail": {
+          "title": "Even easier: eBons by mail",
+          "body": "REWE, EDEKA and Wolt can mail you every eBon. Forward it to Speis, or let your mailbox do it, and you never import by hand again.",
+          "s1": "Turn on the eBon by mail",
+          "s1Hint": "In the REWE or EDEKA app. Wolt mails it after every Market order.",
+          "s2": "Forward it to your household",
+          "s2Hint": "The address is under Household, in “Receipts by email”. The eBon then waits on Eat soon.",
+          "s3": "Let your mailbox forward it for you",
+          "s3Hint": "Gmail, Outlook and Yahoo do it automatically. Household shows you how, step by step.",
+          "tip": "Speis only takes mail from the address you sign in with and the mailboxes you add. Nobody else can fill your list."
+        },
+        "photo": {
+          "title": "Photograph the paper receipt",
+          "body": "Only got paper? Speis reads the receipt from a photo.",
+          "s1": "Tap “Photo or screenshots of receipt”",
+          "s1Hint": "Under +. The receipt camera opens.",
+          "s2": "Lay it flat and hold it in view",
+          "s2Hint": "In good light, with the whole receipt in the picture. Speis tells you when it has found it.",
+          "s3": "Take the photo and check the corners",
+          "s3Hint": "Drag a corner onto the receipt if it is off, then tap “Read receipt”.",
+          "tip": "Receipt in the EDEKA app? Take screenshots from top to bottom and pick them all from the gallery. Speis joins them into one list."
+        }
+      },
       "home": {
         "title": "Put Speis on your Home Screen",
         "body": "On iPhone the daily reminder only works from the Home Screen. It takes three taps in Safari.",

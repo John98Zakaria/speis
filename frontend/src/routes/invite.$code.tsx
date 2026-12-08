@@ -31,7 +31,7 @@ function Invite() {
     onSuccess: async (household) => {
       await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 });
       if (await settleNewcomer(household.id)) {
-        await navigate({ to: "/welcome", search: { step: "home" } });
+        await navigate({ to: "/welcome", search: { step: "scan" } });
         return;
       }
       await navigate({ to: "/h/$householdId", params: { householdId: household.id } });
