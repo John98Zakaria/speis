@@ -7,6 +7,7 @@ import pytest
 from httpx import Response
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from speis.config import Settings
@@ -126,6 +127,26 @@ async def test_a_forwarded_ebon_waits_for_review(anna: Home, client: AsyncTestCl
     assert response.status_code == 204
     [receipt] = await waiting(anna)
     assert (receipt["store"], receipt["lines"]) == ("rewe", 18)
+
+
+async def test_a_mail_the_database_could_not_keep_is_refused_so_cloudflare_retries(
+    anna: Home, client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    address = await receipt_address(anna)
+    commit = AsyncSession.commit
+
+    async def fail_once(session: AsyncSession) -> None:
+        monkeypatch.setattr(AsyncSession, "commit", commit)
+        raise OperationalError("commit", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(AsyncSession, "commit", fail_once)
+    refused = await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+
+    assert (refused.status_code, refused.json()["status_code"]) == (500, 500)
+    assert await waiting(anna) == []
+    retried = await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+    assert retried.status_code == 204
+    assert len(await waiting(anna)) == 1
 
 
 async def test_a_kaufland_receipt_sent_as_any_file_ending_in_pdf_waits_too(

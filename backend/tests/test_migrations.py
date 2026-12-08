@@ -122,3 +122,9 @@ async def test_staple_flags_become_minimum_quantities_and_back(settings: Setting
 
     assert upgraded == {milk: 1, cream: 0}
     assert downgraded == {milk: True, cream: False}
+
+
+async def test_the_models_match_the_migrations(settings: Settings) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.upgrade, config, "head")
+    await asyncio.to_thread(command.check, config)

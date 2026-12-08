@@ -4,6 +4,7 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig, SQLAlche
 from litestar import Litestar, Router, get
 from litestar.di import NamedDependency, Provide
 from litestar.openapi import OpenAPIConfig
+from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 from msgspec import Struct
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,7 @@ from speis.auth.sessions import refresh_session_cookie, session_guard
 from speis.barcodes.routes import BarcodesController
 from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
+from speis.db.session import committing_session
 from speis.foods.routes import FoodsController
 from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
@@ -25,7 +27,7 @@ from speis.households.routes import (
     new_household,
     update_me,
 )
-from speis.logs import logging_config
+from speis.logs import log_server_error, logging_config
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
     ReceiptAddressController,
@@ -53,7 +55,9 @@ def create_app(settings: Settings | None = None) -> Litestar:
     settings = settings or load_settings(os.environ)
     alchemy = SQLAlchemyAsyncConfig(
         connection_string=settings.database_url,
+        # Commits what a guard wrote for a handler that takes no `db_session`.
         before_send_handler="autocommit_include_redirects",
+        session_dependency_key="alchemy_session",
         create_all=False,
     )
     public_handlers = [
@@ -88,9 +92,13 @@ def create_app(settings: Settings | None = None) -> Litestar:
         route_handlers=[public_api, private_api, frontend_router()],
         middleware=[OriginCheck(settings.public_url)],
         logging_config=logging_config(settings.log_format),
+        exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},
         before_send=[refresh_session_cookie, log_access],
         lifespan=[forget_old_receipts_hourly(alchemy)],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
-        dependencies={"settings": Provide(lambda: settings, sync_to_thread=False)},
+        dependencies={
+            "settings": Provide(lambda: settings, sync_to_thread=False),
+            "db_session": Provide(committing_session(alchemy)),
+        },
         openapi_config=OpenAPIConfig(title="Speis", version="0.1.0", path="/api/schema"),
     )
