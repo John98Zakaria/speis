@@ -353,7 +353,6 @@ test("a photo of an Aldi receipt opens as a list of its items", async ({ page })
 
   const reading = page.getByRole("status").filter({ hasText: "Foto wird gelesen" });
   await expect(reading).toBeVisible();
-  await page.screenshot({ path: "test-results/receipt-reading.png" });
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 30_000 });
   await expect(reading).toBeHidden();
