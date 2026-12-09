@@ -98,3 +98,18 @@ test("searching puts the camera away and slides the dock down", async ({ page })
   await expect(scan).toHaveAttribute("aria-pressed", "false");
   await expect(dock).toBeInViewport();
 });
+
+test("Cancel leaves the search and brings back the page", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  const search = page.getByRole("searchbox", { name: "Lebensmittel suchen" });
+  const cancel = page.getByRole("button", { name: "Abbrechen" });
+  await expect(cancel).toHaveCount(0);
+
+  await search.fill("Milc");
+  await cancel.click();
+
+  await expect(search).toHaveValue("");
+  await expect(cancel).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Häufig" })).toBeVisible();
+});
