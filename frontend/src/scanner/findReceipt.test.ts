@@ -132,6 +132,25 @@ describe("findReceipt", () => {
     expect(Math.max(...xs)).toBeGreaterThan(180);
   });
 
+  it("finds the paper on a dark mat strewn with bright stars", () => {
+    const image = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE });
+    const toSheet = homography(ANGLED, frame(1, 1));
+    // A star every few pixels, as a phone's sharpened photo of a galaxy mouse mat shows it.
+    for (let y = 1; y < image.height - 1; y += 4) {
+      for (let x = 1 + ((y * 7) % 5); x < image.width - 1; x += 5) {
+        const { x: u, y: v } = project(toSheet, { x: x + 0.5, y: y + 0.5 });
+        if (u >= -0.05 && u <= 1.05 && v >= -0.05 && v <= 1.05) continue;
+        const i = (y * image.width + x) * 4;
+        image.data.fill(250, i, i + 3);
+      }
+    }
+
+    const found = findReceipt(image);
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
   it("finds nothing without print", () => {
     const blank = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE, ink: WHITE });
 
