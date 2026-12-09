@@ -11,7 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, FoodHabit, Location, pack_size
 from speis.domain import Category, DateKind, LocationKind
-from speis.foods.catalog import Names, ShelfLife, catalog_shelf_life, load_catalog
+from speis.foods.catalog import (
+    Names,
+    ShelfLife,
+    catalog_shelf_life,
+    food_icon,
+    load_catalog,
+)
 from speis.foods.predict import predicted_shelf_life
 from speis.foods.terms import search_foods
 
@@ -24,6 +30,8 @@ class CategoryOut(Struct):
     name: Names
     tile_bg: str
     tile_fg: str
+    icon: str
+    """An icon name, for a tile that stands for the whole category."""
     shelf_life_days: ShelfLife
     date_kind: DateKind
 
@@ -34,6 +42,8 @@ class FoodOut(Struct):
     custom: bool
     name: Names
     short: Names
+    icon: str | None
+    """The catalog food's icon name. None for a custom food, whose tile shows its letters."""
     aliases: list[str]
     category: Category
     location_kind: LocationKind
@@ -86,6 +96,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         custom=food.key is None,
         name=Names(de=food.name_de, en=food.name_en),
         short=Names(de=food.short_de, en=food.short_en),
+        icon=food_icon(food.key),
         aliases=food.aliases,
         category=food.category,
         location_kind=food.location_kind,
@@ -160,6 +171,7 @@ class FoodsController(Controller):
                     name=c.name,
                     tile_bg=c.tile[0],
                     tile_fg=c.tile[1],
+                    icon=c.icon,
                     shelf_life_days=c.shelf_life_days,
                     date_kind=c.date_kind,
                 )

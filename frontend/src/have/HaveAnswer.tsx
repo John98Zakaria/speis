@@ -220,7 +220,7 @@ function Unsure({
           className="flex items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-[#b99a55] bg-white/55 px-3 py-2 text-ink no-underline dark:bg-black/20"
         >
           <span className="opacity-75">
-            <Tile short={first.short} tile={first.tile} size="md" />
+            <Tile short={first.short} icon={first.icon} tile={first.tile} size="md" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base font-bold text-ink-2">{label}</span>
@@ -375,7 +375,7 @@ function AlsoRow({
       {...foodLink(householdId, food.id)}
       className="flex min-h-14 items-center gap-3 border-divider border-t px-3.5 py-2 text-ink no-underline first:border-t-0"
     >
-      <Tile short={food.short} tile={food.tile} size="md" />
+      <Tile short={food.short} icon={food.icon} tile={food.tile} size="md" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-base font-bold">{name(food.names)}</span>
         <span className="mt-0.5 flex items-center gap-2">

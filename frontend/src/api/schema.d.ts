@@ -654,6 +654,7 @@ export interface components {
             name: components["schemas"]["Names"];
             tile_bg: string;
             tile_fg: string;
+            icon: string;
             shelf_life_days: components["schemas"]["ShelfLife"];
             /** @enum {string} */
             date_kind: "use_by" | "best_before";
@@ -754,6 +755,7 @@ export interface components {
             custom: boolean;
             name: components["schemas"]["Names"];
             short: components["schemas"]["Names"];
+            icon: string | null;
             aliases: string[];
             /** @enum {string} */
             category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "canned" | "spreads" | "sauces" | "snacks" | "drinks";

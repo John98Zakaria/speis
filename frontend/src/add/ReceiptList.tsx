@@ -334,6 +334,7 @@ function FoodRow({
       >
         <Tile
           short={draft.food.short}
+          icon={draft.food.icon}
           tile={draft.food.tile}
           size="md"
           homemade={draft.food.homemade}

@@ -938,6 +938,7 @@ function UnpackList({
                 >
                   <Tile
                     short={entry.food.short}
+                    icon={entry.food.icon}
                     tile={entry.food.tile}
                     size="md"
                     homemade={entry.food.homemade}
@@ -1024,6 +1025,7 @@ function SessionList({
           >
             <Tile
               short={entry.food.short}
+              icon={entry.food.icon}
               tile={entry.food.tile}
               size="md"
               homemade={entry.food.homemade}

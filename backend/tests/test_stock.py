@@ -400,7 +400,7 @@ async def test_an_estimated_correction_teaches_nothing(anna: Home) -> None:
     assert (await anna.lots())[0]["estimated"] is True
 
 
-async def test_a_custom_food_gets_its_categorys_estimate(anna: Home) -> None:
+async def test_a_custom_food_gets_its_categorys_estimate_and_no_icon(anna: Home) -> None:
     created = command(
         "create_food", name="Feldsalat vom Markt", category="vegetables", location_kind="fridge"
     )
@@ -412,6 +412,7 @@ async def test_a_custom_food_gets_its_categorys_estimate(anna: Home) -> None:
     assert salad["predicted_days"] == {anna.fridge: 4, anna.freezer: 180, anna.pantry: 3}
     assert vegetables["shelf_life_days"] == {"fridge": 4, "freezer": 180, "pantry": 3}
     assert vegetables["date_kind"] == "best_before"
+    assert (salad["icon"], vegetables["icon"]) == (None, "salad")
 
 
 async def test_gone_counts_neither_as_eaten_nor_as_thrown_away(anna: Home) -> None:

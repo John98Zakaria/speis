@@ -4,6 +4,7 @@ import type { Lot } from "./apply";
 import {
   piecesIn,
   shoppingId,
+  toFood,
   toFoods,
   toHistory,
   toHousehold,
@@ -26,6 +27,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     custom: false,
     name: { de, en: `${de} (en)` },
     short: { de: de.slice(0, 2), en: de.slice(0, 2) },
+    icon: "milk",
     aliases: [],
     category: "dairy",
     location_kind: "fridge",
@@ -404,5 +406,13 @@ describe("toReceipt", () => {
       ],
       missing: { type: "items_missing", count: 1 },
     });
+  });
+});
+
+describe("toFood", () => {
+  it("keeps an icon this build has and shows letters for any other", () => {
+    expect(toFood(food("milk", "Milch", { icon: "milk" })).icon).toBe("milk");
+    expect(toFood(food("kale", "Grünkohl", { icon: "kale-from-a-newer-server" })).icon).toBeNull();
+    expect(toFood(food("own", "Omas Soße", { custom: true, icon: null })).icon).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ from datetime import date
 import msgspec
 import pytest
 
-from speis.foods.catalog import Catalog, load_catalog, tile_label
+from speis.foods.catalog import Catalog, food_icon, load_catalog, tile_label
 from speis.foods.predict import predict_expiry, predicted_shelf_life, remember_shelf_life
 
 
@@ -20,6 +20,12 @@ def test_fresh_meat_fish_and_cream_default_to_use_by() -> None:
 
     assert kinds["minced_meat"] == kinds["salmon"] == kinds["cream"] == "use_by"
     assert kinds["milk"] == kinds["pasta"] == "best_before"
+
+
+def test_only_a_built_in_food_has_an_icon() -> None:
+    assert food_icon("cream") == "jug"
+    assert food_icon(None) is None
+    assert food_icon("dropped_from_the_catalog") is None
 
 
 def test_a_catalog_with_duplicate_keys_is_rejected() -> None:

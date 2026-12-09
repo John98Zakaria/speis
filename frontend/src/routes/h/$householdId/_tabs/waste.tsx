@@ -239,6 +239,7 @@ function FoodRow({
     <div className={`${ROW} py-2`}>
       <Tile
         short={food?.short ?? shortNames("?")}
+        icon={food?.icon ?? null}
         tile={food?.tile ?? "grey"}
         size="md"
         homemade={food?.homemade}

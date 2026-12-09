@@ -162,6 +162,7 @@ export function ShoppingAdd({
                   <>
                     <Tile
                       short={option.food.short}
+                      icon={option.food.icon}
                       tile={option.food.tile}
                       size="sm"
                       homemade={option.food.homemade}

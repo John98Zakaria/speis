@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 const PATHS = {
   leaf: "M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l7-7",
   box: "M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM4 12h16M10 8h4M10 16h4",
@@ -53,16 +55,17 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({
-  name,
-  size = 20,
+/** The 24×24 round-cap line drawing every icon in the app shares, in the current text colour. */
+export function StrokeSvg({
+  size,
   className,
   strokeWidth = 2,
+  children,
 }: {
-  name: IconName;
   size?: number;
   className?: string;
   strokeWidth?: number;
+  children: ReactNode;
 }) {
   return (
     <svg
@@ -75,9 +78,27 @@ export function Icon({
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={`shrink-0 ${className ?? ""}`}
+      className={className}
     >
-      <path d={PATHS[name]} />
+      {children}
     </svg>
+  );
+}
+
+export function Icon({
+  name,
+  size = 20,
+  className,
+  strokeWidth = 2,
+}: {
+  name: IconName;
+  size?: number;
+  className?: string;
+  strokeWidth?: number;
+}) {
+  return (
+    <StrokeSvg size={size} strokeWidth={strokeWidth} className={`shrink-0 ${className ?? ""}`}>
+      <path d={PATHS[name]} />
+    </StrokeSvg>
   );
 }

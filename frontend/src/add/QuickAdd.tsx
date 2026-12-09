@@ -119,7 +119,7 @@ export function QuickAdd({
                 onClick={() => bump(food, 1)}
                 className={`pressable flex min-h-[104px] w-full flex-col items-center gap-1 rounded-2xl border-2 bg-card px-1 pt-2.5 pb-2 ${n > 0 ? "border-brand" : "border-transparent"}`}
               >
-                <Tile short={food.short} tile={food.tile} />
+                <Tile short={food.short} icon={food.icon} tile={food.tile} />
                 <span className="w-full line-clamp-2 break-words hyphens-auto text-center text-sm font-extrabold leading-tight">
                   {foodName}
                 </span>

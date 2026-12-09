@@ -56,11 +56,12 @@ depends = ["install"]
 run = "pnpm build"
 
 [tasks.gen-api]
-description = "Regenerate the TypeScript API types from the backend"
+description = "Regenerate the TypeScript API types and the food icons from the backend"
 depends = ["install"]
 run = [
   "cd backend && uv run litestar schema openapi --output ../frontend/src/api/openapi.json",
   "cd frontend && pnpm openapi-typescript src/api/openapi.json -o src/api/schema.d.ts --default-non-nullable false",
+  "cd frontend && pnpm food-icons",
 ]
 
 [tasks.e2e]
@@ -88,7 +89,7 @@ run = ["cd backend && uv run pytest", "cd frontend && pnpm vitest run"]
 description = "Everything CI runs"
 depends = ["gen-api"]
 run = [
-  "git diff --exit-code -- frontend/src/api",
+  "git diff --exit-code -- frontend/src/api frontend/src/ui/foodIcons.gen.ts",
   { task = "lint" },
   { task = "test" },
 ]

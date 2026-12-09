@@ -26,6 +26,7 @@ class CatalogCategory(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     key: Category
     name: Names
     tile: tuple[str, str]
+    icon: str
     shelf_life_days: ShelfLife
     date_kind: DateKind = "best_before"
 
@@ -35,6 +36,7 @@ class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     name: Names
     aliases: list[str]
     category: Category
+    icon: str
     location: StockKind
     shelf_life_days: ShelfLife
     off_categories: list[str]
@@ -77,6 +79,17 @@ def tile_label(name: str) -> str:
 @cache
 def load_catalog(path: Path = CATALOG_PATH) -> Catalog:
     return msgspec.yaml.decode(path.read_bytes(), type=Catalog)
+
+
+@cache
+def _food_icons() -> dict[str, str]:
+    return {food.key: food.icon for food in load_catalog().foods}
+
+
+def food_icon(key: str | None) -> str | None:
+    """A built-in food's icon. A custom food, or one the catalog no longer has, has none, and its
+    tile shows its letters."""
+    return _food_icons().get(key) if key is not None else None
 
 
 def catalog_shelf_life(food_days: dict[str, int], category: Category, kind: str) -> int | None:

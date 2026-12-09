@@ -14,6 +14,7 @@ function lot(location: Location, units: number): StockItem {
     foodId: "butter",
     names: { de: "Butter", en: "Butter" },
     short: { de: "Bu", en: "Bu" },
+    icon: null,
     variant: null,
     category: "dairy",
     tile: "cream",
