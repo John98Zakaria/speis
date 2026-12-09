@@ -26,6 +26,7 @@ from speis.stock.service import (
     StoredState,
     run_commands,
 )
+from speis.stock.trips import Trip, running_trips
 
 MAX_COMMANDS = 500
 RESCUE_WINDOW_DAYS = 3
@@ -35,8 +36,11 @@ WASTE_TOP_FOODS = 3
 
 
 class Stock(Struct):
+    """`trips` are the members at the store now."""
+
     lots: list[Lot]
     shopping: list[ShoppingEntry]
+    trips: list[Trip]
 
 
 class EventOut(Struct):
@@ -116,6 +120,7 @@ async def load_stock(db: AsyncSession, household_id: UUID) -> Stock:
     return Stock(
         lots=[Lot(**row._mapping) for row in lots],
         shopping=[ShoppingEntry(**row._mapping) for row in entries],
+        trips=await running_trips(db, household_id, datetime.now().astimezone()),
     )
 
 
@@ -183,7 +188,8 @@ class StockController(Controller):
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
     ) -> Response[Stock]:
-        """Every lot and shopping entry. Send the last ETag as If-None-Match to get a 304."""
+        """Every lot and shopping entry, and the running shopping trips. Send the last ETag as
+        If-None-Match to get a 304."""
         stock = await load_stock(db_session, household_id)
         digest = hashlib.sha256(msgspec.json.encode(stock)).hexdigest()[:32]
         headers = {"etag": f'"{digest}"', "cache-control": "no-cache"}

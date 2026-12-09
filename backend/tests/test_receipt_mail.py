@@ -24,6 +24,7 @@ from tests.stock_helpers import (
     join,
     kaufland_pdf,
     receipt_pdf,
+    signed_up,
     text_pdf,
 )
 
@@ -737,15 +738,6 @@ async def test_mail_from_outside_the_household_does_not_count(
     )
 
     assert await household_mail_at(anna) is None
-
-
-async def signed_up(home: Home) -> str:
-    """Signs the member's phone up for pushes and answers its endpoint."""
-    me = (await home.client.get("/api/me")).json()
-    endpoint = f"https://fcm.googleapis.com/fcm/send/{me['display_name']}"
-    subscription = {"endpoint": endpoint, "keys": {"p256dh": "p", "auth": "a"}}
-    assert (await home.client.put("/api/me/push-subscriptions", json=subscription)).is_success
-    return endpoint
 
 
 TWO_ITEMS = receipt_pdf("MILCH  1,19 B", "BUTTER  2,29 B")

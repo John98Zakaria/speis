@@ -56,6 +56,7 @@ import {
   useResolveBarcode,
   useShopping,
   useThrowAwayReceipt,
+  useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
 import { Icon } from "../../../ui/Icon";
@@ -141,6 +142,7 @@ function Unpack() {
   const household = useHousehold(householdId).data;
   const foods = useFoods(householdId).data;
   const shopping = useShopping(householdId).data;
+  const trip = useTrips(householdId);
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
   const readReceipt = useReadReceipt(householdId);
@@ -639,7 +641,11 @@ function Unpack() {
                       onSetVariant={(entry) => setOverlay({ kind: "variant", id: entry.id })}
                       onFromList={fromList}
                       onQuickAdd={() => setOverlay({ kind: "quick" })}
-                      onDone={close}
+                      onDone={() => {
+                        // Unpacking means the shopping is done. Offline the trip ends on its own.
+                        if (trip.mine) void trip.end().catch(() => undefined);
+                        close();
+                      }}
                     />
                   ) : (
                     <>

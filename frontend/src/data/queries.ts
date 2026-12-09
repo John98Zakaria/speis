@@ -24,6 +24,7 @@ import type {
   Receipt,
   ReceiptItem,
   ScanResult,
+  ShoppingTrip,
   WaitingReceipt,
 } from "../ui/model";
 import { useLanguage } from "../ui/parts";
@@ -38,6 +39,7 @@ import {
   toScanResult,
   toShopping,
   toStockItems,
+  toTrips,
   toWaitingReceipt,
 } from "./map";
 import { applyAll, type FoodFacts, snapshot } from "./optimistic";
@@ -202,6 +204,72 @@ export function useShopping(householdId: string) {
     [stock, foods, household, language],
   );
   return { data, isPending: data === undefined };
+}
+
+/** How often a screen that follows a running trip asks for the list again. */
+const TRIP_REFETCH_MS = 15_000;
+
+/**
+ * The members at the store and your own trip. Starting or ending one needs the network.
+ *
+ * With `live`, while any trip runs, the list is fetched again every 15 seconds while the screen
+ * is visible and whenever the app comes back to the front, so what the others add or claim shows
+ * on the shopper's phone, and the household is fetched again on mount. This stands in for live
+ * updates (#20) until they push changes.
+ */
+export function useTrips(householdId: string, { live = false }: { live?: boolean } = {}) {
+  const speis = useSpeis();
+  const running = (trips: unknown[] | undefined) => live && (trips?.length ?? 0) > 0;
+  const server = useQuery({
+    ...stockQuery(speis, householdId),
+    refetchInterval: (query) => (running(query.state.data?.trips) ? TRIP_REFETCH_MS : false),
+    refetchOnWindowFocus: (query) => (running(query.state.data?.trips) ? "always" : true),
+  }).data;
+  // Trips and claims name members, so a member who joined since the last visit must be known.
+  const household = useQuery({
+    ...householdQuery(speis, useQueryClient(), householdId),
+    refetchOnMount: live ? "always" : true,
+  }).data;
+  // A stock cached by an older build has no trips.
+  const apiTrips = server?.trips;
+  const trips = useMemo(
+    (): ShoppingTrip[] => (apiTrips && household ? toTrips(apiTrips, household) : []),
+    [apiTrips, household],
+  );
+  const actions = useMemo(() => {
+    const then = (call: (householdId: string) => Promise<void>) => async () => {
+      await call(householdId);
+      await speis.sync.stock(householdId);
+    };
+    return { start: then(speis.data.startTrip), end: then(speis.data.endTrip) };
+  }, [speis, householdId]);
+  return { trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
+}
+
+/** Turns hearing about the household's shopping trips on or off. The switch moves at once. */
+export function useSetNotifyTrips(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (on: boolean) => {
+      const before = queryClient.getQueryData<Me | null>(keys.me);
+      if (before) {
+        queryClient.setQueryData(keys.me, {
+          ...before,
+          households: before.households.map((h) =>
+            h.id === householdId ? { ...h, notifyTrips: on } : h,
+          ),
+        });
+      }
+      try {
+        queryClient.setQueryData(keys.me, toMe(await data.setNotifyTrips(householdId, on)));
+      } catch (error) {
+        queryClient.setQueryData(keys.me, before);
+        throw error;
+      }
+    },
+    [data, queryClient, householdId],
+  );
 }
 
 /** The household's recipes with the outbox's saves and deletes applied. */

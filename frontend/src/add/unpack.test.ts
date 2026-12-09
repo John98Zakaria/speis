@@ -57,6 +57,7 @@ function listed(name: string, foodId: string | null, units = 1): ShoppingItem {
     source: "manual",
     addedBy: null,
     checked: false,
+    claimedBy: null,
   };
 }
 

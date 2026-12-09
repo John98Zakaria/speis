@@ -178,6 +178,11 @@ export function shoppingCheckCommand(item: ShoppingItem, checked: boolean): Comm
   return { type: "shopping_check", ...stamp(), ...targetOf(item), checked };
 }
 
+/** "I'll get it", or with `claimed` false, letting it go again. */
+export function shoppingClaimCommand(item: ShoppingItem, claimed: boolean): Command {
+  return { type: "shopping_claim", ...stamp(), ...targetOf(item), claimed };
+}
+
 export function shoppingQuantityCommand(item: ShoppingItem, quantity: number): Command {
   return { type: "shopping_set_quantity", ...stamp(), ...targetOf(item), quantity };
 }

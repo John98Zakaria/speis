@@ -10,7 +10,7 @@ vi.mock("idb-keyval", () => ({
 }));
 
 const HOUSEHOLD = "h";
-const server: ApiStock = { lots: [], shopping: [] };
+const server: ApiStock = { lots: [], shopping: [], trips: [] };
 const catalog = { categories: [], foods: [], frequent: [] };
 const add = {
   type: "shopping_add",

@@ -260,7 +260,8 @@ households (
   id uuid pk,
   name text not null,
   timezone text not null default 'Europe/Berlin',   -- decides what "today" means for expiry
-  created_at timestamptz not null
+  created_at timestamptz not null,
+  trip_pushed_at timestamptz             -- the last shopping trip push, at most one per 30 minutes
 )
 
 memberships (
@@ -268,8 +269,18 @@ memberships (
   household_id uuid references households on delete cascade,
   role text not null check (role in ('owner', 'member')),
   notify_expiry boolean not null,
+  notify_trips boolean not null default true,   -- hears when another member goes shopping
   joined_at timestamptz not null default now(),
   primary key (user_id, household_id)
+)
+
+shopping_trips (
+  household_id uuid,
+  user_id uuid,
+  started_at timestamptz not null,
+  ends_at timestamptz not null,          -- two hours after the start or the last extension
+  primary key (household_id, user_id),
+  foreign key (user_id, household_id) references memberships on delete cascade
 )
 
 invites (
@@ -404,7 +415,9 @@ shopping_entries (
   added_at timestamptz not null,
   checked_at timestamptz,                -- in the basket
   checked_by uuid references users,
-  check ((food_id is null) <> (text is null))
+  claimed_by uuid references users on delete set null,   -- "I'll get it" during a trip
+  check ((food_id is null) <> (text is null)),
+  check (claimed_by is null or checked_at is null)
 )
 -- unique (household_id, food_id) where food_id is not null
 -- unique (household_id, lower(text)) where text is not null
@@ -469,7 +482,8 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `set_pack_size` | `food_id`, `pack_size` or null | Counts a custom food of this household by the piece, with `pack_size` pieces in a pack, or by its fill level again with null. Also replaces the pack the household remembers. A built-in food id is `food_not_found`: the catalog's `pack_size` decides for built-in foods. |
 | `set_min_quantity` | `food_id`, `min_quantity` (0 or more) | How many units of the food the household always wants at home: pieces for a food counted by the piece, else containers. Below it, the food goes on the shopping list for the packs that make up the difference (see below), and raising it tops the list up at once. A nearly empty opened unit does not count toward it. A food without a habit keeps 1, so it goes on the list when it runs out. 0 keeps it off the list. |
 | `shopping_add` | `food_id` or `text`, `quantity = 1` | Adds an entry, or adds to the quantity of the entry that exists and unchecks it. Text entries match without regard to case. |
-| `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock. |
+| `shopping_check` | `food_id` or `text`, `checked = true` | In the basket, or back out. Checking does not add stock, and clears the entry's claim. |
+| `shopping_claim` | `food_id` or `text`, `claimed = true` | "I'll get it" during a shopping trip, or with `claimed = false`, letting it go. A claim on a checked entry does nothing, a later claim takes the entry over, and only the claimer lets it go. An entry that is not on the list stays off it. |
 | `shopping_set_quantity` | `food_id` or `text`, `quantity` | Sets how many to buy. An entry that is not on the list stays off it. |
 | `shopping_remove` | `food_id` or `text` | Removes the entry. |
 | `save_recipe` | `recipe_id`, `name`, `servings`, `steps = ""`, `ingredients` (`food_id`, `amount = ""`, `staple = false`) | Creates the recipe or replaces it entirely, ingredients included. The last save wins. A food listed twice is `invalid_entry`. Recipe ids are unique per household, so an id another household uses makes a new recipe here. |
@@ -533,7 +547,10 @@ GET  /api/me                                         user, households with role 
 PUT  /api/me                                         locale, main household, reminder time ("HH:MM"), onboarded
 GET  /api/households/{id}                            household, your role, locations, members
 PATCH /api/households/{id}                           rename, owner only
-GET  /api/households/{id}/stock                      all lots and shopping entries, with an ETag
+GET  /api/households/{id}/stock                      all lots, shopping entries and running trips, with an ETag
+PUT  /api/households/{id}/shopping/trip              start your shopping trip, or extend it to two hours from now
+DELETE /api/households/{id}/shopping/trip            end your shopping trip
+PATCH /api/households/{id}/membership                your own settings for the household: notify_trips
 GET  /api/households/{id}/foods                      categories, foods with habits and predictions, the add grid
 GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
 GET  /api/households/{id}/barcodes                   all aliases, for the offline cache
@@ -555,7 +572,7 @@ DELETE /api/households/{id}/locations/{location_id}  only an empty location, nev
 GET  /api/health
 ```
 
-`GET /stock` returns `{lots, shopping}`: every lot and every shopping list entry. A household has a few hundred lots at most, which is a few tens of kilobytes. The phone always fetches the full list, so the app needs no change tracking. The response carries an `ETag`, and an unchanged stock costs a `304`.
+`GET /stock` returns `{lots, shopping, trips}`: every lot, every shopping list entry, and the shopping trips whose `ends_at` is in the future as `{user_id, started_at}`. A household has a few hundred lots at most, which is a few tens of kilobytes. The phone always fetches the full list, so the app needs no change tracking. The response carries an `ETag`, and an unchanged stock costs a `304`.
 
 `GET /events` returns each event with its kind, user, times, food, `units`, whether it was undone, and the original command. Item detail asks for one food's history with `food_id`. A page holds `limit` events, 50 by default, and `next_before` is the id to pass as `before` for the next page, or null at the end.
 
@@ -839,6 +856,18 @@ Mail reaches the server through Cloudflare Email Routing on `EMAIL_INGEST_MAIL_D
 - `GET /api/households/{id}/receipts/waiting` lists `{id, store, received_at, lines: int}`. `GET .../receipts/waiting/{receipt_id}` answers a `Receipt` like `POST /receipts`. `DELETE .../receipts/waiting/{receipt_id}` throws it away. **Add** in the review list deletes it after the add commands are in the outbox.
 - An hourly loop that starts with the app deletes waiting receipts older than 14 days. It needs no scheduled task, and each worker running it is harmless.
 - Speis never answers a mail, so a forged sender cannot use it to send mail to someone else.
+
+### Shopping trips
+
+How [the design's Shopping trips](design.md#shopping-trips) are built. The routes live in `stock/trips.py`.
+
+- `PUT /api/households/{id}/shopping/trip` locks the household row, then upserts the caller's `shopping_trips` row with `ends_at` two hours from now. A row whose trip still runs keeps its `started_at`; an expired row starts again. `DELETE` removes the row and clears `claimed_by` on the caller's claims, which are all on unchecked entries. Both answer `204` and need the network; the phone shows the button as offline instead of queueing them. The phone sends `DELETE` on **Fertig** and on **Done unpacking** while the caller has a trip. Expired rows stay until that member's next trip and cost nothing, since every read filters on `ends_at`.
+- Leaving a household deletes the member's trip through the foreign key to `memberships`.
+- A trip that starts while no trip of the household runs opens a round. It clears every claim left from the last round, and when `trip_pushed_at` is null or 30 minutes old it sets `trip_pushed_at` and pushes every other member with `notify_trips`. The push uses `push_to_users` and `message_push` with `TripStarted(shopper)`, `tag` `trip:{household_id}`, and the URL `/h/{household_id}/shopping`, in a `BackgroundTask` after the session commits, like the receipt pushes. A second shopper or an extension pushes nobody.
+- `shopping_claim` goes through the outbox, the optimistic layer (`claimed()` in `optimistic.ts`, the server's `_claimed()` in `stock/service.py`) and `run_commands`, like the other shopping commands. `ShoppingEntry.claimed_by` defaults to null so events stored before it still undo.
+- The phone shows claims only while a trip runs. `useTrips(householdId, { live: true })` on the Shopping tab refetches `/stock` every 15 seconds while a trip runs and the tab is visible, and on focus, and refetches the household on mount so a member who just joined has a name. That polling stands in for live updates (#20).
+- "Ask once" is `asksAboutTrip()` in `data/trip.ts`: checking an entry asks when the caller has no trip, the phone is online, the household has another member, and this phone has not said **Nein** for the household in two hours. The **Nein** is a timestamp in `localStorage` under `speis.tripAsk.{household_id}`, read and written in `try`/`catch`.
+- `notify_trips` comes with each household in `GET /me`, next to `notify_expiry`. `PATCH /households/{id}/membership` with `{notify_trips}` answers the new `Me`. The switch sits under the daily reminder on the Household screen.
 
 ## Configuration
 

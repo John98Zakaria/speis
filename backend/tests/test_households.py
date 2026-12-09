@@ -24,6 +24,7 @@ async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> No
             "name": "Haushalt von Anna",
             "role": "owner",
             "notify_expiry": True,
+            "notify_trips": True,
             "member_count": 1,
         }
     ]

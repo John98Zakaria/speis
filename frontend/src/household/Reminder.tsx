@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useData, useMe, useUpdateMe } from "../data/queries";
+import { useData, useMe, useSetNotifyTrips, useUpdateMe } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
 import { Icon } from "../ui/Icon";
-import { SectionTitle } from "../ui/parts";
+import { SectionTitle, SwitchRow } from "../ui/parts";
+import { useServerChange } from "./parts";
 
 const ROW = "m-0 border-divider border-t px-3.5 py-2.5 text-[13px] font-semibold text-ink-2";
 const ACTION =
@@ -61,14 +62,18 @@ function PushRow({
   }
 }
 
-/** When the daily reminder arrives, and whether this phone gets it. */
-export function Reminder() {
+/** When the daily reminder arrives, whether this phone gets it, and whether you hear when
+ * someone of this household goes shopping. */
+export function Reminder({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const updateMe = useUpdateMe();
+  const setNotifyTrips = useSetNotifyTrips(householdId);
+  const change = useServerChange();
   const push = usePush(useData());
   const [busy, setBusy] = useState(false);
   if (!me) return null;
+  const household = me.households.find((h) => h.id === householdId);
   const act = (action: () => Promise<void>) => {
     setBusy(true);
     void action()
@@ -108,6 +113,14 @@ export function Reminder() {
           />
         )}
       </div>
+      {household && (
+        <SwitchRow
+          title={t("flows.reminder.trips")}
+          line={t("flows.reminder.tripsHint", { household: household.name })}
+          checked={household.notifyTrips}
+          onChange={(on) => void change(() => setNotifyTrips(on))}
+        />
+      )}
     </section>
   );
 }

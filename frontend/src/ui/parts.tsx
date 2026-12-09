@@ -375,3 +375,41 @@ export function Checkbox({
     </label>
   );
 }
+
+/** A setting that is on or off, as a card with a title and a line under it. */
+export function SwitchRow({
+  title,
+  line,
+  checked,
+  onChange,
+}: {
+  title: string;
+  line: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73]">
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-extrabold">{title}</span>
+        <span className="block text-[13px] font-semibold text-ink-2">{line}</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={checked}
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-brand" : "bg-bar-off"}`}
+      >
+        <span
+          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm transition-[left] duration-150 ${checked ? "left-[23px]" : "left-[3px]"}`}
+        />
+      </span>
+    </label>
+  );
+}

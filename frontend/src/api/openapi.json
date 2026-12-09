@@ -1368,6 +1368,86 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/membership": {
+            "patch": {
+                "summary": "UpdateMembership",
+                "operationId": "ApiHouseholdsHouseholdIdMembershipUpdateMembership",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MembershipUpdate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Me"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/foods": {
             "get": {
                 "summary": "Catalog",
@@ -1602,6 +1682,9 @@
                                         },
                                         {
                                             "$ref": "#/components/schemas/ShoppingCheck"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ShoppingClaim"
                                         },
                                         {
                                             "$ref": "#/components/schemas/ShoppingSetQuantity"
@@ -1991,6 +2074,137 @@
                                 }
                             }
                         }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/shopping/trip": {
+            "put": {
+                "summary": "Start",
+                "operationId": "ApiHouseholdsHouseholdIdShoppingTripStart",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "null"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            },
+            "delete": {
+                "summary": "End",
+                "operationId": "ApiHouseholdsHouseholdIdShoppingTripEnd",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
                     },
                     "400": {
                         "description": "Bad request syntax or unsupported method",
@@ -3600,6 +3814,7 @@
                             "link_receipt_text",
                             "shopping_add",
                             "shopping_check",
+                            "shopping_claim",
                             "shopping_set_quantity",
                             "shopping_remove",
                             "save_recipe",
@@ -3701,6 +3916,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingCheck"
+                            },
+                            {
+                                "$ref": "#/components/schemas/ShoppingClaim"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingSetQuantity"
@@ -4166,6 +4384,9 @@
                     "notify_expiry": {
                         "type": "boolean"
                     },
+                    "notify_trips": {
+                        "type": "boolean"
+                    },
                     "member_count": {
                         "type": "integer"
                     }
@@ -4176,6 +4397,7 @@
                     "member_count",
                     "name",
                     "notify_expiry",
+                    "notify_trips",
                     "role"
                 ],
                 "title": "HouseholdSummary"
@@ -4839,6 +5061,18 @@
                     "role"
                 ],
                 "title": "MemberUpdate"
+            },
+            "MembershipUpdate": {
+                "properties": {
+                    "notify_trips": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "notify_trips"
+                ],
+                "title": "MembershipUpdate"
             },
             "Move": {
                 "properties": {
@@ -5669,6 +5903,56 @@
                 ],
                 "title": "ShoppingCheck"
             },
+            "ShoppingClaim": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "claimed": {
+                        "type": "boolean",
+                        "default": true
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "shopping_claim"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "ShoppingClaim"
+            },
             "ShoppingEntry": {
                 "properties": {
                     "id": {
@@ -5729,6 +6013,17 @@
                         ]
                     },
                     "checked_by": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "claimed_by": {
                         "oneOf": [
                             {
                                 "type": "string",
@@ -5885,12 +6180,19 @@
                             "$ref": "#/components/schemas/ShoppingEntry"
                         },
                         "type": "array"
+                    },
+                    "trips": {
+                        "items": {
+                            "$ref": "#/components/schemas/Trip"
+                        },
+                        "type": "array"
                     }
                 },
                 "type": "object",
                 "required": [
                     "lots",
-                    "shopping"
+                    "shopping",
+                    "trips"
                 ],
                 "title": "Stock"
             },
@@ -5965,6 +6267,24 @@
                     "thrown_away"
                 ],
                 "title": "Tally"
+            },
+            "Trip": {
+                "properties": {
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "started_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "started_at",
+                    "user_id"
+                ],
+                "title": "Trip"
             },
             "Undo": {
                 "properties": {

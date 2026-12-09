@@ -36,7 +36,14 @@ export type Member = MemberRef & {
 
 export type Location = { id: string; name: string; kind: LocationKind };
 
-export type HouseholdRef = { id: string; name: string; isMain: boolean; members: number };
+export type HouseholdRef = {
+  id: string;
+  name: string;
+  isMain: boolean;
+  members: number;
+  /** Whether you hear about this household's shopping trips. */
+  notifyTrips: boolean;
+};
 
 export type Me = {
   id: string;
@@ -150,7 +157,12 @@ export type ShoppingItem = {
   source: "auto" | "manual";
   addedBy: MemberRef | null;
   checked: boolean;
+  /** Who said they will get it on a shopping trip. Never set for an entry in the basket. */
+  claimedBy: Member | null;
 };
+
+/** A member at the store. */
+export type ShoppingTrip = { member: Member; startedAt: string };
 
 /** A food a code or receipt line stands for, with the variety it was linked with. */
 export type FoodMatch = {

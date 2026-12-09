@@ -23,7 +23,13 @@ class ForwardingRequested(Struct, frozen=True, tag=True):
     service: str
 
 
-Message = Digest | ReceiptArrived | ForwardingRequested
+class TripStarted(Struct, frozen=True, tag=True):
+    """A member is at the store. `shopper` is their display name."""
+
+    shopper: str
+
+
+Message = Digest | ReceiptArrived | ForwardingRequested | TripStarted
 
 TEXTS: dict[Locale, dict[str, str]] = {
     "en": {
@@ -40,6 +46,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "receipts.body": "{count} receipts are here. Review them?",
         "forwarding.title": "Confirm forwarding",
         "forwarding.body": "{service} wants you to confirm forwarding to Speis.",
+        "trip.title": "Shopping",
+        "trip.body": "{shopper} is shopping. Anything to add?",
     },
     "de": {
         "expiring.title": "Bald essen",
@@ -55,6 +63,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "receipts.body": "{count} Kassenbons sind da. Jetzt durchgehen?",
         "forwarding.title": "Weiterleitung bestätigen",
         "forwarding.body": "{service} möchte, dass du die Weiterleitung an Speis bestätigst.",
+        "trip.title": "Einkauf",
+        "trip.body": "{shopper} ist einkaufen. Noch was dazu?",
     },
 }
 
@@ -83,3 +93,5 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             return texts["receipt.title"], texts["receipts.body"].format(count=count)
         case ForwardingRequested(service=service):
             return texts["forwarding.title"], texts["forwarding.body"].format(service=service)
+        case TripStarted(shopper=shopper):
+            return texts["trip.title"], texts["trip.body"].format(shopper=shopper)

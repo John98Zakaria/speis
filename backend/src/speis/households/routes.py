@@ -29,6 +29,7 @@ class HouseholdSummary(Struct):
     name: str
     role: Role
     notify_expiry: bool
+    notify_trips: bool
     member_count: int
 
 
@@ -107,6 +108,12 @@ class LocationOrder(Struct):
     location_ids: list[UUID]
 
 
+class MembershipUpdate(Struct):
+    """The caller's own settings for this household."""
+
+    notify_trips: bool
+
+
 class MemberUpdate(Struct):
     role: Role
 
@@ -134,7 +141,12 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
     )
     rows = await db.execute(
         select(
-            Household.id, Household.name, Membership.role, Membership.notify_expiry, member_count
+            Household.id,
+            Household.name,
+            Membership.role,
+            Membership.notify_expiry,
+            Membership.notify_trips,
+            member_count,
         )
         .join(Membership, Membership.household_id == Household.id)
         .where(Membership.user_id == user_id)
@@ -319,6 +331,21 @@ class HouseholdController(Controller):
             update(Household).where(Household.id == household_id).values(name=data.name.strip())
         )
         return await household_detail(db_session, household_id, membership.role)
+
+    @patch("/membership")
+    async def update_membership(
+        self,
+        household_id: FromPath[UUID],
+        data: JSONBody[MembershipUpdate],
+        request: Request[User, Any, State],
+        db_session: NamedDependency[AsyncSession],
+    ) -> Me:
+        await db_session.execute(
+            update(Membership)
+            .where(Membership.household_id == household_id, Membership.user_id == request.user.id)
+            .values(notify_trips=data.notify_trips)
+        )
+        return await build_me(db_session, request.user)
 
     @post("/invites", guards=[require_owner])
     async def invite(

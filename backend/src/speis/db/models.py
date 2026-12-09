@@ -104,6 +104,8 @@ class Household(Base):
     receipt_address: Mapped[str | None] = mapped_column(unique=True)
     # When mail from a member first reached the receipt address, so forwarding is set up.
     receipt_mail_at: Mapped[datetime | None]
+    # When the last push about a shopping trip went out, so one goes out at most every 30 minutes.
+    trip_pushed_at: Mapped[datetime | None]
 
 
 class Membership(Base):
@@ -118,10 +120,30 @@ class Membership(Base):
     )
     role: Mapped[Role] = mapped_column(Text())
     notify_expiry: Mapped[bool]
+    notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # The household-local day of the last daily reminder, and of the last one about unsure lots.
     digest_sent_on: Mapped[date | None]
     unsure_nudged_on: Mapped[date | None]
+
+
+class ShoppingTrip(Base):
+    """A member at the store. It runs until `ends_at`, two hours after it started or was last
+    extended, unless the member ends it sooner. Leaving the household ends it."""
+
+    __tablename__ = "shopping_trips"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    household_id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    started_at: Mapped[datetime]
+    ends_at: Mapped[datetime]
 
 
 class Invite(Base):
@@ -303,6 +325,8 @@ class ShoppingEntryRow(Base):
     __table_args__ = (
         CheckConstraint("(food_id is null) <> (text is null)", name="food_xor_text"),
         CheckConstraint("quantity > 0", name="quantity"),
+        # Who gets an entry matters only until it is in a basket.
+        CheckConstraint("claimed_by is null or checked_at is null", name="claim_open"),
         Index(
             "uq_shopping_entries_food",
             "household_id",
@@ -329,6 +353,8 @@ class ShoppingEntryRow(Base):
     added_at: Mapped[datetime]
     checked_at: Mapped[datetime | None]
     checked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # The member who said they will get it, during a shopping trip.
+    claimed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 class BarcodeAlias(Base):
