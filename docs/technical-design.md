@@ -6,7 +6,27 @@ This document explains how Speis is built. The product behavior lives in [the de
 
 - Adding or using up an item takes less than five seconds, also with a weak signal in the cellar.
 - Two phones that change the same stock offline end up with the same stock after they sync.
-- One person runs the whole system on one Coolify server, with one app container and one Postgres database.
+- One person runs the whole system on one Coolify server and one Postgres database.
+- The code assumes several app processes, on one machine or many. Today one container runs one process, but nothing may depend on that. See [Horizontal scaling](#horizontal-scaling).
+
+## Horizontal scaling
+
+Any number of app processes can run at the same time, behind one load balancer, against one Postgres database. Code and designs assume that today, even while production runs one container with one Uvicorn worker. Moving to several processes must be a deploy setting, not a rewrite.
+
+The rules:
+
+- **Postgres holds all shared state.** Sessions, rate limits, throttles ("at most one push in 30 minutes"), claims, and anything another request must see live in a table. A request may land on any process, and the next one on another.
+- **Process memory is a cache, never the truth.** A module-level dict or `@cache` is fine when losing it, or every process holding its own copy, only costs a repeated lookup. `foods/catalog.py` (the catalog parsed from `foods.yaml`) and the Open Food Facts cache in `barcodes/off.py` are such caches.
+- **Background loops run in every process.** A loop either does work that is harmless when repeated, such as deleting expired rows, or claims each unit of work with a row lock (`select ... for update skip locked`) and marks it done in the same transaction. The daily reminder (`notifications/reminders.py`) is the model: two processes never send the same reminder.
+- **Events between processes go through Postgres.** Something one process publishes and another must deliver, such as a live update to a phone connected elsewhere, uses `LISTEN`/`NOTIFY` on one dedicated connection per process, or a table that the other processes read. An in-process broker alone is not enough.
+- **No local disk.** Uploads and generated files stay in memory for the request or go into the database. A file written by one process is gone for the next request.
+- **Commands are safe to retry.** A phone may send the same command to two processes after a timeout. Commands already carry their `id`, and the server applies each one once.
+
+Where the code does not meet this yet:
+
+- **Migrations run at container start.** The Dockerfile's `CMD` runs `alembic upgrade head` and `litestar speis sync-foods` before the server. With several containers starting at once, they race. Before scaling out, run both once per deploy as a separate step (a Coolify pre-deploy command or a one-off container), or take a Postgres advisory lock around them.
+- **Receipt OCR is limited per process.** `OCR_LIMITER` in `receipts/routes.py` allows one photo read per process, at about 500 MB each. N processes on one machine can read N photos at once, so the memory a machine needs grows with the process count. Size processes per machine with that in mind.
+- **Open Food Facts sees one cache per process.** Each process keeps its own `_cache`, so N processes behind one outgoing IP can ask Open Food Facts N times for the same barcode. Before Open Food Facts rate limits become a concern, move that cache into a table.
 
 ## Repository layout
 
@@ -199,7 +219,7 @@ A new error code in Python without an `errors.<code>` key in `en.json` fails `ts
 | Request and response types | msgspec structs | Native to Litestar, fast, and they produce exact OpenAPI schemas, tagged unions included. |
 | Database access | SQLAlchemy 2 async with asyncpg, through the Advanced Alchemy plugin | Litestar's supported database path. |
 | Migrations | Alembic | Standard with SQLAlchemy. |
-| Server | Uvicorn, one worker | One household server needs no more. |
+| Server | Uvicorn, one worker today | One household server needs no more. The code must still work with many; see [Horizontal scaling](#horizontal-scaling). |
 | Frontend | React 19, Vite, TypeScript strict | Set by you. |
 | Routing | TanStack Router | Typed route parameters, so `householdId` cannot be missing. |
 | Server state | TanStack Query with an IndexedDB persister | The cached stock survives an app restart offline. |
