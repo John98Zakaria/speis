@@ -91,6 +91,25 @@ class WebPush:
         return "sent"
 
 
+class Notice(Struct, frozen=True):
+    """A push to send once the request's changes are committed."""
+
+    user_ids: list[UUID]
+    message: Message
+    url: str
+    tag: str
+
+
+async def push_quietly(sessions: Sessions, notice: Notice, sender: PushSender) -> None:
+    """Sends a notice from a background task, where a failed push must not fail anything."""
+    try:
+        await push_to_users(
+            sessions, notice.user_ids, message_push(notice.message, notice.url, notice.tag), sender
+        )
+    except Exception:
+        logger.exception("Pushing %s failed", notice.tag)
+
+
 async def push_to_users(
     sessionmaker: Sessions,
     user_ids: Collection[UUID],

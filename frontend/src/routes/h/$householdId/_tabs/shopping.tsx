@@ -10,9 +10,10 @@ import {
 } from "../../../../data/commands";
 import { useCommands, useHousehold, useShopping, useTrips } from "../../../../data/queries";
 import { asksAboutTrip, declineTrip, tripDeclinedAt } from "../../../../data/trip";
+import { useServerChange } from "../../../../household/parts";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
-import type { ShoppingItem, ShoppingTrip } from "../../../../ui/model";
+import type { ShoppingItem } from "../../../../ui/model";
 import { useOnline } from "../../../../ui/OfflineBanner";
 import {
   Avatar,
@@ -25,7 +26,7 @@ import {
   useLanguage,
 } from "../../../../ui/parts";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
-import { useToast, useUndoable } from "../../../../ui/toast";
+import { useUndoable } from "../../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/shopping")({
   component: Shopping,
@@ -43,10 +44,9 @@ function Shopping() {
   const trip = useTrips(householdId, { live: true });
   const together = (useHousehold(householdId).data?.members.length ?? 0) > 1;
   const online = useOnline();
-  const toast = useToast();
+  const change = useServerChange();
   const [asking, setAsking] = useState(false);
   const tripRunning = trip.trips.length > 0;
-  const start = () => trip.start().catch(() => toast({ message: t("shopping.trip.failed") }));
   const onBasket = () => {
     const declinedAt = tripDeclinedAt(householdId);
     const hasTrip = trip.mine !== undefined;
@@ -77,9 +77,7 @@ function Shopping() {
         </div>
         <FridgeCheckLink householdId={householdId} />
       </header>
-      {together && (
-        <TripBar trips={trip.trips} online={online} onStart={trip.start} onEnd={trip.end} />
-      )}
+      {together && <TripBar trip={trip} online={online} />}
       <ShoppingAdd householdId={householdId} items={items} />
 
       {shopping.isPending ? (
@@ -123,7 +121,7 @@ function Shopping() {
         <TripQuestion
           onYes={() => {
             setAsking(false);
-            void start();
+            void change(trip.start);
           }}
           onNo={() => {
             declineTrip(householdId);
@@ -137,35 +135,23 @@ function Shopping() {
 
 /** "Anna ist einkaufen, seit 17:40" for everyone, with Fertig for the shopper. Without a trip
  * of your own, starting one. */
-function TripBar({
-  trips,
-  online,
-  onStart,
-  onEnd,
-}: {
-  trips: readonly ShoppingTrip[];
-  online: boolean;
-  onStart: () => Promise<unknown>;
-  onEnd: () => Promise<unknown>;
-}) {
+function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: boolean }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const toast = useToast();
+  const change = useServerChange();
   const [busy, setBusy] = useState(false);
   const act = (action: () => Promise<unknown>) => {
     setBusy(true);
-    void action()
-      .catch(() => toast({ message: t("shopping.trip.failed") }))
-      .finally(() => setBusy(false));
+    void change(action).finally(() => setBusy(false));
   };
-  const mine = trips.find((trip) => trip.member.isYou);
-  const others = trips.filter((trip) => !trip.member.isYou);
+  const { trips, mine } = trip;
+  const others = trips.filter((shopper) => !shopper.member.isYou);
   const first = trips[0];
   const startButton = (
     <button
       type="button"
       disabled={!online || busy}
-      onClick={() => act(onStart)}
+      onClick={() => act(trip.start)}
       className="pressable inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-brand bg-card px-4 text-base font-extrabold text-brand-ink disabled:border-line disabled:text-ink-2"
     >
       <Icon name="basket" size={20} />
@@ -187,23 +173,21 @@ function TripBar({
     minute: "2-digit",
   });
   const names = new Intl.ListFormat(language, { type: "conjunction" }).format(
-    others.map((trip) => trip.member.name),
+    others.map((other) => other.member.name),
   );
   const line =
     others.length === 0
       ? t("shopping.trip.you", { time })
       : mine
-        ? t("shopping.trip.manyWithYou", { names, time })
-        : others.length === 1
-          ? t("shopping.trip.one", { name: names, time })
-          : t("shopping.trip.many", { names, time });
+        ? t("shopping.trip.othersWithYou", { names, time })
+        : t("shopping.trip.others", { names, time, count: others.length });
   return (
     <section
       aria-label={line}
       className="flex flex-col gap-2.5 rounded-2xl bg-basket p-3 motion-safe:animate-[fade-in_150ms_ease-out]"
     >
       <div className="flex items-center gap-2.5">
-        <AvatarStack members={trips.map((trip) => trip.member)} />
+        <AvatarStack members={trips.map((shopper) => shopper.member)} />
         <output className="min-w-0 flex-1 text-[15px] font-extrabold leading-tight text-brand-ink">
           {line}
           <span className="mt-0.5 block text-xs font-semibold text-ink-2">
@@ -214,7 +198,7 @@ function TripBar({
           <button
             type="button"
             disabled={busy}
-            onClick={() => act(onEnd)}
+            onClick={() => act(trip.end)}
             className="pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-[15px] font-extrabold text-white disabled:opacity-50"
           >
             <Icon name="check" size={18} />
@@ -289,8 +273,7 @@ function Row({
 }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
-  const claimable = claims && !item.checked;
-  const claimer = claimable ? item.claimedBy : null;
+  const claimer = claims ? item.claimedBy : null;
   const undoable = useUndoable(householdId);
   const [open, setOpen] = useState(false);
   const setUnits = (units: number) => send(shoppingQuantityCommand(item, units));
@@ -332,7 +315,7 @@ function Row({
             )
           )}
         </Checkbox>
-        {claimable && !item.claimedBy && (
+        {claims && !item.checked && !item.claimedBy && (
           <button
             type="button"
             aria-label={t("shopping.claim.takeLabel", { name: item.name })}

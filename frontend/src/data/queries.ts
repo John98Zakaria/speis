@@ -236,15 +236,14 @@ export function useTrips(householdId: string, { live = false }: { live?: boolean
     (): ShoppingTrip[] => (apiTrips && household ? toTrips(apiTrips, household) : []),
     [apiTrips, household],
   );
-  const start = useCallback(async () => {
-    await speis.data.startTrip(householdId);
-    await speis.sync.stock(householdId);
+  const actions = useMemo(() => {
+    const then = (call: (householdId: string) => Promise<void>) => async () => {
+      await call(householdId);
+      await speis.sync.stock(householdId);
+    };
+    return { start: then(speis.data.startTrip), end: then(speis.data.endTrip) };
   }, [speis, householdId]);
-  const end = useCallback(async () => {
-    await speis.data.endTrip(householdId);
-    await speis.sync.stock(householdId);
-  }, [speis, householdId]);
-  return { trips, mine: trips.find((trip) => trip.member.isYou), start, end };
+  return { trips, mine: trips.find((trip) => trip.member.isYou), ...actions };
 }
 
 /** Turns hearing about the household's shopping trips on or off. The switch moves at once. */

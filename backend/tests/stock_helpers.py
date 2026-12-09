@@ -155,3 +155,12 @@ async def join(home: Home, client: AsyncTestClient) -> Home:
     assert response.status_code == 201
     assert (await client.post(f"/api/invites/{response.json()['code']}/accept")).is_success
     return await Home.of(client, home.id)
+
+
+async def signed_up(home: Home) -> str:
+    """Signs the member's phone up for pushes and answers its endpoint."""
+    me = (await home.client.get("/api/me")).json()
+    endpoint = f"https://fcm.googleapis.com/fcm/send/{me['display_name']}"
+    subscription = {"endpoint": endpoint, "keys": {"p256dh": "p", "auth": "a"}}
+    assert (await home.client.put("/api/me/push-subscriptions", json=subscription)).is_success
+    return endpoint

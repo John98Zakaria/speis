@@ -1,6 +1,5 @@
 """Shopping trips: a member at the store, so the others can add to the list in time."""
 
-import logging
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -11,16 +10,14 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.params import FromPath, SkipValidation
 from msgspec import Struct
-from sqlalchemy import case, select, update
+from sqlalchemy import case, exists, select, update
 from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Household, Membership, ShoppingEntryRow, ShoppingTrip, User
-from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
+from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
 from speis.notifications.text import TripStarted
-
-logger = logging.getLogger(__name__)
 
 TRIP_LENGTH = timedelta(hours=2)
 # Starting and ending trips in a row notifies the household once in this time.
@@ -51,7 +48,11 @@ async def start_trip(
         select(Household).where(Household.id == household_id).with_for_update()
     )
     assert household is not None
-    round_running = bool(await running_trips(db, household_id, now))
+    round_running = await db.scalar(
+        select(
+            exists().where(ShoppingTrip.household_id == household_id, ShoppingTrip.ends_at > now)
+        )
+    )
     statement = pg_insert(ShoppingTrip).values(
         household_id=household_id, user_id=user_id, started_at=now, ends_at=now + TRIP_LENGTH
     )
@@ -71,7 +72,9 @@ async def start_trip(
         return []
     await db.execute(
         update(ShoppingEntryRow)
-        .where(ShoppingEntryRow.household_id == household_id)
+        .where(
+            ShoppingEntryRow.household_id == household_id, ShoppingEntryRow.claimed_by.is_not(None)
+        )
         .values(claimed_by=None)
     )
     if household.trip_pushed_at is not None and now - household.trip_pushed_at < PUSH_GAP:
@@ -86,18 +89,6 @@ async def start_trip(
             )
         )
     )
-
-
-async def _push_quietly(
-    sessions: Sessions, user_ids: list[UUID], household_id: UUID, shopper: str, push: PushSender
-) -> None:
-    message = message_push(
-        TripStarted(shopper), f"/h/{household_id}/shopping", f"trip:{household_id}"
-    )
-    try:
-        await push_to_users(sessions, user_ids, message, push)
-    except Exception:
-        logger.exception("Pushing about a shopping trip failed")
 
 
 class ShoppingTripController(Controller):
@@ -122,9 +113,13 @@ class ShoppingTripController(Controller):
         notify = await start_trip(db_session, household_id, user.id, now)
         if not notify or push is None:
             return Response(None, status_code=204)
-        task = BackgroundTask(
-            _push_quietly, sessions, notify, household_id, user.display_name, push
+        notice = Notice(
+            user_ids=notify,
+            message=TripStarted(user.display_name),
+            url=f"/h/{household_id}/shopping",
+            tag=f"trip:{household_id}",
         )
+        task = BackgroundTask(push_quietly, sessions, notice, push)
         return Response(None, status_code=204, background=task)
 
     @delete("", status_code=204)

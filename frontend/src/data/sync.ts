@@ -85,10 +85,11 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     queryClient.setQueryData(keys.stock(householdId), stock);
     if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
     if (contained.size === 0) return stock;
-    const recipes = entries.some(
-      (e) => contained.has(e.command.id) && e.command.type.endsWith("_recipe"),
-    );
+    const done = entries.filter((e) => contained.has(e.command.id));
     change(entries.filter((entry) => !contained.has(entry.command.id)));
+    // The shopping list lives in the stock just set, so a list change refetches nothing else.
+    if (done.length > 0 && done.every((e) => e.command.type.startsWith("shopping_"))) return stock;
+    const recipes = done.some((e) => e.command.type.endsWith("_recipe"));
     for (const key of [
       keys.household(householdId),
       keys.foods(householdId),

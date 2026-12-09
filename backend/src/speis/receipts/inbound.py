@@ -32,8 +32,8 @@ from speis.db.models import (
     User,
     WaitingReceipt,
 )
-from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
-from speis.notifications.text import ForwardingRequested, Message, ReceiptArrived
+from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
+from speis.notifications.text import ForwardingRequested, ReceiptArrived
 from speis.receipts.mail import (
     ADDRESS_PATTERN,
     SERVICE_LABELS,
@@ -228,24 +228,6 @@ def _own_mailboxes(membership: Membership) -> Select[str]:
     return select(ReceiptMailbox.address).where(*_own(membership)).order_by(ReceiptMailbox.address)
 
 
-class Notice(Struct, frozen=True):
-    """A push about a mail, to send once the mail's changes are committed."""
-
-    user_ids: list[UUID]
-    message: Message
-    url: str
-    tag: str
-
-
-async def _push_quietly(sessions: Sessions, notice: Notice, push: PushSender) -> None:
-    try:
-        await push_to_users(
-            sessions, notice.user_ids, message_push(notice.message, notice.url, notice.tag), push
-        )
-    except Exception:
-        logger.exception("Pushing about a receipt mail failed")
-
-
 @post(
     "/inbound/receipts",
     status_code=204,
@@ -280,7 +262,7 @@ async def inbound_receipts(
     if notice is None or push is None:
         return Response(None, status_code=204)
     return Response(
-        None, status_code=204, background=BackgroundTask(_push_quietly, sessions, notice, push)
+        None, status_code=204, background=BackgroundTask(push_quietly, sessions, notice, push)
     )
 
 

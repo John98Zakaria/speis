@@ -117,8 +117,12 @@ export function toHousehold(
   };
 }
 
+function memberOf(household: Household, userId: string | null | undefined): Member | null {
+  return household.members.find((m) => m.id === userId) ?? null;
+}
+
 function memberRef(household: Household, userId: string | null): MemberRef | null {
-  const member = household.members.find((m) => m.id === userId);
+  const member = memberOf(household, userId);
   return member ? { name: member.name, initial: member.initial, hue: member.hue } : null;
 }
 
@@ -302,7 +306,7 @@ export function toShopping(
       source: entry.auto ? "auto" : "manual",
       addedBy: memberRef(household, entry.added_by),
       checked: entry.checked_at !== null,
-      claimedBy: household.members.find((m) => m.id === entry.claimed_by) ?? null,
+      claimedBy: memberOf(household, entry.claimed_by),
     };
   });
 }
@@ -310,7 +314,7 @@ export function toShopping(
 /** The members at the store, the first to start first. A trip of someone who left is gone. */
 export function toTrips(trips: readonly ApiTrip[], household: Household): ShoppingTrip[] {
   return trips.flatMap((trip) => {
-    const member = household.members.find((m) => m.id === trip.user_id);
+    const member = memberOf(household, trip.user_id);
     return member ? [{ member, startedAt: trip.started_at }] : [];
   });
 }

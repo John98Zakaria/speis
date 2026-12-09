@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from speis.config import Settings
 from speis.notifications.push import Push
 from tests.conftest import FakePush, MakeUser
-from tests.stock_helpers import MILK, Home, command, join
+from tests.stock_helpers import MILK, Home, command, join, signed_up
 
 
 @pytest.fixture
@@ -23,15 +23,6 @@ async def ben(anna: Home, make_user: MakeUser) -> Home:
 
 async def user_id(home: Home) -> str:
     return (await home.client.get("/api/me")).json()["id"]
-
-
-async def signed_up(home: Home) -> str:
-    """Signs the member's phone up for pushes and answers its endpoint."""
-    me = (await home.client.get("/api/me")).json()
-    endpoint = f"https://fcm.googleapis.com/fcm/send/{me['display_name']}"
-    subscription = {"endpoint": endpoint, "keys": {"p256dh": "p", "auth": "a"}}
-    assert (await home.client.put("/api/me/push-subscriptions", json=subscription)).is_success
-    return endpoint
 
 
 async def start(home: Home) -> None:
