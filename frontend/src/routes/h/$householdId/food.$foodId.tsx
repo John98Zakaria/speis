@@ -37,6 +37,7 @@ import {
   SkeletonList,
   Tile,
   useLanguage,
+  useLotName,
   useName,
   useToday,
 } from "../../../ui/parts";
@@ -328,7 +329,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
-  const name = useName();
+  const lotName = useLotName();
   const { send } = useCommands(householdId);
   const undoable = useUndoable(householdId);
   const [editing, setEditing] = useState(false);
@@ -402,7 +403,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
 
       {editing && (
         <SetDateSheet
-          name={`${name(lot.names, lot.variant)} · ${lot.location.name}`}
+          name={`${lotName(lot, lot.variant)} · ${lot.location.name}`}
           current={lot}
           estimated={lot.estimated}
           units={lot.units}
@@ -412,7 +413,7 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
             undoable(
               setExpiryCommand(lot, choice.expiresOn, choice.dateKind, { units: choice.units }),
               t("flows.setDate.saved", {
-                name: partName(name(lot.names, lot.variant), lot, choice.units),
+                name: partName(lotName(lot, lot.variant), lot, choice.units),
               }),
             );
           }}

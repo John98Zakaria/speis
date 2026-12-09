@@ -9,7 +9,16 @@ import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
 import { type Location, relativeDay, type StockItem } from "./model";
-import { Avatar, ExpiryStack, LevelBars, Tile, useLanguage, useName, useToday } from "./parts";
+import {
+  Avatar,
+  ExpiryStack,
+  LevelBars,
+  Tile,
+  useLanguage,
+  useLotKind,
+  useLotName,
+  useToday,
+} from "./parts";
 import { useUndoable } from "./toast";
 
 export type StockAction = "eaten" | "discarded" | "freeze" | "open";
@@ -74,7 +83,7 @@ export function partName(name: string, item: StockItem, units: number | undefine
  */
 export function useStockAction(householdId: string) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const today = useToday();
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId).data;
@@ -86,7 +95,7 @@ export function useStockAction(householdId: string) {
   return (item: StockItem, action: StockAction, units = 1) => {
     const command = commandFor(action, item, freezer, today, units);
     if (!command) return;
-    const named = name(item.names, item.variant);
+    const named = lotName(item, item.variant);
     const label = item.counted && units > 1 ? `${named} ×${units}` : named;
     const done = t(`actions.done.${action}`, { name: label });
     const food = foods?.find((f) => f.id === item.foodId);
@@ -107,8 +116,10 @@ export function StockMeta({ item }: { item: StockItem }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
+  const kind = useLotKind()(item, item.variant);
   return (
     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-ink-2">
+      {kind && <span className="font-bold">{kind}</span>}
       <span className="whitespace-nowrap rounded-full bg-chip px-2 py-0.5 font-bold text-chip-ink">
         {item.location.name}
       </span>
@@ -146,7 +157,7 @@ export function SwipeCard({
   onMove: (() => void) | null;
 }) {
   const { t } = useTranslation();
-  const name = useName()(item.names, item.variant);
+  const name = useLotName()(item, item.variant);
   const hold = useLongPress(onMove);
   const [dragX, setDragX] = useState<number | null>(null);
   const gesture = useRef<{ x: number; y: number; base: number; dragging: boolean } | null>(null);

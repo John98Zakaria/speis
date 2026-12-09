@@ -12,6 +12,7 @@ import {
   expiryBadge,
   groupByUrgency,
   type Language,
+  lotName,
   monthGrid,
   relativeDay,
   type StockItem,
@@ -45,6 +46,7 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     short: { de: "Mi", en: "Mi" },
     icon: null,
     variant: null,
+    needsVariant: false,
     category: "dairy",
     tile: "blue",
     location: { id: "fridge", name: "Kühlschrank", kind: "fridge" },
@@ -64,6 +66,17 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     confirmedOn: today,
   };
 }
+
+describe("lotName", () => {
+  it("names a lot by its food and variety, and a spice by its variety alone", () => {
+    const spice = { needsVariant: true };
+    const pudding = { needsVariant: false };
+    expect(lotName("Proteinpudding", pudding, "Schoko")).toBe("Proteinpudding · Schoko");
+    expect(lotName("Proteinpudding", pudding, null)).toBe("Proteinpudding");
+    expect(lotName("Gewürze", spice, "Zimt")).toBe("Zimt");
+    expect(lotName("Gewürze", spice, null)).toBe("Gewürze");
+  });
+});
 
 describe("dates", () => {
   it("counts calendar days across a month and a daylight saving change", () => {

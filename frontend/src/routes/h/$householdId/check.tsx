@@ -24,7 +24,7 @@ import {
   Tile,
   useBadge,
   useLanguage,
-  useName,
+  useLotName,
   useToday,
 } from "../../../ui/parts";
 import { countLabel, showsTimes } from "../../../ui/StockCard";
@@ -66,7 +66,7 @@ function FridgeCheck() {
   const stock = useStock(householdId);
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
-  const name = useName();
+  const lotName = useLotName();
   const sessionKey = `${householdId}:${unsure ? "unsure" : "fridge"}`;
   const [session, setSession] = useState<CheckSession | null>(
     () => sessions.get(sessionKey) ?? null,
@@ -131,7 +131,7 @@ function FridgeCheck() {
     send(...commands);
     update(next);
     if (kind === "still") return;
-    const label = name(current.names, current.variant);
+    const label = lotName(current, current.variant);
     toast({
       message:
         kind === "gone"
@@ -278,7 +278,7 @@ function CheckDone({
   onFinish: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const seconds = Math.max(
     1,
     Math.round(((session.finishedAt ?? Date.now()) - session.startedAt) / 1000),
@@ -328,7 +328,7 @@ function CheckDone({
           </h3>
           <div className="overflow-hidden rounded-2xl bg-card">
             {session.gone.map((lot) => {
-              const label = name(lot.item.names, lot.item.variant);
+              const label = lotName(lot.item, lot.item.variant);
               return (
                 <div
                   key={lot.item.id}
@@ -383,7 +383,7 @@ function CheckDone({
 
 function CheckCard({ item }: { item: StockItem }) {
   const { t } = useTranslation();
-  const name = useName()(item.names, item.variant);
+  const name = useLotName()(item, item.variant);
   const badge = useBadge()(item);
   const language = useLanguage();
   const today = useToday();

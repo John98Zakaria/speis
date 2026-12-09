@@ -12,6 +12,7 @@ export const CATEGORY_ORDER: readonly Category[] = [
   "frozen",
   "leftovers",
   "pantry",
+  "spices",
   "canned",
   "spreads",
   "sauces",

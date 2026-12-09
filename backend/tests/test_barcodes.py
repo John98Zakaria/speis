@@ -5,11 +5,11 @@ import pytest
 import respx
 
 from speis.barcodes import off
-from speis.barcodes.off import PRODUCT_PATH
+from speis.barcodes.off import PRODUCT_PATH, without_brand
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.foods.catalog import built_in_food_id, load_catalog
 from tests.conftest import PUBLIC_URL, MakeUser
-from tests.stock_helpers import CREAM, MILK, PUDDING, Home, command
+from tests.stock_helpers import CREAM, MILK, PUDDING, SPICES, Home, command
 
 CODE = "4006381333931"
 
@@ -114,6 +114,53 @@ def test_the_catalog_names_a_product_by_its_most_specific_category(
     ]
 
     assert match_categories(tags, "", foods)[0] == built_in_food_id(key)
+
+
+@pytest.mark.parametrize(
+    ("name", "brands", "variety"),
+    [
+        ("Ostmann Zimt gemahlen", "Ostmann", "Zimt gemahlen"),
+        ("Fuchs Ras el Hanout 40 g", "Fuchs", "Ras el Hanout"),
+        ("OSTMANN Paprika edelsüß", "Ostmann,Ostmann Gewürze", "Paprika edelsüß"),
+        ("Fuchs Gewürze Kurkuma gemahlen", "Fuchs, Fuchs Gewürze", "Kurkuma gemahlen"),
+        ("Ja! Pfeffer schwarz gemahlen 50g", "Ja!", "Pfeffer schwarz gemahlen"),
+        ("Gut & Günstig Haferflocken zart 500 g", "Gut & Günstig,Edeka", "Haferflocken zart"),
+        ("Bio Kreuzkümmel - Alnatura", "Alnatura", "Bio Kreuzkümmel"),
+        ("Weizenmehl Type 405, 1 kg", "Aurora", "Weizenmehl Type 405"),
+        ("Jasmin Reis", "Ja!", "Jasmin Reis"),
+        ("Zimt gemahlen", None, "Zimt gemahlen"),
+        ("Nutella", "Nutella,Ferrero", "Nutella"),
+    ],
+)
+def test_a_variety_from_a_product_name_leaves_out_its_brand_and_quantity(
+    name: str, brands: str | None, variety: str
+) -> None:
+    assert without_brand(name, brands) == variety
+
+
+async def test_a_scanned_spice_shows_its_name_without_the_brand(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    route = open_food_facts(respx_mock).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Ostmann Zimt gemahlen",
+                "brands": "Ostmann",
+                "quantity": "40 g",
+                "categories_tags": ["en:plant-based-foods", "en:condiments", "en:spices"],
+            },
+        }
+    )
+
+    response = await resolve(anna)
+
+    assert response.json() == {
+        "type": "suggested",
+        "food_ids": [SPICES],
+        "product": {"name": "Zimt gemahlen", "quantity": "40 g"},
+    }
+    assert "brands" in route.calls.last.request.url.params["fields"]
 
 
 async def test_a_new_barcode_suggests_foods_and_shows_the_product(

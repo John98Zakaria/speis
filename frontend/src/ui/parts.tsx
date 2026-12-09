@@ -9,11 +9,13 @@ import {
   type IsoDate,
   type Language,
   type Level,
+  lotName,
   type MemberRef,
+  type Named,
   type Names,
+  namedByVariant,
   type TileHue,
   todayIso,
-  withVariant,
 } from "./model";
 
 export function useLanguage(): Language {
@@ -22,9 +24,21 @@ export function useLanguage(): Language {
 }
 
 /** A food's name in the user's language, as "Proteinpudding · Schoko" when a variety is given. */
-export function useName(): (names: Names, variant?: string | null) => string {
+export function useName(): (names: Names) => string {
   const language = useLanguage();
-  return (names, variant) => withVariant(names[language] || names.de, variant);
+  return (names) => names[language] || names.de;
+}
+
+/** The food of a lot named by its variety, shown where a category would: "Gewürze" for "Zimt". */
+export function useLotKind(): (food: Named, variant: string | null) => string | null {
+  const name = useName();
+  return (food, variant) => (namedByVariant(food, variant) ? name(food.names) : null);
+}
+
+/** A lot's name in the app's language: "Proteinpudding · Schoko", or "Zimt" for a spice. */
+export function useLotName(): (food: Named, variant: string | null | undefined) => string {
+  const name = useName();
+  return (food, variant) => lotName(name(food.names), food, variant);
 }
 
 const TILE_SIZE = {

@@ -35,6 +35,7 @@
     "frozen": "Frozen",
     "leftovers": "Leftovers & ready meals",
     "pantry": "Pantry staples",
+    "spices": "Spices",
     "canned": "Canned food",
     "spreads": "Spreads",
     "sauces": "Jars & sauces",
@@ -82,7 +83,9 @@
     "save": "Save variety",
     "changed": "Now {{name}}",
     "none": "No variety",
-    "now": "Now: {{variant}}"
+    "now": "Now: {{variant}}",
+    "missing": "Variety missing",
+    "ask": "Which one? e.g. cinnamon"
   },
   "home": {
     "headline_one": "{{count}} thing to use up today",
@@ -112,6 +115,7 @@
   "inventory": {
     "title": "Inventory",
     "filterLabel": "Location",
+    "categoryLabel": "Category",
     "all": "All",
     "unsure": "Unsure",
     "stillThere": "Still there?",

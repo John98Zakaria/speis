@@ -46,6 +46,7 @@ const CATEGORY_TILE: Record<Category, TileHue> = {
   frozen: "blue",
   leftovers: "grey",
   pantry: "cream",
+  spices: "amber",
   canned: "tin",
   spreads: "red",
   sauces: "butter",
@@ -148,6 +149,7 @@ export function toFood(food: ApiFood): FoodChoice {
     custom: food.custom,
     homemade: food.custom && food.category === "leftovers",
     variants: food.variants,
+    needsVariant: food.needs_variant,
     packSize: food.pack_size ?? null,
   };
 }
@@ -186,6 +188,7 @@ export function toPendingFood(
     custom: true,
     homemade: command.category === "leftovers",
     variants: [],
+    needsVariant: false,
     packSize: null,
   };
 }
@@ -252,6 +255,7 @@ export function toStockItems(
         short: food.short,
         icon: food.icon,
         variant: lot.variant ?? null,
+        needsVariant: food.needsVariant,
         category: food.category,
         tile: food.tile,
         location,

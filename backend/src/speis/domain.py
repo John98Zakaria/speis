@@ -19,6 +19,7 @@ Category = Literal[
     "frozen",
     "leftovers",
     "pantry",
+    "spices",
     "canned",
     "spreads",
     "sauces",

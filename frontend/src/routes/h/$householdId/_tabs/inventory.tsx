@@ -2,12 +2,21 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHousehold, useStock } from "../../../../data/queries";
+import { CATEGORY_ORDER } from "../../../../have/browse";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import { HOLDABLE, useLongPress } from "../../../../ui/longPress";
 import { MoveSheet } from "../../../../ui/MoveSheet";
-import { agoLabel, byExpiry, isUnsure, relativeDay, type StockItem } from "../../../../ui/model";
+import {
+  agoLabel,
+  byFood,
+  type Category,
+  type FoodGroup,
+  isUnsure,
+  relativeDay,
+  type StockItem,
+} from "../../../../ui/model";
 import {
   Avatar,
   LevelBars,
@@ -18,7 +27,8 @@ import {
   Tile,
   useBadge,
   useLanguage,
-  useName,
+  useLotKind,
+  useLotName,
   useToday,
 } from "../../../../ui/parts";
 
@@ -26,44 +36,39 @@ export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
   component: Inventory,
 });
 
-type FoodGroup = { key: string; foodId: string; lots: StockItem[] };
-
-/** One row per food and variety: "Proteinpudding · Schoko" and "· Vanille" are two rows. */
-function byFood(items: readonly StockItem[]): FoodGroup[] {
-  const groups = new Map<string, FoodGroup>();
-  for (const item of [...items].sort(byExpiry)) {
-    const key = `${item.foodId}|${item.variant ?? ""}`;
-    const group = groups.get(key) ?? { key, foodId: item.foodId, lots: [] };
-    groups.set(key, { ...group, lots: [...group.lots, item] });
-  }
-  return [...groups.values()];
-}
-
 function Inventory() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const name = useName();
-  const groupName = ({ lots: [first] }: FoodGroup) =>
-    first ? name(first.names, first.variant) : "";
+  const lotName = useLotName();
+  const groupName = ({ lots: [first] }: FoodGroup) => (first ? lotName(first, first.variant) : "");
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
   const [locationId, setLocationId] = useState<string | null>(null);
+  const [category, setCategory] = useState<Category | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
   const onMove = (household?.locations.length ?? 0) > 1 ? setMoving : null;
 
   const items = stock.data ?? [];
-  const shown = items.filter((i) => !locationId || i.location.id === locationId);
-  const sections = !locationId
-    ? (household?.locations ?? []).map((l) => ({
-        key: l.id,
-        title: l.name,
-        items: shown.filter((i) => i.location.id === l.id),
-      }))
-    : [...new Set(shown.map((i) => i.category))].sort().map((category) => ({
-        key: category,
-        title: t(`category.${category}`),
-        items: shown.filter((i) => i.category === category),
-      }));
+  // Each row of chips counts what the other row lets through.
+  const inLocation = items.filter((i) => !locationId || i.location.id === locationId);
+  const inCategory = items.filter((i) => !category || i.category === category);
+  const shown = inLocation.filter((i) => !category || i.category === category);
+  const categories = CATEGORY_ORDER.flatMap((key) => {
+    const count = inLocation.filter((i) => i.category === key).length;
+    return count > 0 || key === category ? [{ key, count }] : [];
+  });
+  const sections =
+    !locationId || category
+      ? (household?.locations ?? []).map((l) => ({
+          key: l.id,
+          title: l.name,
+          items: shown.filter((i) => i.location.id === l.id),
+        }))
+      : [...new Set(shown.map((i) => i.category))].sort().map((category) => ({
+          key: category,
+          title: t(`category.${category}`),
+          items: shown.filter((i) => i.category === category),
+        }));
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-[max(24px,env(safe-area-inset-top))]">
@@ -88,7 +93,7 @@ function Inventory() {
             className="m-0 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
           >
             <FilterChip on={!locationId} onClick={() => setLocationId(null)}>
-              {t("inventory.all")} · {items.length}
+              {t("inventory.all")} · {inCategory.length}
             </FilterChip>
             {household?.locations.map((location) => (
               <FilterChip
@@ -96,10 +101,26 @@ function Inventory() {
                 on={locationId === location.id}
                 onClick={() => setLocationId(location.id)}
               >
-                {location.name} · {items.filter((i) => i.location.id === location.id).length}
+                {location.name} · {inCategory.filter((i) => i.location.id === location.id).length}
               </FilterChip>
             ))}
           </fieldset>
+          {categories.length > 1 || category ? (
+            <fieldset
+              aria-label={t("inventory.categoryLabel")}
+              className="m-0 -mt-1 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
+            >
+              {categories.map(({ key, count }) => (
+                <FilterChip
+                  key={key}
+                  on={category === key}
+                  onClick={() => setCategory(category === key ? null : key)}
+                >
+                  {t(`category.${key}`)} · {count}
+                </FilterChip>
+              ))}
+            </fieldset>
+          ) : null}
 
           <UnsureCard householdId={householdId} items={items} />
           {stock.isPending ? (
@@ -186,7 +207,7 @@ function FilterChip({
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`pressable min-h-11 shrink-0 whitespace-nowrap rounded-full border-[1.5px] px-4 text-sm font-bold ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+      className={`pressable shrink-0 whitespace-nowrap min-h-11 rounded-full border-[1.5px] px-4 text-sm font-bold ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
     >
       {children}
     </button>
@@ -205,7 +226,8 @@ function FoodCard({
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const name = useName();
+  const lotName = useLotName();
+  const lotKind = useLotKind();
   const badge = useBadge();
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
@@ -215,7 +237,8 @@ function FoodCard({
   if (!first) return null;
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
   const unsure = single && isUnsure(first, today);
-  const label = name(first.names, first.variant);
+  const label = lotName(first, first.variant);
+  const kind = lotKind(first, first.variant);
   const link = {
     to: "/h/$householdId/food/$foodId",
     params: { householdId, foodId: group.foodId },
@@ -266,6 +289,7 @@ function FoodCard({
             {units > 1 && <span className="font-semibold text-ink-2"> ×{units}</span>}
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
+            {kind && <span className="font-bold">{kind}</span>}
             <LevelBars level={first.level} />
             {t(`level.${first.level}`)}
           </span>
@@ -288,7 +312,9 @@ function FoodCard({
               {label} <span className="font-semibold text-ink-2">×{units}</span>
             </span>
             <span className="mt-0.5 block text-xs font-semibold text-ink-2">
-              {t("inventory.batches", { count: group.lots.length })}
+              {[kind, t("inventory.batches", { count: group.lots.length })]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </span>
         </Link>

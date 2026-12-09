@@ -98,6 +98,8 @@ export type FoodChoice = {
   homemade: boolean;
   /** Varieties the catalog suggests, such as the types of flour. Never chosen on their own. */
   variants: string[];
+  /** The variety is what tells two of this food apart, as with spices, so adding asks for it. */
+  needsVariant: boolean;
   /**
    * Set for a food counted by the piece, such as eggs: the pieces in the pack the household
    * adds. Its lots count pieces, and have no fill level.
@@ -115,6 +117,8 @@ export type StockItem = {
   icon: FoodIconName | null;
   /** The flavor or variety, such as "Schoko": part of the lot's key. */
   variant: string | null;
+  /** The food goes by its variety, as spices do: "Zimt". */
+  needsVariant: boolean;
   category: Category;
   tile: TileHue;
   location: Location;
@@ -181,8 +185,36 @@ export type Receipt = { items: ReceiptItem[]; missing: Missing | null };
 /** A receipt that arrived by email and waits for someone to review it. */
 export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };
 
-/** "Proteinpudding · Schoko": how every screen names a lot. */
-export function withVariant(name: string, variant: string | null | undefined): string {
+export type FoodGroup = { key: string; foodId: string; lots: StockItem[] };
+
+/** One row per food and variety, soonest first: "Proteinpudding · Schoko" and "· Vanille" are two. */
+export function byFood(items: readonly StockItem[]): FoodGroup[] {
+  const groups = new Map<string, FoodGroup>();
+  for (const item of [...items].sort(byExpiry)) {
+    const key = `${item.foodId}|${item.variant ?? ""}`;
+    const group = groups.get(key) ?? { key, foodId: item.foodId, lots: [] };
+    groups.set(key, { ...group, lots: [...group.lots, item] });
+  }
+  return [...groups.values()];
+}
+
+/** What naming a lot needs to know about its food. */
+export type Named = { names: Names; needsVariant: boolean };
+
+/**
+ * A food whose variety is the thing, such as spices, goes by its variety alone once it has one:
+ * "Zimt", not "Gewürze · Zimt". Its food's name then stands where a category would.
+ */
+export function namedByVariant(
+  food: Pick<Named, "needsVariant">,
+  variant: string | null | undefined,
+): variant is string {
+  return food.needsVariant && !!variant;
+}
+
+/** How every screen names a lot: "Proteinpudding · Schoko", or "Zimt" for a spice. */
+export function lotName(name: string, food: Pick<Named, "needsVariant">, variant?: string | null) {
+  if (namedByVariant(food, variant)) return variant;
   return variant ? `${name} · ${variant}` : name;
 }
 
@@ -421,6 +453,7 @@ export const CATEGORY_KIND: Record<Category, LocationKind> = {
   frozen: "freezer",
   leftovers: "fridge",
   pantry: "pantry",
+  spices: "pantry",
   canned: "pantry",
   spreads: "fridge",
   sauces: "pantry",

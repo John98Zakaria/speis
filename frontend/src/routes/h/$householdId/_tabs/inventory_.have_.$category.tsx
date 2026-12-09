@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useStock } from "../../../../data/queries";
 import { CATEGORY_ORDER } from "../../../../have/browse";
 import { Icon } from "../../../../ui/Icon";
-import { byExpiry, type Category, relativeDay, type StockItem } from "../../../../ui/model";
+import { byFood, type Category, relativeDay, type StockItem } from "../../../../ui/model";
 import {
   LevelBars,
   Pill,
@@ -11,7 +11,7 @@ import {
   Tile,
   useBadge,
   useLanguage,
-  useName,
+  useLotName,
   useToday,
 } from "../../../../ui/parts";
 
@@ -28,11 +28,9 @@ function CategoryView() {
   const { householdId, category } = Route.useParams();
   const stock = useStock(householdId).data;
   const items = isCategory(category)
-    ? (stock ?? []).filter((item) => item.category === category).sort(byExpiry)
+    ? (stock ?? []).filter((item) => item.category === category)
     : [];
-  const groups = [...new Set(items.map((item) => item.foodId))].map((foodId) =>
-    items.filter((item) => item.foodId === foodId),
-  );
+  const groups = byFood(items).map((group) => group.lots);
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))]">
@@ -63,19 +61,17 @@ function CategoryView() {
           {t("recipes.have.nothing")}
         </p>
       ) : (
-        groups.map((lots) => (
-          <FoodGroup key={lots[0]?.foodId} householdId={householdId} lots={lots} />
-        ))
+        groups.map((lots) => <FoodGroup key={lots[0]?.id} householdId={householdId} lots={lots} />)
       )}
     </div>
   );
 }
 
 function FoodGroup({ householdId, lots }: { householdId: string; lots: StockItem[] }) {
-  const name = useName();
+  const lotName = useLotName();
   const first = lots[0];
   if (!first) return null;
-  const label = name(first.names);
+  const label = lotName(first, first.variant);
   return (
     <div className="overflow-hidden rounded-2xl bg-card">
       <div className="flex items-center gap-3 px-3.5 py-2">

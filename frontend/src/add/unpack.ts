@@ -1,4 +1,4 @@
-import { normalizeVariant, variantFrom } from "../data/apply";
+import { type LotKey, normalizeVariant, variantFrom } from "../data/apply";
 import type { AddCommand } from "../data/commands";
 import type { Command } from "../data/speis";
 import {
@@ -98,6 +98,7 @@ export type UnpackEvent =
       before?: Command[];
     }
   | { type: "set_date"; entryId: string; expiresOn: IsoDate; dateKind: DateKind }
+  | { type: "set_entry_variant"; entryId: string; variant: string }
   | { type: "undo"; entryId: string }
   | { type: "added"; entries: SessionEntry[] };
 
@@ -126,6 +127,11 @@ function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDat
  */
 export function describedVariant(food: FoodChoice, description: string | null | undefined): string {
   return description && !namedExactly(food.names, description) ? variantFrom(description) : "";
+}
+
+/** A food whose variety tells its lots apart, such as spices, was added without one. */
+export function variantMissing(food: FoodChoice, variant: string | null | undefined): boolean {
+  return food.needsVariant && normalizeVariant(variant) === null;
 }
 
 /** A variety typed for one food does not carry to another, which starts from the description. */
@@ -246,6 +252,32 @@ function relinks(draft: Draft, variant: string | null): boolean {
   return draft.packSize !== null && draft.packSize !== draft.scannedPackSize;
 }
 
+/** Links a scanned code to a food and variety, so its next scan adds them at once. */
+function linkCommand(
+  context: UnpackContext,
+  barcode: string,
+  lot: Pick<SessionEntry, "food" | "variant" | "packSize">,
+): Command {
+  return {
+    type: "link_barcode",
+    ...stamp(context),
+    barcode,
+    food_id: lot.food.id,
+    variant: lot.variant,
+    ...(lot.packSize === null ? {} : { pack_size: lot.packSize }),
+  };
+}
+
+/** The lot an added row went into. */
+function entryLot(entry: SessionEntry): LotKey {
+  return {
+    food_id: entry.food.id,
+    location_id: entry.location.id,
+    expires_on: entry.expiresOn,
+    variant: entry.variant,
+  };
+}
+
 /**
  * The add, plus what the server cannot infer: linking a scanned code to the chosen food, and
  * taking a typed shopping list entry off the list. Food entries leave the list with the add.
@@ -260,14 +292,7 @@ export function commit(
   const command = addCommand(context, { ...draft, variant, estimated });
   const send: Command[] = [...before, command];
   if (draft.barcode && relinks(draft, variant)) {
-    send.push({
-      type: "link_barcode",
-      ...stamp(context),
-      barcode: draft.barcode,
-      food_id: draft.food.id,
-      variant,
-      ...(draft.packSize === null ? {} : { pack_size: draft.packSize }),
-    });
+    send.push(linkCommand(context, draft.barcode, { ...draft, variant }));
   }
   const commands = [command.id];
   const listed = draft.shoppingItem;
@@ -462,12 +487,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       const command: Command = {
         type: "set_expiry",
         ...stamp(context),
-        lot: {
-          food_id: entry.food.id,
-          location_id: entry.location.id,
-          expires_on: entry.expiresOn,
-          variant: entry.variant,
-        },
+        lot: entryLot(entry),
         expires_on: event.expiresOn,
         date_kind: event.dateKind,
       };
@@ -480,6 +500,28 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
           commands: [...e.commands, command.id],
         })),
         [command],
+      );
+    }
+    case "set_entry_variant": {
+      const entry = state.session.find((e) => e.id === event.entryId);
+      const variant = normalizeVariant(event.variant);
+      if (!entry || entry.undone || variant === entry.variant) return done(state);
+      const command: Command = {
+        type: "set_variant",
+        ...stamp(context),
+        lot: entryLot(entry),
+        variant,
+      };
+      const link = entry.barcode
+        ? [linkCommand(context, entry.barcode, { ...entry, variant })]
+        : [];
+      return done(
+        withEntry(state, entry.id, (e) => ({
+          ...e,
+          variant,
+          commands: [...e.commands, command.id],
+        })),
+        [command, ...link],
       );
     }
     case "undo":

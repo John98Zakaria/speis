@@ -16,6 +16,7 @@ function lot(location: Location, units: number): StockItem {
     short: { de: "Bu", en: "Bu" },
     icon: null,
     variant: null,
+    needsVariant: false,
     category: "dairy",
     tile: "cream",
     location,

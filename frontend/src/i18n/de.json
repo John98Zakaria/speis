@@ -35,6 +35,7 @@
     "frozen": "Tiefkühl",
     "leftovers": "Reste & Fertiggerichte",
     "pantry": "Vorrat",
+    "spices": "Gewürze",
     "canned": "Konserven",
     "spreads": "Aufstriche",
     "sauces": "Gläser & Saucen",
@@ -82,7 +83,9 @@
     "save": "Sorte speichern",
     "changed": "Jetzt {{name}}",
     "none": "Ohne Sorte",
-    "now": "Jetzt: {{variant}}"
+    "now": "Jetzt: {{variant}}",
+    "missing": "Sorte fehlt",
+    "ask": "Welche Sorte? z. B. Zimt"
   },
   "home": {
     "headline_one": "{{count}} Sache heute aufbrauchen",
@@ -112,6 +115,7 @@
   "inventory": {
     "title": "Vorrat",
     "filterLabel": "Ort",
+    "categoryLabel": "Kategorie",
     "all": "Alle",
     "unsure": "Unsicher",
     "stillThere": "Noch da?",

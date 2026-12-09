@@ -38,6 +38,7 @@ function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoic
     homemade: false,
     aliases: [],
     variants: [],
+    needsVariant: false,
     packSize: null,
     ...more,
   };
@@ -63,6 +64,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     estimated: false,
     homemade: false,
     variant: null,
+    needsVariant: false,
     counted: false,
     predictedDays: {},
     openedDays: null,

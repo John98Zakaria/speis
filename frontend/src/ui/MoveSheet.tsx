@@ -6,7 +6,7 @@ import { useHousehold } from "../data/queries";
 import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
 import type { Location, StockItem } from "./model";
-import { useName, useToday } from "./parts";
+import { useLotName, useToday } from "./parts";
 import { partName } from "./StockCard";
 import { useUndoable } from "./toast";
 import { VariantSheet } from "./VariantSheet";
@@ -30,7 +30,7 @@ export function MoveSheet({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName()(item.names, item.variant);
+  const name = useLotName()(item, item.variant);
   const today = useToday();
   const undoable = useUndoable(householdId);
   const targets = (useHousehold(householdId).data?.locations ?? []).filter(

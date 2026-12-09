@@ -50,6 +50,7 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "default_location_id": locations["fridge"],
         "predicted_days": {locations["fridge"]: 8, locations["freezer"]: 90},
         "variants": [],
+        "needs_variant": False,
         "pack_size": None,
     }
     assert len(body["foods"]) == len(load_catalog().foods)
@@ -70,6 +71,13 @@ async def test_the_catalog_suggests_the_types_of_flour(make_user: MakeUser) -> N
     flour = next(food for food in body["foods"] if food["key"] == "flour")
     assert flour["variants"] == ["405", "550", "630", "1050", "Tipo 00"]
     assert "Type 405" not in flour["aliases"]
+
+
+async def test_the_catalog_asks_for_the_variety_of_spices_and_tea(make_user: MakeUser) -> None:
+    body = await catalog(await make_user("Anna"))
+
+    asking = {food["key"] for food in body["foods"] if food["needs_variant"]}
+    assert asking == {"spices", "tea"}
 
 
 async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None:

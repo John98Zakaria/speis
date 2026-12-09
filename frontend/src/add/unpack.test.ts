@@ -8,6 +8,7 @@ import {
   type UnpackState,
   type UnpackStep,
   unpack,
+  variantMissing,
 } from "./unpack";
 
 const locations: Location[] = [
@@ -41,6 +42,7 @@ function food(
     homemade: false,
     aliases: [],
     variants: [],
+    needsVariant: false,
     packSize: null,
   };
 }
@@ -400,6 +402,53 @@ describe("unpack session", () => {
     expect(remembered.state.session[0]).toMatchObject({ variant: "Schoko", units: 2 });
     expect(changed.sent).toEqual(["pudding×1 Vanille", "link_barcode:pudding Vanille"]);
     expect(unchanged.sent).toEqual(["milk×1", "link_barcode:milk"]);
+  });
+
+  it("names a spice added without a variety, and links its code with the name", () => {
+    const spices = { ...food("spices", "Gewürze", "best_before", {}), needsVariant: true };
+    const scanned = {
+      kind: "suggested",
+      barcode: "1",
+      food: spices,
+      variant: null,
+      productName: null,
+      packSize: null,
+    } as const;
+    const added = run([
+      { type: "read", barcode: "1" },
+      { type: "resolved", result: scanned },
+      { type: "commit" },
+    ]);
+    const [entry] = added.state.session;
+    expect(entry && variantMissing(entry.food, entry.variant)).toBe(true);
+
+    const named = run([
+      { type: "read", barcode: "1" },
+      { type: "resolved", result: scanned },
+      { type: "commit" },
+      { type: "set_entry_variant", entryId: "cmd-1", variant: " Zimt " },
+    ]);
+
+    expect(named.sent).toEqual([
+      "spices×1",
+      "link_barcode:spices",
+      "set_variant: Zimt",
+      "link_barcode:spices Zimt",
+    ]);
+    const [renamed] = named.state.session;
+    expect(renamed).toMatchObject({ variant: "Zimt", commands: ["cmd-1", "cmd-3"] });
+    expect(renamed && variantMissing(renamed.food, renamed.variant)).toBe(false);
+    expect(named.send[0]).toMatchObject({
+      type: "set_variant",
+      lot: { food_id: "spices", location_id: "fridge", variant: null },
+      variant: "Zimt",
+    });
+  });
+
+  it("asks for the variety only of a food whose varieties tell its lots apart", () => {
+    expect(variantMissing({ ...milk, needsVariant: true }, "  ")).toBe(true);
+    expect(variantMissing({ ...milk, needsVariant: true }, "Zimt")).toBe(false);
+    expect(variantMissing(milk, null)).toBe(false);
   });
 
   it("counts a receipt's adds with the session's and undoes them one at a time", () => {

@@ -12,7 +12,7 @@ import {
   type Location,
 } from "../ui/model";
 import { Choice, SectionLabel, Segmented, Tile, useLanguage, useName, useToday } from "../ui/parts";
-import type { Draft, DraftEdit } from "./unpack";
+import { type Draft, type DraftEdit, variantMissing } from "./unpack";
 import { useVariantChips } from "./variants";
 
 /** "~ 7 days · use by" for an estimate, "Fri 11 Dec" for a typed date. */
@@ -85,17 +85,30 @@ function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => voi
   );
 }
 
+/** "Sorte fehlt": a food whose variety tells its lots apart has none yet. */
+export function VariantMissing() {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full bg-amber-fill px-2 py-0.5 text-xs font-extrabold text-amber-fill-ink">
+      {t("variant.missing")}
+    </span>
+  );
+}
+
 /**
  * The optional variety, such as "Schoko": typed, or picked from the household's varieties and
- * the catalog's suggestions. Tapping the chosen chip again clears it.
+ * the catalog's suggestions. Tapping the chosen chip again clears it. `missing` marks a food
+ * whose variety is what tells its lots apart, such as spices, while it has none.
  */
 export function VariantField({
   value,
   chips,
+  missing = false,
   onChange,
 }: {
   value: string;
   chips: readonly string[];
+  missing?: boolean;
   onChange: (variant: string) => void;
 }) {
   const { t } = useTranslation();
@@ -103,7 +116,10 @@ export function VariantField({
   const chosen = normalizeVariant(value);
   return (
     <div className="flex flex-col gap-1.5">
-      <SectionLabel htmlFor={id}>{t("variant.label")}</SectionLabel>
+      <span className="flex items-center justify-between gap-2">
+        <SectionLabel htmlFor={id}>{t("variant.label")}</SectionLabel>
+        {missing && <VariantMissing />}
+      </span>
       {chips.length > 0 && (
         <fieldset
           aria-label={t("variant.chips")}
@@ -127,7 +143,7 @@ export function VariantField({
         maxLength={VARIANT_LENGTH}
         autoComplete="off"
         enterKeyHint="done"
-        placeholder={t("variant.placeholder")}
+        placeholder={t(missing ? "variant.ask" : "variant.placeholder")}
         onChange={(event) => onChange(event.target.value)}
         className="h-11 w-full rounded-xl border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-3 focus:border-brand"
       />
@@ -233,6 +249,7 @@ export function DraftForm({
       <VariantField
         value={draft.variant}
         chips={chips}
+        missing={variantMissing(draft.food, draft.variant)}
         onChange={(variant) => onEdit({ type: "set_variant", variant })}
       />
       {draft.packSize !== null && (
