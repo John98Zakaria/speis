@@ -6,12 +6,13 @@ from uuid import UUID
 
 import anyio
 import anyio.to_process
+import httpx
 import msgspec
 from litestar import Controller, delete, get, post
 from litestar.datastructures import UploadFile
 from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import ClientException, NotFoundException
+from litestar.exceptions import ClientException, NotFoundException, ServiceUnavailableException
 from litestar.params import Body, FromPath
 from msgspec import Struct
 from sqlalchemy import delete as sql_delete
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
+from speis.config import Settings
 from speis.db.models import ReceiptAlias, WaitingReceipt
 from speis.foods.terms import search_foods
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
@@ -117,14 +119,41 @@ async def read_receipt(content: bytes) -> StoreReceipt:
     return parse_text(text, PARSERS)
 
 
-async def read_photo(images: list[bytes]) -> str:
-    """The text of the images, one OCR at a time. Waiting for the photo ahead of it counts
-    towards OCR_SECONDS."""
+class PhotoText(Struct):
+    text: str
+
+
+class ClientError(Struct):
+    detail: str
+
+
+async def read_photo(images: list[bytes], ocr_url: str | None = None) -> str:
+    """The text of the images, read by the OCR service at `ocr_url`, or else here, one OCR at
+    a time. Waiting for the photo ahead of it counts towards OCR_SECONDS."""
     if len(images) > MAX_IMAGES:
         raise ClientException("receipt_too_large", status_code=413)
+    if ocr_url is not None:
+        return await read_photo_at(ocr_url, images)
     return await in_worker(
         photo_text, images, OCR_SECONDS, (NotAnImage, "not_an_image"), (TooLarge,), OCR_LIMITER
     )
+
+
+async def read_photo_at(ocr_url: str, images: list[bytes]) -> str:
+    """The text the OCR service reads in the images. It answers a photo it cannot read as this
+    process would, and any other failure means it is down."""
+    try:
+        async with httpx.AsyncClient(timeout=OCR_SECONDS + 5) as http:
+            response = await http.post(
+                ocr_url + "/ocr", files=[("file", image) for image in images]
+            )
+        if response.status_code in (413, 422):
+            detail = msgspec.json.decode(response.content, type=ClientError).detail
+            raise ClientException(detail, status_code=response.status_code)
+        response.raise_for_status()
+        return msgspec.json.decode(response.content, type=PhotoText).text
+    except (httpx.HTTPError, msgspec.DecodeError, msgspec.ValidationError) as error:
+        raise ServiceUnavailableException("ocr_unavailable") from error
 
 
 class ReceiptsController(Controller):
@@ -149,12 +178,13 @@ class ReceiptsController(Controller):
         household_id: FromPath[UUID],
         data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
         db_session: NamedDependency[AsyncSession],
+        settings: NamedDependency[Settings],
     ) -> Receipt:
         """The items of a photo of a paper receipt, or of the screenshots of one receipt, like a
         PDF's. Stores nothing and keeps no image. A body over 16 MB answers 413 before it is
         read, and so do more than 8 images, an image with more pixels than a phone photo, or
         images that take too long to read."""
-        text = await read_photo([await file.read() for file in data.file])
+        text = await read_photo([await file.read() for file in data.file], settings.ocr_url)
         return await match_receipt(db_session, household_id, parse_text(text, PHOTO_PARSERS))
 
     @get("/waiting")

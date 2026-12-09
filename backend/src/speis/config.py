@@ -25,6 +25,9 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     off_url: Annotated[str, msgspec.Meta(pattern=r"^https?://[^/]+$")] = (
         "https://world.openfoodfacts.org"
     )
+    # The OCR service that reads receipt photos (`speis.ocr_service`). Unset, each process reads
+    # photos itself.
+    ocr_url: Annotated[str, msgspec.Meta(pattern=r"^https?://[^/]+$")] | None = None
     # Receipts by email is on when both are set.
     email_ingest_secret: Annotated[str, msgspec.Meta(min_length=32)] | None = None
     email_ingest_mail_domain: (
