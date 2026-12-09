@@ -20,6 +20,13 @@ type Toast = {
   commit?: () => void;
 };
 
+/** The dark card a toast sits on, its icon and its action button: also the update banner's. */
+export const TOAST_CARD =
+  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] motion-safe:animate-[toast-in_160ms_ease-out] dark:bg-[#edeae2] dark:text-[#1e2621]";
+export const TOAST_ICON = "shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]";
+export const TOAST_ACTION =
+  "pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-extrabold text-[#9fd3b4] dark:text-[#1f4d36]";
+
 const ToastContext = createContext<(toast: Omit<Toast, "id">) => void>(() => undefined);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -70,12 +77,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
       >
         {toast && (
-          <div
-            key={toast.id}
-            role="status"
-            className="pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-1.5 pr-1.5 pl-4 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] motion-safe:animate-[toast-in_160ms_ease-out] dark:bg-[#edeae2] dark:text-[#1e2621]"
-          >
-            <Icon name="check" size={20} className="shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]" />
+          <div key={toast.id} role="status" className={TOAST_CARD}>
+            <Icon name="check" size={20} className={TOAST_ICON} />
             <span className="min-w-0 flex-1">{toast.message}</span>
             {toast.undo && (
               <button
@@ -85,7 +88,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   toast.undo?.();
                   setToast(null);
                 }}
-                className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-extrabold text-[#9fd3b4] dark:text-[#1f4d36]"
+                className={TOAST_ACTION}
               >
                 <Icon name="undo" size={18} />
                 {t("common.undo")}
