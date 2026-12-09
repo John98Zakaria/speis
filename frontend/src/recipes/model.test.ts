@@ -5,6 +5,7 @@ import type { FoodChoice, Location, StockItem } from "../ui/model";
 import {
   cookCommands,
   defaultChoice,
+  ingredientChoices,
   leftoverFood,
   matchRecipe,
   type Recipe,
@@ -97,6 +98,18 @@ const bolognese: Recipe = {
     { foodId: "salt", amount: "", staple: true },
   ],
 };
+
+describe("ingredientChoices", () => {
+  it("offers food that matches and leaves out pet food and the recipe's own ingredients", () => {
+    const choices = [
+      food("chicken", "Hähnchenbrust"),
+      food("chicken_soup", "Hühnersuppe mit Hähnchen"),
+      food("cat_wet_food", "Katzen-Nassfutter mit Hähnchen", { category: "petfood" }),
+    ];
+
+    expect(ingredientChoices(choices, "hähnchen", new Set(["chicken_soup"]))).toEqual([choices[0]]);
+  });
+});
 
 describe("toRecipes", () => {
   it("applies the outbox's saves and deletes on top of the server, sorted by name", () => {

@@ -17,6 +17,7 @@ export const CATEGORY_ORDER: readonly Category[] = [
   "sauces",
   "snacks",
   "drinks",
+  "petfood",
 ];
 
 const RECENT = 3;

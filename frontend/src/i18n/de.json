@@ -39,7 +39,8 @@
     "spreads": "Aufstriche",
     "sauces": "Gläser & Saucen",
     "snacks": "Snacks & Süßes",
-    "drinks": "Getränke"
+    "drinks": "Getränke",
+    "petfood": "Tierfutter"
   },
   "stock": {
     "openedWhen": "geöffnet {{when}}",

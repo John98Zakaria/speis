@@ -3337,7 +3337,8 @@
                             "spreads",
                             "sauces",
                             "snacks",
-                            "drinks"
+                            "drinks",
+                            "petfood"
                         ]
                     },
                     "name": {
@@ -3471,7 +3472,8 @@
                             "spreads",
                             "sauces",
                             "snacks",
-                            "drinks"
+                            "drinks",
+                            "petfood"
                         ]
                     },
                     "location_kind": {
@@ -3845,7 +3847,8 @@
                             "spreads",
                             "sauces",
                             "snacks",
-                            "drinks"
+                            "drinks",
+                            "petfood"
                         ]
                     },
                     "location_kind": {

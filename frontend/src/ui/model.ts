@@ -426,6 +426,7 @@ export const CATEGORY_KIND: Record<Category, LocationKind> = {
   sauces: "pantry",
   snacks: "pantry",
   drinks: "pantry",
+  petfood: "pantry",
 };
 
 /** A category's rough shelf life in this kind of place, if it has one. */

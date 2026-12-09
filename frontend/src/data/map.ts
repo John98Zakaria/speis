@@ -51,6 +51,7 @@ const CATEGORY_TILE: Record<Category, TileHue> = {
   sauces: "butter",
   snacks: "lilac",
   drinks: "grey",
+  petfood: "peach",
 };
 
 const MEMBER_HUES: readonly MemberHue[] = ["blue", "peach", "green", "lilac"];

@@ -4,13 +4,14 @@ import { useTranslation } from "react-i18next";
 import { createFoodCommand } from "../data/commands";
 import { useCommands, useFoodMap, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import { type FoodChoice, namedExactly, searchFoods } from "../ui/model";
+import { type FoodChoice, namedExactly } from "../ui/model";
 import { useName } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { Stepper } from "./CookSheet";
 import {
   deleteRecipeCommand,
   type Ingredient,
+  ingredientChoices,
   type Recipe,
   type RecipeDraft,
   saveRecipeCommand,
@@ -195,7 +196,7 @@ function Ingredients({
   const [staple, setStaple] = useState(false);
   const used = new Set(ingredients.map((i) => i.foodId));
   const text = query.trim();
-  const found = text ? searchFoods(foods, text).filter((f) => !used.has(f.id)) : [];
+  const found = text ? ingredientChoices(foods, text, used) : [];
   const exact = found.some((f) => namedExactly(f.names, text));
 
   const add = (foodId: string) => {
