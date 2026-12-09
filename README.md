@@ -52,4 +52,4 @@ It writes `frontend/src/api/openapi.json` and `frontend/src/api/schema.d.ts`. Co
 docker build -t speis .
 ```
 
-The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`. Receipts by email also needs `EMAIL_INGEST_SECRET` and `EMAIL_INGEST_MAIL_DOMAIN`, and the mail worker in [`mail/`](mail/README.md).
+The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`. Receipts by email also needs `EMAIL_INGEST_SECRET` and `EMAIL_INGEST_MAIL_DOMAIN`, and the mail worker in [`mail/`](mail/README.md). The daily reminder needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. To make a pair, run `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/`: the printed Application Server Key is `VAPID_PUBLIC_KEY`, and `sed '1d;$d' private_key.pem | tr -d '\n'` is `VAPID_PRIVATE_KEY`.

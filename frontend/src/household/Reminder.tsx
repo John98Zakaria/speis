@@ -1,20 +1,80 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMe, useUpdateMe } from "../data/queries";
+import { useData, useMe, useUpdateMe } from "../data/queries";
+import { type PushState, usePush } from "../pwa/push";
 import { Icon } from "../ui/Icon";
 import { SectionTitle } from "../ui/parts";
 
-function permission(): NotificationPermission | "unsupported" {
-  return "Notification" in window ? Notification.permission : "unsupported";
+const ROW = "m-0 border-divider border-t px-3.5 py-2.5 text-[13px] font-semibold text-ink-2";
+const ACTION =
+  "pressable flex min-h-12 w-full items-center justify-center border-divider border-t text-sm font-extrabold text-brand-ink disabled:opacity-50";
+
+/** What this phone's push state looks like under the time picker. */
+function PushRow({
+  state,
+  time,
+  busy,
+  onAllow,
+  onSignUp,
+}: {
+  state: PushState;
+  time: string;
+  busy: boolean;
+  onAllow: () => void;
+  onSignUp: () => void;
+}) {
+  const { t } = useTranslation();
+  switch (state) {
+    case "on":
+      return (
+        <p className={`${ROW} flex items-center gap-2 text-brand-ink`}>
+          <Icon name="check" size={16} />
+          {t("flows.reminder.on", { time })}
+        </p>
+      );
+    case "not-signed-up":
+      return (
+        <>
+          <p className={ROW}>{t("flows.reminder.notSignedUp")}</p>
+          <button type="button" disabled={busy} onClick={onSignUp} className={ACTION}>
+            {t("flows.reminder.tryAgain")}
+          </button>
+        </>
+      );
+    case "ask":
+      return (
+        <button type="button" disabled={busy} onClick={onAllow} className={ACTION}>
+          {t("flows.reminder.allow")}
+        </button>
+      );
+    case "blocked":
+      return (
+        <div className={ROW}>
+          <span className="block font-extrabold text-ink">{t("flows.reminder.blocked")}</span>
+          {t("flows.reminder.blockedHow")}
+        </div>
+      );
+    case "home-screen-only":
+      return <p className={ROW}>{t("flows.reminder.homeScreenOnly")}</p>;
+    case "unsupported":
+      return <p className={ROW}>{t("flows.reminder.unsupported")}</p>;
+  }
 }
 
-/** When the daily reminder arrives, and this phone's permission to show it. */
+/** When the daily reminder arrives, and whether this phone gets it. */
 export function Reminder() {
   const { t } = useTranslation();
   const me = useMe().data;
   const updateMe = useUpdateMe();
-  const [allowed, setAllowed] = useState(permission);
+  const push = usePush(useData());
+  const [busy, setBusy] = useState(false);
   if (!me) return null;
+  const act = (action: () => Promise<void>) => {
+    setBusy(true);
+    void action()
+      .catch(() => undefined)
+      .finally(() => setBusy(false));
+  };
   return (
     <section className="flex flex-col gap-1.5">
       <SectionTitle>{t("flows.reminder.title")}</SectionTitle>
@@ -38,19 +98,14 @@ export function Reminder() {
             className="h-11 rounded-xl border-[1.5px] border-line bg-card px-2 text-base font-bold text-ink outline-none focus:border-brand"
           />
         </label>
-        {allowed === "default" && (
-          <button
-            type="button"
-            onClick={() => void Notification.requestPermission().then(setAllowed)}
-            className="pressable flex min-h-12 w-full items-center justify-center border-divider border-t text-sm font-extrabold text-brand-ink"
-          >
-            {t("flows.reminder.allow")}
-          </button>
-        )}
-        {allowed === "denied" && (
-          <p className="m-0 border-divider border-t px-3.5 py-2.5 text-[13px] font-semibold text-ink-2">
-            {t("flows.reminder.blocked")}
-          </p>
+        {push.state && (
+          <PushRow
+            state={push.state}
+            time={me.digestTime}
+            busy={busy}
+            onAllow={() => act(push.allow)}
+            onSignUp={() => act(push.signUp)}
+          />
         )}
       </div>
     </section>

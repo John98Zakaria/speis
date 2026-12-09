@@ -276,7 +276,7 @@ async def accept_invite(
                 user_id=user.id,
                 household_id=invite.household_id,
                 role="member",
-                notify_expiry=False,
+                notify_expiry=True,
             )
         )
         invite.used_at = now

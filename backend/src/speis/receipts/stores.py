@@ -22,6 +22,15 @@ PARSERS: Parsers = {
     "wolt": parse_wolt,
 }
 PHOTO_PARSERS: Parsers = {"aldi": parse_aldi, "rewe": parse_rewe_photo, "edeka": parse_edeka}
+# The names people know the stores by, as `RECEIPT_STORES` in the frontend shows them.
+STORE_NAMES: Mapping[str, str] = {
+    "kaufland": "Kaufland",
+    "rewe": "REWE",
+    "nahkauf": "Nahkauf",
+    "edeka": "EDEKA",
+    "wolt": "Wolt Market",
+    "aldi": "Aldi",
+}
 
 
 class StoreReceipt(ParsedReceipt, frozen=True, kw_only=True):

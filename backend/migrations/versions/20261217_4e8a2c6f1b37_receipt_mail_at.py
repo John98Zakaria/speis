@@ -1,8 +1,8 @@
 """a household notes when a member's mail first reached its receipt address
 
 Revision ID: 4e8a2c6f1b37
-Revises: 6d1f4b8e2a93
-Create Date: 2026-12-16 09:00:00
+Revises: 4b9d2f6a8e17
+Create Date: 2026-12-17 09:00:00
 """
 
 from collections.abc import Sequence
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "4e8a2c6f1b37"
-down_revision: str | Sequence[str] | None = "6d1f4b8e2a93"
+down_revision: str | Sequence[str] | None = "4b9d2f6a8e17"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

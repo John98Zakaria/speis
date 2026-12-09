@@ -828,7 +828,7 @@ Mail reaches the server through Cloudflare Email Routing on `EMAIL_INGEST_MAIL_D
 | `GOOGLE_CLIENT_SECRET` | | Sign-in |
 | `COOKIE_SECRET` | 32 random bytes, base64 | Signs the short-lived OAuth state cookie |
 | `OFF_URL` | `https://world.openfoodfacts.org` (the default) | Open Food Facts server; tests point it at a stub |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | | Phase 2, push |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/` prints the public key; the private key is `private_key.pem` without its first and last line, on one line | Pushes: the daily reminder. Push is on when both are set. The VAPID subject is `PUBLIC_URL` |
 | `EMAIL_INGEST_SECRET` | 32 random bytes, base64 | The Cloudflare Email Worker sends it with each receipt mail |
 | `EMAIL_INGEST_MAIL_DOMAIN` | `bon.speis.jsorial.com` | The domain of the household receipt addresses |
 | `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |

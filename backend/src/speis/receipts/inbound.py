@@ -11,10 +11,11 @@ from uuid import UUID
 import anyio
 import msgspec
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
-from litestar import Controller, Litestar, Request, delete, get, post
+from litestar import Controller, Litestar, Request, Response, delete, get, post
+from litestar.background_tasks import BackgroundTask
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotAuthorizedException, NotFoundException
-from litestar.params import FromPath, HeaderParameter, JSONBody
+from litestar.params import FromPath, HeaderParameter, JSONBody, SkipValidation
 from msgspec import Meta, Struct
 from sqlalchemy import ColumnElement, Select, func, select, update
 from sqlalchemy import delete as sql_delete
@@ -31,8 +32,11 @@ from speis.db.models import (
     User,
     WaitingReceipt,
 )
+from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
+from speis.notifications.text import ForwardingRequested, Message, ReceiptArrived
 from speis.receipts.mail import (
     ADDRESS_PATTERN,
+    SERVICE_LABELS,
     forwarding_confirmation,
     new_address,
     receipt_pdfs,
@@ -40,6 +44,7 @@ from speis.receipts.mail import (
     verified_senders,
 )
 from speis.receipts.routes import MAX_BYTES, read_receipt
+from speis.receipts.stores import STORE_NAMES
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -223,6 +228,24 @@ def _own_mailboxes(membership: Membership) -> Select[str]:
     return select(ReceiptMailbox.address).where(*_own(membership)).order_by(ReceiptMailbox.address)
 
 
+class Notice(Struct, frozen=True):
+    """A push about a mail, to send once the mail's changes are committed."""
+
+    user_ids: list[UUID]
+    message: Message
+    url: str
+    tag: str
+
+
+async def _push_quietly(sessions: Sessions, notice: Notice, push: PushSender) -> None:
+    try:
+        await push_to_users(
+            sessions, notice.user_ids, message_push(notice.message, notice.url, notice.tag), push
+        )
+    except Exception:
+        logger.exception("Pushing about a receipt mail failed")
+
+
 @post(
     "/inbound/receipts",
     status_code=204,
@@ -236,24 +259,46 @@ async def inbound_receipts(
     envelope_from: Annotated[str, HeaderParameter(name="X-Speis-From")],
     settings: NamedDependency[Settings],
     db_session: NamedDependency[AsyncSession],
-) -> None:
+    # Litestar cannot check a Protocol or a Callable.
+    push: NamedDependency[SkipValidation[PushSender | None]],
+    sessions: NamedDependency[SkipValidation[Sessions]],
+) -> Response[None]:
     """A raw mail from the Cloudflare Email Worker. Each PDF receipt it carries waits for review
     in the household that owns the recipient address, when a member sent it or a member's
     mailbox forwarded it. A mail service's request to confirm a member's forwarding waits for
     the household too. Any other mail answers 204 too and stores nothing, so the answer tells
-    nothing about addresses or members. Speis never replies to a mail."""
+    nothing about addresses or members. Speis never replies to a mail.
+
+    Waiting receipts push every member of the household, and a confirmation pushes the member
+    whose mailbox asks. The push goes out after the session commits and the 204 is sent, so a
+    mail that was not kept pushes nobody and a slow push service never holds up the answer."""
     expected = f"Bearer {settings.email_ingest_secret}".encode()
     given = request.headers.get("authorization", "").encode()
     if settings.email_ingest_secret is None or not hmac.compare_digest(expected, given):
         raise NotAuthorizedException()
+    notice = await _take_mail(request, recipient, envelope_from, settings, db_session)
+    if notice is None or push is None:
+        return Response(None, status_code=204)
+    return Response(
+        None, status_code=204, background=BackgroundTask(_push_quietly, sessions, notice, push)
+    )
+
+
+async def _take_mail(
+    request: Request,
+    recipient: str,
+    envelope_from: str,
+    settings: Settings,
+    db_session: AsyncSession,
+) -> Notice | None:
     local_part = recipient_local_part(recipient, settings.email_ingest_mail_domain or "")
     if local_part is None:
-        return
+        return None
     household_id = await db_session.scalar(
         select(Household.id).where(Household.receipt_address == local_part)
     )
     if household_id is None:
-        return
+        return None
     message = email.message_from_bytes(await request.body(), policy=email.policy.default)
     members = set(
         await db_session.scalars(
@@ -276,7 +321,7 @@ async def inbound_receipts(
                 envelope_from,
                 str((message.get_all("Authentication-Results") or [""])[0]),
             )
-            return
+            return None
         await _mail_arrived(db_session, household_id)
         fields = {
             "service": confirmation.service,
@@ -289,8 +334,28 @@ async def inbound_receipts(
             .values(household_id=household_id, requester=confirmation.requester, **fields)
             .on_conflict_do_update(constraint="uq_forwarding_confirmations_requester", set_=fields)
         )
-        return
+        requesters = await db_session.scalars(
+            select(User.id)
+            .join(Membership, Membership.user_id == User.id)
+            .where(
+                Membership.household_id == household_id,
+                func.lower(User.email) == confirmation.requester,
+            )
+            .union(
+                select(ReceiptMailbox.user_id).where(
+                    ReceiptMailbox.household_id == household_id,
+                    ReceiptMailbox.address == confirmation.requester,
+                )
+            )
+        )
+        return Notice(
+            user_ids=list(requesters),
+            message=ForwardingRequested(service=SERVICE_LABELS[confirmation.service]),
+            url=f"/h/{household_id}/settings",
+            tag=f"forwarding:{household_id}",
+        )
     await _mail_arrived(db_session, household_id)
+    receipts = []
     for content in receipt_pdfs(message):
         if len(content) > MAX_BYTES:
             continue
@@ -300,6 +365,7 @@ async def inbound_receipts(
             continue
         if not receipt.lines:
             continue
+        receipts.append(receipt)
         db_session.add(
             WaitingReceipt(
                 household_id=household_id,
@@ -308,6 +374,22 @@ async def inbound_receipts(
                 missing=msgspec.to_builtins(receipt.missing),
             )
         )
+    if not receipts:
+        return None
+    first = receipts[0]
+    everyone = await db_session.scalars(
+        select(Membership.user_id).where(Membership.household_id == household_id)
+    )
+    return Notice(
+        user_ids=list(everyone),
+        message=ReceiptArrived(
+            count=len(receipts),
+            store=STORE_NAMES.get(first.store, first.store),
+            items=len(first.lines),
+        ),
+        url=f"/h/{household_id}/add",
+        tag=f"receipt:{household_id}",
+    )
 
 
 async def _mail_arrived(db: AsyncSession, household_id: UUID) -> None:

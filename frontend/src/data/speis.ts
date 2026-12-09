@@ -64,5 +64,9 @@ export interface SpeisData {
   renameLocation(householdId: string, locationId: string, name: string): Promise<ApiHousehold>;
   orderLocations(householdId: string, locationIds: string[]): Promise<ApiHousehold>;
   deleteLocation(householdId: string, locationId: string): Promise<ApiHousehold>;
+  /** The key a phone signs up for pushes with, or null while push is off on this server. */
+  pushKey(): Promise<string | null>;
+  signUpForPush(subscription: Schemas["NewSubscription"]): Promise<void>;
+  signOffPush(endpoint: string): Promise<void>;
   signOut(): Promise<void>;
 }

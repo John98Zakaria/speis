@@ -170,7 +170,7 @@ class Membership:
 	user_id: UUID
 	household_id: UUID
 	role: Literal["owner", "member"]
-	notify_expiry: bool          # default True for the main household, False otherwise
+	notify_expiry: bool          # default True for the main household and a joined one, False for one you start
 
 class Invite:
 	token: str                   # random, single use

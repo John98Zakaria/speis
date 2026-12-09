@@ -187,6 +187,18 @@ export function createApiData(baseUrl = ""): SpeisData {
           params: { path: { household_id: id, location_id: locationId } },
         }),
       ),
+    async pushKey() {
+      const { data, response } = await api.GET("/api/push/key");
+      if (response.status === 404) return null;
+      if (!data) throw new ApiError(response.status, null);
+      return data.key;
+    },
+    signUpForPush: async (subscription) => {
+      await ok(api.PUT("/api/me/push-subscriptions", { body: subscription }));
+    },
+    signOffPush: async (endpoint) => {
+      await ok(api.DELETE("/api/me/push-subscriptions", { body: { endpoint } }));
+    },
     signOut: async () => {
       await ok(api.POST("/api/auth/logout"));
     },

@@ -12,6 +12,7 @@ import { ApiError } from "../data/api";
 import { rememberDeviceWelcomed, type TourStep } from "../data/device";
 import { keys, useData, useUpdateMe } from "../data/queries";
 import { type HomeScreenMode, useInstall } from "../pwa/install";
+import { signUp } from "../pwa/push";
 import { Icon, type IconName } from "../ui/Icon";
 import type { Me } from "../ui/model";
 import { Choice, PrimaryButton, SectionLabel } from "../ui/parts";
@@ -498,6 +499,7 @@ export function Reminder({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
+  const data = useData();
   const updateMe = useUpdateMe();
   const [time, setTime] = useState(me.digestTime);
   const [other, setOther] = useState(
@@ -514,6 +516,10 @@ export function Reminder({
     try {
       if ("Notification" in window && Notification.permission === "default") {
         await Notification.requestPermission();
+      }
+      // Signing up waits for the service worker, so the steps go on without it.
+      if ("Notification" in window && Notification.permission === "granted") {
+        void signUp(data).catch(() => undefined);
       }
       await updateMe({ digest_time: time });
     } catch {

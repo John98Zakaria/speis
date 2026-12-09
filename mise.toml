@@ -17,6 +17,8 @@ DEV_LOGIN = "true"
 LOG_FORMAT = "text"
 EMAIL_INGEST_SECRET = "dev-only-email-ingest-secret-for-the-mail-worker"
 EMAIL_INGEST_MAIL_DOMAIN = "bon.localhost"
+VAPID_PUBLIC_KEY = "BFLPg542UdA8K2P1S88gX86mqFgJCXpO3Tz-_FRiTu7f5J_2G4iFued44-DCZOUu9TLHbGjFM3wzz1N3ExDICfs"
+VAPID_PRIVATE_KEY = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgqImj89IC6phzLnXOMwO0f4hw4EZHj0J3xaFm9Svdfu+hRANCAARSz4OeNlHQPCtj9UvPIF/OpqhYCQl6Tt08/vxUYk7u3+Sf9huIhbnneOPgwmTlLvUyx2xoxTN8M89TdxMQyAn7"
 _.file = ".env"
 
 [tasks.install]

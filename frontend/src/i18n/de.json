@@ -790,7 +790,13 @@
       "at": "Kommt um",
       "hint": "Nur an Tagen, an denen etwas weg muss.",
       "allow": "Mitteilungen erlauben",
-      "blocked": "Mitteilungen sind in den Einstellungen dieses Browsers blockiert."
+      "on": "Erinnerungen auf diesem Handy um {{time}}",
+      "notSignedUp": "Erlaubt, aber dieses Handy ist noch nicht angemeldet",
+      "tryAgain": "Nochmal versuchen",
+      "blocked": "In den Einstellungen des Handys blockiert",
+      "blockedHow": "Zum Erlauben schalte Mitteilungen für Speis ein: in den Website-Einstellungen des Browsers, oder auf dem iPhone unter Einstellungen › Mitteilungen › Speis.",
+      "homeScreenOnly": "Auf dem iPhone kommen Erinnerungen nur in der App vom Home-Bildschirm.",
+      "unsupported": "Dieser Browser kann keine Erinnerungen zeigen."
     },
     "install": {
       "title": "Speis installieren",

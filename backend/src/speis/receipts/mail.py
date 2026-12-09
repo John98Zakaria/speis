@@ -102,6 +102,8 @@ class ForwardingService:
     forwards to it. Outlook.com and Hotmail forward without asking."""
 
     name: str
+    # The name people know the service by.
+    label: str
     # The confirmation's header From, which Cloudflare must vouch for.
     sender: re.Pattern[str]
     link: re.Pattern[str]
@@ -112,12 +114,14 @@ class ForwardingService:
 FORWARDING_SERVICES = (
     ForwardingService(
         "gmail",
+        "Gmail",
         sender=re.compile(r"forwarding-noreply@google\.com"),
         link=re.compile(r"https://mail(?:-settings)?\.google\.com/mail/[^\s<>\"']*vf-[^\s<>\"']+"),
         code=re.compile(r"\(#(\d{6,})\)"),
     ),
     ForwardingService(
         "yahoo",
+        "Yahoo",
         # Yahoo's own senders only: any address of yahoo-inc.com, and no-reply on yahoo.com.
         sender=re.compile(
             r"[^@\s]+@(?:[a-z0-9-]+\.)*yahoo-inc\.com|no-?reply@(?:[a-z0-9-]+\.)*yahoo\.com"
@@ -128,6 +132,9 @@ FORWARDING_SERVICES = (
         ),
     ),
 )
+
+
+SERVICE_LABELS = {service.name: service.label for service in FORWARDING_SERVICES}
 
 
 @dataclass(frozen=True)

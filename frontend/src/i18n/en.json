@@ -790,7 +790,13 @@
       "at": "Arrives at",
       "hint": "Only on days when something needs using up.",
       "allow": "Allow notifications",
-      "blocked": "Notifications are blocked in this browser's settings."
+      "on": "Reminders on this phone at {{time}}",
+      "notSignedUp": "Allowed, but this phone is not signed up yet",
+      "tryAgain": "Try again",
+      "blocked": "Blocked in the phone's settings",
+      "blockedHow": "To allow them, turn notifications on for Speis: in the browser's site settings, or on iPhone under Settings › Notifications › Speis.",
+      "homeScreenOnly": "On iPhone, reminders only work from the Home Screen app.",
+      "unsupported": "This browser cannot show reminders."
     },
     "install": {
       "title": "Install Speis",
