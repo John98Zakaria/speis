@@ -533,6 +533,10 @@
     "button": "Einkauf auspacken"
   },
   "flows": {
+    "update": {
+      "ready": "Neue Version verfügbar.",
+      "refresh": "Neu laden"
+    },
     "estimated": "geschätzt",
     "setDate": {
       "title": "Was steht auf der Packung?",

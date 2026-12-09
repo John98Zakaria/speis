@@ -533,6 +533,10 @@
     "button": "Unpack shopping"
   },
   "flows": {
+    "update": {
+      "ready": "A new version is ready.",
+      "refresh": "Refresh"
+    },
     "estimated": "estimated",
     "setDate": {
       "title": "What does the package say?",
