@@ -3349,6 +3349,9 @@
                     "tile_fg": {
                         "type": "string"
                     },
+                    "icon": {
+                        "type": "string"
+                    },
                     "shelf_life_days": {
                         "$ref": "#/components/schemas/ShelfLife"
                     },
@@ -3363,6 +3366,7 @@
                 "type": "object",
                 "required": [
                     "date_kind",
+                    "icon",
                     "key",
                     "name",
                     "shelf_life_days",
@@ -3808,6 +3812,16 @@
                     "short": {
                         "$ref": "#/components/schemas/Names"
                     },
+                    "icon": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "aliases": {
                         "items": {
                             "type": "string"
@@ -3911,6 +3925,7 @@
                     "custom",
                     "date_kind",
                     "default_location_id",
+                    "icon",
                     "id",
                     "key",
                     "location_kind",

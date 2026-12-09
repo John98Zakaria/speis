@@ -31,7 +31,7 @@ class CategoryOut(Struct):
     tile_bg: str
     tile_fg: str
     icon: str
-    """A Lucide icon name."""
+    """An icon name, for a tile that stands for the whole category."""
     shelf_life_days: ShelfLife
     date_kind: DateKind
 
@@ -42,8 +42,8 @@ class FoodOut(Struct):
     custom: bool
     name: Names
     short: Names
-    icon: str
-    """A Lucide icon name: the catalog food's own, else its category's."""
+    icon: str | None
+    """The catalog food's icon name. None for a custom food, whose tile shows its letters."""
     aliases: list[str]
     category: Category
     location_kind: LocationKind
@@ -96,7 +96,7 @@ def food_out(food: Food, habit: FoodHabit | None, locations: Sequence[Location])
         custom=food.key is None,
         name=Names(de=food.name_de, en=food.name_en),
         short=Names(de=food.short_de, en=food.short_en),
-        icon=food_icon(food.key, food.category),
+        icon=food_icon(food.key),
         aliases=food.aliases,
         category=food.category,
         location_kind=food.location_kind,

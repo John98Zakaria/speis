@@ -7,7 +7,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check-i18n": "node scripts/check-i18n.ts",
-    "generate-icons": "pwa-assets-generator"
+    "generate-icons": "pwa-assets-generator",
+    "food-icons": "node scripts/food-icons.ts"
   },
   "dependencies": {
     "@fontsource-variable/nunito": "^5.3.0",

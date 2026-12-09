@@ -82,16 +82,14 @@ def load_catalog(path: Path = CATALOG_PATH) -> Catalog:
 
 
 @cache
-def _icons() -> tuple[dict[str, str], dict[Category, str]]:
-    catalog = load_catalog()
-    return {f.key: f.icon for f in catalog.foods}, {c.key: c.icon for c in catalog.categories}
+def _food_icons() -> dict[str, str]:
+    return {food.key: food.icon for food in load_catalog().foods}
 
 
-def food_icon(key: str | None, category: Category) -> str:
-    """A built-in food's own icon. A custom food, or one the catalog no longer has, gets its
-    category's."""
-    foods, categories = _icons()
-    return foods.get(key or "") or categories[category]
+def food_icon(key: str | None) -> str | None:
+    """A built-in food's icon. A custom food, or one the catalog no longer has, has none, and its
+    tile shows its letters."""
+    return _food_icons().get(key) if key is not None else None
 
 
 def catalog_shelf_life(food_days: dict[str, int], category: Category, kind: str) -> int | None:

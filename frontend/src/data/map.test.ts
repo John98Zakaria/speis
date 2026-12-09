@@ -26,6 +26,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     custom: false,
     name: { de, en: `${de} (en)` },
     short: { de: de.slice(0, 2), en: de.slice(0, 2) },
+    icon: "milk",
     aliases: [],
     category: "dairy",
     location_kind: "fridge",

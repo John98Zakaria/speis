@@ -22,10 +22,10 @@ def test_fresh_meat_fish_and_cream_default_to_use_by() -> None:
     assert kinds["milk"] == kinds["pasta"] == "best_before"
 
 
-def test_a_custom_food_takes_its_categorys_icon() -> None:
-    assert food_icon("cream", "dairy") == "jug"
-    assert food_icon(None, "dairy") == "milk"
-    assert food_icon("dropped_from_the_catalog", "fish") == "fish"
+def test_only_a_built_in_food_has_an_icon() -> None:
+    assert food_icon("cream") == "jug"
+    assert food_icon(None) is None
+    assert food_icon("dropped_from_the_catalog") is None
 
 
 def test_a_catalog_with_duplicate_keys_is_rejected() -> None:
