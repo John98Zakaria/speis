@@ -23,6 +23,7 @@ from speis.db.models import (
     ShoppingEntryRow,
     pack_size,
 )
+from speis.domain import Level
 from speis.foods.catalog import catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
@@ -39,6 +40,7 @@ from speis.stock.apply import (
     LotKey,
     Move,
     SetExpiry,
+    SetLevel,
     UseUp,
     apply,
     touched_keys,
@@ -354,7 +356,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             command.units if command.pack_size is None else ceil(command.units / command.pack_size)
         )
         record.shopping = await _fulfil_shopping(db, ctx, command.food_id, packs)
-    elif isinstance(command, UseUp | Discard | Gone) and source in before:
+    elif isinstance(command, UseUp | Discard | Gone | SetLevel) and source in before:
         food = await _require_food(db, ctx, source.food_id)
         record.shopping = await _top_up(db, ctx, food, command.occurred_at)
     return record
@@ -474,6 +476,12 @@ async def _fulfil_shopping(
     ]
 
 
+def counted_units(units: int, level: Level) -> int:
+    """The units of a lot that count toward its food's minimum. A nearly empty opened unit does
+    not: the last milk at `low` puts milk on the list."""
+    return units - 1 if level == "low" else units
+
+
 def shortfall(min_quantity: int, pack: int, left: int) -> int:
     """The packs to buy to get back to `min_quantity` units with `left` units at home. A unit is a
     piece for a food counted by the piece, else a container, and a pack holds `pack` units."""
@@ -484,20 +492,21 @@ async def _top_up(
     db: AsyncSession, ctx: Context, food: Food, at: datetime
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
     """With fewer than its minimum at home, a food goes on the shopping list for the difference.
-    An entry that already asks for as much or more stays as it is."""
+    An entry that already asks for as much or more stays as it is, and so does one in the basket."""
     food_id = food.id
     habit = await db.get(FoodHabit, (ctx.household_id, food_id), populate_existing=True)
-    left = await db.scalar(
-        select(func.coalesce(func.sum(LotRow.units), 0)).where(
+    lots = await db.execute(
+        select(LotRow.units, LotRow.level).where(
             LotRow.household_id == ctx.household_id, LotRow.food_id == food_id
         )
     )
-    missing = shortfall(habit.min_quantity if habit else 1, pack_size(food, habit) or 1, left or 0)
+    left = sum(counted_units(units, level) for units, level in lots)
+    missing = shortfall(habit.min_quantity if habit else 1, pack_size(food, habit) or 1, left)
     if missing == 0:
         return []
     key = ShoppingKey(food_id, None)
     entry = await _find_entry(db, ctx, key)
-    if entry is not None and entry.quantity >= missing:
+    if entry is not None and (entry.quantity >= missing or entry.checked_at is not None):
         return []
     new = (
         structs.replace(entry, quantity=missing)

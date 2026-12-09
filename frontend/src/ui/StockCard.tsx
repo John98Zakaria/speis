@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { moveCommand, openCommand, takeOutCommand } from "../data/commands";
-import { shortfall } from "../data/optimistic";
+import { countedUnits, shortfall } from "../data/optimistic";
 import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
@@ -90,13 +90,15 @@ export function useStockAction(householdId: string) {
     const label = item.counted && units > 1 ? `${named} ×${units}` : named;
     const done = t(`actions.done.${action}`, { name: label });
     const food = foods?.find((f) => f.id === item.foodId);
+    // The opened unit goes first, so what stays of this lot is sealed.
     const left = (stock ?? [])
       .filter((other) => other.foodId === item.foodId)
-      .reduce((sum, other) => sum + other.units, 0);
+      .reduce((sum, other) => sum + countedUnits(other.units, other.level), 0);
+    const leftAfter = left - countedUnits(item.units, item.level) + Math.max(0, item.units - units);
     const listed = (shopping ?? []).some((entry) => entry.foodId === item.foodId);
     const restocks =
       (action === "eaten" || action === "discarded") &&
-      shortfall(food?.minQuantity ?? 1, food?.packSize ?? 1, left - units) > 0;
+      shortfall(food?.minQuantity ?? 1, food?.packSize ?? 1, leftAfter) > 0;
     undoable(command, restocks && !listed ? t("actions.onList", { done }) : done);
   };
 }

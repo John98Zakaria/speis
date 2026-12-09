@@ -540,6 +540,79 @@ async def test_undo_puts_back_what_the_list_asked_for_before(anna: Home) -> None
     assert [lot["units"] for lot in await anna.lots()] == [3]
 
 
+async def test_a_nearly_empty_last_one_puts_it_on_the_list(anna: Home) -> None:
+    await anna.send(anna.add())
+
+    await anna.send(low := command("set_level", lot=anna.key(), level="low"))
+    assert listed(await anna.shopping()) == [(MILK, 1, True)]
+    await anna.send(command("undo", event_id=low["id"]))
+
+    assert await anna.shopping() == []
+    assert [lot["level"] for lot in await anna.lots()] == ["full"]
+
+
+async def test_a_nearly_empty_one_with_a_sealed_one_at_home_stays_off_the_list(
+    anna: Home,
+) -> None:
+    await anna.send(anna.add(), anna.add(expires_on="2026-12-20"))
+
+    await anna.send(command("set_level", lot=anna.key(), level="low"))
+
+    assert await anna.shopping() == []
+
+
+async def test_a_nearly_empty_one_does_not_count_toward_the_minimum(anna: Home) -> None:
+    await anna.send(
+        command("set_min_quantity", food_id=CREAM, min_quantity=3),
+        anna.add(CREAM, units=2),
+        anna.add(CREAM, expires_on="2026-12-06"),
+    )
+    assert await anna.shopping() == []
+
+    await anna.send(command("set_level", lot=anna.key(CREAM, expires_on="2026-12-06"), level="low"))
+
+    assert listed(await anna.shopping()) == [(CREAM, 1, True)]
+
+
+async def test_nearly_empty_never_lowers_what_the_list_asks_for(anna: Home) -> None:
+    await anna.send(anna.add(), command("shopping_add", food_id=MILK, quantity=5))
+
+    await anna.send(command("set_level", lot=anna.key(), level="low"))
+
+    assert listed(await anna.shopping()) == [(MILK, 5, False)]
+
+
+async def test_the_minimum_leaves_an_entry_in_the_basket_alone(anna: Home) -> None:
+    await anna.send(
+        command("set_min_quantity", food_id=CREAM, min_quantity=3),
+        anna.add(CREAM, units=3),
+        command("shopping_add", food_id=CREAM),
+        command("shopping_check", food_id=CREAM),
+    )
+
+    await anna.send(command("use_up", lot=anna.key(CREAM), units=2))
+
+    [entry] = await anna.shopping()
+    assert (entry["quantity"], entry["auto"]) == (1, False)
+    assert entry["checked_at"] is not None
+
+
+async def test_a_removed_entry_comes_back_only_with_the_next_level_or_take_out(
+    anna: Home,
+) -> None:
+    await anna.send(anna.add(), command("set_level", lot=anna.key(), level="low"))
+    await anna.send(command("shopping_remove", food_id=MILK))
+
+    await anna.send(
+        command("confirm", lot=anna.key()),
+        command("move", lot=anna.key(), to_location_id=anna.pantry),
+    )
+    assert await anna.shopping() == []
+    await anna.send(command("set_level", lot=anna.key(location_id=anna.pantry), level="low"))
+
+    assert listed(await anna.shopping()) == [(MILK, 1, True)]
+
+
 async def test_a_food_counted_by_the_piece_counts_its_minimum_in_pieces(anna: Home) -> None:
     eggs = anna.key(EGGS)
     await anna.send(

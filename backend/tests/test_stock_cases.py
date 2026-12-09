@@ -7,6 +7,7 @@ import msgspec
 import pytest
 
 from speis.stock.apply import Lot, LotCommand, apply
+from speis.stock.service import counted_units, shortfall
 
 CASES_FILE = Path(__file__).parents[2] / "shared" / "stock-cases.json"
 SUITE = json.loads(CASES_FILE.read_text())
@@ -34,3 +35,15 @@ def test_shared_stock_case(case: dict[str, Any]) -> None:
 
     assert as_set(outcome.stock) == as_set([lot(fields) for fields in case["expected"]])
     assert outcome.units == case["units"]
+
+
+@pytest.mark.parametrize(
+    "case", SUITE["shortfall_cases"], ids=[case["name"] for case in SUITE["shortfall_cases"]]
+)
+def test_shared_shortfall_case(case: dict[str, Any]) -> None:
+    milk = UUID(SUITE["lot_defaults"]["food_id"])
+    lots = [lot(fields) for fields in case["stock"]]
+
+    left = sum(counted_units(each.units, each.level) for each in lots if each.food_id == milk)
+
+    assert shortfall(case["min_quantity"], case["pack_size"] or 1, left) == case["packs"]
