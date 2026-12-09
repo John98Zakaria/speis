@@ -10,7 +10,7 @@ from msgspec import Struct
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.barcodes.off import fetch_product
+from speis.barcodes.off import fetch_product, without_brand
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
@@ -24,7 +24,8 @@ class Alias(Struct):
 
 
 class Product(Struct):
-    """What Open Food Facts calls the package, shown as a hint and never stored."""
+    """What Open Food Facts calls the package, without its brand, shown as a hint and filled in
+    as the variety. Never stored by the server."""
 
     name: str | None
     quantity: str | None
@@ -91,7 +92,11 @@ class BarcodesController(Controller):
         off = await fetch_product(code, settings.public_url, settings.off_url)
         if off is None:
             return Unknown(product=None)
-        product = Product(name=off.name(request.user.locale), quantity=off.quantity or None)
+        full_name = off.name(request.user.locale)
+        product = Product(
+            name=full_name and without_brand(full_name, off.brands),
+            quantity=off.quantity or None,
+        )
         foods = (
             await db_session.execute(
                 select(
@@ -103,8 +108,9 @@ class BarcodesController(Controller):
                 .order_by(Food.key)
             )
         ).all()
-        name = product.name or ""
-        matches = match_categories(off.categories_tags, name, [OffFood(*row) for row in foods])
+        matches = match_categories(
+            off.categories_tags, full_name or "", [OffFood(*row) for row in foods]
+        )
         if not matches:
             return Unknown(product=product)
         return Suggested(food_ids=matches, product=product)

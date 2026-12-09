@@ -772,6 +772,7 @@ export interface components {
                 [key: string]: number;
             };
             variants: string[];
+            needs_variant: boolean;
             pack_size: number | null;
         };
         /** ForwardingRequest */

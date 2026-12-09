@@ -3909,6 +3909,9 @@
                         },
                         "type": "array"
                     },
+                    "needs_variant": {
+                        "type": "boolean"
+                    },
                     "pack_size": {
                         "oneOf": [
                             {
@@ -3934,6 +3937,7 @@
                     "location_kind",
                     "min_quantity",
                     "name",
+                    "needs_variant",
                     "opened_days",
                     "pack_size",
                     "predicted_days",
