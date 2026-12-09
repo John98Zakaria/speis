@@ -27,7 +27,9 @@ import type {
   WaitingReceipt,
 } from "../ui/model";
 import { useLanguage } from "../ui/parts";
+import type { CategoryInfo } from "./map";
 import {
+  toCategory,
   toFoods,
   toHistory,
   toHousehold,
@@ -147,8 +149,9 @@ export function useWaste(householdId: string, month: string) {
 }
 
 /** The catalog's categories with their rough estimates, for naming a new food. */
-export function useCategories(householdId: string) {
-  return useQuery(foodsQuery(useSpeis(), householdId)).data?.categories;
+export function useCategories(householdId: string): CategoryInfo[] | undefined {
+  const categories = useQuery(foodsQuery(useSpeis(), householdId)).data?.categories;
+  return useMemo(() => categories?.map(toCategory), [categories]);
 }
 
 export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {

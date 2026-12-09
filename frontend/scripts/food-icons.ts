@@ -15,7 +15,6 @@ const libraries: [string, Icons][] = [
   ["lucide-static", icons("../node_modules/lucide-static/icon-nodes.json")],
   ["@lucide/lab", icons("../node_modules/@lucide/lab/icon-nodes.json")],
 ];
-const sources: Icons[] = [drawn, ...libraries.map(([, set]) => set)];
 
 const shadowed = Object.keys(drawn).flatMap((name) =>
   libraries.filter(([, set]) => name in set).map(([source]) => `${name} (also in ${source})`),
@@ -27,13 +26,16 @@ if (shadowed.length > 0) {
 
 const names = [
   ...new Set(
-    [...read("../../backend/src/speis/foods/foods.yaml").matchAll(/\bicon: ([\w-]+)/g)].flatMap(
-      ([, name]) => (name ? [name] : []),
+    [...read("../../backend/src/speis/foods/foods.yaml").matchAll(/\bicon: ([\w-]+)/g)].map(
+      (match) => match[1] as string,
     ),
   ),
 ].sort();
 
-const unknown = names.filter((name) => !sources.some((set) => name in set));
+const available = new Map(
+  [drawn, ...libraries.map(([, set]) => set)].flatMap((set) => Object.entries(set)).reverse(),
+);
+const unknown = names.filter((name) => !available.has(name));
 if (unknown.length > 0) {
   console.error(
     `foods.yaml names icons that no source has: ${unknown.join(", ")}. ` +
@@ -42,9 +44,9 @@ if (unknown.length > 0) {
   process.exit(1);
 }
 
-const nodes = (name: string): IconNode => sources.find((set) => name in set)?.[name] ?? [];
-
-const body = names.map((name) => `  ${JSON.stringify(name)}: ${JSON.stringify(nodes(name))},`);
+const body = names.map(
+  (name) => `  ${JSON.stringify(name)}: ${JSON.stringify(available.get(name))},`,
+);
 
 writeFileSync(
   new URL("../src/ui/foodIcons.gen.ts", import.meta.url),

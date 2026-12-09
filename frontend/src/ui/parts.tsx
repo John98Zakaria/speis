@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FOOD_ICONS, type FoodIconName } from "./foodIcons.gen";
-import { Icon, type IconName } from "./Icon";
+import { Icon, type IconName, StrokeSvg } from "./Icon";
 import {
   type DatedItem,
   type ExpiryBadge,
@@ -32,6 +32,7 @@ const TILE_SIZE = {
   md: "size-[38px] rounded-[11px] text-sm",
   lg: "size-11 rounded-xl text-[15px]",
   xl: "size-14 rounded-[14px] text-lg",
+  category: "size-12 rounded-[14px] text-[17px]",
   hero: "size-[68px] rounded-[18px] text-[22px]",
   card: "size-[120px] rounded-[32px] text-[40px]",
 };
@@ -39,18 +40,9 @@ const TILE_SIZE = {
 /** A food's picture, drawn in the tile's foreground colour at a little over half its size. */
 export function FoodIcon({ name }: { name: FoodIconName }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="size-[58%]"
-    >
+    <StrokeSvg className="size-[58%]">
       {FOOD_ICONS[name].map(([tag, attrs], index) => createElement(tag, { key: index, ...attrs }))}
-    </svg>
+    </StrokeSvg>
   );
 }
 
