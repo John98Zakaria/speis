@@ -41,14 +41,14 @@ test("a spice added without its variety says so, and naming it teaches the barco
   const naming = page.getByRole("dialog", { name: "Welche Sorte ist Gewürze?" });
   await naming.getByLabel("Sorte", { exact: true }).fill("Zimt");
   await naming.getByRole("button", { name: "Sorte speichern" }).click();
-  await expect(list.getByRole("button", { name: /^Gewürze · Zimt / })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Zimt Gewürze · / })).toBeVisible();
   await expect(list.getByText("Sorte fehlt")).toBeHidden();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
-  // The second scan of the jar adds it with its variety, without a question.
+  // The second scan of the jar adds it as Zimt, without a question.
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await page.getByRole("button", { name: "Barcode", exact: true }).click();
-  await expect(list.getByRole("button", { name: /^Gewürze · Zimt .*gerade eben/ })).toBeVisible({
+  await expect(list.getByRole("button", { name: /^Zimt Gewürze · .*gerade eben/ })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -62,8 +62,8 @@ test("a spice added without its variety says so, and naming it teaches the barco
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
   await page.getByRole("link", { name: "Vorrat" }).click();
-  await expect(page.getByRole("link", { name: /^Gewürze · Zimt/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Gewürze · Pfeffer/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Zimt ×2 Gewürze/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Pfeffer Gewürze/ })).toBeVisible();
   if (process.env.SPICE_INVENTORY_SCREENSHOT) {
     await page.screenshot({ path: process.env.SPICE_INVENTORY_SCREENSHOT });
   }

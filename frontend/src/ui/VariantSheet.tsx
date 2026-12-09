@@ -7,7 +7,7 @@ import { normalizeVariant } from "../data/apply";
 import { setVariantCommand } from "../data/commands";
 import { useFoodMap } from "../data/queries";
 import type { Names, StockItem } from "./model";
-import { PrimaryButton, useName } from "./parts";
+import { PrimaryButton, useLotName, useName } from "./parts";
 import { useUndoable } from "./toast";
 
 const NO_VARIANTS: readonly string[] = [];
@@ -23,7 +23,7 @@ export function VariantSheet({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const undoable = useUndoable(householdId);
   return (
     <VariantForm
@@ -35,7 +35,7 @@ export function VariantSheet({
         onClose();
         undoable(
           setVariantCommand(item, variant),
-          t("variant.changed", { name: name(item.names, variant) }),
+          t("variant.changed", { name: lotName(item, variant) }),
         );
       }}
       onClose={onClose}

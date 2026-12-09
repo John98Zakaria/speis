@@ -4,7 +4,15 @@ import { normalizeVariant, variantFrom } from "../data/apply";
 import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { FoodChoice, Location, Missing } from "../ui/model";
-import { Checkbox, PrimaryButton, SectionTitle, Tile, useLanguage, useName } from "../ui/parts";
+import {
+  Checkbox,
+  PrimaryButton,
+  SectionTitle,
+  Tile,
+  useLanguage,
+  useLotKind,
+  useLotName,
+} from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
 import { FoodSearch, Sheet } from "./FoodSearch";
@@ -51,7 +59,7 @@ export function ReceiptList({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const { send } = useCommands(householdId);
   const [editing, setEditing] = useState<number | null>(null);
   const [dating, setDating] = useState(false);
@@ -219,7 +227,7 @@ export function ReceiptList({
       )}
       {dating && edited && (
         <SetDateSheet
-          name={name(edited.line.draft.food.names, normalizeVariant(edited.line.draft.variant))}
+          name={lotName(edited.line.draft.food, normalizeVariant(edited.line.draft.variant))}
           current={edited.line.draft}
           estimated={!edited.line.draft.expiryTouched}
           onSave={(choice) => {
@@ -313,11 +321,12 @@ function FoodRow({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
+  const lotKind = useLotKind();
   const expiryLine = useExpiryLine();
   const { draft, checked, suggested } = line;
   const variant = normalizeVariant(draft.variant);
-  const label = name(draft.food.names, variant);
+  const label = lotName(draft.food, variant);
   // A variety filled in from the line already shows what the receipt printed.
   const hint = variant === variantFrom(printed) ? null : printed;
   return (
@@ -361,9 +370,12 @@ function FoodRow({
           {hint && <span className="block truncate text-xs font-semibold text-ink-2">{hint}</span>}
           <span className="block truncate text-xs font-semibold text-ink-2">
             {[
+              lotKind(draft.food, variant),
               ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),
               draft.location.name,
-            ].join(" · ")}
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </span>
         <Icon name="chevronRight" size={18} className="shrink-0 text-ink-3" />

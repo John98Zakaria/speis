@@ -25,7 +25,7 @@ import {
   Tile,
   useBadge,
   useLanguage,
-  useName,
+  useLotName,
   useToday,
 } from "../../../../ui/parts";
 import { type StockAction, SwipeCard } from "../../../../ui/StockCard";
@@ -177,7 +177,7 @@ function Groups({
 
 function NothingUrgent({ householdId, later }: { householdId: string; later: StockItem[] }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const badge = useBadge();
   const today = useToday();
   const soonest = later[0]?.expiresOn;
@@ -205,7 +205,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
                 className="flex min-h-[52px] items-center gap-3 border-divider border-t px-3.5 text-[15px] font-bold text-ink no-underline first:border-t-0"
               >
                 <Tile short={item.short} icon={item.icon} tile={item.tile} size="sm" />
-                <span className="flex-1">{name(item.names, item.variant)}</span>
+                <span className="flex-1">{lotName(item, item.variant)}</span>
                 <Pill badge={badge(item)} />
               </Link>
             ))}

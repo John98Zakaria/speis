@@ -254,6 +254,7 @@ export function toStockItems(
         short: food.short,
         icon: food.icon,
         variant: lot.variant ?? null,
+        needsVariant: food.needsVariant,
         category: food.category,
         tile: food.tile,
         location,

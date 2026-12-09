@@ -18,7 +18,7 @@ import {
   SkeletonList,
   Tile,
   useLanguage,
-  useName,
+  useLotName,
   useToday,
 } from "../../../../ui/parts";
 
@@ -233,8 +233,8 @@ function FoodRow({
   detail: string;
   aside: ReactNode;
 }) {
-  const name = useName();
-  const label = food ? name(food.names, variant) : "?";
+  const lotName = useLotName();
+  const label = food ? lotName(food, variant) : "?";
   return (
     <div className={`${ROW} py-2`}>
       <Tile

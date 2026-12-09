@@ -64,6 +64,7 @@ function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> 
     estimated: false,
     homemade: false,
     variant: null,
+    needsVariant: false,
     counted: false,
     predictedDays: {},
     openedDays: null,

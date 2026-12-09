@@ -12,7 +12,7 @@ import {
   relativeDay,
   type StockItem,
 } from "./model";
-import { PrimaryButton, Tile, useLanguage, useName, useToday } from "./parts";
+import { PrimaryButton, Tile, useLanguage, useLotName, useToday } from "./parts";
 import { useStockAction } from "./StockCard";
 import { useUndoable } from "./toast";
 
@@ -96,13 +96,13 @@ function ExpiredSheet({
   onLater: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName();
+  const lotName = useLotName();
   const language = useLanguage();
   const today = useToday();
   const household = useHousehold(householdId).data;
   const stockAction = useStockAction(householdId);
   const undoable = useUndoable(householdId);
-  const foodName = name(item.names, item.variant);
+  const foodName = lotName(item, item.variant);
   const useBy = item.dateKind === "use_by";
   const freezer = household?.locations.find((l) => l.kind === "freezer");
   const when = item.expiresOn ? relativeDay(item.expiresOn, today, t, language) : "";

@@ -18,7 +18,8 @@ import {
   Tile,
   useBadge,
   useLanguage,
-  useName,
+  useLotKind,
+  useLotName,
   useToday,
 } from "../../../../ui/parts";
 
@@ -42,9 +43,8 @@ function byFood(items: readonly StockItem[]): FoodGroup[] {
 function Inventory() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const name = useName();
-  const groupName = ({ lots: [first] }: FoodGroup) =>
-    first ? name(first.names, first.variant) : "";
+  const lotName = useLotName();
+  const groupName = ({ lots: [first] }: FoodGroup) => (first ? lotName(first, first.variant) : "");
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
   const [locationId, setLocationId] = useState<string | null>(null);
@@ -205,7 +205,8 @@ function FoodCard({
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const name = useName();
+  const lotName = useLotName();
+  const lotKind = useLotKind();
   const badge = useBadge();
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
@@ -215,7 +216,8 @@ function FoodCard({
   if (!first) return null;
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
   const unsure = single && isUnsure(first, today);
-  const label = name(first.names, first.variant);
+  const label = lotName(first, first.variant);
+  const kind = lotKind(first, first.variant);
   const link = {
     to: "/h/$householdId/food/$foodId",
     params: { householdId, foodId: group.foodId },
@@ -266,6 +268,7 @@ function FoodCard({
             {units > 1 && <span className="font-semibold text-ink-2"> ×{units}</span>}
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-ink-2">
+            {kind && <span className="font-bold">{kind}</span>}
             <LevelBars level={first.level} />
             {t(`level.${first.level}`)}
           </span>
@@ -288,7 +291,9 @@ function FoodCard({
               {label} <span className="font-semibold text-ink-2">×{units}</span>
             </span>
             <span className="mt-0.5 block text-xs font-semibold text-ink-2">
-              {t("inventory.batches", { count: group.lots.length })}
+              {[kind, t("inventory.batches", { count: group.lots.length })]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </span>
         </Link>

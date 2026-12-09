@@ -117,6 +117,8 @@ export type StockItem = {
   icon: FoodIconName | null;
   /** The flavor or variety, such as "Schoko": part of the lot's key. */
   variant: string | null;
+  /** The food goes by its variety, as spices do: "Zimt". */
+  needsVariant: boolean;
   category: Category;
   tile: TileHue;
   location: Location;
@@ -183,8 +185,23 @@ export type Receipt = { items: ReceiptItem[]; missing: Missing | null };
 /** A receipt that arrived by email and waits for someone to review it. */
 export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };
 
-/** "Proteinpudding · Schoko": how every screen names a lot. */
-export function withVariant(name: string, variant: string | null | undefined): string {
+/** What naming a lot needs to know about its food. */
+export type Named = { names: Names; needsVariant: boolean };
+
+/**
+ * A food whose variety is the thing, such as spices, goes by its variety alone once it has one:
+ * "Zimt", not "Gewürze · Zimt". Its food's name then stands where a category would.
+ */
+export function namedByVariant(
+  food: Pick<Named, "needsVariant">,
+  variant: string | null | undefined,
+): variant is string {
+  return food.needsVariant && !!variant;
+}
+
+/** How every screen names a lot: "Proteinpudding · Schoko", or "Zimt" for a spice. */
+export function lotName(name: string, food: Pick<Named, "needsVariant">, variant?: string | null) {
+  if (namedByVariant(food, variant)) return variant;
   return variant ? `${name} · ${variant}` : name;
 }
 
