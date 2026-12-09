@@ -148,6 +148,7 @@ export function toFood(food: ApiFood): FoodChoice {
     custom: food.custom,
     homemade: food.custom && food.category === "leftovers",
     variants: food.variants,
+    needsVariant: food.needs_variant,
     packSize: food.pack_size ?? null,
   };
 }
@@ -186,6 +187,7 @@ export function toPendingFood(
     custom: true,
     homemade: command.category === "leftovers",
     variants: [],
+    needsVariant: false,
     packSize: null,
   };
 }

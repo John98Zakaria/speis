@@ -6,10 +6,11 @@ import { Icon } from "../ui/Icon";
 import type { FoodChoice, Location, Missing } from "../ui/model";
 import { Checkbox, PrimaryButton, SectionTitle, Tile, useLanguage, useName } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
-import { DraftForm, useExpiryLine } from "./DraftForm";
+import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
 import { FoodSearch, Sheet } from "./FoodSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import type { ReceiptEvent, ReceiptRow } from "./receipt";
+import { variantMissing } from "./unpack";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
 type Placed = { index: number; row: ReceiptRow };
@@ -355,6 +356,7 @@ function FoodRow({
                 ?
               </span>
             )}
+            {variantMissing(draft.food, variant) && <VariantMissing />}
           </span>
           {hint && <span className="block truncate text-xs font-semibold text-ink-2">{hint}</span>}
           <span className="block truncate text-xs font-semibold text-ink-2">

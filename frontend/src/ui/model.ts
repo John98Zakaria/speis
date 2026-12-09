@@ -98,6 +98,8 @@ export type FoodChoice = {
   homemade: boolean;
   /** Varieties the catalog suggests, such as the types of flour. Never chosen on their own. */
   variants: string[];
+  /** The variety is what tells two of this food apart, as with spices, so adding asks for it. */
+  needsVariant: boolean;
   /**
    * Set for a food counted by the piece, such as eggs: the pieces in the pack the household
    * adds. Its lots count pieces, and have no fill level.

@@ -10,7 +10,7 @@ import type { TFunction } from "i18next";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CameraBlocked } from "../../../add/CameraBlocked";
-import { DraftForm, useExpiryLine } from "../../../add/DraftForm";
+import { DraftForm, useExpiryLine, VariantMissing } from "../../../add/DraftForm";
 import {
   FoodGrid,
   FoodGridSkeleton,
@@ -40,6 +40,7 @@ import {
   type UnpackContext,
   type UnpackEvent,
   unpack,
+  variantMissing,
 } from "../../../add/unpack";
 import { type CameraStatus, useCamera } from "../../../add/useCamera";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
@@ -62,6 +63,7 @@ import type { DateKind, FoodChoice, IsoDate, ShoppingItem } from "../../../ui/mo
 import { PrimaryButton, Tile, useLanguage, useName, useToday } from "../../../ui/parts";
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { useToast } from "../../../ui/toast";
+import { VariantForm } from "../../../ui/VariantSheet";
 
 /** `receipt` opens a receipt that arrived by email for review, as **Review** on Eat soon does. */
 type AddSearch = { receipt?: string };
@@ -113,7 +115,8 @@ type Overlay =
   | { kind: "scan" }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
-  | { kind: "date"; target: DateTarget };
+  | { kind: "date"; target: DateTarget }
+  | { kind: "variant"; id: string };
 
 function Unpack() {
   const { t } = useTranslation();
@@ -437,6 +440,8 @@ function Unpack() {
     dating?.kind === "entry"
       ? state.session.find((e) => e.id === dating.id)
       : draft && { ...draft, estimated: !draft.expiryTouched };
+  const naming =
+    overlay?.kind === "variant" ? state.session.find((e) => e.id === overlay.id) : undefined;
   const onList = (food: FoodChoice) =>
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id);
@@ -622,6 +627,7 @@ function Unpack() {
                       onSetDate={(entry) =>
                         setOverlay({ kind: "date", target: { kind: "entry", id: entry.id } })
                       }
+                      onSetVariant={(entry) => setOverlay({ kind: "variant", id: entry.id })}
                       onFromList={fromList}
                       onQuickAdd={() => setOverlay({ kind: "quick" })}
                       onDone={close}
@@ -710,6 +716,19 @@ function Unpack() {
       )}
       {overlay?.kind === "session" && (
         <SessionList entries={state.session} onUndo={undoEntry} onClose={() => setOverlay(null)} />
+      )}
+      {naming && (
+        <VariantForm
+          householdId={householdId}
+          foodId={naming.food.id}
+          names={naming.food.names}
+          current={naming.variant}
+          onSave={(variant) => {
+            step({ type: "set_entry_variant", entryId: naming.id, variant: variant ?? "" });
+            setOverlay(null);
+          }}
+          onClose={() => setOverlay(null)}
+        />
       )}
       {dating && dated && (
         <SetDateSheet
@@ -900,6 +919,7 @@ function UnpackList({
   entries,
   stillOnList,
   onSetDate,
+  onSetVariant,
   onFromList,
   onQuickAdd,
   onDone,
@@ -907,6 +927,8 @@ function UnpackList({
   entries: readonly SessionEntry[];
   stillOnList: readonly ShoppingItem[];
   onSetDate: (entry: SessionEntry) => void;
+  /** A row of a food that needs a variety and has none opens this instead of the date. */
+  onSetVariant: (entry: SessionEntry) => void;
   onFromList: (item: ShoppingItem) => void;
   onQuickAdd: () => void;
   onDone: () => void;
@@ -929,11 +951,12 @@ function UnpackList({
             const foodName = name(entry.food.names, entry.variant);
             const meta = [...line(entry), entry.location.name].join(" · ");
             const isLatest = entry.id === latest;
+            const unnamed = variantMissing(entry.food, entry.variant);
             return (
               <li key={entry.id}>
                 <button
                   type="button"
-                  onClick={() => onSetDate(entry)}
+                  onClick={() => (unnamed ? onSetVariant(entry) : onSetDate(entry))}
                   className={`pressable flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 text-left ${isLatest ? "border-brand" : "border-transparent"}`}
                 >
                   <Tile
@@ -954,7 +977,9 @@ function UnpackList({
                       {meta}
                     </span>
                   </span>
-                  {isLatest ? (
+                  {unnamed ? (
+                    <VariantMissing />
+                  ) : isLatest ? (
                     <span className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-brand-ink">
                       <Icon name="check" size={14} />
                       {t("flows.add.justNow")}

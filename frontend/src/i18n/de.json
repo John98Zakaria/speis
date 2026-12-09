@@ -82,7 +82,9 @@
     "save": "Sorte speichern",
     "changed": "Jetzt {{name}}",
     "none": "Ohne Sorte",
-    "now": "Jetzt: {{variant}}"
+    "now": "Jetzt: {{variant}}",
+    "missing": "Sorte fehlt",
+    "ask": "Welche Sorte? z. B. Zimt"
   },
   "home": {
     "headline_one": "{{count}} Sache heute aufbrauchen",

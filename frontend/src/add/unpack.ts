@@ -98,6 +98,7 @@ export type UnpackEvent =
       before?: Command[];
     }
   | { type: "set_date"; entryId: string; expiresOn: IsoDate; dateKind: DateKind }
+  | { type: "set_entry_variant"; entryId: string; variant: string }
   | { type: "undo"; entryId: string }
   | { type: "added"; entries: SessionEntry[] };
 
@@ -126,6 +127,11 @@ function predicted(food: FoodChoice, location: Location, today: IsoDate): IsoDat
  */
 export function describedVariant(food: FoodChoice, description: string | null | undefined): string {
   return description && !namedExactly(food.names, description) ? variantFrom(description) : "";
+}
+
+/** A food whose variety tells its lots apart, such as spices, was added without one. */
+export function variantMissing(food: FoodChoice, variant: string | null | undefined): boolean {
+  return food.needsVariant && normalizeVariant(variant) === null;
 }
 
 /** A variety typed for one food does not carry to another, which starts from the description. */
@@ -480,6 +486,43 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
           commands: [...e.commands, command.id],
         })),
         [command],
+      );
+    }
+    case "set_entry_variant": {
+      const entry = state.session.find((e) => e.id === event.entryId);
+      const variant = normalizeVariant(event.variant);
+      if (!entry || entry.undone || variant === entry.variant) return done(state);
+      const command: Command = {
+        type: "set_variant",
+        ...stamp(context),
+        lot: {
+          food_id: entry.food.id,
+          location_id: entry.location.id,
+          expires_on: entry.expiresOn,
+          variant: entry.variant,
+        },
+        variant,
+      };
+      // The next scan of the same code should come with this variety.
+      const link: Command[] = entry.barcode
+        ? [
+            {
+              type: "link_barcode",
+              ...stamp(context),
+              barcode: entry.barcode,
+              food_id: entry.food.id,
+              variant,
+              ...(entry.packSize === null ? {} : { pack_size: entry.packSize }),
+            },
+          ]
+        : [];
+      return done(
+        withEntry(state, entry.id, (e) => ({
+          ...e,
+          variant,
+          commands: [...e.commands, command.id],
+        })),
+        [command, ...link],
       );
     }
     case "undo":

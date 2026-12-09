@@ -33,6 +33,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     homemade: false,
     aliases: [],
     variants: [],
+    needsVariant: false,
     packSize: null,
   };
 }

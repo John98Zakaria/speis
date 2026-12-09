@@ -39,6 +39,7 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
     default_location_id: null,
     predicted_days: { [FRIDGE]: 7, [FREEZER]: 90 },
     variants: [],
+    needs_variant: false,
     pack_size: null,
     ...extra,
   };

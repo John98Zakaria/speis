@@ -82,7 +82,9 @@
     "save": "Save variety",
     "changed": "Now {{name}}",
     "none": "No variety",
-    "now": "Now: {{variant}}"
+    "now": "Now: {{variant}}",
+    "missing": "Variety missing",
+    "ask": "Which one? e.g. cinnamon"
   },
   "home": {
     "headline_one": "{{count}} thing to use up today",

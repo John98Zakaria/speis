@@ -15,8 +15,10 @@
 #   off_name_words (optional: the food matches a scanned product only when its name holds one of
 #   these words, and then ranks first), short {de, en} (optional two-letter tile label; defaults
 #   to the first two letters of the name), variants (optional: varieties the add sheet suggests
-#   as chips, such as a flour's type; never set on their own), pack_size (optional: the food is
-#   counted by the piece, and this many pieces come in a usual pack).
+#   as chips, such as a flour's type; never set on their own), needs_variant (optional: the
+#   variety is what tells two of this food apart, as with spices, so the add sheet asks for it
+#   and a row without one says so), pack_size (optional: the food is counted by the piece, and
+#   this many pieces come in a usual pack).
 # starter: what the add grid shows a household that has not added anything yet.
 
 categories:
@@ -181,11 +183,11 @@ foods:
   - {key: oats, name: {de: Haferflocken, en: Oats}, aliases: [Hafer, Porridge, Overnight Oats, rolled oats], category: pantry, icon: wheat, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:rolled-oats", "en:oat-flakes"]}
   - {key: muesli, name: {de: Müsli, en: Muesli}, aliases: [Muesli, Granola, Cornflakes, Cerealien, Knuspermüsli, cereal], category: pantry, icon: wheat, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:mueslis", "en:breakfast-cereals"]}
   - {key: stock_cubes, name: {de: Brühwürfel, en: Stock cubes}, aliases: [Gemüsebrühe, Hühnerbrühe, Instantbrühe, Bouillon, bouillon], category: pantry, icon: cube-box, location: pantry, shelf_life_days: {pantry: 540}, off_categories: ["en:stock-cubes", "en:broths"]}
-  - {key: spices, name: {de: Gewürze, en: Spices}, aliases: [Pfeffer, Paprikapulver, Curry, Zimt, Oregano, Kreuzkümmel, pepper, cinnamon], category: pantry, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:spices"]}
+  - {key: spices, name: {de: Gewürze, en: Spices}, aliases: [Pfeffer, Paprikapulver, Curry, Zimt, Oregano, Kreuzkümmel, pepper, cinnamon], category: pantry, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:spices"], needs_variant: true}
   - {key: baking_powder, name: {de: Backpulver, en: Baking powder}, aliases: [Natron, Hefe, Trockenhefe, yeast, baking soda], category: pantry, icon: cube-box, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:baking-powders", "en:yeasts"]}
   - {key: nuts, name: {de: Nüsse, en: Nuts}, aliases: [Walnüsse, Haselnüsse, Mandeln, Cashews, Erdnüsse, Studentenfutter, almonds, peanuts], category: pantry, icon: nut, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:nuts"]}
   - {key: coffee, name: {de: Kaffee, en: Coffee}, aliases: [Kaffeebohnen, Kaffeepulver, Espresso, Kaffeepads, Kapseln, coffee beans], category: pantry, icon: coffee, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 30, off_categories: ["en:coffees"]}
-  - {key: tea, name: {de: Tee, en: Tea}, aliases: [Schwarztee, Grüntee, Kräutertee, Pfefferminztee, Früchtetee, green tea], category: pantry, icon: mug-teabag, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:teas"]}
+  - {key: tea, name: {de: Tee, en: Tea}, aliases: [Schwarztee, Grüntee, Kräutertee, Pfefferminztee, Früchtetee, green tea], category: pantry, icon: mug-teabag, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:teas"], needs_variant: true}
   - {key: cocoa, name: {de: Kakao, en: Cocoa}, aliases: [Kakaopulver, Trinkschokolade, Kaba, hot chocolate], category: pantry, icon: cup-saucer, location: pantry, shelf_life_days: {pantry: 540}, off_categories: ["en:cocoa-powders", "en:chocolate-powders"]}
   # Canned food
   - {key: canned_tomatoes, name: {de: Dosentomaten, en: Canned tomatoes}, aliases: [Tomaten Dose, gehackte Tomaten, stückige Tomaten, geschälte Tomaten, Pizzatomaten, chopped tomatoes], short: {de: To, en: To}, category: canned, icon: can, location: pantry, shelf_life_days: {pantry: 730}, opened_days: 4, off_categories: ["en:canned-tomatoes"]}

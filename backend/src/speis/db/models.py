@@ -180,6 +180,8 @@ class Food(Base):
     off_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     off_name_words: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
     variants: Mapped[list[str]] = mapped_column(ARRAY(Text()), server_default="{}")
+    # The variety is what tells two of this food apart, as with spices, so the add sheet asks.
+    needs_variant: Mapped[bool] = mapped_column(server_default="false")
     # Set for a food counted by the piece, such as eggs: the pieces in a usual pack.
     pack_size: Mapped[int | None]
 
