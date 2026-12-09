@@ -23,14 +23,22 @@ export function shortfall(minQuantity: number, pack: number, left: number): numb
   return Math.ceil(Math.max(0, minQuantity - left) / pack);
 }
 
+/** The units of a lot that count toward its food's minimum: a nearly empty opened unit does not. */
+export function countedUnits(units: number, level: Lot["level"]): number {
+  return level === "low" ? units - 1 : units;
+}
+
 /** The packs to buy of a food after these lots, by its minimum: 0 when it has enough. */
-function foodShortfall(
-  lots: readonly Pick<Lot, "food_id" | "units">[],
+export function foodShortfall(
+  lots: readonly Pick<Lot, "food_id" | "units" | "level">[],
   foodId: string,
   minQuantity: number,
   packSize: number | null,
 ): number {
-  const left = lots.reduce((sum, lot) => (lot.food_id === foodId ? sum + lot.units : sum), 0);
+  const left = lots.reduce(
+    (sum, lot) => (lot.food_id === foodId ? sum + countedUnits(lot.units, lot.level) : sum),
+    0,
+  );
   return shortfall(minQuantity, packSize ?? 1, left);
 }
 
@@ -58,16 +66,20 @@ function isLotCommand(command: Command): command is LotCommand {
   return LOT_COMMANDS.has(command.type);
 }
 
+/** The lot commands after which a food below its minimum goes on the list: `_top_up`'s. */
+const TOPS_UP = ["use_up", "discard", "gone", "set_level"] as const;
+
+function topsUp(command: Command): command is Extract<Command, { type: (typeof TOPS_UP)[number] }> {
+  return (TOPS_UP as readonly string[]).includes(command.type);
+}
+
 type ShoppingKey = { food_id?: string | null; text?: string | null };
 
 function shoppingKeys(command: Command): ShoppingKey[] {
+  if (topsUp(command)) return [{ food_id: command.lot.food_id }];
   switch (command.type) {
     case "add":
       return [{ food_id: command.food_id }];
-    case "use_up":
-    case "discard":
-    case "gone":
-      return [{ food_id: command.lot.food_id }];
     case "set_min_quantity":
       return [{ food_id: command.food_id }];
     case "shopping_add":
@@ -180,7 +192,7 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
 
 /**
  * With fewer than its minimum at home, a food goes on the list for the difference. An entry
- * that already asks for as much or more stays as it is.
+ * that already asks for as much or more stays as it is, and so does one in the basket.
  */
 function topUp(
   entries: ApiShoppingEntry[],
@@ -191,7 +203,9 @@ function topUp(
   if (missing === 0) return entries;
   return setEntry(entries, shoppingId({ food_id: foodId }), (entry) =>
     entry
-      ? { ...entry, quantity: Math.max(entry.quantity, missing) }
+      ? entry.checked_at
+        ? entry
+        : { ...entry, quantity: Math.max(entry.quantity, missing) }
       : {
           id: command.id,
           food_id: foodId,
@@ -231,7 +245,7 @@ export function applyCommand(
   const lots = apply(stock.lots, command, context.actor, needsReview).stock;
   const entries = shopping(stock, command, context.actor);
 
-  if (command.type === "use_up" || command.type === "discard" || command.type === "gone") {
+  if (topsUp(command)) {
     const foodId = command.lot.food_id;
     const facts = context.foods.get(foodId);
     const missing = foodShortfall(lots, foodId, facts?.minQuantity ?? 1, facts?.packSize ?? null);

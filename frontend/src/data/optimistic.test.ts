@@ -92,6 +92,44 @@ describe("applyCommand", () => {
     expect(after.shopping).toEqual([entry]);
   });
 
+  it("lists the last unit once it is nearly empty, and undo takes it off again", () => {
+    const home: ApiStock = { lots: [lot], shopping: [] };
+    const low: Command = {
+      type: "set_level",
+      id: "c-low",
+      occurred_at: at,
+      lot: key,
+      level: "low",
+    };
+    const after = applyCommand(home, low, context());
+    expect(after.shopping).toMatchObject([{ food_id: "milk", quantity: 1, auto: true }]);
+    const undo: Command = { type: "undo", id: "u", occurred_at: at, event_id: "c-low" };
+    expect(applyCommand(after, undo, context(new Map([["c-low", snapshot(home, low)]])))).toEqual(
+      home,
+    );
+    const sealed = { ...lot, expires_on: "2026-12-20" };
+    expect(applyCommand({ lots: [lot, sealed], shopping: [] }, low, context()).shopping).toEqual(
+      [],
+    );
+  });
+
+  it("leaves an entry in the basket alone", () => {
+    const entry = {
+      id: "s",
+      food_id: "milk",
+      text: null,
+      quantity: 1,
+      auto: false,
+      added_by: ANNA,
+      added_at: at,
+      checked_at: at,
+      checked_by: ANNA,
+    };
+    const home: ApiStock = { lots: [{ ...lot, units: 3 }], shopping: [entry] };
+    const after = applyCommand(home, { ...eat, units: 2 }, context(new Map(), { minQuantity: 3 }));
+    expect(after.shopping).toEqual([entry]);
+  });
+
   it("undo puts back what the list asked for before", () => {
     const four = context(new Map(), { minQuantity: 4 });
     const before = applyCommand({ lots: [{ ...lot, units: 4 }], shopping: [] }, eat, four);
