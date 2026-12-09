@@ -17,7 +17,7 @@ from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotAuthorizedException, NotFoundException
 from litestar.params import FromPath, HeaderParameter, JSONBody, SkipValidation
 from msgspec import Meta, Struct
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, func, select, update
 from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -322,6 +322,7 @@ async def _take_mail(
                 str((message.get_all("Authentication-Results") or [""])[0]),
             )
             return None
+        await _mail_arrived(db_session, household_id)
         fields = {
             "service": confirmation.service,
             "link": confirmation.link,
@@ -353,6 +354,7 @@ async def _take_mail(
             url=f"/h/{household_id}/settings",
             tag=f"forwarding:{household_id}",
         )
+    await _mail_arrived(db_session, household_id)
     receipts = []
     for content in receipt_pdfs(message):
         if len(content) > MAX_BYTES:
@@ -387,6 +389,15 @@ async def _take_mail(
         ),
         url=f"/h/{household_id}/add",
         tag=f"receipt:{household_id}",
+    )
+
+
+async def _mail_arrived(db: AsyncSession, household_id: UUID) -> None:
+    """Notes that a member's mail reached the household, so the app stops asking to set it up."""
+    await db.execute(
+        update(Household)
+        .where(Household.id == household_id, Household.receipt_mail_at.is_(None))
+        .values(receipt_mail_at=func.now())
     )
 
 

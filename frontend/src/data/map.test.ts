@@ -56,6 +56,7 @@ const detail: ApiHousehold = {
   id: "h1",
   name: "Zuhause",
   timezone: "Europe/Berlin",
+  receipt_mail_at: null,
   role: "owner",
   locations: [
     { id: FREEZER, name: "Gefrierschrank", kind: "freezer", sort_order: 1 },

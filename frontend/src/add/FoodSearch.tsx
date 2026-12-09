@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
@@ -18,7 +18,9 @@ export function Sheet({
   tall?: boolean;
 }) {
   useEffect(() => {
-    const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    // A field inside that handles Escape itself marks it handled.
+    const key = (event: KeyboardEvent) =>
+      event.key === "Escape" && !event.defaultPrevented && onClose();
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
@@ -83,15 +85,7 @@ export function FoodGridSkeleton() {
   );
 }
 
-export function FoodSearch({
-  householdId,
-  initialQuery,
-  title,
-  onPick,
-  onCreate,
-  newName,
-  onClose,
-}: {
+type SearchProps = {
   householdId: string;
   initialQuery: string;
   title: string;
@@ -101,43 +95,45 @@ export function FoodSearch({
   /** What a new food is called before anything is typed, such as the scanned product's name. */
   newName?: string;
   onClose: () => void;
-}) {
+};
+
+/** Food search in a sheet of its own, over a screen that has no sheet to search in. */
+export function FoodSearch(props: SearchProps) {
+  return (
+    <Sheet label={props.title} onClose={props.onClose} tall>
+      <FoodSearchPanel {...props} />
+    </Sheet>
+  );
+}
+
+/** The search field, a new food and the matches, in place of what the open sheet shows. */
+export function FoodSearchPanel({
+  householdId,
+  initialQuery,
+  title,
+  onPick,
+  onCreate,
+  newName,
+  onClose,
+}: SearchProps) {
   const { t } = useTranslation();
-  const name = useName();
   const foods = useFoods(householdId).data;
   const [query, setQuery] = useState(initialQuery);
   const input = useRef<HTMLInputElement>(null);
-  const text = query.trim();
-  const matches = searchFoods(foods ?? [], query);
-  const exact = matches.some((food) =>
-    Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
-  );
 
   useEffect(() => input.current?.focus(), []);
 
   return (
-    <Sheet label={title} onClose={onClose} tall>
-      <div className="flex items-center gap-2">
-        <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
-          <Icon name="search" />
-          <span className="sr-only">{title}</span>
-          <input
-            ref={input}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              const first = matches[0];
-              if (first) onPick(first);
-              else if (text) onCreate(text);
-            }}
-            placeholder={t("add.searchPlaceholder")}
-            enterKeyHint="go"
-            autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
-          />
-        </label>
+    <>
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+        <SearchField
+          inputRef={input}
+          label={title}
+          query={query}
+          onQuery={setQuery}
+          onEnter={() => pickFirst(foods ?? [], query, onPick, onCreate)}
+          onEscape={onClose}
+        />
         <button
           type="button"
           onClick={onClose}
@@ -149,48 +145,199 @@ export function FoodSearch({
       <div className="-mx-4 flex-1 overflow-y-auto px-4 pb-2">
         {!foods ? (
           <FoodGridSkeleton />
-        ) : text === "" ? (
+        ) : query.trim() === "" ? (
           <>
-            <ul className="m-0 mb-3 list-none overflow-hidden rounded-2xl bg-card p-0">
-              <CreateRow
-                label={newName ? t("add.createFood", { name: newName }) : t("add.newFood")}
-                onClick={() => onCreate(newName ?? "")}
-              />
-            </ul>
+            {newName && (
+              <ul className="m-0 mb-3 list-none overflow-hidden rounded-2xl bg-card p-0">
+                <CreateRow
+                  label={t("add.createFood", { name: newName })}
+                  onClick={() => onCreate(newName)}
+                />
+              </ul>
+            )}
             <h2 className="mx-1 mt-1 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
               {t("add.frequent")}
             </h2>
             <FoodGrid foods={foods} onPick={onPick} limit={16} />
           </>
         ) : (
-          <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
-            {matches.slice(0, 20).map((food) => (
-              <li key={food.id} className="border-divider border-t first:border-t-0">
-                <button
-                  type="button"
-                  onClick={() => onPick(food)}
-                  className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-bold text-ink"
-                >
-                  <Tile short={food.short} tile={food.tile} size="md" homemade={food.homemade} />
-                  <span className="flex-1">
-                    {name(food.names)}
-                    <span className="block text-xs font-semibold text-ink-2">
-                      {t(`category.${food.category}`)}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-            {!exact && (
-              <CreateRow
-                label={t("add.createFood", { name: text })}
-                onClick={() => onCreate(text)}
-              />
-            )}
-          </ul>
+          <FoodMatches foods={foods} query={query} onPick={onPick} onCreate={onCreate} />
         )}
       </div>
-    </Sheet>
+    </>
+  );
+}
+
+/**
+ * Food search in the sheet that is already open. While something is typed the matches stand in
+ * for `children`, what the sheet shows otherwise. It keeps what is typed to itself, so a keystroke
+ * renders only the search.
+ */
+export function InlineFoodSearch({
+  householdId,
+  inputRef,
+  onSearching,
+  onFocus,
+  onPick,
+  onCreate,
+  children,
+}: {
+  householdId: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  /** Whether the field is in use: focused, or something typed. */
+  onSearching: (searching: boolean) => void;
+  onFocus: () => void;
+  onPick: (food: FoodChoice) => void;
+  onCreate: (text: string) => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const foods = useFoods(householdId).data;
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const searching = focused || query.trim() !== "";
+  useEffect(() => onSearching(searching), [searching, onSearching]);
+
+  const pick = (food: FoodChoice) => {
+    setQuery("");
+    inputRef.current?.blur();
+    onPick(food);
+  };
+  const create = (text: string) => {
+    setQuery("");
+    onCreate(text);
+  };
+
+  return (
+    <>
+      <SearchField
+        inputRef={inputRef}
+        label={t("add.searchTitle.type")}
+        query={query}
+        onQuery={setQuery}
+        onEnter={() => pickFirst(foods ?? [], query, pick, create)}
+        onEscape={() => {
+          setQuery("");
+          inputRef.current?.blur();
+        }}
+        onFocus={() => {
+          setFocused(true);
+          onFocus();
+        }}
+        onBlur={() => setFocused(false)}
+      />
+      {query.trim() === "" ? (
+        children
+      ) : foods ? (
+        <FoodMatches foods={foods} query={query} onPick={pick} onCreate={create} />
+      ) : (
+        <FoodGridSkeleton />
+      )}
+    </>
+  );
+}
+
+function SearchField({
+  inputRef,
+  label,
+  query,
+  onQuery,
+  onEnter,
+  onEscape,
+  onFocus,
+  onBlur,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>;
+  label: string;
+  query: string;
+  onQuery: (query: string) => void;
+  onEnter: () => void;
+  onEscape: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <label className="flex h-12 min-w-0 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
+      <Icon name="search" />
+      <span className="sr-only">{label}</span>
+      <input
+        ref={inputRef}
+        type="search"
+        value={query}
+        onChange={(event) => onQuery(event.target.value)}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") onEnter();
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onEscape();
+          }
+        }}
+        placeholder={t("add.searchPlaceholder")}
+        enterKeyHint="go"
+        autoComplete="off"
+        className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
+      />
+    </label>
+  );
+}
+
+/** Enter picks the best match, or names a new food when nothing matches. */
+function pickFirst(
+  foods: readonly FoodChoice[],
+  query: string,
+  onPick: (food: FoodChoice) => void,
+  onCreate: (text: string) => void,
+) {
+  const first = searchFoods(foods, query)[0];
+  if (first) onPick(first);
+  else if (query.trim()) onCreate(query.trim());
+}
+
+/** The foods matching what was typed, and a new food when none is called exactly that. */
+function FoodMatches({
+  foods,
+  query,
+  onPick,
+  onCreate,
+}: {
+  foods: readonly FoodChoice[];
+  query: string;
+  onPick: (food: FoodChoice) => void;
+  onCreate: (text: string) => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const text = query.trim();
+  const matches = useMemo(() => searchFoods(foods, query), [foods, query]);
+  const exact = matches.some((food) =>
+    Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
+  );
+  return (
+    <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
+      {matches.slice(0, 20).map((food) => (
+        <li key={food.id} className="border-divider border-t first:border-t-0">
+          <button
+            type="button"
+            onClick={() => onPick(food)}
+            className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-bold text-ink"
+          >
+            <Tile short={food.short} tile={food.tile} size="md" homemade={food.homemade} />
+            <span className="flex-1">
+              {name(food.names)}
+              <span className="block text-xs font-semibold text-ink-2">
+                {t(`category.${food.category}`)}
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+      {!exact && (
+        <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />
+      )}
+    </ul>
   );
 }
 

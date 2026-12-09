@@ -12,6 +12,7 @@ test("a package the household scanned before is added right away", async ({ page
   await sendCommands(page, householdId, [{ type: "link_barcode", barcode: LINKED, food_id: milk }]);
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("button", { name: "Barcode", exact: true }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
   await expect(list.getByRole("button", { name: /^Milch .*gerade eben/ })).toBeVisible({

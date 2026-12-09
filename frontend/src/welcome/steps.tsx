@@ -1,12 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  EMAIL_STORES,
+  PHOTO_STORES,
+  RECEIPT_STORES,
+  ReceiptStores,
+  type Store,
+} from "../add/ReceiptStores";
 import { ApiError } from "../data/api";
-import { rememberDeviceWelcomed } from "../data/device";
+import { rememberDeviceWelcomed, type TourStep } from "../data/device";
 import { keys, useData, useUpdateMe } from "../data/queries";
 import { type HomeScreenMode, useInstall } from "../pwa/install";
 import { signUp } from "../pwa/push";
-import { Icon } from "../ui/Icon";
+import { Icon, type IconName } from "../ui/Icon";
 import type { Me } from "../ui/model";
 import { Choice, PrimaryButton, SectionLabel } from "../ui/parts";
 import { useSettleNewcomer } from "./join";
@@ -203,6 +210,87 @@ export function CreateOrJoin({
   );
 }
 
+/** The tour's pages: the icon on top, and the stores each way of filling Speis works with. */
+const TOUR: Record<TourStep, { icon: IconName; stores: readonly Store[] }> = {
+  scan: { icon: "scan", stores: [] },
+  pdf: { icon: "receipt", stores: RECEIPT_STORES },
+  photo: { icon: "camera", stores: PHOTO_STORES },
+  mail: { icon: "mail", stores: EMAIL_STORES },
+};
+
+/** Steps 2 to 5: one page for each way food gets into Speis, so the receipt import is no secret. */
+export function Tour({
+  step,
+  progress,
+  onDone,
+  onSkip,
+}: {
+  step: TourStep;
+  progress: Progress;
+  onDone: () => void;
+  onSkip: () => void;
+}) {
+  const { t } = useTranslation();
+  const { icon, stores } = TOUR[step];
+  const text = (key: "title" | "body" | "tip" | `s${1 | 2 | 3}` | `s${1 | 2 | 3}Hint`) =>
+    t(`flows.welcome.tour.${step}.${key}` as const);
+  return (
+    <Page
+      progress={progress}
+      footer={
+        <>
+          <PrimaryButton onClick={onDone}>{t("flows.welcome.tour.next")}</PrimaryButton>
+          <Quiet onClick={onSkip}>{t("flows.welcome.tour.skip")}</Quiet>
+        </>
+      }
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-[72px] items-center justify-center rounded-[22px] bg-brand-soft text-brand-ink"
+      >
+        <Icon name={icon} size={36} />
+      </span>
+      <Heading title={text("title")} body={text("body")} />
+      {stores.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span aria-hidden="true" className="text-[13px] font-extrabold text-ink-2">
+            {t("flows.welcome.tour.worksWith")}
+          </span>
+          <ReceiptStores stores={stores} label={t("flows.welcome.tour.worksWith")} />
+        </div>
+      )}
+      <ol className="m-0 flex list-none flex-col overflow-hidden rounded-[18px] bg-card p-0">
+        {(["s1", "s2", "s3"] as const).map((key, i) => (
+          <li key={key} className="flex gap-3 border-divider border-t px-3.5 py-3 first:border-t-0">
+            <span
+              aria-hidden="true"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-ink text-sm font-extrabold text-canvas"
+            >
+              {i + 1}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-extrabold leading-tight">{text(key)}</span>
+              <span className="mt-1 block text-[13px] font-semibold text-ink-2">
+                {text(`${key}Hint`)}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <Tip>{text("tip")}</Tip>
+    </Page>
+  );
+}
+
+function Tip({ children }: { children: ReactNode }) {
+  return (
+    <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
+      <Icon name="question" size={18} className="shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 function HomeStep({
   n,
   title,
@@ -324,12 +412,7 @@ export function HomeScreen({
           />
         ))}
       </ol>
-      {mode === "ios" && (
-        <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
-          <Icon name="question" size={18} className="shrink-0" />
-          <span>{t("flows.welcome.home.tip")}</span>
-        </p>
-      )}
+      {mode === "ios" && <Tip>{t("flows.welcome.home.tip")}</Tip>}
     </Page>
   );
 }

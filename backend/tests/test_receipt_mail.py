@@ -690,6 +690,55 @@ async def test_a_household_has_at_most_five_mailboxes(anna: Home, make_user: Mak
     assert await mailboxes(anna) == ["a@web.example", "b@web.example", "c@web.example"]
 
 
+async def household_mail_at(home: Home) -> str | None:
+    response = await home.client.get(f"/api/households/{home.id}")
+    assert response.status_code == 200
+    return response.json()["receipt_mail_at"]
+
+
+async def test_a_household_knows_once_a_members_mail_arrived(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    address = await receipt_address(anna)
+    assert await household_mail_at(anna) is None
+
+    await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+    first = await household_mail_at(anna)
+    await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+
+    assert first is not None
+    assert await household_mail_at(anna) == first
+
+
+async def test_a_forwarding_confirmation_counts_as_mail_arriving(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    await deliver(
+        client,
+        gmail_confirmation(requester="anna@example.com"),
+        await receipt_address(anna),
+        envelope_from="forwarding-noreply@google.com",
+    )
+
+    assert await household_mail_at(anna) is not None
+
+
+async def test_mail_from_outside_the_household_does_not_count(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser
+) -> None:
+    await make_user("Eve")
+    eve = "mx.cloudflare.net; dkim=pass header.d=example.com; dmarc=pass header.from=example.com"
+
+    await deliver(
+        client,
+        receipt_mail(("eBon.pdf", REWE_EBON), sender="eve@example.com", authentication=[eve]),
+        await receipt_address(anna),
+        envelope_from="eve@example.com",
+    )
+
+    assert await household_mail_at(anna) is None
+
+
 async def signed_up(home: Home) -> str:
     """Signs the member's phone up for pushes and answers its endpoint."""
     me = (await home.client.get("/api/me")).json()

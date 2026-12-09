@@ -8,7 +8,7 @@ const ALDI_PHOTO = readFileSync(
 );
 
 function upload(page: Page, name: string, buffer: Buffer) {
-  return page.getByLabel("Kassenbon einlesen").setInputFiles({
+  return page.getByLabel("eBon einlesen (PDF)").setInputFiles({
     name,
     mimeType: "application/pdf",
     buffer,
@@ -68,15 +68,13 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
   await openAdd(page);
 
   const stores = page.getByRole("list", { name: "Kassenbons von" });
-  await expect(stores.getByRole("img", { name: "REWE" })).toBeVisible();
-  await expect(stores.getByRole("img", { name: "Kaufland" })).toBeVisible();
-  await expect(stores.getByText("EDEKA")).toBeVisible();
-  await expect(page.getByLabel("Kassenbon einlesen")).toHaveAccessibleDescription(
+  for (const store of ["Kaufland", "REWE", "Nahkauf", "EDEKA", "Wolt Market"]) {
+    await expect(stores.getByRole("img", { name: store })).toBeVisible();
+  }
+  await expect(page.getByLabel("eBon einlesen (PDF)")).toHaveAccessibleDescription(
     "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
   );
-  await expect(
-    page.getByRole("button", { name: "Foto oder Screenshots vom Bon" }),
-  ).toHaveAccessibleDescription(
+  await expect(page.getByRole("button", { name: "Bon-Foto" })).toHaveAccessibleDescription(
     "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
   );
 });
@@ -260,7 +258,7 @@ test("a receipt read before the foods arrive still finds its foods", async ({ pa
 
   const answered = page.waitForResponse("**/receipts");
   await upload(page, "ebon.pdf", MILK_AND_CREAM);
-  await expect(page.getByLabel("Kassenbon einlesen")).toBeDisabled();
+  await expect(page.getByLabel("eBon einlesen (PDF)")).toBeDisabled();
   await answered;
   release();
 
@@ -316,7 +314,7 @@ test("a receipt line fills in its printed name as the variety", async ({ page })
 
 /** Opens the receipt scanner and picks the images from the gallery. */
 async function uploadPhoto(page: Page, ...buffers: Buffer[]) {
-  await page.getByRole("button", { name: "Foto oder Screenshots vom Bon" }).click();
+  await page.getByRole("button", { name: "Bon-Foto" }).click();
   await page
     .getByRole("region", { name: "Kassenbon fotografieren" })
     .getByLabel("Aus der Galerie")

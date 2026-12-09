@@ -8,10 +8,8 @@ test.use({ launchOptions: fakeCamera(LINKED) });
 
 /** Types a food into the add screen's search and opens its sheet. */
 async function pick(page: Page, food: string) {
-  await page.getByRole("button", { name: "Eintippen" }).click();
-  const search = page.getByRole("dialog", { name: "Lebensmittel suchen" });
-  await search.getByRole("searchbox").fill(food);
-  await search
+  await page.getByRole("searchbox", { name: "Lebensmittel suchen" }).fill(food);
+  await page
     .getByRole("button", { name: new RegExp(`^${food}`) })
     .first()
     .click();
@@ -26,6 +24,7 @@ test("each variety is its own row, and a linked barcode adds its variety", async
   ]);
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("button", { name: "Barcode", exact: true }).click();
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
   await expect(
     list.getByRole("button", { name: /^Proteinpudding · Schoko .*gerade eben/ }),

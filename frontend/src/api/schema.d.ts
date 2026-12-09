@@ -823,6 +823,7 @@ export interface components {
             role: "owner" | "member";
             locations: components["schemas"]["LocationOut"][];
             members: components["schemas"]["Member"][];
+            receipt_mail_at: string | null;
         };
         /** HouseholdSummary */
         HouseholdSummary: {

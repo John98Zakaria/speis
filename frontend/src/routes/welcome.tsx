@@ -1,11 +1,11 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import type { WelcomeStep } from "../data/device";
+import { isTour, WELCOME_STEPS, type WelcomeStep } from "../data/device";
 import { meQuery, useMe } from "../data/queries";
 import { currentDevice, homeScreenMode, useInstall } from "../pwa/install";
-import { CreateOrJoin, HomeScreen, Reminder } from "../welcome/steps";
+import { CreateOrJoin, HomeScreen, Reminder, Tour } from "../welcome/steps";
 
-const STEPS: readonly WelcomeStep[] = ["household", "home", "notify"];
+const STEPS: readonly WelcomeStep[] = WELCOME_STEPS;
 
 export const Route = createFileRoute("/welcome")({
   validateSearch: (search: Record<string, unknown>): { step?: WelcomeStep } =>
@@ -18,8 +18,9 @@ export const Route = createFileRoute("/welcome")({
 });
 
 /**
- * The first minutes: name or join a household, put Speis on the Home Screen, and pick when the
- * daily reminder arrives. Someone who joined through an invite link starts at the second step.
+ * The first minutes: name or join a household, tour the ways food gets in, put Speis on the Home
+ * Screen, and pick when the daily reminder arrives. Someone who joined through an invite link starts
+ * at the second step.
  */
 function Welcome() {
   const me = useMe().data;
@@ -32,10 +33,14 @@ function Welcome() {
   const steps = STEPS.slice(from).filter((s) => s === step || offered(s));
   const index = steps.indexOf(step);
   const next = () => setStep(steps[index + 1] ?? "notify");
+  const skipTour = () => setStep(steps.find((s, i) => i > index && !isTour(s)) ?? "notify");
   const progress = { step: index + 1, of: steps.length };
 
   if (!me) return null;
   if (step === "household") return <CreateOrJoin me={me} progress={progress} onDone={next} />;
+  if (isTour(step)) {
+    return <Tour step={step} progress={progress} onDone={next} onSkip={skipTour} />;
+  }
   if (step === "home") return <HomeScreen mode={mode} progress={progress} onDone={next} />;
   return <Reminder me={me} progress={progress} onDone={() => void navigate({ to: "/" })} />;
 }

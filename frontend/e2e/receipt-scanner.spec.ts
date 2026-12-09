@@ -9,7 +9,7 @@ test("the receipt scanner outlines the receipt, and its corners can be moved bef
 }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
-  await page.getByRole("button", { name: "Foto oder Screenshots vom Bon" }).click();
+  await page.getByRole("button", { name: "Bon-Foto" }).click();
 
   const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
   await expect(scanner.getByText("Bon erkannt. Foto aufnehmen.")).toBeVisible();
@@ -44,7 +44,8 @@ test("the receipt scanner outlines the receipt, and its corners can be moved bef
 test("closing the receipt scanner returns to the barcode camera", async ({ page }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
-  await page.getByRole("button", { name: "Foto oder Screenshots vom Bon" }).click();
+  await page.getByRole("button", { name: "Barcode", exact: true }).click();
+  await page.getByRole("button", { name: "Bon-Foto" }).click();
 
   const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
   await scanner.getByRole("button", { name: "Kamera für den Kassenbon schließen" }).click();

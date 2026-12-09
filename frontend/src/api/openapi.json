@@ -4097,6 +4097,17 @@
                             "$ref": "#/components/schemas/Member"
                         },
                         "type": "array"
+                    },
+                    "receipt_mail_at": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -4105,6 +4116,7 @@
                     "locations",
                     "members",
                     "name",
+                    "receipt_mail_at",
                     "role",
                     "timezone"
                 ],
