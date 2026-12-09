@@ -477,8 +477,8 @@ async def _fulfil_shopping(
 
 
 def counted_units(units: int, level: Level) -> int:
-    """The units of a lot that count toward its food's minimum. A nearly empty opened unit does
-    not: the last milk at `low` puts milk on the list."""
+    """The units of a lot that count toward its food's minimum: a nearly empty opened unit does
+    not."""
     return units - 1 if level == "low" else units
 
 

@@ -23,10 +23,7 @@ export function shortfall(minQuantity: number, pack: number, left: number): numb
   return Math.ceil(Math.max(0, minQuantity - left) / pack);
 }
 
-/**
- * The units of a lot that count toward its food's minimum. A nearly empty opened unit does not:
- * the last milk at `low` puts milk on the list. The server's `counted_units`.
- */
+/** The units of a lot that count toward its food's minimum: a nearly empty opened unit does not. */
 export function countedUnits(units: number, level: Lot["level"]): number {
   return level === "low" ? units - 1 : units;
 }
@@ -69,17 +66,20 @@ function isLotCommand(command: Command): command is LotCommand {
   return LOT_COMMANDS.has(command.type);
 }
 
+/** The lot commands after which a food below its minimum goes on the list: `_top_up`'s. */
+const TOPS_UP = ["use_up", "discard", "gone", "set_level"] as const;
+
+function topsUp(command: Command): command is Extract<Command, { type: (typeof TOPS_UP)[number] }> {
+  return (TOPS_UP as readonly string[]).includes(command.type);
+}
+
 type ShoppingKey = { food_id?: string | null; text?: string | null };
 
 function shoppingKeys(command: Command): ShoppingKey[] {
+  if (topsUp(command)) return [{ food_id: command.lot.food_id }];
   switch (command.type) {
     case "add":
       return [{ food_id: command.food_id }];
-    case "use_up":
-    case "discard":
-    case "gone":
-    case "set_level":
-      return [{ food_id: command.lot.food_id }];
     case "set_min_quantity":
       return [{ food_id: command.food_id }];
     case "shopping_add":
@@ -245,12 +245,7 @@ export function applyCommand(
   const lots = apply(stock.lots, command, context.actor, needsReview).stock;
   const entries = shopping(stock, command, context.actor);
 
-  if (
-    command.type === "use_up" ||
-    command.type === "discard" ||
-    command.type === "gone" ||
-    command.type === "set_level"
-  ) {
+  if (topsUp(command)) {
     const foodId = command.lot.food_id;
     const facts = context.foods.get(foodId);
     const missing = foodShortfall(lots, foodId, facts?.minQuantity ?? 1, facts?.packSize ?? null);
