@@ -32,6 +32,7 @@ categories:
   - {key: frozen, name: {de: Tiefkühl, en: Frozen}, tile: ["#E1E8F5", "#2F4A7A"], icon: snowflake, shelf_life_days: {freezer: 90, fridge: 2}}
   - {key: leftovers, name: {de: Reste & Fertiggerichte, en: Leftovers & ready meals}, tile: ["#EEF0EA", "#4A524C"], icon: food-container, shelf_life_days: {fridge: 3, freezer: 90}, date_kind: use_by}
   - {key: pantry, name: {de: Vorrat, en: Pantry staples}, tile: ["#EFE6D6", "#5E4B2A"], icon: wheat, shelf_life_days: {pantry: 180, fridge: 30}}
+  - {key: spices, name: {de: Gewürze, en: Spices}, tile: ["#F8E6CF", "#7A4416"], icon: mortar-pestle, shelf_life_days: {pantry: 730}}
   - {key: canned, name: {de: Konserven, en: Canned food}, tile: ["#E2E6EC", "#3B4656"], icon: can, shelf_life_days: {pantry: 730, fridge: 3}}
   - {key: spreads, name: {de: Aufstriche, en: Spreads}, tile: ["#F7DCE2", "#7A2E44"], icon: jar, shelf_life_days: {fridge: 30, pantry: 90}}
   - {key: sauces, name: {de: Gläser & Saucen, en: Jars & sauces}, tile: ["#F5EBC8", "#6B5410"], icon: bottle-plastic, shelf_life_days: {fridge: 14, pantry: 180}}
@@ -183,7 +184,7 @@ foods:
   - {key: oats, name: {de: Haferflocken, en: Oats}, aliases: [Hafer, Porridge, Overnight Oats, rolled oats], category: pantry, icon: wheat, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:rolled-oats", "en:oat-flakes"]}
   - {key: muesli, name: {de: Müsli, en: Muesli}, aliases: [Muesli, Granola, Cornflakes, Cerealien, Knuspermüsli, cereal], category: pantry, icon: wheat, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:mueslis", "en:breakfast-cereals"]}
   - {key: stock_cubes, name: {de: Brühwürfel, en: Stock cubes}, aliases: [Gemüsebrühe, Hühnerbrühe, Instantbrühe, Bouillon, bouillon], category: pantry, icon: cube-box, location: pantry, shelf_life_days: {pantry: 540}, off_categories: ["en:stock-cubes", "en:broths"]}
-  - {key: spices, name: {de: Gewürze, en: Spices}, aliases: [Pfeffer, Paprikapulver, Curry, Zimt, Oregano, Kreuzkümmel, pepper, cinnamon], category: pantry, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:spices"], needs_variant: true}
+  - {key: spices, name: {de: Gewürze, en: Spices}, aliases: [Pfeffer, Paprikapulver, Curry, Zimt, Oregano, Kreuzkümmel, pepper, cinnamon], category: spices, icon: mortar-pestle, location: pantry, shelf_life_days: {pantry: 730}, off_categories: ["en:spices"], needs_variant: true}
   - {key: baking_powder, name: {de: Backpulver, en: Baking powder}, aliases: [Natron, Hefe, Trockenhefe, yeast, baking soda], category: pantry, icon: cube-box, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:baking-powders", "en:yeasts"]}
   - {key: nuts, name: {de: Nüsse, en: Nuts}, aliases: [Walnüsse, Haselnüsse, Mandeln, Cashews, Erdnüsse, Studentenfutter, almonds, peanuts], category: pantry, icon: nut, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:nuts"]}
   - {key: coffee, name: {de: Kaffee, en: Coffee}, aliases: [Kaffeebohnen, Kaffeepulver, Espresso, Kaffeepads, Kapseln, coffee beans], category: pantry, icon: coffee, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 30, off_categories: ["en:coffees"]}

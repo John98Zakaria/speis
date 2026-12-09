@@ -6,7 +6,7 @@ const JAR = "4002674044539";
 
 test.use({ launchOptions: fakeCamera(JAR) });
 
-test("a spice added without its variety says so, and naming it teaches the barcode", async ({
+test("a spice added without its variety says so, naming it teaches the barcode, and spices filter by category", async ({
   page,
 }) => {
   await signIn(page);
@@ -59,12 +59,37 @@ test("a spice added without its variety says so, and naming it teaches the barco
     .click();
   await sheet.getByLabel("Sorte", { exact: true }).fill("Pfeffer");
   await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await page.getByRole("searchbox", { name: "Lebensmittel suchen" }).fill("Milch");
+  await page
+    .getByRole("button", { name: /^Milch/ })
+    .first()
+    .click();
+  await sheet.getByRole("button", { name: "Hinzufügen & weiter" }).click();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
   await page.getByRole("link", { name: "Vorrat" }).click();
   await expect(page.getByRole("link", { name: /^Zimt ×2 Gewürze/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Pfeffer Gewürze/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Milch/ })).toBeVisible();
+
+  // The category filter shows only the spices.
+  const categories = page.getByRole("group", { name: "Kategorie" });
+  await categories.getByRole("button", { name: "Gewürze · 2" }).click();
+  await expect(page.getByRole("link", { name: /^Milch/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /^Pfeffer Gewürze/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Alle · 2" })).toBeVisible();
   if (process.env.SPICE_INVENTORY_SCREENSHOT) {
-    await page.screenshot({ path: process.env.SPICE_INVENTORY_SCREENSHOT });
+    await page.screenshot({ path: process.env.SPICE_INVENTORY_SCREENSHOT, animations: "disabled" });
+  }
+  await categories.getByRole("button", { name: "Gewürze · 2" }).click();
+  await expect(page.getByRole("link", { name: /^Milch/ })).toBeVisible();
+
+  // "Do I have …?" lists each spice by name under its category.
+  await page.getByRole("link", { name: "Hab ich noch …?" }).click();
+  await page.getByRole("link", { name: /^Gewürze/ }).click();
+  await expect(page.getByText("Zimt", { exact: true })).toBeVisible();
+  await expect(page.getByText("Pfeffer", { exact: true })).toBeVisible();
+  if (process.env.SPICE_HAVE_SCREENSHOT) {
+    await page.screenshot({ path: process.env.SPICE_HAVE_SCREENSHOT });
   }
 });

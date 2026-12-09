@@ -11,7 +11,7 @@ import {
   Tile,
   useBadge,
   useLanguage,
-  useName,
+  useLotName,
   useToday,
 } from "../../../../ui/parts";
 
@@ -30,8 +30,10 @@ function CategoryView() {
   const items = isCategory(category)
     ? (stock ?? []).filter((item) => item.category === category).sort(byExpiry)
     : [];
-  const groups = [...new Set(items.map((item) => item.foodId))].map((foodId) =>
-    items.filter((item) => item.foodId === foodId),
+  // One group per food and variety, as in Inventory: Zimt and Pfeffer are two.
+  const lotKey = (item: StockItem) => `${item.foodId}|${item.variant ?? ""}`;
+  const groups = [...new Set(items.map(lotKey))].map((key) =>
+    items.filter((item) => lotKey(item) === key),
   );
 
   return (
@@ -63,19 +65,17 @@ function CategoryView() {
           {t("recipes.have.nothing")}
         </p>
       ) : (
-        groups.map((lots) => (
-          <FoodGroup key={lots[0]?.foodId} householdId={householdId} lots={lots} />
-        ))
+        groups.map((lots) => <FoodGroup key={lots[0]?.id} householdId={householdId} lots={lots} />)
       )}
     </div>
   );
 }
 
 function FoodGroup({ householdId, lots }: { householdId: string; lots: StockItem[] }) {
-  const name = useName();
+  const lotName = useLotName();
   const first = lots[0];
   if (!first) return null;
-  const label = name(first.names);
+  const label = lotName(first, first.variant);
   return (
     <div className="overflow-hidden rounded-2xl bg-card">
       <div className="flex items-center gap-3 px-3.5 py-2">

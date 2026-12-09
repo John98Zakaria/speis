@@ -35,6 +35,7 @@
     "frozen": "Tiefkühl",
     "leftovers": "Reste & Fertiggerichte",
     "pantry": "Vorrat",
+    "spices": "Gewürze",
     "canned": "Konserven",
     "spreads": "Aufstriche",
     "sauces": "Gläser & Saucen",
@@ -114,6 +115,7 @@
   "inventory": {
     "title": "Vorrat",
     "filterLabel": "Ort",
+    "categoryLabel": "Kategorie",
     "all": "Alle",
     "unsure": "Unsicher",
     "stillThere": "Noch da?",

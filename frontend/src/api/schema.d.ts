@@ -650,7 +650,7 @@ export interface components {
         /** CategoryOut */
         CategoryOut: {
             /** @enum {string} */
-            key: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "canned" | "spreads" | "sauces" | "snacks" | "drinks" | "petfood";
+            key: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "spices" | "canned" | "spreads" | "sauces" | "snacks" | "drinks" | "petfood";
             name: components["schemas"]["Names"];
             tile_bg: string;
             tile_fg: string;
@@ -686,7 +686,7 @@ export interface components {
             occurred_at: string;
             name: string;
             /** @enum {string} */
-            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "canned" | "spreads" | "sauces" | "snacks" | "drinks" | "petfood";
+            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "spices" | "canned" | "spreads" | "sauces" | "snacks" | "drinks" | "petfood";
             /** @enum {string} */
             location_kind: "fridge" | "freezer" | "pantry" | "other";
             /**
@@ -758,7 +758,7 @@ export interface components {
             icon: string | null;
             aliases: string[];
             /** @enum {string} */
-            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "canned" | "spreads" | "sauces" | "snacks" | "drinks" | "petfood";
+            category: "dairy" | "cheese" | "meat" | "fish" | "vegetables" | "fruit" | "bread" | "frozen" | "leftovers" | "pantry" | "spices" | "canned" | "spreads" | "sauces" | "snacks" | "drinks" | "petfood";
             /** @enum {string} */
             location_kind: "fridge" | "freezer" | "pantry" | "other";
             shelf_life_days: components["schemas"]["ShelfLife"];

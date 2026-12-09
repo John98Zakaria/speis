@@ -440,6 +440,7 @@ export const CATEGORY_KIND: Record<Category, LocationKind> = {
   frozen: "freezer",
   leftovers: "fridge",
   pantry: "pantry",
+  spices: "pantry",
   canned: "pantry",
   spreads: "fridge",
   sauces: "pantry",
