@@ -170,6 +170,19 @@ async def test_cat_food_is_found_in_open_pet_food_facts(
     assert route.calls.last.request.url.params["product_type"] == "all"
 
 
+async def test_a_product_of_another_open_facts_database_is_unknown_without_a_second_request(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    beauty_facts = "https://world.openbeautyfacts.org" + PRODUCT_PATH.format(code=CODE)
+    open_food_facts(respx_mock).respond(302, headers={"location": beauty_facts})
+    beauty = respx_mock.get(beauty_facts)
+
+    response = await resolve(anna)
+
+    assert response.json() == {"type": "unknown", "product": None}
+    assert not beauty.called
+
+
 async def test_a_product_without_a_matching_category_is_unknown_with_a_hint(
     anna: Home, respx_mock: respx.Router
 ) -> None:

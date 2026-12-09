@@ -8,6 +8,9 @@ from speis.domain import Locale
 
 PRODUCT_PATH = "/api/v2/product/{code}"
 TIMEOUT_SECONDS = 3.0
+# Asked for any product type, Open Food Facts redirects a product of a sister database there.
+# Only pet food can match the catalog, so only that redirect is followed.
+PET_FOOD_HOST = "world.openpetfoodfacts.org"
 FIELDS = "product_name,product_name_de,product_name_en,quantity,categories_tags"
 # Open Food Facts blocks an IP that asks too often, which would break lookups for everyone, so
 # an answer, a miss included, is kept for a while. A failure is not an answer and is not kept.
@@ -63,16 +66,16 @@ async def fetch_product(code: str, public_url: str, off_url: str) -> OffProduct 
 async def _ask(code: str, public_url: str, off_url: str) -> OffProduct | None:
     try:
         async with httpx.AsyncClient(
-            timeout=TIMEOUT_SECONDS,
-            headers={"user-agent": user_agent(public_url)},
-            follow_redirects=True,
+            timeout=TIMEOUT_SECONDS, headers={"user-agent": user_agent(public_url)}
         ) as http:
-            # Pet food lives in Open Pet Food Facts. Asked for any product type, Open Food Facts
-            # redirects there instead of answering that the product is not food.
             response = await http.get(
                 off_url + PRODUCT_PATH.format(code=code),
                 params={"fields": FIELDS, "product_type": "all"},
             )
+            if (redirect := response.next_request) is not None:
+                if redirect.url.host != PET_FOOD_HOST:
+                    return None
+                response = await http.send(redirect)
         if response.status_code == 404:
             return None
         response.raise_for_status()
