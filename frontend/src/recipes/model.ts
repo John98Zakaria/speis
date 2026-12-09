@@ -9,6 +9,7 @@ import {
   type Location,
   namedExactly,
   type StockItem,
+  searchFoods,
   urgencyGroup,
 } from "../ui/model";
 
@@ -83,6 +84,15 @@ export function saveRecipeCommand(id: string, draft: RecipeDraft): SaveRecipe {
       staple: i.staple,
     })),
   };
+}
+
+/** Foods that match the text and can go in a recipe: not pet food, and not in it already. */
+export function ingredientChoices(
+  foods: readonly FoodChoice[],
+  text: string,
+  used: ReadonlySet<string>,
+): FoodChoice[] {
+  return searchFoods(foods, text).filter((f) => f.category !== "petfood" && !used.has(f.id));
 }
 
 export function deleteRecipeCommand(id: string): Command {

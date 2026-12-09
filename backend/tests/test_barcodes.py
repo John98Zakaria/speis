@@ -88,6 +88,22 @@ def test_a_word_in_the_product_name_picks_the_variant_of_a_food() -> None:
             "canned_tomatoes",
         ),
         (["en:sauces", "en:tomato-sauces"], "pasta_sauce"),
+        (["en:dog-and-cat-food", "en:cat-food"], "cat_wet_food"),
+        (
+            ["en:dog-and-cat-food", "en:cat-food", "en:wet-pet-food", "en:wet-cat-food"],
+            "cat_wet_food",
+        ),
+        (
+            ["en:dog-and-cat-food", "en:cat-food", "en:dry-pet-food", "en:dry-cat-food"],
+            "cat_dry_food",
+        ),
+        (["en:dog-and-cat-food", "en:cat-food", "en:cat-biscuits"], "cat_treats"),
+        (["en:dog-and-cat-food", "en:dog-food"], "dog_wet_food"),
+        (
+            ["en:dog-and-cat-food", "en:dog-food", "en:dry-pet-food", "en:dry-dog-food"],
+            "dog_dry_food",
+        ),
+        (["en:dog-food", "en:dry-pet-food", "en:dry-dog-food", "en:dog-biscuit"], "dog_treats"),
     ],
 )
 def test_the_catalog_names_a_product_by_its_most_specific_category(
@@ -125,6 +141,33 @@ async def test_a_new_barcode_suggests_foods_and_shows_the_product(
     request = route.calls.last.request
     assert request.headers["user-agent"] == f"Speis/0.1.0 ({PUBLIC_URL})"
     assert "categories_tags" in request.url.params["fields"]
+
+
+async def test_cat_food_is_found_in_open_pet_food_facts(
+    anna: Home, respx_mock: respx.Router
+) -> None:
+    pet_food_facts = "https://world.openpetfoodfacts.org" + PRODUCT_PATH.format(code=CODE)
+    route = open_food_facts(respx_mock).respond(302, headers={"location": pet_food_facts})
+    respx_mock.get(pet_food_facts).respond(
+        json={
+            "status": 1,
+            "product": {
+                "product_name": "Kitekat Geflügel-Allerlei",
+                "quantity": "12x85g",
+                "categories_tags": [
+                    "en:dog-and-cat-food",
+                    "en:cat-food",
+                    "en:wet-pet-food",
+                    "en:wet-cat-food",
+                ],
+            },
+        }
+    )
+
+    response = await resolve(anna)
+
+    assert response.json()["food_ids"][0] == str(built_in_food_id("cat_wet_food"))
+    assert route.calls.last.request.url.params["product_type"] == "all"
 
 
 async def test_a_product_without_a_matching_category_is_unknown_with_a_hint(

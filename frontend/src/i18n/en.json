@@ -39,7 +39,8 @@
     "spreads": "Spreads",
     "sauces": "Jars & sauces",
     "snacks": "Snacks & sweets",
-    "drinks": "Drinks"
+    "drinks": "Drinks",
+    "petfood": "Pet food"
   },
   "stock": {
     "openedWhen": "opened {{when}}",

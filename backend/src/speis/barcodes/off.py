@@ -63,10 +63,15 @@ async def fetch_product(code: str, public_url: str, off_url: str) -> OffProduct 
 async def _ask(code: str, public_url: str, off_url: str) -> OffProduct | None:
     try:
         async with httpx.AsyncClient(
-            timeout=TIMEOUT_SECONDS, headers={"user-agent": user_agent(public_url)}
+            timeout=TIMEOUT_SECONDS,
+            headers={"user-agent": user_agent(public_url)},
+            follow_redirects=True,
         ) as http:
+            # Pet food lives in Open Pet Food Facts. Asked for any product type, Open Food Facts
+            # redirects there instead of answering that the product is not food.
             response = await http.get(
-                off_url + PRODUCT_PATH.format(code=code), params={"fields": FIELDS}
+                off_url + PRODUCT_PATH.format(code=code),
+                params={"fields": FIELDS, "product_type": "all"},
             )
         if response.status_code == 404:
             return None

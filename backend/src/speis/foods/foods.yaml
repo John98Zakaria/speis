@@ -35,6 +35,7 @@ categories:
   - {key: sauces, name: {de: Gläser & Saucen, en: Jars & sauces}, tile: ["#F5EBC8", "#6B5410"], icon: bottle-plastic, shelf_life_days: {fridge: 14, pantry: 180}}
   - {key: snacks, name: {de: Snacks & Süßes, en: Snacks & sweets}, tile: ["#F2E2F0", "#6A2F63"], icon: popcorn, shelf_life_days: {pantry: 60}}
   - {key: drinks, name: {de: Getränke, en: Drinks}, tile: ["#E6EEF0", "#355A63"], icon: cup-soda, shelf_life_days: {pantry: 180, fridge: 7}}
+  - {key: petfood, name: {de: Tierfutter, en: Pet food}, tile: ["#F3E4D7", "#6B4226"], icon: paw-print, shelf_life_days: {pantry: 365, fridge: 2}}
 
 starter: [milk, eggs, butter, bread, yogurt, cheese_sliced, tomatoes, cucumber, apples, bananas,
   onions, potatoes, toast, cream, quark, ham, bell_pepper, carrots, salad, chicken_breast,
@@ -228,3 +229,10 @@ foods:
   - {key: soft_drinks, name: {de: Limonade, en: Soft drinks}, aliases: [Limo, Cola, Spezi, Fanta, Eistee, iced tea, soda], category: drinks, icon: can-soda, location: pantry, shelf_life_days: {pantry: 270}, opened_days: 3, off_categories: ["en:sodas", "en:soft-drinks", "en:colas"]}
   - {key: beer, name: {de: Bier, en: Beer}, aliases: [Pils, Weizen, Helles, Radler, alkoholfreies Bier], category: drinks, icon: beer, location: pantry, shelf_life_days: {pantry: 270}, off_categories: ["en:beers"]}
   - {key: wine, name: {de: Wein, en: Wine}, aliases: [Rotwein, Weißwein, Rosé, Sekt, Prosecco, red wine, white wine], category: drinks, icon: wine, location: pantry, shelf_life_days: {pantry: 1095}, opened_days: 4, off_categories: ["en:wines", "en:sparkling-wines"]}
+  # Pet food
+  - {key: cat_wet_food, name: {de: Katzen-Nassfutter, en: Cat wet food}, aliases: [Katzenfutter, Katzennassfutter, Katzenfutter Dose, Katzenfutter Schale, Katzenfutter Beutel, wet cat food, cat food], category: petfood, icon: cat, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 2, off_categories: ["en:cat-food", "en:wet-cat-food"], pack_size: 12}
+  - {key: cat_dry_food, name: {de: Katzen-Trockenfutter, en: Cat dry food}, aliases: [Katzentrockenfutter, dry cat food, cat kibble], category: petfood, icon: cat, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 42, off_categories: ["en:cat-food", "en:dry-cat-food"]}
+  - {key: cat_treats, name: {de: Katzensnacks, en: Cat treats}, aliases: [Katzenleckerli, Katzensnack, cat snacks], category: petfood, icon: cat-big, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:cat-food", "en:cat-biscuits"]}
+  - {key: dog_wet_food, name: {de: Hunde-Nassfutter, en: Dog wet food}, aliases: [Hundefutter, Hundenassfutter, Hundefutter Dose, wet dog food, dog food], category: petfood, icon: dog, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 2, off_categories: ["en:dog-food", "en:wet-dog-food"], pack_size: 6}
+  - {key: dog_dry_food, name: {de: Hunde-Trockenfutter, en: Dog dry food}, aliases: [Hundetrockenfutter, Trockenfutter für Hunde, dry dog food, dog kibble], category: petfood, icon: dog, location: pantry, shelf_life_days: {pantry: 365}, opened_days: 42, off_categories: ["en:dog-food", "en:dry-dog-food"]}
+  - {key: dog_treats, name: {de: Hundesnacks, en: Dog treats}, aliases: [Hundeleckerli, Hundekekse, Kauknochen, Hundesnack, dog biscuits, dog snacks], category: petfood, icon: bone, location: pantry, shelf_life_days: {pantry: 365}, off_categories: ["en:dog-food", "en:dog-biscuit"]}

@@ -122,7 +122,7 @@ The tab bar has **Eat soon**, **Inventory**, the round **+** in the middle, **Re
 
 ## Recipes and "Do I have?"
 
-A recipe is a dish the household cooks again: a name, a number of portions, ingredients, and free-text steps. Each ingredient is a food from the catalog or a custom food, with a free-text amount ("500 g", "1 Dose", "4"). An ingredient can be marked **staple**: salt, oil, and spices count as always at home and are left out of "4 of 6 at home". A new household has no recipes; the Recipes tab says what recipes are for and offers **Write a recipe**. The app never seeds recipes.
+A recipe is a dish the household cooks again: a name, a number of portions, ingredients, and free-text steps. Each ingredient is a food from the catalog or a custom food, never pet food, with a free-text amount ("500 g", "1 Dose", "4"). An ingredient can be marked **staple**: salt, oil, and spices count as always at home and are left out of "4 of 6 at home". A new household has no recipes; the Recipes tab says what recipes are for and offers **Write a recipe**. The app never seeds recipes.
 
 The phone matches every recipe against the stock, so matching also works offline:
 
@@ -409,7 +409,7 @@ A barcode identifies a package. The app turns it into a generic food and forgets
 The backend resolves a barcode in this order:
 
 1. **Household alias.** The household scanned this barcode before. The app adds the food at once, with the variety the barcode was last added with. The user sees only the expiry confirmation.
-2. **Open Food Facts.** The backend asks Open Food Facts for the product's categories, for example `en:milks`. It matches the categories against `off_categories` in the built-in food catalog and suggests "Milch". The user confirms with one tap, or picks another food from the grid.
+2. **Open Food Facts.** The backend asks Open Food Facts for the product's categories, for example `en:milks`. It matches the categories against `off_categories` in the built-in food catalog and suggests "Milch". Pet food lives in Open Pet Food Facts, so the backend asks for every product type, and Open Food Facts sends it there: a can of cat food (`en:wet-cat-food`) suggests "Katzen-Nassfutter" under Tierfutter. The user confirms with one tap, or picks another food from the grid.
 3. **No match.** Open Food Facts does not know the barcode, or no category matches. The app shows the food grid and search. The user picks a food or creates a custom food.
 
 After step 2 or step 3, the backend stores the barcode as an alias of the chosen food and variety. Every later scan of that package takes the fast path in step 1. Adding the package with another variety updates the alias.

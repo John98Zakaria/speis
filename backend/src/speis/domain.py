@@ -24,6 +24,7 @@ Category = Literal[
     "sauces",
     "snacks",
     "drinks",
+    "petfood",
 ]
 
 VARIANT_LENGTH = 40
