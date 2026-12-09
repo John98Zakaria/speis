@@ -26,6 +26,7 @@ function food(
     id,
     names: { de, en: de },
     short: { de: "Xx", en: "Xx" },
+    icon: null,
     category: "dairy",
     tile: "blue",
     locationKind: "fridge",

@@ -43,6 +43,7 @@ function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_b
     foodId: "milk",
     names: { de: "Milch", en: "Milk" },
     short: { de: "Mi", en: "Mi" },
+    icon: null,
     variant: null,
     category: "dairy",
     tile: "blue",

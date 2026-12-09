@@ -174,6 +174,7 @@ export function DraftForm({
         <span className="relative">
           <Tile
             short={draft.food.short}
+            icon={draft.food.icon}
             tile={draft.food.tile}
             size="xl"
             homemade={draft.food.homemade}

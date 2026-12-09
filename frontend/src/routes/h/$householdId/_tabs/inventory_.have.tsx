@@ -1,13 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFoods, useStock } from "../../../../data/queries";
+import { foodIcon } from "../../../../data/map";
+import { useCategories, useFoods, useStock } from "../../../../data/queries";
 import { searchHave } from "../../../../have/answer";
 import { CATEGORY_ORDER, recentSearches, rememberSearch } from "../../../../have/browse";
 import { HaveAnswer } from "../../../../have/HaveAnswer";
 import { Icon } from "../../../../ui/Icon";
 import { type StockItem, urgencyGroup } from "../../../../ui/model";
-import { SectionTitle, SkeletonList, useName, useToday } from "../../../../ui/parts";
+import { FoodIcon, SectionTitle, SkeletonList, useName, useToday } from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory_/have")({
   validateSearch: (search: Record<string, unknown>): { q?: string } =>
@@ -98,6 +99,7 @@ function Browse({
   const name = useName();
   const today = useToday();
   const foods = useFoods(householdId).data ?? [];
+  const catalogCategories = useCategories(householdId);
   const recent = recentSearches(householdId).flatMap((id) => foods.find((f) => f.id === id) ?? []);
   const categories = CATEGORY_ORDER.flatMap((category) => {
     const items = stock.filter((item) => item.category === category);
@@ -105,7 +107,8 @@ function Browse({
     if (!first) return [];
     const groups = items.map((item) => urgencyGroup(item.expiresOn, today));
     const urgency = groups.includes("today") ? "today" : groups.includes("next3") ? "soon" : null;
-    return [{ category, count: items.length, tile: first.tile, urgency }];
+    const icon = foodIcon(catalogCategories?.find((c) => c.key === category)?.icon ?? null);
+    return [{ category, count: items.length, tile: first.tile, icon, urgency }];
   });
 
   return (
@@ -140,7 +143,7 @@ function Browse({
             {t("recipes.have.browse")}
           </SectionTitle>
           <div className="grid grid-cols-3 gap-2">
-            {categories.map(({ category, count, tile, urgency }) => (
+            {categories.map(({ category, count, tile, icon, urgency }) => (
               <Link
                 key={category}
                 to="/h/$householdId/inventory/have/$category"
@@ -152,7 +155,7 @@ function Browse({
                   aria-hidden="true"
                   className="flex size-12 items-center justify-center rounded-[14px] bg-[var(--tb)] text-[17px] font-extrabold text-[var(--tf)]"
                 >
-                  {t(`category.${category}`).slice(0, 2)}
+                  {icon ? <FoodIcon name={icon} /> : t(`category.${category}`).slice(0, 2)}
                 </span>
                 <span className="line-clamp-2 text-sm font-extrabold leading-tight">
                   {t(`category.${category}`)}

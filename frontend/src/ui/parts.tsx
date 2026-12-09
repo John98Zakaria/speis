@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { FOOD_ICONS, type FoodIconName } from "./foodIcons.gen";
 import { Icon, type IconName } from "./Icon";
 import {
   type DatedItem,
@@ -35,14 +36,35 @@ const TILE_SIZE = {
   card: "size-[120px] rounded-[32px] text-[40px]",
 };
 
+/** A food's picture, drawn in the tile's foreground colour at a little over half its size. */
+export function FoodIcon({ name }: { name: FoodIconName }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-[58%]"
+    >
+      {FOOD_ICONS[name].map(([tag, attrs], index) => createElement(tag, { key: index, ...attrs }))}
+    </svg>
+  );
+}
+
 export function Tile({
   short,
+  icon,
   tile,
   size = "lg",
   homemade = false,
 }: {
   /** The food's two tile letters; `shortNames` makes them for a name the catalog does not know. */
   short: Names;
+  /** Shown in place of the letters. A custom food, a dish or a recipe has none. */
+  icon: FoodIconName | null;
   tile: TileHue;
   size?: keyof typeof TILE_SIZE;
   /** Something the household cooked carries the pot mark. */
@@ -55,7 +77,11 @@ export function Tile({
       data-tile={tile}
       className={`relative flex shrink-0 items-center justify-center bg-[var(--tb)] font-extrabold text-[var(--tf)] ${TILE_SIZE[size]}`}
     >
-      <span aria-hidden="true">{short[language] || short.de}</span>
+      {icon ? (
+        <FoodIcon name={icon} />
+      ) : (
+        <span aria-hidden="true">{short[language] || short.de}</span>
+      )}
       {homemade && (
         <span
           role="img"

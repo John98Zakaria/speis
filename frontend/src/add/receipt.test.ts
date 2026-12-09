@@ -18,6 +18,7 @@ function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): 
     id,
     names: { de: id, en: id },
     short: { de: "Xx", en: "Xx" },
+    icon: null,
     category: "dairy",
     tile: "blue",
     locationKind,

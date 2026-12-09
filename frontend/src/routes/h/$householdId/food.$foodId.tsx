@@ -13,6 +13,7 @@ import {
 import { isCounted } from "../../../data/map";
 import { useCommands, useFoods, useHistory, useShopping, useStock } from "../../../data/queries";
 import { Stepper } from "../../../recipes/CookSheet";
+import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { MoveSheet, useCanMove } from "../../../ui/MoveSheet";
 import {
@@ -89,6 +90,7 @@ function FoodDetail() {
             food={food}
             names={names}
             short={food?.short ?? first?.short ?? shortNames(names.de)}
+            icon={food?.icon ?? first?.icon ?? null}
             tile={food?.tile ?? first?.tile ?? "grey"}
             subtitle={`${t(`category.${food?.category ?? first?.category ?? "pantry"}`)} · ${
               units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")
@@ -116,6 +118,7 @@ function FoodHeader({
   food,
   names,
   short,
+  icon,
   tile,
   subtitle,
 }: {
@@ -123,6 +126,7 @@ function FoodHeader({
   food: FoodChoice | undefined;
   names: Names;
   short: Names;
+  icon: FoodIconName | null;
   tile: TileHue;
   subtitle: string;
 }) {
@@ -146,7 +150,7 @@ function FoodHeader({
   }
   return (
     <header className="flex items-center gap-3.5">
-      <Tile short={short} tile={tile} size="hero" />
+      <Tile short={short} icon={icon} tile={tile} size="hero" />
       <div className="min-w-0 flex-1">
         <h1 className="m-0 break-words text-[26px] font-extrabold leading-[1.15] hyphens-auto">
           {name(names)}

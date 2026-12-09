@@ -1,3 +1,4 @@
+import { FOOD_ICONS, type FoodIconName } from "../ui/foodIcons.gen";
 import {
   type Category,
   type FoodChoice,
@@ -121,12 +122,18 @@ export function isCounted(food: Pick<FoodChoice, "homemade" | "packSize">): bool
   return food.homemade || food.packSize !== null;
 }
 
+/** The icon the server names, or none when this build does not have it, such as a newer one's. */
+export function foodIcon(name: string | null): FoodIconName | null {
+  return name !== null && Object.hasOwn(FOOD_ICONS, name) ? (name as FoodIconName) : null;
+}
+
 export function toFood(food: ApiFood): FoodChoice {
   return {
     id: food.id,
     names: food.name,
     aliases: food.aliases,
     short: food.short,
+    icon: foodIcon(food.icon),
     category: food.category,
     tile: CATEGORY_TILE[food.category],
     locationKind: food.location_kind,
@@ -157,6 +164,7 @@ export function toPendingFood(
     names: { de: command.name, en: command.name },
     aliases: [],
     short: shortNames(command.name),
+    icon: null,
     category: command.category,
     tile: CATEGORY_TILE[command.category],
     locationKind: command.location_kind,
@@ -234,6 +242,7 @@ export function toStockItems(
         foodId: lot.food_id,
         names: food.names,
         short: food.short,
+        icon: food.icon,
         variant: lot.variant ?? null,
         category: food.category,
         tile: food.tile,
