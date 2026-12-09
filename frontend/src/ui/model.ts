@@ -185,6 +185,19 @@ export type Receipt = { items: ReceiptItem[]; missing: Missing | null };
 /** A receipt that arrived by email and waits for someone to review it. */
 export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };
 
+export type FoodGroup = { key: string; foodId: string; lots: StockItem[] };
+
+/** One row per food and variety, soonest first: "Proteinpudding · Schoko" and "· Vanille" are two. */
+export function byFood(items: readonly StockItem[]): FoodGroup[] {
+  const groups = new Map<string, FoodGroup>();
+  for (const item of [...items].sort(byExpiry)) {
+    const key = `${item.foodId}|${item.variant ?? ""}`;
+    const group = groups.get(key) ?? { key, foodId: item.foodId, lots: [] };
+    groups.set(key, { ...group, lots: [...group.lots, item] });
+  }
+  return [...groups.values()];
+}
+
 /** What naming a lot needs to know about its food. */
 export type Named = { names: Names; needsVariant: boolean };
 

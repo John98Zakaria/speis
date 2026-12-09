@@ -31,15 +31,14 @@ export function useName(): (names: Names) => string {
 
 /** The food of a lot named by its variety, shown where a category would: "Gewürze" for "Zimt". */
 export function useLotKind(): (food: Named, variant: string | null) => string | null {
-  const language = useLanguage();
-  return (food, variant) =>
-    namedByVariant(food, variant) ? food.names[language] || food.names.de : null;
+  const name = useName();
+  return (food, variant) => (namedByVariant(food, variant) ? name(food.names) : null);
 }
 
 /** A lot's name in the app's language: "Proteinpudding · Schoko", or "Zimt" for a spice. */
 export function useLotName(): (food: Named, variant: string | null | undefined) => string {
-  const language = useLanguage();
-  return (food, variant) => lotName(food.names[language] || food.names.de, food, variant);
+  const name = useName();
+  return (food, variant) => lotName(name(food.names), food, variant);
 }
 
 const TILE_SIZE = {

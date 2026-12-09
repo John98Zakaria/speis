@@ -10,8 +10,9 @@ import { HOLDABLE, useLongPress } from "../../../../ui/longPress";
 import { MoveSheet } from "../../../../ui/MoveSheet";
 import {
   agoLabel,
-  byExpiry,
+  byFood,
   type Category,
+  type FoodGroup,
   isUnsure,
   relativeDay,
   type StockItem,
@@ -34,19 +35,6 @@ import {
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
   component: Inventory,
 });
-
-type FoodGroup = { key: string; foodId: string; lots: StockItem[] };
-
-/** One row per food and variety: "Proteinpudding · Schoko" and "· Vanille" are two rows. */
-function byFood(items: readonly StockItem[]): FoodGroup[] {
-  const groups = new Map<string, FoodGroup>();
-  for (const item of [...items].sort(byExpiry)) {
-    const key = `${item.foodId}|${item.variant ?? ""}`;
-    const group = groups.get(key) ?? { key, foodId: item.foodId, lots: [] };
-    groups.set(key, { ...group, lots: [...group.lots, item] });
-  }
-  return [...groups.values()];
-}
 
 function Inventory() {
   const { t } = useTranslation();

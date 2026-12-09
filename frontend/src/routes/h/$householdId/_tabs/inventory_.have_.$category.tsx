@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useStock } from "../../../../data/queries";
 import { CATEGORY_ORDER } from "../../../../have/browse";
 import { Icon } from "../../../../ui/Icon";
-import { byExpiry, type Category, relativeDay, type StockItem } from "../../../../ui/model";
+import { byFood, type Category, relativeDay, type StockItem } from "../../../../ui/model";
 import {
   LevelBars,
   Pill,
@@ -28,13 +28,9 @@ function CategoryView() {
   const { householdId, category } = Route.useParams();
   const stock = useStock(householdId).data;
   const items = isCategory(category)
-    ? (stock ?? []).filter((item) => item.category === category).sort(byExpiry)
+    ? (stock ?? []).filter((item) => item.category === category)
     : [];
-  // One group per food and variety, as in Inventory: Zimt and Pfeffer are two.
-  const lotKey = (item: StockItem) => `${item.foodId}|${item.variant ?? ""}`;
-  const groups = [...new Set(items.map(lotKey))].map((key) =>
-    items.filter((item) => lotKey(item) === key),
-  );
+  const groups = byFood(items).map((group) => group.lots);
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))]">
