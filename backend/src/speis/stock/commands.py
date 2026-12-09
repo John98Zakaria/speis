@@ -90,6 +90,18 @@ class ShoppingCheck(Struct, tag="shopping_check", kw_only=True):
     checked: bool = True
 
 
+class ShoppingClaim(Struct, tag="shopping_claim", kw_only=True):
+    """ "I'll get it" during a shopping trip, or with `claimed` false, letting it go again. An
+    entry in the basket needs nobody to get it, so a claim on one does nothing, and only the
+    member who claimed an entry can let it go."""
+
+    id: UUID
+    occurred_at: datetime
+    food_id: UUID | None = None
+    text: ShoppingText | None = None
+    claimed: bool = True
+
+
 class ShoppingSetQuantity(Struct, tag="shopping_set_quantity", kw_only=True):
     """Sets how many of an entry to buy. An entry that is not on the list stays off it."""
 
@@ -158,13 +170,14 @@ Command = (
     | LinkReceiptText
     | ShoppingAdd
     | ShoppingCheck
+    | ShoppingClaim
     | ShoppingSetQuantity
     | ShoppingRemove
     | SaveRecipe
     | DeleteRecipe
     | Undo
 )
-ShoppingCommand = ShoppingAdd | ShoppingCheck | ShoppingSetQuantity | ShoppingRemove
+ShoppingCommand = ShoppingAdd | ShoppingCheck | ShoppingClaim | ShoppingSetQuantity | ShoppingRemove
 
 CommandKind = Literal[
     "add",
@@ -186,6 +199,7 @@ CommandKind = Literal[
     "link_receipt_text",
     "shopping_add",
     "shopping_check",
+    "shopping_claim",
     "shopping_set_quantity",
     "shopping_remove",
     "save_recipe",

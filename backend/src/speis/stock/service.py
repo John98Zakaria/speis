@@ -58,6 +58,7 @@ from speis.stock.commands import (
     SetPackSize,
     ShoppingAdd,
     ShoppingCheck,
+    ShoppingClaim,
     ShoppingCommand,
     ShoppingRemove,
     ShoppingSetQuantity,
@@ -82,6 +83,8 @@ class ShoppingEntry(Struct, kw_only=True):
     added_at: datetime
     checked_at: datetime | None
     checked_by: UUID | None
+    # Events stored before claims have no `claimed_by`.
+    claimed_by: UUID | None = None
 
     @property
     def key(self) -> ShoppingKey:
@@ -214,7 +217,13 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record(
                 food_id=food.id, shopping=await _top_up(db, ctx, food, command.occurred_at)
             )
-        case ShoppingAdd() | ShoppingCheck() | ShoppingSetQuantity() | ShoppingRemove():
+        case (
+            ShoppingAdd()
+            | ShoppingCheck()
+            | ShoppingClaim()
+            | ShoppingSetQuantity()
+            | ShoppingRemove()
+        ):
             return await _shopping(db, ctx, command)
         case SaveRecipe():
             await save_recipe(db, ctx.household_id, command)
@@ -526,6 +535,18 @@ async def _top_up(
     return [await _replace_entry(db, ctx, key, new)]
 
 
+def _claimed(entry: ShoppingEntry, user_id: UUID, *, claimed: bool) -> ShoppingEntry:
+    """An entry in the basket needs nobody to get it, and only the member who claimed an entry
+    lets it go."""
+    if entry.checked_at is not None:
+        return entry
+    if claimed:
+        return structs.replace(entry, claimed_by=user_id)
+    if entry.claimed_by == user_id:
+        return structs.replace(entry, claimed_by=None)
+    return entry
+
+
 async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) -> Record:
     text = command.text.strip() if command.text is not None else None
     if (command.food_id is None) == (text is None) or text == "":
@@ -557,11 +578,15 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
                 )
             )
         case ShoppingCheck():
-            new = entry and structs.replace(
-                entry,
-                checked_at=command.occurred_at if command.checked else None,
-                checked_by=ctx.user_id if command.checked else None,
+            new = entry and (
+                structs.replace(
+                    entry, checked_at=command.occurred_at, checked_by=ctx.user_id, claimed_by=None
+                )
+                if command.checked
+                else structs.replace(entry, checked_at=None, checked_by=None)
             )
+        case ShoppingClaim():
+            new = entry and _claimed(entry, ctx.user_id, claimed=command.claimed)
         case ShoppingSetQuantity():
             new = entry and structs.replace(entry, quantity=command.quantity)
         case ShoppingRemove():
