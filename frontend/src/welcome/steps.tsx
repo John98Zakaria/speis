@@ -5,11 +5,11 @@ import {
   EMAIL_STORES,
   PHOTO_STORES,
   RECEIPT_STORES,
-  StoreLogo,
-  storeByName,
+  ReceiptStores,
+  type Store,
 } from "../add/ReceiptStores";
 import { ApiError } from "../data/api";
-import { rememberDeviceWelcomed } from "../data/device";
+import { rememberDeviceWelcomed, type TourStep } from "../data/device";
 import { keys, useData, useUpdateMe } from "../data/queries";
 import { type HomeScreenMode, useInstall } from "../pwa/install";
 import { Icon, type IconName } from "../ui/Icon";
@@ -209,16 +209,11 @@ export function CreateOrJoin({
   );
 }
 
-export type TourStep = "scan" | "pdf" | "mail" | "photo";
-
 /** The tour's pages: the icon on top, and the stores each way of filling Speis works with. */
-const TOUR: Record<
-  TourStep,
-  { icon: IconName; stores: readonly { name: string; logo?: string }[] }
-> = {
+const TOUR: Record<TourStep, { icon: IconName; stores: readonly Store[] }> = {
   scan: { icon: "scan", stores: [] },
   pdf: { icon: "receipt", stores: RECEIPT_STORES },
-  photo: { icon: "camera", stores: PHOTO_STORES.map(storeByName) },
+  photo: { icon: "camera", stores: PHOTO_STORES },
   mail: { icon: "mail", stores: EMAIL_STORES },
 };
 
@@ -256,13 +251,11 @@ export function Tour({
       </span>
       <Heading title={text("title")} body={text("body")} />
       {stores.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[13px] font-extrabold text-ink-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span aria-hidden="true" className="text-[13px] font-extrabold text-ink-2">
             {t("flows.welcome.tour.worksWith")}
           </span>
-          {stores.map((store) => (
-            <StoreLogo key={store.name} store={store} />
-          ))}
+          <ReceiptStores stores={stores} label={t("flows.welcome.tour.worksWith")} />
         </div>
       )}
       <ol className="m-0 flex list-none flex-col overflow-hidden rounded-[18px] bg-card p-0">
@@ -283,11 +276,17 @@ export function Tour({
           </li>
         ))}
       </ol>
-      <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
-        <Icon name="question" size={18} className="shrink-0" />
-        <span>{text("tip")}</span>
-      </p>
+      <Tip>{text("tip")}</Tip>
     </Page>
+  );
+}
+
+function Tip({ children }: { children: ReactNode }) {
+  return (
+    <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
+      <Icon name="question" size={18} className="shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -412,12 +411,7 @@ export function HomeScreen({
           />
         ))}
       </ol>
-      {mode === "ios" && (
-        <p className="m-0 flex items-start gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
-          <Icon name="question" size={18} className="shrink-0" />
-          <span>{t("flows.welcome.home.tip")}</span>
-        </p>
-      )}
+      {mode === "ios" && <Tip>{t("flows.welcome.home.tip")}</Tip>}
     </Page>
   );
 }

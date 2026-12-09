@@ -11,8 +11,6 @@ const PATHS = {
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 1 0 6a3 3 0 0 1 0-6z",
   warn: "M12 3l9 16H3zM12 10v4M12 17h.01",
   close: "M6 6l12 12M18 6L6 18",
-  keyboard:
-    "M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
   calendar:

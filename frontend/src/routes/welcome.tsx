@@ -1,19 +1,11 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import type { WelcomeStep } from "../data/device";
+import { isTour, WELCOME_STEPS, type WelcomeStep } from "../data/device";
 import { meQuery, useMe } from "../data/queries";
 import { currentDevice, homeScreenMode, useInstall } from "../pwa/install";
-import { CreateOrJoin, HomeScreen, Reminder, Tour, type TourStep } from "../welcome/steps";
+import { CreateOrJoin, HomeScreen, Reminder, Tour } from "../welcome/steps";
 
-const STEPS: readonly WelcomeStep[] = [
-  "household",
-  "scan",
-  "pdf",
-  "mail",
-  "photo",
-  "home",
-  "notify",
-];
+const STEPS: readonly WelcomeStep[] = WELCOME_STEPS;
 
 export const Route = createFileRoute("/welcome")({
   validateSearch: (search: Record<string, unknown>): { step?: WelcomeStep } =>
@@ -51,8 +43,4 @@ function Welcome() {
   }
   if (step === "home") return <HomeScreen mode={mode} progress={progress} onDone={next} />;
   return <Reminder me={me} progress={progress} onDone={() => void navigate({ to: "/" })} />;
-}
-
-function isTour(step: WelcomeStep): step is TourStep {
-  return step === "scan" || step === "pdf" || step === "photo" || step === "mail";
 }

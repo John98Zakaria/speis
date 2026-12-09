@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
@@ -18,7 +18,9 @@ export function Sheet({
   tall?: boolean;
 }) {
   useEffect(() => {
-    const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    // A field inside that handles Escape itself marks it handled.
+    const key = (event: KeyboardEvent) =>
+      event.key === "Escape" && !event.defaultPrevented && onClose();
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
@@ -104,7 +106,7 @@ export function FoodSearch(props: SearchProps) {
   );
 }
 
-/** The search field, a new food and the matches, inside whatever sheet is open. */
+/** The search field, a new food and the matches, in place of what the open sheet shows. */
 export function FoodSearchPanel({
   householdId,
   initialQuery,
@@ -118,35 +120,20 @@ export function FoodSearchPanel({
   const foods = useFoods(householdId).data;
   const [query, setQuery] = useState(initialQuery);
   const input = useRef<HTMLInputElement>(null);
-  const text = query.trim();
 
   useEffect(() => input.current?.focus(), []);
 
   return (
     <>
-      <div className="flex items-center gap-2">
-        <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
-          <Icon name="search" />
-          <span className="sr-only">{title}</span>
-          <input
-            ref={input}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                // The sheet around it would close on the same key.
-                event.stopPropagation();
-                onClose();
-              }
-              if (event.key === "Enter") pickFirst(foods ?? [], query, onPick, onCreate);
-            }}
-            placeholder={t("add.searchPlaceholder")}
-            enterKeyHint="go"
-            autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
-          />
-        </label>
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+        <SearchField
+          inputRef={input}
+          label={title}
+          query={query}
+          onQuery={setQuery}
+          onEnter={() => pickFirst(foods ?? [], query, onPick, onCreate)}
+          onEscape={onClose}
+        />
         <button
           type="button"
           onClick={onClose}
@@ -158,7 +145,7 @@ export function FoodSearchPanel({
       <div className="-mx-4 flex-1 overflow-y-auto px-4 pb-2">
         {!foods ? (
           <FoodGridSkeleton />
-        ) : text === "" ? (
+        ) : query.trim() === "" ? (
           <>
             {newName && (
               <ul className="m-0 mb-3 list-none overflow-hidden rounded-2xl bg-card p-0">
@@ -181,8 +168,124 @@ export function FoodSearchPanel({
   );
 }
 
+/**
+ * Food search in the sheet that is already open. While something is typed the matches stand in
+ * for `children`, what the sheet shows otherwise. It keeps what is typed to itself, so a keystroke
+ * renders only the search.
+ */
+export function InlineFoodSearch({
+  householdId,
+  inputRef,
+  onSearching,
+  onFocus,
+  onPick,
+  onCreate,
+  children,
+}: {
+  householdId: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  /** Whether the field is in use: focused, or something typed. */
+  onSearching: (searching: boolean) => void;
+  onFocus: () => void;
+  onPick: (food: FoodChoice) => void;
+  onCreate: (text: string) => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const foods = useFoods(householdId).data;
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const searching = focused || query.trim() !== "";
+  useEffect(() => onSearching(searching), [searching, onSearching]);
+
+  const pick = (food: FoodChoice) => {
+    setQuery("");
+    inputRef.current?.blur();
+    onPick(food);
+  };
+  const create = (text: string) => {
+    setQuery("");
+    onCreate(text);
+  };
+
+  return (
+    <>
+      <SearchField
+        inputRef={inputRef}
+        label={t("add.searchTitle.type")}
+        query={query}
+        onQuery={setQuery}
+        onEnter={() => pickFirst(foods ?? [], query, pick, create)}
+        onEscape={() => {
+          setQuery("");
+          inputRef.current?.blur();
+        }}
+        onFocus={() => {
+          setFocused(true);
+          onFocus();
+        }}
+        onBlur={() => setFocused(false)}
+      />
+      {query.trim() === "" ? (
+        children
+      ) : foods ? (
+        <FoodMatches foods={foods} query={query} onPick={pick} onCreate={create} />
+      ) : (
+        <FoodGridSkeleton />
+      )}
+    </>
+  );
+}
+
+function SearchField({
+  inputRef,
+  label,
+  query,
+  onQuery,
+  onEnter,
+  onEscape,
+  onFocus,
+  onBlur,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>;
+  label: string;
+  query: string;
+  onQuery: (query: string) => void;
+  onEnter: () => void;
+  onEscape: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <label className="flex h-12 min-w-0 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
+      <Icon name="search" />
+      <span className="sr-only">{label}</span>
+      <input
+        ref={inputRef}
+        type="search"
+        value={query}
+        onChange={(event) => onQuery(event.target.value)}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") onEnter();
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onEscape();
+          }
+        }}
+        placeholder={t("add.searchPlaceholder")}
+        enterKeyHint="go"
+        autoComplete="off"
+        className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
+      />
+    </label>
+  );
+}
+
 /** Enter picks the best match, or names a new food when nothing matches. */
-export function pickFirst(
+function pickFirst(
   foods: readonly FoodChoice[],
   query: string,
   onPick: (food: FoodChoice) => void,
@@ -194,7 +297,7 @@ export function pickFirst(
 }
 
 /** The foods matching what was typed, and a new food when none is called exactly that. */
-export function FoodMatches({
+function FoodMatches({
   foods,
   query,
   onPick,
@@ -208,7 +311,7 @@ export function FoodMatches({
   const { t } = useTranslation();
   const name = useName();
   const text = query.trim();
-  const matches = searchFoods(foods, query);
+  const matches = useMemo(() => searchFoods(foods, query), [foods, query]);
   const exact = matches.some((food) =>
     Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
   );

@@ -14,9 +14,8 @@ import { DraftForm, useExpiryLine } from "../../../add/DraftForm";
 import {
   FoodGrid,
   FoodGridSkeleton,
-  FoodMatches,
   FoodSearchPanel,
-  pickFirst,
+  InlineFoodSearch,
   Sheet,
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
@@ -145,10 +144,8 @@ function Unpack() {
   // The camera stays off until someone asks to scan: most adds come from the grid or a receipt.
   const [scanning, setScanning] = useState(false);
   // What is typed in the search field on the empty sheet, which searches in place.
-  const [query, setQuery] = useState("");
-  const [searchFocused, setSearchFocused] = useState(false);
+  const [searching, setSearching] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
-  const searching = searchFocused || query.trim() !== "";
   const latestImport = useRef(0);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
@@ -254,17 +251,6 @@ function Unpack() {
     else setOverlay({ kind: "search", query: "", title: "type" });
   };
 
-  const pickTyped = (food: FoodChoice) => {
-    setQuery("");
-    searchInput.current?.blur();
-    step({ type: "pick", food });
-  };
-
-  const createTyped = (text: string) => {
-    setQuery("");
-    setOverlay({ kind: "new", barcode: null, name: text, units: 1 });
-  };
-
   const pick = (food: FoodChoice) => {
     step({ type: "pick", food, shoppingItem: search?.shoppingItem });
     setOverlay(null);
@@ -321,7 +307,7 @@ function Unpack() {
         message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
           stores: storeList(
             language,
-            kind === "photo" ? PHOTO_STORES : RECEIPT_STORES.map((store) => store.name),
+            (kind === "photo" ? PHOTO_STORES : RECEIPT_STORES).map((store) => store.name),
           ),
         }),
       });
@@ -564,21 +550,19 @@ function Unpack() {
           </section>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-            <div className="-my-2 flex flex-col items-end empty:hidden">
-              <p role="status" className="m-0 empty:hidden">
-                {importing && (
-                  <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
-                    <span
-                      aria-hidden="true"
-                      className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
-                    />
-                    {importing.kind === "photo"
-                      ? t("add.receipt.readingPhotos", { count: importing.count })
-                      : t("add.receipt.reading")}
-                  </span>
-                )}
-              </p>
-            </div>
+            <p role="status" className="mx-0 -my-2 flex flex-col items-end empty:hidden">
+              {importing && (
+                <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
+                  <span
+                    aria-hidden="true"
+                    className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+                  />
+                  {importing.kind === "photo"
+                    ? t("add.receipt.readingPhotos", { count: importing.count })
+                    : t("add.receipt.reading")}
+                </span>
+              )}
+            </p>
             {draft ? (
               <DraftForm
                 householdId={householdId}
@@ -621,80 +605,53 @@ function Unpack() {
                 {live.length === 0 && (
                   <p className="m-0 text-[15px] font-semibold text-ink-2">{t("add.emptyHint")}</p>
                 )}
-                <label className="flex h-12 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
-                  <Icon name="search" />
-                  <span className="sr-only">{t("add.searchTitle.type")}</span>
-                  <input
-                    ref={searchInput}
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    onFocus={() => {
-                      setScanning(false);
-                      setSearchFocused(true);
-                    }}
-                    onBlur={() => setSearchFocused(false)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter")
-                        pickFirst(foods ?? [], query, pickTyped, createTyped);
-                      if (event.key === "Escape") {
-                        setQuery("");
-                        event.currentTarget.blur();
+                <InlineFoodSearch
+                  householdId={householdId}
+                  inputRef={searchInput}
+                  onSearching={setSearching}
+                  onFocus={() => setScanning(false)}
+                  onPick={(food) => step({ type: "pick", food })}
+                  onCreate={(text) =>
+                    setOverlay({ kind: "new", barcode: null, name: text, units: 1 })
+                  }
+                >
+                  {live.length > 0 ? (
+                    <UnpackList
+                      entries={state.session}
+                      stillOnList={stillOnList}
+                      onSetDate={(entry) =>
+                        setOverlay({ kind: "date", target: { kind: "entry", id: entry.id } })
                       }
-                    }}
-                    placeholder={t("add.searchPlaceholder")}
-                    enterKeyHint="go"
-                    autoComplete="off"
-                    className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
-                  />
-                </label>
-                {query.trim() !== "" ? (
-                  foods ? (
-                    <FoodMatches
-                      foods={foods}
-                      query={query}
-                      onPick={pickTyped}
-                      onCreate={createTyped}
+                      onFromList={fromList}
+                      onQuickAdd={() => setOverlay({ kind: "quick" })}
+                      onDone={close}
                     />
                   ) : (
-                    <FoodGridSkeleton />
-                  )
-                ) : live.length > 0 ? (
-                  <UnpackList
-                    entries={state.session}
-                    stillOnList={stillOnList}
-                    onSetDate={(entry) =>
-                      setOverlay({ kind: "date", target: { kind: "entry", id: entry.id } })
-                    }
-                    onFromList={fromList}
-                    onQuickAdd={() => setOverlay({ kind: "quick" })}
-                    onDone={close}
-                  />
-                ) : (
-                  <>
-                    {stillOnList.length > 0 && (
-                      <ListChips
-                        title={t("flows.add.yourList")}
-                        items={stillOnList}
-                        onPick={fromList}
-                      />
-                    )}
-                    <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
-                      <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-                        {t("add.frequent")}
-                      </h2>
-                      {foods ? (
-                        <FoodGrid
-                          foods={foods}
-                          limit={12}
-                          onPick={(food) => step({ type: "pick", food })}
+                    <>
+                      {stillOnList.length > 0 && (
+                        <ListChips
+                          title={t("flows.add.yourList")}
+                          items={stillOnList}
+                          onPick={fromList}
                         />
-                      ) : (
-                        <FoodGridSkeleton />
                       )}
-                    </fieldset>
-                  </>
-                )}
+                      <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
+                        <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                          {t("add.frequent")}
+                        </h2>
+                        {foods ? (
+                          <FoodGrid
+                            foods={foods}
+                            limit={12}
+                            onPick={(food) => step({ type: "pick", food })}
+                          />
+                        ) : (
+                          <FoodGridSkeleton />
+                        )}
+                      </fieldset>
+                    </>
+                  )}
+                </InlineFoodSearch>
               </>
             )}
           </div>
@@ -709,7 +666,7 @@ function Unpack() {
               <ReceiptDock
                 householdId={householdId}
                 mailPrompt={household?.getsReceiptMail === false && waiting.length === 0}
-                compact={scanning || live.length > 0}
+                hasItems={live.length > 0}
                 scanning={scanning}
                 busy={importing !== null}
                 onScanning={setScanning}
@@ -1112,7 +1069,7 @@ const DOCK_QUIET =
 function ReceiptDock({
   householdId,
   mailPrompt,
-  compact,
+  hasItems,
   scanning,
   busy,
   onScanning,
@@ -1122,7 +1079,7 @@ function ReceiptDock({
   householdId: string;
   /** Asks to set up eBons by mail, until a member's mail has arrived. */
   mailPrompt: boolean;
-  compact: boolean;
+  hasItems: boolean;
   scanning: boolean;
   busy: boolean;
   onScanning: (on: boolean) => void;
@@ -1131,15 +1088,9 @@ function ReceiptDock({
 }) {
   const { t } = useTranslation();
   const hint = useId();
+  const compact = scanning || hasItems;
   const pdf = (className: string, label: string) => (
-    <PdfInput
-      label={label}
-      name={t("add.receipt.import")}
-      hint={hint}
-      disabled={busy}
-      onFile={onPdf}
-      className={className}
-    />
+    <PdfInput label={label} hint={hint} disabled={busy} onFile={onPdf} className={className} />
   );
   const barcode = (className: string) => (
     <button
@@ -1211,20 +1162,18 @@ function ReceiptDock({
 /** A button that opens a file picker for a receipt PDF. */
 function PdfInput({
   label,
-  name,
   hint,
   disabled,
   onFile,
   className,
 }: {
   label: string;
-  /** The input's accessible name, the same however short the visible label is. */
-  name: string;
   hint: string;
   disabled: boolean;
   onFile: (files: File[]) => void;
   className: string;
 }) {
+  const { t } = useTranslation();
   return (
     <label className={className}>
       <Icon name="receipt" size={20} />
@@ -1232,7 +1181,7 @@ function PdfInput({
       <input
         type="file"
         accept="application/pdf"
-        aria-label={name}
+        aria-label={t("add.receipt.import")}
         aria-describedby={hint}
         disabled={disabled}
         className="sr-only"

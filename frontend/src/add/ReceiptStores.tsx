@@ -1,10 +1,14 @@
 import { useTranslation } from "react-i18next";
 import type { Language } from "../ui/model";
 
-type ReceiptStore = { name: string; logo?: string } & (
-  | { key: "kaufland"; byEmail: false }
-  | { key: "rewe" | "nahkauf" | "edeka" | "wolt"; byEmail: true }
-);
+/** A store as a logo row shows it. Without a logo it shows its name. */
+export type Store = { name: string; logo?: string };
+
+type ReceiptStore = Store &
+  (
+    | { key: "kaufland"; byEmail: false }
+    | { key: "rewe" | "nahkauf" | "edeka" | "wolt"; byEmail: true }
+  );
 
 /**
  * The stores whose PDF receipts the backend parses, keyed like `PARSERS` in `receipts/stores.py`.
@@ -21,19 +25,16 @@ export const RECEIPT_STORES: readonly ReceiptStore[] = [
 ];
 
 /** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`
- * order. */
-export const PHOTO_STORES = ["Aldi", "REWE", "EDEKA"] as const;
+ * order. Aldi is read only from a photo. */
+export const PHOTO_STORES: readonly Store[] = [
+  { name: "Aldi", logo: "/stores/aldi.svg" },
+  ...["rewe", "edeka"].map((key) => RECEIPT_STORES.find((store) => store.key === key) as Store),
+];
 
 /** The stores that mail their eBon, each with a forwarding guide on the Household screen. */
 export const EMAIL_STORES = RECEIPT_STORES.filter(
   (store): store is Extract<ReceiptStore, { byEmail: true }> => store.byEmail,
 );
-
-/** A store by its name, with its logo where Speis has one: Aldi is read only from a photo. */
-export function storeByName(name: string): { name: string; logo?: string } {
-  if (name === "Aldi") return { name, logo: "/stores/aldi.svg" };
-  return RECEIPT_STORES.find((store) => store.name === name) ?? { name };
-}
 
 /** "REWE" for the backend's store key `rewe`. */
 export function storeName(key: string): string {
@@ -46,7 +47,7 @@ export function storeList(language: Language, stores: readonly string[]) {
 }
 
 /** A store's logo, or its name where Speis has no logo. */
-export function StoreLogo({ store }: { store: { name: string; logo?: string } }) {
+export function StoreLogo({ store }: { store: Store }) {
   return store.logo ? (
     <img
       src={store.logo}
@@ -61,14 +62,21 @@ export function StoreLogo({ store }: { store: { name: string; logo?: string } })
   );
 }
 
-export function ReceiptStores() {
+/** A row of store logos, by default every store whose PDF receipt Speis reads. */
+export function ReceiptStores({
+  stores = RECEIPT_STORES,
+  label,
+}: {
+  stores?: readonly Store[];
+  label?: string;
+}) {
   const { t } = useTranslation();
   return (
     <ul
-      aria-label={t("add.receipt.stores")}
-      className="m-0 flex list-none items-center gap-1.5 p-0"
+      aria-label={label ?? t("add.receipt.stores")}
+      className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0"
     >
-      {RECEIPT_STORES.map((store) => (
+      {stores.map((store) => (
         <li key={store.name} className="flex">
           <StoreLogo store={store} />
         </li>
