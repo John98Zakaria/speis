@@ -208,24 +208,39 @@ export function InlineFoodSearch({
     onCreate(text);
   };
 
+  const cancel = () => {
+    setQuery("");
+    inputRef.current?.blur();
+  };
+
   return (
     <>
-      <SearchField
-        inputRef={inputRef}
-        label={t("add.searchTitle.type")}
-        query={query}
-        onQuery={setQuery}
-        onEnter={() => pickFirst(foods ?? [], query, pick, create)}
-        onEscape={() => {
-          setQuery("");
-          inputRef.current?.blur();
-        }}
-        onFocus={() => {
-          setFocused(true);
-          onFocus();
-        }}
-        onBlur={() => setFocused(false)}
-      />
+      <div className={searching ? "grid grid-cols-[1fr_auto] items-center gap-2" : "grid"}>
+        <SearchField
+          inputRef={inputRef}
+          label={t("add.searchTitle.type")}
+          query={query}
+          onQuery={setQuery}
+          onEnter={() => pickFirst(foods ?? [], query, pick, create)}
+          onEscape={cancel}
+          onFocus={() => {
+            setFocused(true);
+            onFocus();
+          }}
+          onBlur={() => setFocused(false)}
+        />
+        {searching && (
+          <button
+            type="button"
+            // Keeps the field focused until the click lands, so the button does not vanish first.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={cancel}
+            className="min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
+          >
+            {t("common.cancel")}
+          </button>
+        )}
+      </div>
       {query.trim() === "" ? (
         children
       ) : foods ? (
