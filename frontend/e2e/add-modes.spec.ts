@@ -31,10 +31,10 @@ test("the wrong suggestion can become a new food of its own", async ({ page }) =
   await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Brot" }).click();
   await page.getByRole("button", { name: "Nicht das?" }).click();
 
-  await page
-    .getByRole("dialog", { name: "Anderes Lebensmittel wählen" })
-    .getByRole("button", { name: "Neues Lebensmittel" })
-    .click();
+  const other = page.getByRole("region", { name: "Anderes Lebensmittel wählen" });
+  await expect(other.getByRole("button", { name: /als neues Lebensmittel/ })).toHaveCount(0);
+  await other.getByRole("searchbox").fill("Semmelknödel");
+  await other.getByRole("button", { name: "„Semmelknödel“ als neues Lebensmittel" }).click();
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await product.getByLabel("Name").fill("Semmelknödel");
   await product.getByRole("button", { name: "Vorrat", exact: true }).click();
@@ -70,4 +70,31 @@ test("the add screen opens without the camera, and dragging the grab bar down sh
   await page.getByRole("button", { name: "Kamera ausblenden" }).click();
   await expect(video).toHaveCount(0);
   await expect(scan).toHaveAttribute("aria-pressed", "false");
+});
+
+test("searching puts the camera away and slides the dock down", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  const video = page.locator("video");
+  const scan = page.getByRole("button", { name: "Barcode", exact: true });
+  const dock = page.getByRole("button", { name: "Bon-Foto" });
+  await scan.click();
+  await expect(video).toHaveCount(1);
+
+  const search = page.getByRole("searchbox", { name: "Lebensmittel suchen" });
+  await search.click();
+  await expect(video).toHaveCount(0);
+  await expect(dock).not.toBeInViewport();
+  await expect(page.getByRole("group", { name: "Häufig" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /als neues Lebensmittel/ })).toHaveCount(0);
+
+  await search.fill("Milc");
+  await expect(page.getByRole("group", { name: "Häufig" })).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Milch/ }).first()).toBeVisible();
+
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(page.getByRole("group", { name: "Häufig" })).toBeVisible();
+  await expect(scan).toHaveAttribute("aria-pressed", "false");
+  await expect(dock).toBeInViewport();
 });

@@ -11,7 +11,14 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { CameraBlocked } from "../../../add/CameraBlocked";
 import { DraftForm, useExpiryLine } from "../../../add/DraftForm";
-import { FoodGrid, FoodGridSkeleton, FoodSearch, Sheet } from "../../../add/FoodSearch";
+import {
+  FoodGrid,
+  FoodGridSkeleton,
+  FoodMatches,
+  FoodSearchPanel,
+  pickFirst,
+  Sheet,
+} from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { shrinkPhotos } from "../../../add/photo";
@@ -137,6 +144,11 @@ function Unpack() {
   const [importing, setImporting] = useState<Importing | null>(null);
   // The camera stays off until someone asks to scan: most adds come from the grid or a receipt.
   const [scanning, setScanning] = useState(false);
+  // What is typed in the search field on the empty sheet, which searches in place.
+  const [query, setQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searching = searchFocused || query.trim() !== "";
   const latestImport = useRef(0);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
@@ -234,7 +246,24 @@ function Unpack() {
     else void router.navigate({ to: "/h/$householdId", params: { householdId } });
   };
 
-  const typeIt = () => setOverlay({ kind: "search", query: "", title: "type" });
+  // Typing instead of scanning puts the camera away, so closing search lands on the screen Add
+  // opened with.
+  const typeIt = () => {
+    setScanning(false);
+    if (searchInput.current) searchInput.current.focus();
+    else setOverlay({ kind: "search", query: "", title: "type" });
+  };
+
+  const pickTyped = (food: FoodChoice) => {
+    setQuery("");
+    searchInput.current?.blur();
+    step({ type: "pick", food });
+  };
+
+  const createTyped = (text: string) => {
+    setQuery("");
+    setOverlay({ kind: "new", barcode: null, name: text, units: 1 });
+  };
 
   const pick = (food: FoodChoice) => {
     step({ type: "pick", food, shoppingItem: search?.shoppingItem });
@@ -484,14 +513,6 @@ function Unpack() {
               {pill}
             </span>
           </button>
-          <button
-            type="button"
-            onClick={typeIt}
-            className={`pressable inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-bold transition-colors duration-150 ${camera.struggling ? "bg-white text-[#1f4d36]" : "bg-black/40"}`}
-          >
-            <Icon name="keyboard" size={18} />
-            {t("add.typeIt")}
-          </button>
         </div>
 
         {scanning && (
@@ -519,133 +540,187 @@ function Unpack() {
         className="relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink"
       >
         <SheetHandle scanning={scanning} onScanning={setScanning} />
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-          <div className="-my-2 flex flex-col items-end empty:hidden">
-            <p role="status" className="m-0 empty:hidden">
-              {importing && (
-                <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
-                  <span
-                    aria-hidden="true"
-                    className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
-                  />
-                  {importing.kind === "photo"
-                    ? t("add.receipt.readingPhotos", { count: importing.count })
-                    : t("add.receipt.reading")}
-                </span>
-              )}
-            </p>
-          </div>
-          {draft ? (
-            <DraftForm
+        {search ? (
+          <section
+            aria-label={t(`add.searchTitle.${search.title}`)}
+            className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]"
+          >
+            <FoodSearchPanel
               householdId={householdId}
-              draft={draft}
-              locations={household?.locations ?? []}
-              bump={bump}
-              onList={onList(draft.food)}
-              onEdit={step}
-              onNotThis={() => setOverlay({ kind: "search", query: "", title: "notThis" })}
-              onSetDate={() => setOverlay({ kind: "date", target: { kind: "draft" } })}
-              actions={
-                <>
-                  <div className="flex gap-2">
+              initialQuery={search.query}
+              title={t(`add.searchTitle.${search.title}`)}
+              onPick={pick}
+              newName={search.title === "notThis" ? (draft?.productName ?? undefined) : undefined}
+              onCreate={(text) => {
+                setOverlay({
+                  kind: "new",
+                  barcode: draft?.barcode ?? null,
+                  name: text,
+                  units: draft?.units ?? 1,
+                });
+              }}
+              onClose={() => setOverlay(null)}
+            />
+          </section>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+            <div className="-my-2 flex flex-col items-end empty:hidden">
+              <p role="status" className="m-0 empty:hidden">
+                {importing && (
+                  <span className="mt-2 inline-flex items-center gap-2 rounded-xl bg-chip px-3 py-2 text-sm font-extrabold text-brand-ink">
+                    <span
+                      aria-hidden="true"
+                      className="size-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+                    />
+                    {importing.kind === "photo"
+                      ? t("add.receipt.readingPhotos", { count: importing.count })
+                      : t("add.receipt.reading")}
+                  </span>
+                )}
+              </p>
+            </div>
+            {draft ? (
+              <DraftForm
+                householdId={householdId}
+                draft={draft}
+                locations={household?.locations ?? []}
+                bump={bump}
+                onList={onList(draft.food)}
+                onEdit={step}
+                onNotThis={() => setOverlay({ kind: "search", query: "", title: "notThis" })}
+                onSetDate={() => setOverlay({ kind: "date", target: { kind: "draft" } })}
+                actions={
+                  <>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        aria-label={t("add.discard")}
+                        onClick={() => step({ type: "discard" })}
+                        className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
+                      >
+                        <Icon name="close" size={22} />
+                      </button>
+                      <PrimaryButton size="lg" icon="plus" onClick={() => step({ type: "commit" })}>
+                        {t("add.addNext")}
+                      </PrimaryButton>
+                    </div>
                     <button
                       type="button"
-                      aria-label={t("add.discard")}
-                      onClick={() => step({ type: "discard" })}
-                      className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
+                      onClick={close}
+                      className="pressable flex min-h-12 items-center justify-center rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
                     >
-                      <Icon name="close" size={22} />
+                      {t("flows.add.doneCount", { count: count + draft.units })}
                     </button>
-                    <PrimaryButton size="lg" icon="plus" onClick={() => step({ type: "commit" })}>
-                      {t("add.addNext")}
-                    </PrimaryButton>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={close}
-                    className="pressable flex min-h-12 items-center justify-center rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
-                  >
-                    {t("flows.add.doneCount", { count: count + draft.units })}
-                  </button>
-                </>
-              }
-            />
-          ) : state.sheet.kind === "resolving" ? (
-            <Resolving />
-          ) : live.length > 0 ? (
-            <UnpackList
-              entries={state.session}
-              stillOnList={stillOnList}
-              onSetDate={(entry) =>
-                setOverlay({ kind: "date", target: { kind: "entry", id: entry.id } })
-              }
-              onFromList={fromList}
-              onQuickAdd={() => setOverlay({ kind: "quick" })}
-              onDone={close}
-            />
-          ) : (
-            <>
-              <p className="m-0 text-[15px] font-semibold text-ink-2">{t("add.emptyHint")}</p>
-              <button
-                type="button"
-                onClick={typeIt}
-                className="flex h-12 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-left text-base font-semibold text-ink-2"
-              >
-                <Icon name="search" />
-                {t("add.searchPlaceholder")}
-              </button>
-              {stillOnList.length > 0 && (
-                <ListChips title={t("flows.add.yourList")} items={stillOnList} onPick={fromList} />
-              )}
-              <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
-                <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-                  {t("add.frequent")}
-                </h2>
-                {foods ? (
-                  <FoodGrid
-                    foods={foods}
-                    limit={12}
-                    onPick={(food) => step({ type: "pick", food })}
+                  </>
+                }
+              />
+            ) : state.sheet.kind === "resolving" ? (
+              <Resolving />
+            ) : (
+              <>
+                {live.length === 0 && (
+                  <p className="m-0 text-[15px] font-semibold text-ink-2">{t("add.emptyHint")}</p>
+                )}
+                <label className="flex h-12 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
+                  <Icon name="search" />
+                  <span className="sr-only">{t("add.searchTitle.type")}</span>
+                  <input
+                    ref={searchInput}
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    onFocus={() => {
+                      setScanning(false);
+                      setSearchFocused(true);
+                    }}
+                    onBlur={() => setSearchFocused(false)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter")
+                        pickFirst(foods ?? [], query, pickTyped, createTyped);
+                      if (event.key === "Escape") {
+                        setQuery("");
+                        event.currentTarget.blur();
+                      }
+                    }}
+                    placeholder={t("add.searchPlaceholder")}
+                    enterKeyHint="go"
+                    autoComplete="off"
+                    className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
+                  />
+                </label>
+                {query.trim() !== "" ? (
+                  foods ? (
+                    <FoodMatches
+                      foods={foods}
+                      query={query}
+                      onPick={pickTyped}
+                      onCreate={createTyped}
+                    />
+                  ) : (
+                    <FoodGridSkeleton />
+                  )
+                ) : live.length > 0 ? (
+                  <UnpackList
+                    entries={state.session}
+                    stillOnList={stillOnList}
+                    onSetDate={(entry) =>
+                      setOverlay({ kind: "date", target: { kind: "entry", id: entry.id } })
+                    }
+                    onFromList={fromList}
+                    onQuickAdd={() => setOverlay({ kind: "quick" })}
+                    onDone={close}
                   />
                 ) : (
-                  <FoodGridSkeleton />
+                  <>
+                    {stillOnList.length > 0 && (
+                      <ListChips
+                        title={t("flows.add.yourList")}
+                        items={stillOnList}
+                        onPick={fromList}
+                      />
+                    )}
+                    <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
+                      <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                        {t("add.frequent")}
+                      </h2>
+                      {foods ? (
+                        <FoodGrid
+                          foods={foods}
+                          limit={12}
+                          onPick={(food) => step({ type: "pick", food })}
+                        />
+                      ) : (
+                        <FoodGridSkeleton />
+                      )}
+                    </fieldset>
+                  </>
                 )}
-              </fieldset>
-            </>
-          )}
-        </div>
-        {!draft && state.sheet.kind !== "resolving" && (
-          <ReceiptDock
-            householdId={householdId}
-            mailPrompt={household?.getsReceiptMail === false && waiting.length === 0}
-            compact={scanning || live.length > 0}
-            scanning={scanning}
-            busy={importing !== null}
-            onScanning={setScanning}
-            onPdf={importPdf}
-            onPhoto={() => setOverlay({ kind: "scan" })}
-          />
+              </>
+            )}
+          </div>
+        )}
+        {!draft && !search && state.sheet.kind !== "resolving" && (
+          // Slides down while the search field is in use, so the matches get the room.
+          <div
+            className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${searching ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
+            inert={searching}
+          >
+            <div className="min-h-0 overflow-hidden">
+              <ReceiptDock
+                householdId={householdId}
+                mailPrompt={household?.getsReceiptMail === false && waiting.length === 0}
+                compact={scanning || live.length > 0}
+                scanning={scanning}
+                busy={importing !== null}
+                onScanning={setScanning}
+                onPdf={importPdf}
+                onPhoto={() => setOverlay({ kind: "scan" })}
+              />
+            </div>
+          </div>
         )}
       </section>
 
-      {search && (
-        <FoodSearch
-          householdId={householdId}
-          initialQuery={search.query}
-          title={t(`add.searchTitle.${search.title}`)}
-          onPick={pick}
-          newName={search.title === "notThis" ? (draft?.productName ?? undefined) : undefined}
-          onCreate={(text) => {
-            setOverlay({
-              kind: "new",
-              barcode: draft?.barcode ?? null,
-              name: text,
-              units: draft?.units ?? 1,
-            });
-          }}
-          onClose={() => setOverlay(null)}
-        />
-      )}
       {household && newProduct && (
         <NewProduct
           key={newProduct.barcode ?? newProduct.name}

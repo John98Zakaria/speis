@@ -339,8 +339,7 @@
     "close": "Close unpack mode",
     "added_one": "{{count}} item added",
     "added_other": "{{count}} items added",
-    "typeIt": "Type it",
-    "struggling": "Not scanning? Type it",
+    "struggling": "Not scanning? Search instead",
     "sheetLabel": "Just scanned",
     "emptyHint": "Tap a food, search for it, or scan its barcode.",
     "searchPlaceholder": "Search foods",
@@ -359,7 +358,6 @@
     "undone": "Undone",
     "addedFromList": "{{name}} added",
     "createFood": "Add “{{name}}” as new food",
-    "newFood": "New food",
     "searchTitle": {
       "type": "Search foods",
       "notThis": "Pick another food",
@@ -373,7 +371,7 @@
       "retry": "Try again",
       "denied": {
         "title": "Camera not allowed",
-        "body": "Tap the lock next to the address and allow the camera. iPhone: Settings › Apps › Safari › Camera. Typing and the list work without it."
+        "body": "Tap the lock next to the address and allow the camera. iPhone: Settings › Apps › Safari › Camera. Search and the list work without it."
       },
       "unavailable": {
         "title": "No camera found",

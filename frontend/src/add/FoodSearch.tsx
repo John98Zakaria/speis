@@ -83,15 +83,7 @@ export function FoodGridSkeleton() {
   );
 }
 
-export function FoodSearch({
-  householdId,
-  initialQuery,
-  title,
-  onPick,
-  onCreate,
-  newName,
-  onClose,
-}: {
+type SearchProps = {
   householdId: string;
   initialQuery: string;
   title: string;
@@ -101,22 +93,37 @@ export function FoodSearch({
   /** What a new food is called before anything is typed, such as the scanned product's name. */
   newName?: string;
   onClose: () => void;
-}) {
+};
+
+/** Food search in a sheet of its own, over a screen that has no sheet to search in. */
+export function FoodSearch(props: SearchProps) {
+  return (
+    <Sheet label={props.title} onClose={props.onClose} tall>
+      <FoodSearchPanel {...props} />
+    </Sheet>
+  );
+}
+
+/** The search field, a new food and the matches, inside whatever sheet is open. */
+export function FoodSearchPanel({
+  householdId,
+  initialQuery,
+  title,
+  onPick,
+  onCreate,
+  newName,
+  onClose,
+}: SearchProps) {
   const { t } = useTranslation();
-  const name = useName();
   const foods = useFoods(householdId).data;
   const [query, setQuery] = useState(initialQuery);
   const input = useRef<HTMLInputElement>(null);
   const text = query.trim();
-  const matches = searchFoods(foods ?? [], query);
-  const exact = matches.some((food) =>
-    Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
-  );
 
   useEffect(() => input.current?.focus(), []);
 
   return (
-    <Sheet label={title} onClose={onClose} tall>
+    <>
       <div className="flex items-center gap-2">
         <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
           <Icon name="search" />
@@ -127,10 +134,12 @@ export function FoodSearch({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter") return;
-              const first = matches[0];
-              if (first) onPick(first);
-              else if (text) onCreate(text);
+              if (event.key === "Escape") {
+                // The sheet around it would close on the same key.
+                event.stopPropagation();
+                onClose();
+              }
+              if (event.key === "Enter") pickFirst(foods ?? [], query, onPick, onCreate);
             }}
             placeholder={t("add.searchPlaceholder")}
             enterKeyHint="go"
@@ -151,46 +160,81 @@ export function FoodSearch({
           <FoodGridSkeleton />
         ) : text === "" ? (
           <>
-            <ul className="m-0 mb-3 list-none overflow-hidden rounded-2xl bg-card p-0">
-              <CreateRow
-                label={newName ? t("add.createFood", { name: newName }) : t("add.newFood")}
-                onClick={() => onCreate(newName ?? "")}
-              />
-            </ul>
+            {newName && (
+              <ul className="m-0 mb-3 list-none overflow-hidden rounded-2xl bg-card p-0">
+                <CreateRow
+                  label={t("add.createFood", { name: newName })}
+                  onClick={() => onCreate(newName)}
+                />
+              </ul>
+            )}
             <h2 className="mx-1 mt-1 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
               {t("add.frequent")}
             </h2>
             <FoodGrid foods={foods} onPick={onPick} limit={16} />
           </>
         ) : (
-          <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
-            {matches.slice(0, 20).map((food) => (
-              <li key={food.id} className="border-divider border-t first:border-t-0">
-                <button
-                  type="button"
-                  onClick={() => onPick(food)}
-                  className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-bold text-ink"
-                >
-                  <Tile short={food.short} tile={food.tile} size="md" homemade={food.homemade} />
-                  <span className="flex-1">
-                    {name(food.names)}
-                    <span className="block text-xs font-semibold text-ink-2">
-                      {t(`category.${food.category}`)}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-            {!exact && (
-              <CreateRow
-                label={t("add.createFood", { name: text })}
-                onClick={() => onCreate(text)}
-              />
-            )}
-          </ul>
+          <FoodMatches foods={foods} query={query} onPick={onPick} onCreate={onCreate} />
         )}
       </div>
-    </Sheet>
+    </>
+  );
+}
+
+/** Enter picks the best match, or names a new food when nothing matches. */
+export function pickFirst(
+  foods: readonly FoodChoice[],
+  query: string,
+  onPick: (food: FoodChoice) => void,
+  onCreate: (text: string) => void,
+) {
+  const first = searchFoods(foods, query)[0];
+  if (first) onPick(first);
+  else if (query.trim()) onCreate(query.trim());
+}
+
+/** The foods matching what was typed, and a new food when none is called exactly that. */
+export function FoodMatches({
+  foods,
+  query,
+  onPick,
+  onCreate,
+}: {
+  foods: readonly FoodChoice[];
+  query: string;
+  onPick: (food: FoodChoice) => void;
+  onCreate: (text: string) => void;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const text = query.trim();
+  const matches = searchFoods(foods, query);
+  const exact = matches.some((food) =>
+    Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
+  );
+  return (
+    <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
+      {matches.slice(0, 20).map((food) => (
+        <li key={food.id} className="border-divider border-t first:border-t-0">
+          <button
+            type="button"
+            onClick={() => onPick(food)}
+            className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-bold text-ink"
+          >
+            <Tile short={food.short} tile={food.tile} size="md" homemade={food.homemade} />
+            <span className="flex-1">
+              {name(food.names)}
+              <span className="block text-xs font-semibold text-ink-2">
+                {t(`category.${food.category}`)}
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+      {!exact && (
+        <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />
+      )}
+    </ul>
   );
 }
 

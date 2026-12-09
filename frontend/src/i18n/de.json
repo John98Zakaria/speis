@@ -339,8 +339,7 @@
     "close": "Auspacken beenden",
     "added_one": "{{count}} hinzugefügt",
     "added_other": "{{count}} hinzugefügt",
-    "typeIt": "Eintippen",
-    "struggling": "Klappt nicht? Eintippen",
+    "struggling": "Klappt nicht? Lieber suchen",
     "sheetLabel": "Gescannt",
     "emptyHint": "Tipp auf ein Lebensmittel, such es oder scann seinen Barcode.",
     "searchPlaceholder": "Lebensmittel suchen",
@@ -359,7 +358,6 @@
     "undone": "Rückgängig gemacht",
     "addedFromList": "{{name}} hinzugefügt",
     "createFood": "„{{name}}“ als neues Lebensmittel",
-    "newFood": "Neues Lebensmittel",
     "searchTitle": {
       "type": "Lebensmittel suchen",
       "notThis": "Anderes Lebensmittel wählen",
@@ -373,7 +371,7 @@
       "retry": "Noch mal versuchen",
       "denied": {
         "title": "Kamera nicht erlaubt",
-        "body": "Tippe auf das Schloss neben der Adresse und erlaube die Kamera. iPhone: Einstellungen › Apps › Safari › Kamera. Eintippen und die Liste gehen auch ohne."
+        "body": "Tippe auf das Schloss neben der Adresse und erlaube die Kamera. iPhone: Einstellungen › Apps › Safari › Kamera. Die Suche und die Liste gehen auch ohne."
       },
       "unavailable": {
         "title": "Keine Kamera gefunden",
