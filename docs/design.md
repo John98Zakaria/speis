@@ -456,6 +456,19 @@ REWE sends the eBon as an email; Kaufland keeps it in its app. Today it takes fi
 - **Receipts that were never reviewed go away.** After 14 days a waiting receipt disappears. Two waiting receipts show as two cards, newest first. A card stays until someone reviews it or throws it away: **Review** opens the list, and **Throw away** deletes it for everyone. There is no in-between. A row above the cards says how many receipts wait and folds the cards away on this phone; the row itself stays while any receipt waits, so none is out of sight.
 - **Only receipts get in.** Mail with no PDF the parsers can read, or from anyone but a member, is dropped and leaves no trace in the app. Speis keeps only the receipt lines it read, never the mail or the PDF.
 
+### Shopping trips
+
+"I'm at the store, do we need anything?" is a phone call that happens in every household. Speis can do it without the call.
+
+- **Two ways to start a trip.** **Ich bin einkaufen** on the Shopping tab starts one. So does putting something in the basket: the app asks once, "Bist du gerade einkaufen? Wir sagen den anderen Bescheid.", with **Ja** and **Nein**. After **Nein** this phone does not ask again for two hours. A household of one sees neither, since there is nobody to tell.
+- **The others learn it once.** Every other member gets one notification, "Anna ist einkaufen. Noch was dazu?", which opens the list. Until live updates arrive, the list on a phone that shows a trip fetches itself again every 15 seconds and whenever the app comes back to the front, so what Ben adds reaches Anna's list while she shops.
+- **Everyone sees the trip.** While a trip runs, the Shopping tab of every member shows "Anna ist einkaufen, seit 17:40", and Anna gets **Fertig**. Items Anna puts in her basket show as checked for everyone, so Ben does not buy milk on his way home too.
+- **Split who buys what.** While any trip runs, each open entry offers **Ich hole das**. A claimed entry says "Ben holt das" in Ben's colour for everyone, and Ben can let it go with **Doch nicht**. Two people at two stores split the list this way. An entry in a basket needs nobody to get it, so its claim goes.
+- **Two trips are fine.** If Ben starts a trip while Anna's runs, the line names both, and nobody gets a second notification.
+- **A trip ends on its own.** It ends when Anna taps **Fertig**, when she finishes unpacking, or after two hours. What she said she would get and did not is free again.
+- **It needs the network.** Starting a trip is news for the others now, so offline the button says it needs a connection.
+- **The notification respects the person.** It goes only to members who allowed notifications, at most once per household in 30 minutes, and a person can turn trip notifications off for a household on the Household screen without losing the daily reminder.
+
 ## Scope by phase
 
 ### Phase 0: risk prototype

@@ -84,6 +84,7 @@ function shoppingKeys(command: Command): ShoppingKey[] {
       return [{ food_id: command.food_id }];
     case "shopping_add":
     case "shopping_check":
+    case "shopping_claim":
     case "shopping_set_quantity":
     case "shopping_remove":
       return [{ food_id: command.food_id, text: command.text?.trim() }];
@@ -117,7 +118,7 @@ function restore(stock: ApiStock, saved: Snapshot): ApiStock {
     if (entry) entries.set(id, entry);
     else entries.delete(id);
   }
-  return { lots: [...lots.values()], shopping: [...entries.values()] };
+  return { ...stock, lots: [...lots.values()], shopping: [...entries.values()] };
 }
 
 function setEntry(
@@ -129,6 +130,16 @@ function setEntry(
   const next = change(existing);
   const rest = shopping.filter((entry) => shoppingId(entry) !== id);
   return next ? [...rest, next] : rest;
+}
+
+/**
+ * An entry in the basket needs nobody to get it, and only the member who claimed an entry lets
+ * it go. The server's `_claimed`.
+ */
+function claimed(entry: ApiShoppingEntry, actor: string, claim: boolean): ApiShoppingEntry {
+  if (entry.checked_at) return entry;
+  if (claim) return { ...entry, claimed_by: actor };
+  return entry.claimed_by === actor ? { ...entry, claimed_by: null } : entry;
 }
 
 function shopping(stock: ApiStock, command: Command, actor: string): ApiShoppingEntry[] {
@@ -170,8 +181,14 @@ function shopping(stock: ApiStock, command: Command, actor: string): ApiShopping
           entry
             ? command.checked === false
               ? { ...entry, checked_at: null, checked_by: null }
-              : { ...entry, checked_at: command.occurred_at, checked_by: actor }
+              : { ...entry, checked_at: command.occurred_at, checked_by: actor, claimed_by: null }
             : null,
+      );
+    case "shopping_claim":
+      return setEntry(
+        stock.shopping,
+        shoppingId({ food_id: command.food_id, text: command.text?.trim() }),
+        (entry) => (entry ? claimed(entry, actor, command.claimed ?? true) : null),
       );
     case "shopping_set_quantity":
       return setEntry(
@@ -233,10 +250,10 @@ export function applyCommand(
   if (command.type === "set_min_quantity") {
     const packSize = context.foods.get(command.food_id)?.packSize ?? null;
     const missing = foodShortfall(stock.lots, command.food_id, command.min_quantity, packSize);
-    return { lots: stock.lots, shopping: topUp(stock.shopping, command.food_id, missing, command) };
+    return { ...stock, shopping: topUp(stock.shopping, command.food_id, missing, command) };
   }
   if (!isLotCommand(command))
-    return { lots: stock.lots, shopping: shopping(stock, command, context.actor) };
+    return { ...stock, shopping: shopping(stock, command, context.actor) };
 
   const needsReview =
     command.type === "add" &&
@@ -249,9 +266,9 @@ export function applyCommand(
     const foodId = command.lot.food_id;
     const facts = context.foods.get(foodId);
     const missing = foodShortfall(lots, foodId, facts?.minQuantity ?? 1, facts?.packSize ?? null);
-    return { lots, shopping: topUp(entries, foodId, missing, command) };
+    return { ...stock, lots, shopping: topUp(entries, foodId, missing, command) };
   }
-  return { lots, shopping: entries };
+  return { ...stock, lots, shopping: entries };
 }
 
 export function applyAll(

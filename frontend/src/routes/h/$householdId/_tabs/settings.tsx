@@ -109,7 +109,7 @@ function HouseholdSettings() {
 
       <InstallRow />
 
-      <Reminder />
+      <Reminder householdId={householdId} />
 
       <section className="flex flex-col gap-1.5">
         <SectionTitle>{t("household.language")}</SectionTitle>

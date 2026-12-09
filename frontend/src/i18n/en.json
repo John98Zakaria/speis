@@ -213,7 +213,31 @@
     "more": "More for {{name}}",
     "quantity": "How many {{name}}",
     "remove": "Off the list",
-    "removed": "“{{name}}” taken off the list"
+    "removed": "“{{name}}” taken off the list",
+    "trip": {
+      "start": "I'm shopping",
+      "startHint": "The others get a heads-up and can still add to the list.",
+      "offline": "I'm shopping · needs a connection",
+      "failed": "That didn't work. Are you online?",
+      "one": "{{name}} is shopping, since {{time}}",
+      "you": "You're shopping, since {{time}}",
+      "many": "{{names}} are shopping, since {{time}}",
+      "manyWithYou": "You and {{names}} are shopping, since {{time}}",
+      "joinHint": "Split the list with “I'll get it”.",
+      "done": "Done",
+      "ask": "Are you shopping right now?",
+      "askBody": "We'll let the others know.",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "claim": {
+      "take": "I'll get it",
+      "takeLabel": "I'll get {{name}}",
+      "you": "You're getting it",
+      "other": "{{name}} is getting it",
+      "release": "Let go",
+      "releaseLabel": "Let go of {{name}}"
+    }
   },
   "household": {
     "title": "Household",
@@ -805,7 +829,9 @@
       "blocked": "Blocked in the phone's settings",
       "blockedHow": "To allow them, turn notifications on for Speis: in the browser's site settings, or on iPhone under Settings › Notifications › Speis.",
       "homeScreenOnly": "On iPhone, reminders only work from the Home Screen app.",
-      "unsupported": "This browser cannot show reminders."
+      "unsupported": "This browser cannot show reminders.",
+      "trips": "When someone is shopping",
+      "tripsHint": "A notification when someone from {{household}} goes shopping."
     },
     "install": {
       "title": "Install Speis",

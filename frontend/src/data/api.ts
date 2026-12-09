@@ -134,6 +134,19 @@ export function createApiData(baseUrl = ""): SpeisData {
     },
     send: (id, commands: Command[]) =>
       ok(api.POST("/api/households/{household_id}/commands", { ...household(id), body: commands })),
+    startTrip: async (id) => {
+      await ok(api.PUT("/api/households/{household_id}/shopping/trip", household(id)));
+    },
+    endTrip: async (id) => {
+      await ok(api.DELETE("/api/households/{household_id}/shopping/trip", household(id)));
+    },
+    setNotifyTrips: (id, on) =>
+      ok(
+        api.PATCH("/api/households/{household_id}/membership", {
+          ...household(id),
+          body: { notify_trips: on },
+        }),
+      ),
     createInvite: (id) => ok(api.POST("/api/households/{household_id}/invites", household(id))),
     previewInvite: (code) => ok(api.GET("/api/invites/{code}", { params: { path: { code } } })),
     acceptInvite: (code) =>

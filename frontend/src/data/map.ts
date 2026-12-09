@@ -14,6 +14,7 @@ import {
   type Receipt,
   type ScanResult,
   type ShoppingItem,
+  type ShoppingTrip,
   type StockItem,
   shortNames,
   type TileHue,
@@ -30,6 +31,7 @@ import type {
   ApiReceipt,
   ApiShoppingEntry,
   ApiStats,
+  ApiTrip,
   ApiWaitingReceipt,
   Command,
   Resolution,
@@ -74,6 +76,7 @@ export function toMe(me: ApiMe): Me {
       name: h.name,
       isMain: h.id === me.main_household_id,
       members: h.member_count,
+      notifyTrips: h.notify_trips,
     })),
     onboarded: me.onboarded,
     digestTime: me.digest_time,
@@ -299,7 +302,16 @@ export function toShopping(
       source: entry.auto ? "auto" : "manual",
       addedBy: memberRef(household, entry.added_by),
       checked: entry.checked_at !== null,
+      claimedBy: household.members.find((m) => m.id === entry.claimed_by) ?? null,
     };
+  });
+}
+
+/** The members at the store, the first to start first. A trip of someone who left is gone. */
+export function toTrips(trips: readonly ApiTrip[], household: Household): ShoppingTrip[] {
+  return trips.flatMap((trip) => {
+    const member = household.members.find((m) => m.id === trip.user_id);
+    return member ? [{ member, startedAt: trip.started_at }] : [];
   });
 }
 

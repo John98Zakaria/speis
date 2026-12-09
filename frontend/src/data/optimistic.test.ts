@@ -11,6 +11,7 @@ import {
 import type { ApiStock, Command } from "./speis";
 
 const ANNA = "00000000-0000-4000-8000-00000000000a";
+const BEN = "00000000-0000-4000-8000-00000000000b";
 const FRIDGE = "loc-fridge";
 const at = "2026-12-04T18:00:00+01:00";
 const key = { food_id: "milk", location_id: FRIDGE, expires_on: "2026-12-08" };
@@ -47,18 +48,21 @@ const eat: Command = { type: "use_up", id: "c-eat", occurred_at: at, lot: key, u
 
 describe("applyCommand", () => {
   it("puts the last unit on the shopping list, and nothing with no minimum, like the server", () => {
-    const after = applyCommand({ lots: [lot], shopping: [] }, eat, context());
+    const after = applyCommand({ lots: [lot], shopping: [], trips: [] }, eat, context());
     expect(after.lots).toEqual([]);
     expect(after.shopping).toMatchObject([{ food_id: "milk", auto: true, quantity: 1 }]);
     expect(
-      applyCommand({ lots: [lot], shopping: [] }, eat, context(new Map(), { minQuantity: 0 }))
-        .shopping,
+      applyCommand(
+        { lots: [lot], shopping: [], trips: [] },
+        eat,
+        context(new Map(), { minQuantity: 0 }),
+      ).shopping,
     ).toEqual([]);
   });
 
   it("lists a food below its minimum for the difference, and an add takes it off", () => {
     const four = context(new Map(), { minQuantity: 4 });
-    const home: ApiStock = { lots: [{ ...lot, units: 4 }], shopping: [] };
+    const home: ApiStock = { lots: [{ ...lot, units: 4 }], shopping: [], trips: [] };
     const eatTwo = applyCommand(home, { ...eat, units: 2 }, four);
     expect(eatTwo.shopping).toMatchObject([{ food_id: "milk", quantity: 2, auto: true }]);
     const eatOne = applyCommand(eatTwo, { ...eat, id: "c-eat-2" }, four);
@@ -68,7 +72,7 @@ describe("applyCommand", () => {
 
   it("raising the minimum tops up the list at once", () => {
     const after = applyCommand(
-      { lots: [lot], shopping: [] },
+      { lots: [lot], shopping: [], trips: [] },
       { type: "set_min_quantity", id: "m", occurred_at: at, food_id: "milk", min_quantity: 4 },
       context(),
     );
@@ -87,13 +91,13 @@ describe("applyCommand", () => {
       checked_at: at,
       checked_by: ANNA,
     };
-    const home: ApiStock = { lots: [{ ...lot, units: 4 }], shopping: [entry] };
+    const home: ApiStock = { lots: [{ ...lot, units: 4 }], shopping: [entry], trips: [] };
     const after = applyCommand(home, { ...eat, units: 2 }, context(new Map(), { minQuantity: 4 }));
     expect(after.shopping).toEqual([entry]);
   });
 
   it("lists the last unit once it is nearly empty, and undo takes it off again", () => {
-    const home: ApiStock = { lots: [lot], shopping: [] };
+    const home: ApiStock = { lots: [lot], shopping: [], trips: [] };
     const low: Command = {
       type: "set_level",
       id: "c-low",
@@ -108,9 +112,9 @@ describe("applyCommand", () => {
       home,
     );
     const sealed = { ...lot, expires_on: "2026-12-20" };
-    expect(applyCommand({ lots: [lot, sealed], shopping: [] }, low, context()).shopping).toEqual(
-      [],
-    );
+    expect(
+      applyCommand({ lots: [lot, sealed], shopping: [], trips: [] }, low, context()).shopping,
+    ).toEqual([]);
   });
 
   it("leaves an entry in the basket alone", () => {
@@ -125,14 +129,18 @@ describe("applyCommand", () => {
       checked_at: at,
       checked_by: ANNA,
     };
-    const home: ApiStock = { lots: [{ ...lot, units: 3 }], shopping: [entry] };
+    const home: ApiStock = { lots: [{ ...lot, units: 3 }], shopping: [entry], trips: [] };
     const after = applyCommand(home, { ...eat, units: 2 }, context(new Map(), { minQuantity: 3 }));
     expect(after.shopping).toEqual([entry]);
   });
 
   it("undo puts back what the list asked for before", () => {
     const four = context(new Map(), { minQuantity: 4 });
-    const before = applyCommand({ lots: [{ ...lot, units: 4 }], shopping: [] }, eat, four);
+    const before = applyCommand(
+      { lots: [{ ...lot, units: 4 }], shopping: [], trips: [] },
+      eat,
+      four,
+    );
     expect(before.shopping).toMatchObject([{ quantity: 1 }]);
     const eatTwo: Command = { ...eat, id: "c-eat-2", units: 2 };
     const server = applyCommand(before, eatTwo, four);
@@ -147,7 +155,7 @@ describe("applyCommand", () => {
 
   it("counts the minimum of a food counted by the piece in pieces, and buys packs", () => {
     const eggs = context(new Map(), { minQuantity: 10, packSize: 10 });
-    const home: ApiStock = { lots: [{ ...lot, units: 13 }], shopping: [] };
+    const home: ApiStock = { lots: [{ ...lot, units: 13 }], shopping: [], trips: [] };
     expect(applyCommand(home, { ...eat, units: 3 }, eggs).shopping).toEqual([]);
     expect(applyCommand(home, { ...eat, units: 7 }, eggs).shopping).toMatchObject([
       { food_id: "milk", quantity: 1, auto: true },
@@ -159,7 +167,7 @@ describe("applyCommand", () => {
 
   it("keeps pieces off the list by default while any are left", () => {
     const eggs = context(new Map(), { packSize: 10 });
-    const home: ApiStock = { lots: [{ ...lot, units: 4 }], shopping: [] };
+    const home: ApiStock = { lots: [{ ...lot, units: 4 }], shopping: [], trips: [] };
     expect(applyCommand(home, { ...eat, units: 3 }, eggs).shopping).toEqual([]);
     expect(applyCommand(home, { ...eat, units: 4 }, eggs).shopping).toMatchObject([
       { quantity: 1 },
@@ -170,7 +178,7 @@ describe("applyCommand", () => {
 
   it("sets the quantity of a list entry and leaves a missing entry off the list", () => {
     const listed = applyCommand(
-      { lots: [], shopping: [] },
+      { lots: [], shopping: [], trips: [] },
       { type: "shopping_add", id: "a", occurred_at: at, text: "Zwiebeln" },
       context(),
     );
@@ -201,13 +209,14 @@ describe("applyCommand", () => {
           checked_by: null,
         },
       ],
+      trips: [],
     };
     expect(applyCommand(listed, add, context()).shopping).toMatchObject([{ quantity: 1 }]);
     expect(applyCommand(listed, { ...add, units: 3 }, context()).shopping).toEqual([]);
   });
 
   it("adds, checks and removes text entries case-insensitively", () => {
-    const empty: ApiStock = { lots: [], shopping: [] };
+    const empty: ApiStock = { lots: [], shopping: [], trips: [] };
     const added = applyAll(
       empty,
       [
@@ -227,7 +236,7 @@ describe("applyCommand", () => {
   });
 
   it("undoes a command the server already has from the snapshot taken before it", () => {
-    const before: ApiStock = { lots: [lot], shopping: [] };
+    const before: ApiStock = { lots: [lot], shopping: [], trips: [] };
     const saved = new Map([["c-eat", snapshot(before, eat)]]);
     const server = applyCommand(before, eat, context());
     const undone = applyCommand(
@@ -240,10 +249,79 @@ describe("applyCommand", () => {
 
   it("marks an add without date and without prediction for review", () => {
     const after = applyCommand(
-      { lots: [], shopping: [] },
+      { lots: [], shopping: [], trips: [] },
       { ...add, location_id: "loc-pantry", expires_on: null },
       context(),
     );
     expect(after.lots[0]?.needs_review).toBe(true);
+  });
+
+  describe("shopping_claim", () => {
+    const listed: ApiStock = {
+      lots: [],
+      shopping: [
+        {
+          id: "s",
+          food_id: null,
+          text: "Brot",
+          quantity: 1,
+          auto: false,
+          added_by: BEN,
+          added_at: at,
+          checked_at: null,
+          checked_by: null,
+        },
+      ],
+      trips: [{ user_id: BEN, started_at: at }],
+    };
+    const claim = (claimed: boolean, text = "brot"): Command => ({
+      type: "shopping_claim",
+      id: `claim-${claimed}`,
+      occurred_at: at,
+      text,
+      claimed,
+    });
+    const as = (actor: string) => ({ ...context(), actor });
+
+    it("claims an entry for the member and lets it go again", () => {
+      const claimed = applyCommand(listed, claim(true), context());
+      expect(claimed.shopping).toMatchObject([{ text: "Brot", claimed_by: ANNA }]);
+      expect(claimed.trips).toEqual(listed.trips);
+      expect(applyCommand(claimed, claim(false), context()).shopping).toMatchObject([
+        { claimed_by: null },
+      ]);
+    });
+
+    it("lets only the claimer let it go, and a later claim takes it over", () => {
+      const bens = applyCommand(listed, claim(true), as(BEN));
+      expect(applyCommand(bens, claim(false), context()).shopping).toMatchObject([
+        { claimed_by: BEN },
+      ]);
+      expect(applyCommand(bens, claim(true), context()).shopping).toMatchObject([
+        { claimed_by: ANNA },
+      ]);
+    });
+
+    it("clears the claim when the entry goes in the basket, and skips a claim on the basket", () => {
+      const check: Command = { type: "shopping_check", id: "c", occurred_at: at, text: "Brot" };
+      const checked = applyAll(listed, [claim(true), check], as(BEN));
+      expect(checked.shopping).toMatchObject([{ checked_by: BEN, claimed_by: null }]);
+      expect(applyCommand(checked, claim(true), context()).shopping).toMatchObject([
+        { claimed_by: null },
+      ]);
+    });
+
+    it("leaves an entry that is not on the list off it", () => {
+      expect(applyCommand(listed, claim(true, "Milch"), context()).shopping).toEqual(
+        listed.shopping,
+      );
+    });
+
+    it("is undone from its snapshot", () => {
+      const saved = new Map([["claim-true", snapshot(listed, claim(true))]]);
+      const claimed = applyCommand(listed, claim(true), context());
+      const undo: Command = { type: "undo", id: "u", occurred_at: at, event_id: "claim-true" };
+      expect(applyCommand(claimed, undo, context(saved))).toEqual(listed);
+    });
   });
 });
