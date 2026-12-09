@@ -17,6 +17,10 @@ const INK = 24;
 // A cell is print when at least this share of it is ink. Blank paper has none, and a line of
 // receipt text a cell tall covers about a fifth.
 const PRINT = 0.05;
+// Print is dark marks on paper, and paper is light: a print cell's paper is at least this share
+// as bright as the brightest paper in view. Stars on a dark mat, a sharpened photo's halo along
+// the receipt's edge and the legends of a keyboard have dark marks between light ones, on dark.
+const LIGHT = 0.6;
 // The paper grows from cell to cell while the next differs from it by less than `STEP`, or by
 // less than `EDGE_STEP` across a sharp edge, and from the colour of the paper by less than
 // `DRIFT`. Shade changes slowly over a sheet, and its edge is sharp even where the table has
@@ -91,10 +95,7 @@ function cells(image: Pixels): Grid {
   const rows = Math.ceil(height / size);
   const luma = new Float32Array(width * height);
   for (let i = 0; i < width * height; i++) {
-    luma[i] =
-      0.299 * (data[i * 4] as number) +
-      0.587 * (data[i * 4 + 1] as number) +
-      0.114 * (data[i * 4 + 2] as number);
+    luma[i] = lumaOf(data, i);
   }
   const paper = closing(luma, width, height, Math.max(2, Math.round(size * 0.75)));
   const sums = new Float32Array(columns * rows * 4);
@@ -200,10 +201,18 @@ function boxBlur(values: Float32Array, width: number, height: number, radius: nu
 /** The largest patch of print, its cells and the rectangle around it with a margin. Print
  * cells a little apart belong together: the gaps between words and lines are blank. */
 function printRegion(grid: Grid): { cells: number[]; near: number[]; quad: Quad } | null {
-  const { columns, rows, ink } = grid;
+  const { columns, rows, ink, color } = grid;
+  const lumas = new Float32Array(columns * rows);
+  for (let cell = 0; cell < columns * rows; cell++) lumas[cell] = lumaOf(color, cell, 3);
+  const light = quantile(lumas, 0.95) * LIGHT;
   const printed = new Uint8Array(columns * rows);
   for (let cell = 0; cell < columns * rows; cell++) {
-    printed[cell] = (ink[cell] as number) >= PRINT && (ink[cell] as number) < 0.6 ? 1 : 0;
+    printed[cell] =
+      (ink[cell] as number) >= PRINT &&
+      (ink[cell] as number) < 0.6 &&
+      (lumas[cell] as number) >= light
+        ? 1
+        : 0;
   }
   // Join print a cell apart, then keep the patch with the most print.
   const joined = dilate(printed, columns, rows, 1);
@@ -399,10 +408,19 @@ const dist = (a: readonly number[], b: readonly number[]) =>
     (a[2] as number) - (b[2] as number),
   );
 
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] as number;
+const median = (values: number[]) => quantile(Float32Array.from(values), 0.5);
+
+/** The value that a share `q` of `values` lies below. */
+function quantile(values: Float32Array, q: number): number {
+  const sorted = values.slice().sort();
+  return sorted[Math.floor(sorted.length * q)] as number;
 }
+
+/** The brightness of the colour at `at` in RGB(A) `values` that hold `stride` numbers a colour. */
+const lumaOf = (values: ArrayLike<number>, at: number, stride = 4) =>
+  0.299 * (values[at * stride] as number) +
+  0.587 * (values[at * stride + 1] as number) +
+  0.114 * (values[at * stride + 2] as number);
 
 function dilate(mask: Uint8Array, columns: number, rows: number, by: number): Uint8Array {
   const out = new Uint8Array(mask.length);

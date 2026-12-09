@@ -397,7 +397,9 @@ function useOutline(video: RefObject<HTMLVideoElement | null>, running: boolean)
       if (element.readyState >= 2 && element.videoWidth > 0) {
         const found = await looker.look(element).catch(() => null);
         if (stopped) return;
-        if (found) {
+        // Print alone is no receipt: a bottle's label or a keyboard has print too. The live view
+        // only claims a receipt whose paper edge it sees.
+        if (found?.by === "paper") {
           missed = 0;
           current = current ? halfway(current, found.quad) : found.quad;
         } else if (++missed >= LOST_LOOKS) current = null;
