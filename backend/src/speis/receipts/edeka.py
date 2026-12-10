@@ -4,6 +4,8 @@ receipt, as the text of its eBon PDF or a photo of the paper. Pure: no database,
 import re
 from collections.abc import Callable
 
+from msgspec.structs import replace
+
 from speis.receipts.lines import (
     AMOUNT,
     AmountMissing,
@@ -27,14 +29,15 @@ _PRINT_HEADER = re.compile("EUR")
 _PRINT_END = re.compile(r"-*\s*Posten:\s*\d+")
 # `Summe 37,62` in the PDF, `SUMME  €  87,89` on paper.
 _PRINT_TOTAL = re.compile(rf"(?i:summe)\s*(?:€\s*)?(?P<amount>{AMOUNT})")
-# The name, the amount, which a long name runs into (`BED/PREPAC24,16`), and a tax code such
-# as `B`, `AW` or `*B`, or none.
-_PRINT_ITEM = re.compile(rf"(?P<name>.*?\S)\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0,2}}")
+# The name, the price of one and the count when several were bought
+# (`MBK BROETCHEN 0,55 € x 4  2,20 A`, and OCR may drop the count), the amount, which a long
+# name runs into (`BED/PREPAC24,16`), and a tax code such as `B`, `AW` or `*B`, or none.
+_PRINT_ITEM = re.compile(
+    rf"(?P<name>.*?\S)(?:\s+(?P<price>{AMOUNT})\s*€\s*[xX×]\s*(?P<count>\d*))?"  # noqa: RUF001
+    rf"\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0,2}}"
+)
 # Counter goods print as their category, `Beleg Wurst/Schinken BED / PREPACK`, not their name.
 _CATEGORY = re.compile(r"(?P<category>BELEG .*?)\s*BED\s*/\s*PREPAC.*")
-# Several of one item print the price of one and the count before the amount:
-# `MBK BROETCHEN 0,55 € x 4  2,20 A`. OCR may drop the count.
-_QUANTITY = re.compile(rf"(?P<name>.*?\S)\s+(?P<price>{AMOUNT})\s*€\s*[xX×]\s*(?P<count>\d*)")  # noqa: RUF001
 
 
 def parse_edeka(text: str) -> ParsedReceipt:
@@ -71,55 +74,52 @@ def parse_edeka_print(text: str) -> ParsedReceipt:
     return _items(lines[:end], _PRINT_ITEM, total["amount"], _print_line)
 
 
-def _line(name: str, amount: str) -> ReceiptLine:
+def _line(name: str) -> ReceiptLine:
     return ReceiptLine(name, name, 1)
 
 
-def _print_line(name: str, amount: str) -> ReceiptLine:
+def _print_line(name: str) -> ReceiptLine:
     """A line named by its category is no product: it has no key, so the user picks the food
     each time and no link remembers it."""
     if category := _CATEGORY.fullmatch(name):
         return ReceiptLine(None, category["category"], 1)
-    name, count = _name_and_units(name, amount)
-    return ReceiptLine(name, name, count)
+    return _line(name)
 
 
 def _items(
     lines: list[str],
     item: re.Pattern[str],
     total: str,
-    line: Callable[[str, str], ReceiptLine],
+    line: Callable[[str], ReceiptLine],
 ) -> ParsedReceipt:
     """The bought items of the lines that `item` reads as a name and an amount. A deposit, a
     discount or empties are no item. A negative line named like an earlier item cancels it:
     EDEKA sells weighed goods as a placeholder such as `FRISCHFLEISCH ERM.`, then takes it back
     and prints the real item. Every amount counts towards the total, so an amount missing from
     it is a line that was not read."""
-    printed = [(found["name"], found["amount"]) for found in map(item.fullmatch, lines) if found]
+    printed = [found for found in map(item.fullmatch, lines) if found]
     found: list[ReceiptLine] = []
-    for name, amount in printed:
-        name = receipt_text(name)
+    for match in printed:
+        name, amount = receipt_text(match["name"]), match["amount"]
         if bought(name, amount):
-            found.append(line(name, amount))
+            found.append(replace(line(name), units=_units(match)))
         elif amount.startswith("-"):
             cancelled = next(
                 (i for i in reversed(range(len(found))) if found[i].name == name), None
             )
             if cancelled is not None:
                 del found[cancelled]
-    short = cents(total) - sum(cents(amount) for _, amount in printed)
+    short = cents(total) - sum(cents(match["amount"]) for match in printed)
     return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
 
 
-def _name_and_units(name: str, amount: str) -> tuple[str, int]:
-    quantity = _QUANTITY.fullmatch(name)
-    if quantity is None:
-        return name, 1
-    price, total = cents(quantity["price"]), cents(amount)
-    if quantity["count"]:
-        count = int(quantity["count"])
-    elif price > 0 and total % price == 0:
-        count = total // price
-    else:
-        count = 1
-    return quantity["name"], units(count)
+def _units(item: re.Match[str]) -> int:
+    """The count printed on the line, or else the amount over the price of one when the price
+    divides it, or else 1: a misread price gives no count."""
+    price = item.groupdict().get("price")
+    if price is None:
+        return 1
+    if item["count"]:
+        return units(int(item["count"]))
+    each, paid = cents(price), cents(item["amount"])
+    return units(paid // each) if each > 0 and paid % each == 0 else 1
