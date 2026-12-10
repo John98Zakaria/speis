@@ -27,3 +27,28 @@ def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
         ReceiptLine("H-MILCH MINUS L", "H-MILCH MINUS L", 2),
         ReceiptLine("SPAGHETTI NO.12", "SPAGHETTI NO.12", 2),
     ]
+
+
+def test_a_rewe_photo_reads_an_eur_header_that_ocr_joined_to_the_store_line_above() -> None:
+    text = """
+    REWE
+    Rheinstr.47
+    UID Nr.: DE812706034  EUR
+    2,99 B
+    FLAMMKUCHENB.
+    SUMME
+    """
+
+    assert parse_rewe_photo(text).lines == [ReceiptLine("FLAMMKUCHENB.", "FLAMMKUCHENB.", 1)]
+
+
+def test_a_rewe_photo_reads_an_eur_header_that_ocr_joined_to_the_first_item() -> None:
+    text = """
+    REWE
+    UID Nr.: DE812706034
+    FLAMMKUCHENB.  EUR
+    2,99 B
+    SUMME  EUR  2,99
+    """
+
+    assert parse_rewe_photo(text).lines == [ReceiptLine("FLAMMKUCHENB.", "FLAMMKUCHENB.", 1)]
