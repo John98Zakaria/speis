@@ -1,8 +1,10 @@
-"""EDEKA receipt rules, for the screenshots of a receipt in the EDEKA app and for the text of
-its eBon PDF. Pure: no database, no network."""
+"""EDEKA receipt rules, for the screenshots of a receipt in the EDEKA app and for the printed
+receipt, as the text of its eBon PDF or a photo of the paper. Pure: no database, no network."""
 
 import re
 from collections.abc import Callable
+
+from msgspec.structs import replace
 
 from speis.receipts.lines import (
     AMOUNT,
@@ -14,19 +16,26 @@ from speis.receipts.lines import (
     bought,
     cents,
     receipt_text,
+    units,
 )
 
 _HEADER = re.compile(r"Einkauf vom\b.*")
 _TOTAL = re.compile(rf"Summe\s+(?P<amount>{AMOUNT})\s*€")
 _ITEM = re.compile(rf"(?P<name>.*\S)\s+(?P<amount>{AMOUNT})\s*€")
 
-_PDF_HEADER = re.compile("EUR")
-# The PDF counts its lines under the items, which other stores do not: `----------Posten: 9`.
-_PDF_END = re.compile(r"-*\s*Posten:\s*\d+")
-_PDF_TOTAL = re.compile(rf"Summe\s+(?P<amount>{AMOUNT})")
-# The name, the amount, which a long name runs into (`BED/PREPAC24,16`), and a tax code such
-# as `B`, `AW` or `*B`, or none.
-_PDF_ITEM = re.compile(rf"(?P<name>.*?\S)\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0,2}}")
+_PRINT_HEADER = re.compile("EUR")
+# The printed receipt counts its lines under the items, which other stores do not:
+# `----------Posten: 9`.
+_PRINT_END = re.compile(r"-*\s*Posten:\s*\d+")
+# `Summe 37,62` in the PDF, `SUMME  €  87,89` on paper.
+_PRINT_TOTAL = re.compile(rf"(?i:summe)\s*(?:€\s*)?(?P<amount>{AMOUNT})")
+# The name, the price of one and the count when several were bought
+# (`MBK BROETCHEN 0,55 € x 4  2,20 A`, and OCR may drop the count), the amount, which a long
+# name runs into (`BED/PREPAC24,16`), and a tax code such as `B`, `AW` or `*B`, or none.
+_PRINT_ITEM = re.compile(
+    rf"(?P<name>.*?\S)(?:\s+(?P<price>{AMOUNT})\s*€\s*[xX×]\s*(?P<count>\d*))?"  # noqa: RUF001
+    rf"\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0,2}}"
+)
 # Counter goods print as their category, `Beleg Wurst/Schinken BED / PREPACK`, not their name.
 _CATEGORY = re.compile(r"(?P<category>BELEG .*?)\s*BED\s*/\s*PREPAC.*")
 
@@ -43,24 +52,33 @@ def parse_edeka(text: str) -> ParsedReceipt:
     return _items(lines[:end], _ITEM, total["amount"], _line)
 
 
-def parse_edeka_pdf(text: str) -> ParsedReceipt:
-    """The items of an eBon PDF, between the `EUR` header and the `Posten:` count, with the
-    `Summe` under it. The store's name is no sign: one branch is called "E Center Patschull"."""
-    lines = after(text, _PDF_HEADER)
-    end = next((i for i, line in enumerate(lines) if _PDF_END.fullmatch(line)), None)
+def parse_edeka_photo(text: str) -> ParsedReceipt:
+    """The items of screenshots of the app, or of a photo of the paper receipt."""
+    try:
+        return parse_edeka(text)
+    except NotAReceipt:
+        return parse_edeka_print(text)
+
+
+def parse_edeka_print(text: str) -> ParsedReceipt:
+    """The items of the printed receipt, as an eBon PDF or a photo of the paper: between the
+    `EUR` header and the `Posten:` count, with the `Summe` under it. The store's name is no
+    sign: one branch is called "E Center Patschull"."""
+    lines = after(text, _PRINT_HEADER)
+    end = next((i for i, line in enumerate(lines) if _PRINT_END.fullmatch(line)), None)
     if end is None:
         raise NotAReceipt
-    total = next(filter(None, map(_PDF_TOTAL.fullmatch, lines[end + 1 :])), None)
+    total = next(filter(None, map(_PRINT_TOTAL.fullmatch, lines[end + 1 :])), None)
     if total is None:
         raise NotAReceipt
-    return _items(lines[:end], _PDF_ITEM, total["amount"], _pdf_line)
+    return _items(lines[:end], _PRINT_ITEM, total["amount"], _print_line)
 
 
 def _line(name: str) -> ReceiptLine:
     return ReceiptLine(name, name, 1)
 
 
-def _pdf_line(name: str) -> ReceiptLine:
+def _print_line(name: str) -> ReceiptLine:
     """A line named by its category is no product: it has no key, so the user picks the food
     each time and no link remembers it."""
     if category := _CATEGORY.fullmatch(name):
@@ -79,17 +97,29 @@ def _items(
     EDEKA sells weighed goods as a placeholder such as `FRISCHFLEISCH ERM.`, then takes it back
     and prints the real item. Every amount counts towards the total, so an amount missing from
     it is a line that was not read."""
-    printed = [(found["name"], found["amount"]) for found in map(item.fullmatch, lines) if found]
+    printed = [found for found in map(item.fullmatch, lines) if found]
     found: list[ReceiptLine] = []
-    for name, amount in printed:
-        name = receipt_text(name)
+    for match in printed:
+        name, amount = receipt_text(match["name"]), match["amount"]
         if bought(name, amount):
-            found.append(line(name))
+            found.append(replace(line(name), units=_units(match)))
         elif amount.startswith("-"):
             cancelled = next(
                 (i for i in reversed(range(len(found))) if found[i].name == name), None
             )
             if cancelled is not None:
                 del found[cancelled]
-    short = cents(total) - sum(cents(amount) for _, amount in printed)
+    short = cents(total) - sum(cents(match["amount"]) for match in printed)
     return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
+
+
+def _units(item: re.Match[str]) -> int:
+    """The count printed on the line, or else the amount over the price of one when the price
+    divides it, or else 1: a misread price gives no count."""
+    price = item.groupdict().get("price")
+    if price is None:
+        return 1
+    if item["count"]:
+        return units(int(item["count"]))
+    each, paid = cents(price), cents(item["amount"])
+    return units(paid // each) if each > 0 and paid % each == 0 else 1

@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping
 
 from speis.receipts.aldi import parse_aldi
-from speis.receipts.edeka import parse_edeka, parse_edeka_pdf
+from speis.receipts.edeka import parse_edeka_photo, parse_edeka_print
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
 from speis.receipts.rewe import parse_nahkauf, parse_rewe, parse_rewe_photo
@@ -18,10 +18,10 @@ PARSERS: Parsers = {
     "kaufland": parse_kaufland,
     "rewe": parse_rewe,
     "nahkauf": parse_nahkauf,
-    "edeka": parse_edeka_pdf,
+    "edeka": parse_edeka_print,
     "wolt": parse_wolt,
 }
-PHOTO_PARSERS: Parsers = {"aldi": parse_aldi, "rewe": parse_rewe_photo, "edeka": parse_edeka}
+PHOTO_PARSERS: Parsers = {"aldi": parse_aldi, "rewe": parse_rewe_photo, "edeka": parse_edeka_photo}
 # The names people know the stores by, as `RECEIPT_STORES` in the frontend shows them.
 STORE_NAMES: Mapping[str, str] = {
     "kaufland": "Kaufland",
