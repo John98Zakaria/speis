@@ -82,7 +82,28 @@ def parse_nahkauf(text: str) -> ParsedReceipt:
 
 def parse_rewe_photo(text: str) -> ParsedReceipt:
     """The items of a photo of a paper receipt. Its prices play no part."""
-    return _parse(text, _PHOTO)
+    return _parse(_header_apart(text), _PHOTO)
+
+
+# OCR puts words of about one height on one line. The `EUR` over the prices stands between the
+# `UID Nr.` line, the last of the store's head, and the first item, so on a flat photo it can
+# join either.
+_JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
+_UID = re.compile(r"UID\b")
+
+
+def _header_apart(text: str) -> str:
+    """The text with an `EUR` header that OCR joined to the line above or below it on a line of
+    its own: under the `UID Nr.` line, or else over the first item."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if _HEADER.fullmatch(line.strip()) or _PHOTO.total.fullmatch(line.strip()):
+            break
+        if joined := _JOINED.fullmatch(line.strip()):
+            other = joined["line"]
+            apart = [other, "EUR"] if _UID.match(other) else ["EUR", other]
+            return "\n".join([*lines[:i], *apart, *lines[i + 1 :]])
+    return text
 
 
 def _parse(text: str, rules: _Rules) -> ParsedReceipt:
