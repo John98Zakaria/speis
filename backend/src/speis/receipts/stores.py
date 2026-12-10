@@ -13,11 +13,12 @@ type Parser = Callable[[str], ParsedReceipt]
 type Parsers = Mapping[str, Parser]
 
 # Keyed by the store, as `RECEIPT_STORES` in the frontend names it. A PDF's text is exact. A
-# photo's prices are not, so a photo reads with rules that ignore them.
+# photo's prices are not, so a photo reads with rules that ignore them. Nahkauf comes before REWE,
+# whose till prints Nahkauf's eBon too.
 PARSERS: Parsers = {
     "kaufland": parse_kaufland,
-    "rewe": parse_rewe,
     "nahkauf": parse_nahkauf,
+    "rewe": parse_rewe,
     "edeka": parse_edeka_print,
     "wolt": parse_wolt,
 }

@@ -32,12 +32,19 @@ _UID = re.compile(r"UID\b")
 
 class _Rules(NamedTuple):
     """How a kind of REWE text names the store above the `EUR` header, prints a count line
-    such as `2 Stk x 1,89`, ends its items, and prints an item: its name and amount, or None."""
+    such as `2 Stk x 1,89`, ends its items, and prints an item: its name and amount, or None.
+    A `sign` anywhere in the text names the store too, when the head does not."""
 
     store: re.Pattern[str]
     quantity: re.Pattern[str]
     total: re.Pattern[str]
     item: Callable[[str], tuple[str, str] | None]
+    sign: re.Pattern[str] | None = None
+
+
+def _spaced(name: str) -> re.Pattern[str]:
+    """The name in any case, letter-spaced or not: `REWE`, `Rewe`, `R E W E`."""
+    return re.compile(rf"\b{' {0,2}'.join(name)}\b", re.IGNORECASE)
 
 
 def _pdf_item(line: str) -> tuple[str, str] | None:
@@ -55,15 +62,21 @@ def _photo_item(line: str) -> tuple[str, str] | None:
 
 
 # A PDF's text is exact: each item line ends in its amount and tax letter, so a divider or a
-# page footer is no item.
+# page footer is no item. Some markets print no name above the items, but REWE's till prints its
+# serial number under the total on every eBon, `Seriennnummer Kasse: REWE:` and hex pairs. It
+# names the till's maker, not the market, so no other store's eBon prints it.
 _PDF = _Rules(
-    store=re.compile(r"\bREWE\b"),
+    store=_spaced("REWE"),
     quantity=re.compile(rf"(?P<units>\d+)\s+Stk\s+x\s+{AMOUNT}"),
     total=re.compile(rf"SUMME\s+EUR\s+{AMOUNT}"),
     item=_pdf_item,
+    sign=re.compile(r"\bKasse:\s*REWE:"),
 )
-# Nahkauf prints its name letter-spaced, `N A H K A U F`, above REWE's eBon.
-_NAHKAUF = _PDF._replace(store=re.compile(r"\bN ?A ?H ?K ?A ?U ?F\b"))
+# Nahkauf prints REWE's eBon on REWE's till, so `PARSERS` tries it first. It names itself above
+# the items or by its website under the total.
+_NAHKAUF = _PDF._replace(
+    store=_spaced("NAHKAUF"), sign=re.compile(r"\bwww\.nahkauf\.de\b", re.IGNORECASE)
+)
 # The paper curls, so OCR reads prices a line off or as junk, the `x` of `2 Stk x` as a
 # multiplication sign, and `REWE` as `RENE` at times. An item is the first column of any line
 # with two letters.
@@ -105,11 +118,12 @@ def _header_apart(text: str) -> str:
 
 
 def _parse(text: str, rules: _Rules) -> ParsedReceipt:
-    """The bought items between the `EUR` header and the total, when a line above the header
-    names the store: other stores print the same `EUR` and `SUMME`. A count line sets the units of
-    the item line above it, across lines that are neither, such as a page break or a weight."""
+    """The bought items between the `EUR` header and the total, when a line above the header or
+    the store's sign names the store: other stores print the same `EUR` and `SUMME`. A count line
+    sets the units of the item line above it, across lines that are neither, such as a page
+    break or a weight."""
     head = takewhile(lambda line: not _HEADER.fullmatch(line.strip()), text.splitlines())
-    if not any(map(rules.store.search, head)):
+    if not any(map(rules.store.search, head)) and not (rules.sign and rules.sign.search(text)):
         raise NotAReceipt
     items: list[ReceiptLine] = []
     last: int | None = None

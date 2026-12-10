@@ -5,6 +5,7 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime, timedelta
+from email.utils import parseaddr
 from typing import Annotated
 from uuid import UUID
 
@@ -275,11 +276,17 @@ async def _take_mail(
 ) -> Notice | None:
     local_part = recipient_local_part(recipient, settings.email_ingest_mail_domain or "")
     if local_part is None:
+        _dropped(
+            "recipient is in another domain",
+            recipient_domain=parseaddr(recipient)[1].lower().rpartition("@")[2],
+        )
         return None
     household_id = await db_session.scalar(
         select(Household.id).where(Household.receipt_address == local_part)
     )
     if household_id is None:
+        # The address itself stays out of the log: it is what lets mail into a household.
+        _dropped("no household has this address, or it was replaced")
         return None
     message = email.message_from_bytes(await request.body(), policy=email.policy.default)
     members = set(
@@ -296,12 +303,15 @@ async def _take_mail(
     if senders.isdisjoint(members):
         confirmation = forwarding_confirmation(message, senders, members)
         if confirmation is None:
-            # Says how a dropped mail came, so a new mail service's forwarding can be added.
-            logger.info(
-                "Dropped receipt mail from %r, envelope %r: %s",
-                str(message.get("From", "")),
-                envelope_from,
-                str((message.get_all("Authentication-Results") or [""])[0]),
+            # Says how a dropped mail came, so a new mail service's forwarding can be added, or
+            # a member's other address such as googlemail.com for gmail.com.
+            _dropped(
+                "no verified sender is a member or a member's mailbox",
+                household_id=str(household_id),
+                header_from=str(message.get("From", "")),
+                envelope_from=envelope_from,
+                verified_senders=sorted(senders),
+                authentication=str((message.get_all("Authentication-Results") or [""])[0]),
             )
             return None
         await _mail_arrived(db_session, household_id)
@@ -338,14 +348,28 @@ async def _take_mail(
         )
     await _mail_arrived(db_session, household_id)
     receipts = []
-    for content in receipt_pdfs(message):
+    pdfs = receipt_pdfs(message)
+    if not pdfs:
+        _dropped(
+            "the mail carries no PDF",
+            household_id=str(household_id),
+            parts=sorted({part.get_content_type() for part in message.walk()}),
+        )
+        return None
+    # Why each PDF was not kept, in order, such as `unsupported_receipt` for a store layout no
+    # parser knows.
+    refused: list[str] = []
+    for content in pdfs:
         if len(content) > MAX_BYTES:
+            refused.append(f"too_large ({len(content)} bytes)")
             continue
         try:
             receipt = await read_receipt(content)
-        except ClientException:
+        except ClientException as error:
+            refused.append(str(error.detail))
             continue
         if not receipt.lines:
+            refused.append(f"no_items ({receipt.store})")
             continue
         receipts.append(receipt)
         db_session.add(
@@ -356,8 +380,22 @@ async def _take_mail(
                 missing=msgspec.to_builtins(receipt.missing),
             )
         )
+    if refused:
+        logger.info(
+            "Receipt mail: %d of %d PDFs not kept: %s",
+            len(refused),
+            len(pdfs),
+            ", ".join(refused),
+            extra={"household_id": str(household_id), "refused": refused},
+        )
     if not receipts:
         return None
+    logger.info(
+        "Receipt mail kept %d receipts: %s",
+        len(receipts),
+        ", ".join(f"{r.store} ({len(r.lines)} lines)" for r in receipts),
+        extra={"household_id": str(household_id)},
+    )
     first = receipts[0]
     everyone = await db_session.scalars(
         select(Membership.user_id).where(Membership.household_id == household_id)
@@ -372,6 +410,12 @@ async def _take_mail(
         url=f"/h/{household_id}/add",
         tag=f"receipt:{household_id}",
     )
+
+
+def _dropped(reason: str, **fields: object) -> None:
+    """One line for a mail that reached Speis and was thrown away, saying why. The worker's
+    request answers 204 either way, so this line is the only trace."""
+    logger.info("Dropped receipt mail: %s", reason, extra={"reason": reason, **fields})
 
 
 async def _mail_arrived(db: AsyncSession, household_id: UUID) -> None:
