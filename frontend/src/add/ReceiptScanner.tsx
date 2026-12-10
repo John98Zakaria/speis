@@ -245,6 +245,7 @@ function Check({
   const [dragging, setDragging] = useState<number | null>(null);
   const keysHint = useId();
   const long = Math.max(width, height);
+  const reach = long * 0.06;
   const valid = convex(quad);
   const edge = valid ? "#7fe0a6" : "#f0c27a";
 
@@ -272,7 +273,7 @@ function Check({
       <div className="relative min-h-0 flex-1 px-3">
         <svg
           ref={svg}
-          viewBox={`0 0 ${width} ${height}`}
+          viewBox={`${-reach} ${-reach} ${width + 2 * reach} ${height + 2 * reach}`}
           preserveAspectRatio="xMidYMid meet"
           className="size-full touch-none select-none"
           onPointerMove={(event) => {
@@ -327,7 +328,7 @@ function Check({
                   move(i, { x: p.x + d.x, y: p.y + d.y });
                 }}
               >
-                <circle cx={p.x} cy={p.y} r={long * 0.06} fill="transparent" />
+                <circle cx={p.x} cy={p.y} r={reach} fill="transparent" />
                 <circle
                   cx={p.x}
                   cy={p.y}
