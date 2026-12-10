@@ -15,18 +15,20 @@ down_revision: str | Sequence[str] | None = "5d1e7a3c9b62"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+
 # An Aldi line's key is its article number, `ALDI 317329`, and the links made before
 # 5d1e7a3c9b62 got the key as their name. Their variety started as the printed name on the
-# receipt, so it is the best name there is. Only the Aldi parser makes such keys.
-ALDI_KEY = r"text ~ '^ALDI \d+$'"
-
-
+# receipt, so it is the best name there is; a variety that is the bare number, from a line whose
+# name OCR lost, is no name. Only the Aldi parser makes such keys.
 def upgrade() -> None:
     op.execute(
-        f"update receipt_aliases set name = variant"
-        f" where name = text and variant is not null and {ALDI_KEY}"
+        r"""
+        update receipt_aliases set
+          name = case when name = text then nullif(variant, substring(text from 6)) else name end,
+          store = coalesce(store, 'aldi')
+        where text ~ '^ALDI \d+$'
+        """
     )
-    op.execute(f"update receipt_aliases set store = 'aldi' where store is null and {ALDI_KEY}")
 
 
 def downgrade() -> None:

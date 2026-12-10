@@ -39,7 +39,7 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
   const { t } = useTranslation();
   const name = useName();
   const when = useWhen();
-  const { label } = useLinkWords();
+  const { label } = useLinkWords(link.name, link.store);
   const food = link.food ? name(link.food.names) : t("remembers.notFood");
   const where = whereFrom(link);
   const who = `${link.linkedBy?.name ?? t("remembers.formerMember")}, ${when(link)}`;
@@ -52,9 +52,7 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
       >
         <LinkTile link={link} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-extrabold">
-            {label(link.name, link.store)}
-          </span>
+          <span className="block truncate text-base font-extrabold">{label}</span>
           <span className="flex min-w-0 items-center gap-1 text-[13px] font-semibold text-ink-2">
             {link.source === "barcode" && <Icon name="barcode" size={14} className="shrink-0" />}
             <span className="truncate">
@@ -117,8 +115,7 @@ export function LinkSheet({
   const undoable = useUndoable(householdId);
   const [searching, setSearching] = useState(false);
   const kind = t(`remembers.kind.${link.source}`);
-  const words = useLinkWords();
-  const what = words.label(link.name, link.store);
+  const { label: what, title } = useLinkWords(link.name, link.store);
 
   const act = (command: Command, message: string, before: Command[] = []) => {
     onClose();
@@ -142,7 +139,7 @@ export function LinkSheet({
     return (
       <FixSearchSheet
         householdId={householdId}
-        title={words.title(link.name, link.store)}
+        title={title}
         source={link.source}
         onPick={relinkTo}
         onCreate={create}

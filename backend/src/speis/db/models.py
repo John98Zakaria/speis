@@ -391,7 +391,8 @@ class ReceiptAlias(Base):
     linked_at: Mapped[datetime]
     # A member chose the food; false: they kept the food Speis guessed.
     picked: Mapped[bool]
-    # The store the line was last linked from, and its printed name, for the list of links.
+    # The store the line was last linked from, and its printed name, for the list of links:
+    # None for an Aldi line known only by its article number.
     store: Mapped[str | None]
     name: Mapped[str | None]
 

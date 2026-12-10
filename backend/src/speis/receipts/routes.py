@@ -80,11 +80,12 @@ class Receipt(Struct):
 
 class ReceiptLink(Struct):
     """What a receipt line is for this household: `food_id` None means not food. `name` is the
-    line as printed and `store` where, as last linked. `linked_by` is None for a member who is
+    line as printed, None for an Aldi article number with no name known, and `store` where, as
+    last linked. `linked_by` is None for a member who is
     gone. `picked` is false when the member kept the food Speis guessed."""
 
     text: str
-    name: str
+    name: str | None
     store: str | None
     food_id: UUID | None
     variant: str | None
@@ -183,7 +184,7 @@ class ReceiptsController(Controller):
         rows = await db_session.execute(
             select(
                 ReceiptAlias.text,
-                func.coalesce(ReceiptAlias.name, ReceiptAlias.text),
+                ReceiptAlias.name,
                 ReceiptAlias.store,
                 ReceiptAlias.food_id,
                 ReceiptAlias.variant,

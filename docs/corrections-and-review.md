@@ -33,7 +33,7 @@ Correcting takes two taps and a search, and every way in reuses **Not this?**, *
 
 **What Speis remembers** (**Was Speis sich merkt**) opens from the Household screen, whose row says how many links there are and how many are guesses ("6 remembered · ? 2 guessed"). It lists every link of the household with a search field and the filters **All**, **Receipt lines** and **Barcodes**, in two sections: **Guessed, please check** first, then **Chosen by you**, each newest first. Guesses come first because they are the links most likely wrong. A row shows:
 
-- the description: the variety the code was linked with, else "Code …1621"; for a line, the printed name and the store's logo ("MEERSALZSCHINKEN · Aldi"). An Aldi line's key is its article number, and nobody knows what `ALDI 317329` is, so the app never shows it: a link made before links kept the printed name is named by its variety, which started as that name, and one with neither is "Aldi-Artikel" ("Was ist dieser Aldi-Artikel?" in the search);
+- the description: the variety the code was linked with, else "Code …1621"; for a line, the printed name and the store's logo ("MEERSALZSCHINKEN · Aldi"). An Aldi line's key is its article number, and nobody knows what `ALDI 317329` is, so the backend never names a line by it: a link made before links kept the printed name is named by its variety, which started as that name, and one with neither, or whose name OCR lost, has no name (`null` in `GET /receipts/links`). The app calls it "Aldi-Artikel" ("Was ist dieser Aldi-Artikel?" in the search);
 - the food tile, or **Not food**;
 - who linked it and when ("Anna · 3 Dec"), and a **?** on a kept link, since that was Speis's guess.
 
@@ -77,8 +77,8 @@ receipt_aliases (
   linked_at timestamptz not null,
   picked boolean not null,
   store text,                             -- rewe, aldi, ...: the store it was last linked from
-  name text                               -- the printed name, for the list; equals text except Aldi.
-                                          -- Older Aldi links got their variety, and store aldi
+  name text                               -- the printed name, for the list; equals text except Aldi,
+                                          -- and null for an Aldi line whose name is not known
 )
 
 households (..., share_reports boolean not null default true)

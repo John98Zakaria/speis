@@ -24,15 +24,16 @@ export const RECEIPT_STORES: readonly ReceiptStore[] = [
   { key: "wolt", name: "Wolt Market", logo: "/stores/wolt.svg", byEmail: true },
 ];
 
-/** Aldi prints no eBon, so Speis reads its receipts only from a photo. */
-const ALDI = { key: "aldi", name: "Aldi", logo: "/stores/aldi.svg" };
-
 /** The stores whose receipts the backend reads from a photo or screenshots, in `PHOTO_PARSERS`
- * order. */
-export const PHOTO_STORES: readonly Store[] = [
-  ALDI,
-  ...["rewe", "edeka"].map((key) => RECEIPT_STORES.find((store) => store.key === key) as Store),
+ * order. Aldi is read only from a photo. */
+export const PHOTO_STORES: readonly (Store & { key: string })[] = [
+  { key: "aldi", name: "Aldi", logo: "/stores/aldi.svg" },
+  ...["rewe", "edeka"].map(
+    (key) => RECEIPT_STORES.find((store) => store.key === key) as ReceiptStore,
+  ),
 ];
+
+const STORES = [...RECEIPT_STORES, ...PHOTO_STORES];
 
 /** The stores that mail their eBon, each with a forwarding guide on the Household screen. */
 export const EMAIL_STORES = RECEIPT_STORES.filter(
@@ -41,7 +42,7 @@ export const EMAIL_STORES = RECEIPT_STORES.filter(
 
 /** "REWE" for the backend's store key `rewe`, "Aldi" for `aldi`. */
 export function storeName(key: string): string {
-  return [...RECEIPT_STORES, ALDI].find((store) => store.key === key)?.name ?? key;
+  return STORES.find((store) => store.key === key)?.name ?? key;
 }
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */

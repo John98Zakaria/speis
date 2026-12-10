@@ -23,6 +23,17 @@ _HEADER = re.compile(r"ALDI\b.*")
 # the payment.
 _END = re.compile(r"S\s*u\s*m\s*m\s*e\b.*|K-U-N.*|K--.*|Bezahlung\b.*")
 _COUNT = re.compile(r"(?P<count>\d+)\s+Artikel\b.*")
+# The key of an Aldi line: its article number, which OCR reads more reliably than the name.
+_KEY = re.compile(r"ALDI (?P<number>\d{6})")
+
+
+def readable_name(text: str, name: str | None) -> str | None:
+    """What a person can call the receipt line keyed `text`: its printed `name`, else the key,
+    which other stores print. An Aldi key is an article number, and so is the name of a line
+    whose name OCR lost, so such a line has no name until one is known."""
+    if (key := _KEY.fullmatch(text)) is None:
+        return name or text
+    return None if not name or name in (text, key["number"]) else name
 
 
 def parse_aldi(text: str) -> ParsedReceipt:

@@ -256,7 +256,7 @@ async def test_old_aldi_links_are_named_by_their_variety_not_their_number(
         )
         assert [tuple(row) for row in rows] == [
             ("ALDI 317329", "MEERSALZSCHINKEN", "aldi"),
-            ("ALDI 665935", "ALDI 665935", "aldi"),
+            ("ALDI 665935", None, "aldi"),
             ("H-MILCH", "H-MILCH", None),
         ]
     await engine.dispose()

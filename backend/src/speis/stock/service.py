@@ -27,6 +27,7 @@ from speis.domain import Level
 from speis.foods.catalog import catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
+from speis.receipts.aldi import readable_name
 from speis.receipts.lines import receipt_text
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
@@ -224,7 +225,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
                     linked_at=command.occurred_at,
                     picked=command.picked,
                     store=command.store or (before.store if before else None),
-                    name=command.name or (before.name if before else None) or text,
+                    name=readable_name(text, command.name or (before.name if before else None)),
                 ),
             )
             return Record(food_id=command.food_id, links=[link])
@@ -354,7 +355,7 @@ async def _relink(
                     linked_at=command.occurred_at,
                     picked=True,
                     store=before.store if before else None,
-                    name=(before.name if before else None) or text,
+                    name=readable_name(text, before.name if before else None),
                 ),
             )
         )

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FoodSearchPanel, Sheet } from "../add/FoodSearch";
 import { storeName } from "../add/ReceiptStores";
 import { createFoodCommand, setFoodCommand } from "../data/commands";
-import { codeTail, lineName } from "../data/map";
+import { codeTail } from "../data/map";
 import { useRememberedLinks } from "../data/queries";
 import { Icon } from "./Icon";
 import type { FoodChoice, LinkKey, RememberedLink, StockItem } from "./model";
@@ -34,41 +34,41 @@ export function useLinkOf(householdId: string, key: LinkKey | null): RememberedL
 
 /**
  * What a person calls a code or line, and the search title for it: "MEERSALZSCHINKEN" and "Was
- * ist MEERSALZSCHINKEN?", or for a line known only by its article number "Aldi-Artikel" and
- * "Was ist dieser Aldi-Artikel?".
+ * ist MEERSALZSCHINKEN?", or for an Aldi line known only by its article number "Aldi-Artikel"
+ * and "Was ist dieser Aldi-Artikel?".
  */
-export function useLinkWords() {
+export function useLinkWords(name: string | null, store: string | null) {
   const { t } = useTranslation();
-  const label = (name: string | null, store: string | null) =>
-    name ?? t("fix.unnamed", { store: store ? storeName(store) : t("fix.receipt") });
-  const title = (name: string | null, store: string | null) =>
-    name ? t("fix.title", { name }) : t("fix.titleUnnamed", { what: label(null, store) });
-  return { label, title };
+  const label = name ?? t("fix.unnamed", { store: store ? storeName(store) : t("fix.receipt") });
+  return { label, title: name ? t("fix.title", { name }) : t("fix.titleUnnamed", { what: label }) };
 }
 
-/** A lot's code or line by its link's name, else the variety, else the last digits of a code. */
+/**
+ * A lot's code or line by its link's name, else the variety, else the last digits of a code.
+ * A line's key is no name: Aldi's is an article number.
+ */
 function sourceName(
-  key: LinkKey,
+  key: LinkKey | null,
   link: RememberedLink | undefined,
   variant: string | null,
 ): string | null {
   if (link) return link.name;
-  if (key.source === "barcode") return variant ?? codeTail(key.key);
-  return lineName(variant, key.key);
+  if (key?.source === "barcode") return variant ?? codeTail(key.key);
+  return variant;
 }
 
 /** Where a lot came from, under "Nicht Salz?": "Vom Bon bei REWE" or "Gescannt: …0613". */
 export function useSourceLine(householdId: string, item: StockItem): string | null {
   const { t } = useTranslation();
-  const { label } = useLinkWords();
   const link = useLinkOf(householdId, item.source);
+  const { label } = useLinkWords(sourceName(item.source, link, item.variant), null);
   if (!item.source) return null;
   if (item.source.source === "barcode") {
     return t("fix.scanned", { code: codeTail(item.source.key) });
   }
   return link?.store
     ? t("fix.fromReceiptAt", { store: storeName(link.store) })
-    : t("fix.fromReceipt", { name: label(sourceName(item.source, link, item.variant), null) });
+    : t("fix.fromReceipt", { name: label });
 }
 
 /** "Was ist MEERSALZSCHINKEN?" with the food search, for a lot or a remembered link. */
@@ -128,11 +128,10 @@ export function FixLotSheet({
   const name = useName();
   const undoable = useUndoable(householdId);
   const link = useLinkOf(householdId, item.source);
-  const words = useLinkWords();
-  const named = sourceName(item.source, link, item.variant);
-  const store = link?.store ?? null;
-  const what = words.label(named, store);
-  const title = words.title(named, store);
+  const { label: what, title } = useLinkWords(
+    sourceName(item.source, link, item.variant),
+    link?.store ?? null,
+  );
 
   const move = (
     foodId: string | null,
