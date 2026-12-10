@@ -37,8 +37,12 @@ const SOLID = 0.86;
 // A sheet ends at an edge: the colour changes across its outline by at least this much. A flood
 // that ran over a pale table ends at none.
 const CLEAR = 40;
-// A side of the sheet's outline moves at most this many cells to the paper's edge.
+// Marks lie on two grounds when some lie on a colour this far from the one most ink lies on.
+const APART = 40;
+// A side of the sheet's outline moves at most this many cells to the paper's edge, where the
+// colour changes by at least `EDGE`.
 const SNAP = 2;
+const EDGE = 40;
 // It moves so far out that this share of the edge along it lies inside: the edge of crumpled or
 // torn paper is not straight, and what bulges out of a line through its middle is paper too.
 const INSIDE = 0.75;
@@ -83,6 +87,7 @@ export function findReceipt(image: Pixels): Found | null {
 }
 
 type Print = { cells: number[]; near: number[]; quad: Quad };
+type Sheet = { quad: Quad; edge: number };
 
 /** The sheet of paper that the print lies on, or null when no patch around it is one. */
 function sheetAround(grid: Grid, print: Print): Quad | null {
@@ -91,9 +96,15 @@ function sheetAround(grid: Grid, print: Print): Quad | null {
   // changes across it. Of the floods shaped like a sheet with about the clearest outline, the
   // smallest one wins, or a looser one that is barely larger, since a loose flood also reaches
   // the shaded corners of a curled receipt.
-  const sheets: { quad: Quad; edge: number }[] = [];
+  // The paper's colour is the median of the print cells' non-ink pixels.
+  const seeds = print.cells.filter((cell) => (grid.ink[cell] as number) < 0.5);
+  if (seeds.length === 0) return null;
+  const seed = [0, 1, 2].map((c) =>
+    median(seeds.map((cell) => grid.color[cell * 3 + c] as number)),
+  );
+  const sheets: Sheet[] = [];
   for (const strictness of STRICTNESS) {
-    const sheet = paperQuad(grid, print, strictness);
+    const sheet = paperQuad(grid, print.near, seeds, seed, strictness);
     if (sheet) sheets.push(sheet);
   }
   const clearest = Math.max(...sheets.map((sheet) => sheet.edge));
@@ -101,7 +112,7 @@ function sheetAround(grid: Grid, print: Print): Quad | null {
   const smallest = Math.min(...clear.map((sheet) => area(sheet.quad)));
   const best = clear
     .filter((sheet) => area(sheet.quad) <= smallest * 1.3)
-    .reduce<{ quad: Quad; edge: number } | null>(
+    .reduce<Sheet | null>(
       (most, sheet) => (!most || area(sheet.quad) > area(most.quad) ? sheet : most),
       null,
     );
@@ -279,8 +290,6 @@ function printRegion(grid: Grid, printed: Uint8Array): Print | null {
  */
 function byGround(grid: Grid, printed: Uint8Array): Uint8Array[] {
   const { color, ink } = grid;
-  const colorOf = (cell: number) =>
-    [color[cell * 3], color[cell * 3 + 1], color[cell * 3 + 2]] as number[];
   const ground = (cells: number[]) =>
     [0, 1, 2].map((c) =>
       middle(
@@ -293,12 +302,12 @@ function byGround(grid: Grid, printed: Uint8Array): Uint8Array[] {
     if (on) marks.push(cell);
   });
   const first = ground(marks);
-  const off = marks.filter((cell) => dist(colorOf(cell), first) >= CLEAR);
+  const off = marks.filter((cell) => toColor(color, cell, first) >= APART);
   if (off.length < minPrint(grid)) return [printed];
   const second = ground(off);
   const on = (paper: number[], other: number[]) =>
     printed.map((mark, cell) =>
-      mark && dist(colorOf(cell), paper) <= dist(colorOf(cell), other) ? 1 : 0,
+      mark && toColor(color, cell, paper) <= toColor(color, cell, other) ? 1 : 0,
     );
   return [on(first, second), on(second, first)];
 }
@@ -331,14 +340,7 @@ function middle(values: number[], weights: number[]): number {
 function onEdges(grid: Grid, quad: Quad): Quad {
   const lines = quad.map((a, i): [Point, Point] => {
     const b = quad[(i + 1) % 4] as Point;
-    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    // Clockwise on screen, the outside is to the left of the direction of travel.
-    const nx = (b.y - a.y) / length;
-    const ny = -(b.x - a.x) / length;
-    const along = (t: number, out: number) => ({
-      x: a.x + (b.x - a.x) * t + nx * out,
-      y: a.y + (b.y - a.y) * t + ny * out,
-    });
+    const along = side(a, b);
     const halves: [number[], number[]] = [[], []];
     for (let k = 1; k < 16; k++) {
       if (k === 8) continue;
@@ -350,7 +352,7 @@ function onEdges(grid: Grid, quad: Quad): Quad {
         if (from && to) steps.push([out, dist(from, to)]);
       }
       const clearest = Math.max(0, ...steps.map(([, step]) => step));
-      if (clearest < CLEAR) continue;
+      if (clearest < EDGE) continue;
       // The step is about as large wherever one cell is paper and the other is not: the edge
       // is in the middle of those places.
       const clear = steps.filter(([, step]) => step >= clearest * 0.85).map(([out]) => out);
@@ -378,29 +380,21 @@ function meet(a: Point, b: Point, c: Point, d: Point): Point | null {
   return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
 }
 
-/** The patch of one colour around the print, as a quad with how clearly its edges stand out,
- * or null when it is not shaped like a sheet of paper that holds the print. */
+/** The patch of the `seed` colour grown from the `seeds`, as a quad with how clearly its edges
+ * stand out, or null when it is not shaped like a sheet of paper that holds the print `near`. */
 function paperQuad(
   grid: Grid,
-  { cells: print, near }: { cells: number[]; near: number[] },
+  near: number[],
+  seeds: number[],
+  seed: number[],
   strictness: number,
-): { quad: Quad; edge: number } | null {
-  const { columns, rows, color, ink, sharp } = grid;
+): Sheet | null {
+  const { columns, rows, color, sharp } = grid;
   const total = columns * rows;
-  const colorOf = (cell: number) =>
-    [color[cell * 3], color[cell * 3 + 1], color[cell * 3 + 2]] as [number, number, number];
-  // The paper's colour is the median of the print cells' non-ink pixels.
-  const seeds = print.filter((cell) => (ink[cell] as number) < 0.5);
-  if (seeds.length === 0) return null;
-  const seed = [0, 1, 2].map((c) => median(seeds.map((cell) => color[cell * 3 + c] as number))) as [
-    number,
-    number,
-    number,
-  ];
   const label = new Int32Array(total).fill(-1);
   const sheet: number[] = [];
   for (const start of seeds) {
-    if (label[start] !== -1 || dist(colorOf(start), seed) >= DRIFT * strictness) continue;
+    if (label[start] !== -1 || toColor(color, start, seed) >= DRIFT * strictness) continue;
     sheet.push(
       ...flood(
         columns,
@@ -409,9 +403,9 @@ function paperQuad(
         label,
         0,
         (from, to) =>
-          dist(colorOf(from), colorOf(to)) <
+          toCell(color, from, to) <
             (Math.max(sharp[from] as number, sharp[to] as number) > SHARP ? EDGE_STEP : STEP) *
-              strictness && dist(colorOf(to), seed) < DRIFT * strictness,
+              strictness && toColor(color, to, seed) < DRIFT * strictness,
       ),
     );
   }
@@ -448,20 +442,27 @@ function contrast(grid: Grid, quad: Quad): number {
   const steps: number[] = [];
   quad.forEach((a, i) => {
     const b = quad[(i + 1) % 4] as Point;
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (length === 0) return;
-    // Clockwise on screen, the outside is to the left of the direction of travel.
-    const nx = (b.y - a.y) / length;
-    const ny = -(b.x - a.x) / length;
+    if (a.x === b.x && a.y === b.y) return;
+    const along = side(a, b);
     for (let k = 1; k < 16; k++) {
-      const x = a.x + ((b.x - a.x) * k) / 16;
-      const y = a.y + ((b.y - a.y) * k) / 16;
-      const inner = colorAt(grid, { x: x - nx * 1.5, y: y - ny * 1.5 });
-      const outer = colorAt(grid, { x: x + nx * 1.5, y: y + ny * 1.5 });
+      const inner = colorAt(grid, along(k / 16, -1.5));
+      const outer = colorAt(grid, along(k / 16, 1.5));
       if (inner && outer) steps.push(dist(inner, outer));
     }
   });
   return steps.length ? median(steps) : 0;
+}
+
+/** The point a share `t` along the side from `a` to `b`, moved `out` cells outwards. */
+function side(a: Point, b: Point): (t: number, out: number) => Point {
+  const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  // Clockwise on screen, the outside is to the left of the direction of travel.
+  const nx = (b.y - a.y) / length;
+  const ny = -(b.x - a.x) / length;
+  return (t, out) => ({
+    x: a.x + (b.x - a.x) * t + nx * out,
+    y: a.y + (b.y - a.y) * t + ny * out,
+  });
 }
 
 /** The colour of the cell that holds `p`, or null outside the image. */
@@ -472,6 +473,22 @@ function colorAt({ columns, rows, color }: Grid, p: Point): number[] | null {
   const cell = y * columns + x;
   return [color[cell * 3], color[cell * 3 + 1], color[cell * 3 + 2]] as number[];
 }
+
+/** How far the colour of `cell` is from `other`. */
+const toColor = (color: Float32Array, cell: number, other: readonly number[]) =>
+  Math.hypot(
+    (color[cell * 3] as number) - (other[0] as number),
+    (color[cell * 3 + 1] as number) - (other[1] as number),
+    (color[cell * 3 + 2] as number) - (other[2] as number),
+  );
+
+/** How far the colours of two cells are apart. */
+const toCell = (color: Float32Array, a: number, b: number) =>
+  Math.hypot(
+    (color[a * 3] as number) - (color[b * 3] as number),
+    (color[a * 3 + 1] as number) - (color[b * 3 + 1] as number),
+    (color[a * 3 + 2] as number) - (color[b * 3 + 2] as number),
+  );
 
 /** The cells with every cell that they enclose, which a flood from the border cannot reach. */
 function withHoles(sheet: number[], columns: number, rows: number): number[] {
