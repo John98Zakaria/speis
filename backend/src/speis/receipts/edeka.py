@@ -23,14 +23,15 @@ _HEADER = re.compile(r"Einkauf vom\b.*")
 _TOTAL = re.compile(rf"Summe\s+(?P<amount>{AMOUNT})\s*€")
 _ITEM = re.compile(rf"(?P<name>.*\S)\s+(?P<amount>{AMOUNT})\s*€")
 
-_PDF_HEADER = re.compile("EUR")
-# The PDF counts its lines under the items, which other stores do not: `----------Posten: 9`.
-_PDF_END = re.compile(r"-*\s*Posten:\s*\d+")
+_PRINT_HEADER = re.compile("EUR")
+# The printed receipt counts its lines under the items, which other stores do not:
+# `----------Posten: 9`.
+_PRINT_END = re.compile(r"-*\s*Posten:\s*\d+")
 # `Summe 37,62` in the PDF, `SUMME  €  87,89` on paper.
-_PDF_TOTAL = re.compile(rf"(?i:summe)\s+(?:€\s*)?(?P<amount>{AMOUNT})")
+_PRINT_TOTAL = re.compile(rf"(?i:summe)\s+(?:€\s*)?(?P<amount>{AMOUNT})")
 # The name, the amount, which a long name runs into (`BED/PREPAC24,16`), and a tax code such
 # as `B`, `AW` or `*B`, or none.
-_PDF_ITEM = re.compile(rf"(?P<name>.*?\S)\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0,2}}")
+_PRINT_ITEM = re.compile(rf"(?P<name>.*?\S)\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0,2}}")
 # Counter goods print as their category, `Beleg Wurst/Schinken BED / PREPACK`, not their name.
 _CATEGORY = re.compile(r"(?P<category>BELEG .*?)\s*BED\s*/\s*PREPAC.*")
 # Several of one item print the price of one and the count before the amount:
@@ -63,21 +64,21 @@ def parse_edeka_print(text: str) -> ParsedReceipt:
     """The items of the printed receipt, as an eBon PDF or a photo of the paper: between the
     `EUR` header and the `Posten:` count, with the `Summe` under it. The store's name is no
     sign: one branch is called "E Center Patschull"."""
-    lines = after(text, _PDF_HEADER)
-    end = next((i for i, line in enumerate(lines) if _PDF_END.fullmatch(line)), None)
+    lines = after(text, _PRINT_HEADER)
+    end = next((i for i, line in enumerate(lines) if _PRINT_END.fullmatch(line)), None)
     if end is None:
         raise NotAReceipt
-    total = next(filter(None, map(_PDF_TOTAL.fullmatch, lines[end + 1 :])), None)
+    total = next(filter(None, map(_PRINT_TOTAL.fullmatch, lines[end + 1 :])), None)
     if total is None:
         raise NotAReceipt
-    return _items(lines[:end], _PDF_ITEM, total["amount"], _pdf_line)
+    return _items(lines[:end], _PRINT_ITEM, total["amount"], _print_line)
 
 
 def _line(name: str) -> ReceiptLine:
     return ReceiptLine(name, name, 1)
 
 
-def _pdf_line(name: str) -> ReceiptLine:
+def _print_line(name: str) -> ReceiptLine:
     """A line named by its category is no product: it has no key, so the user picks the food
     each time and no link remembers it."""
     if category := _CATEGORY.fullmatch(name):
