@@ -37,6 +37,11 @@ const SOLID = 0.86;
 // A sheet ends at an edge: the colour changes across its outline by at least this much. A flood
 // that ran over a pale table ends at none.
 const CLEAR = 40;
+// A side of the sheet's outline moves at most this many cells to the paper's edge.
+const SNAP = 2;
+// It moves so far out that this share of the edge along it lies inside: the edge of crumpled or
+// torn paper is not straight, and what bulges out of a line through its middle is paper too.
+const INSIDE = 0.75;
 
 type Grid = {
   columns: number;
@@ -55,17 +60,32 @@ type Grid = {
  * one colour that ends at an edge, whether the paper is white, grey eco paper, or lighter or
  * darker than the table. Print is rows of small dark marks on any paper. The patch of paper
  * around the print is the receipt when it is shaped like a sheet; when it runs into the table,
- * or there is too little contrast to see its edge, the print with a margin is.
+ * or there is too little contrast to see its edge, the print with a margin is. A table with
+ * marks of its own, such as the pores of stone, is told from the paper by which of the two is
+ * a sheet.
  */
 export function findReceipt(image: Pixels): Found | null {
   const grid = cells(image);
-  const print = printRegion(grid);
-  if (!print) return null;
   const toImage = (q: Quad): Quad =>
     q.map((p) => ({
       x: clamp(p.x * grid.size, 0, image.width),
       y: clamp(p.y * grid.size, 0, image.height),
     })) as Quad;
+  let fallback: Quad | null = null;
+  for (const marks of byGround(grid, marked(grid))) {
+    const print = printRegion(grid, marks);
+    if (!print) continue;
+    const sheet = sheetAround(grid, print);
+    if (sheet) return { quad: toImage(sheet), by: "paper" };
+    fallback ??= print.quad;
+  }
+  return fallback && { quad: toImage(fallback), by: "print" };
+}
+
+type Print = { cells: number[]; near: number[]; quad: Quad };
+
+/** The sheet of paper that the print lies on, or null when no patch around it is one. */
+function sheetAround(grid: Grid, print: Print): Quad | null {
   // A strict flood stops at a faint edge, and a loose one crosses into a table of nearly the
   // paper's colour, so its outline no longer runs along the paper's edge and the colour barely
   // changes across it. Of the floods shaped like a sheet with about the clearest outline, the
@@ -85,8 +105,7 @@ export function findReceipt(image: Pixels): Found | null {
       (most, sheet) => (!most || area(sheet.quad) > area(most.quad) ? sheet : most),
       null,
     );
-  if (best) return { quad: toImage(best.quad), by: "paper" };
-  return { quad: toImage(print.quad), by: "print" };
+  return best && onEdges(grid, best.quad);
 }
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
@@ -201,9 +220,8 @@ function boxBlur(values: Float32Array, width: number, height: number, radius: nu
   return pass(pass(values, width, height, width, 1), height, width, 1, width);
 }
 
-/** The largest patch of print, its cells and the rectangle around it with a margin. Print
- * cells a little apart belong together: the gaps between words and lines are blank. */
-function printRegion(grid: Grid): { cells: number[]; near: number[]; quad: Quad } | null {
+/** The cells with print on them: some ink, on light ground. */
+function marked(grid: Grid): Uint8Array {
   const { columns, rows, ink, color } = grid;
   const lumas = new Float32Array(columns * rows);
   for (let cell = 0; cell < columns * rows; cell++) lumas[cell] = lumaOf(color, cell, 3);
@@ -217,6 +235,14 @@ function printRegion(grid: Grid): { cells: number[]; near: number[]; quad: Quad 
         ? 1
         : 0;
   }
+  return printed;
+}
+
+/** The largest patch of the `printed` cells, its cells and the rectangle around it with a
+ * margin. Print cells a little apart belong together: the gaps between words and lines are
+ * blank. */
+function printRegion(grid: Grid, printed: Uint8Array): Print | null {
+  const { columns, rows } = grid;
   // Join print a cell apart, then keep the patch with the most print.
   const joined = dilate(printed, columns, rows, 1);
   const label = new Int32Array(columns * rows).fill(-1);
@@ -224,11 +250,10 @@ function printRegion(grid: Grid): { cells: number[]; near: number[]; quad: Quad 
   for (let start = 0; start < columns * rows; start++) {
     if (!joined[start] || label[start] !== -1) continue;
     const patch = flood(columns, rows, start, label, start, (_from, to) => joined[to] === 1);
-    const marked = patch.filter((cell) => printed[cell]);
-    if (marked.length > best.length) best = marked;
+    const print = patch.filter((cell) => printed[cell]);
+    if (print.length > best.length) best = print;
   }
-  // A receipt shows a few lines at least: a few cells of print is texture or noise.
-  if (best.length < Math.max(12, columns * rows * 0.004)) return null;
+  if (best.length < minPrint(grid)) return null;
   const rect = minAreaRect(hull(cornersOf(best, columns)));
   // Print further apart belongs to the receipt too when it lies about in line with it, such as
   // the column of prices a few spaces right of the names.
@@ -242,6 +267,115 @@ function printRegion(grid: Grid): { cells: number[]; near: number[]; quad: Quad 
     if (on && inQuad(around, { x: x + 0.5, y: (cell - x) / columns + 0.5 })) near.push(cell);
   });
   return { cells: best, near, quad: grow(rect, 1.5) };
+}
+
+/**
+ * The print cells sorted by what they lie on. A stone table has pores and veins and a wooden one
+ * has grain: small dark marks on light ground, like print. The marks lie on two grounds when
+ * some lie on another colour than the one that half the ink lies on. One of the two is the
+ * paper, so the marks are tried twice, each time without those nearer the other ground: first
+ * with the ground that holds most of the ink as the paper. Which it is shows in which of them is
+ * a sheet.
+ */
+function byGround(grid: Grid, printed: Uint8Array): Uint8Array[] {
+  const { color, ink } = grid;
+  const colorOf = (cell: number) =>
+    [color[cell * 3], color[cell * 3 + 1], color[cell * 3 + 2]] as number[];
+  const ground = (cells: number[]) =>
+    [0, 1, 2].map((c) =>
+      middle(
+        cells.map((cell) => color[cell * 3 + c] as number),
+        cells.map((cell) => ink[cell] as number),
+      ),
+    );
+  const marks: number[] = [];
+  printed.forEach((on, cell) => {
+    if (on) marks.push(cell);
+  });
+  const first = ground(marks);
+  const off = marks.filter((cell) => dist(colorOf(cell), first) >= CLEAR);
+  if (off.length < minPrint(grid)) return [printed];
+  const second = ground(off);
+  const on = (paper: number[], other: number[]) =>
+    printed.map((mark, cell) =>
+      mark && dist(colorOf(cell), paper) <= dist(colorOf(cell), other) ? 1 : 0,
+    );
+  return [on(first, second), on(second, first)];
+}
+
+/** A receipt shows a few lines at least: fewer cells of print are texture or noise. */
+const minPrint = (grid: Grid) => Math.max(12, grid.columns * grid.rows * 0.004);
+
+/** The value that half the `weights` lie below. */
+function middle(values: number[], weights: number[]): number {
+  const order = values
+    .map((_, i) => i)
+    .sort((a, b) => (values[a] as number) - (values[b] as number));
+  const half = weights.reduce((sum, w) => sum + w, 0) / 2;
+  let below = 0;
+  for (const i of order) {
+    below += weights[i] as number;
+    if (below >= half) return values[i] as number;
+  }
+  return values[order[order.length - 1] as number] as number;
+}
+
+/**
+ * The sheet's outline with each side laid on the paper's edge. The outline around a flood holds
+ * every cell of it and runs along cell borders, so a bulge in a crumpled sheet's edge or a cell
+ * of its shadow turns a whole side outwards. At points along a side, the edge is where the
+ * colour changes most within `SNAP` cells of it. In each half of the side, the side goes through
+ * the place that a share `INSIDE` of those points have their edge within. A half without a clear
+ * edge, as along the frame, leaves the side where it is.
+ */
+function onEdges(grid: Grid, quad: Quad): Quad {
+  const lines = quad.map((a, i): [Point, Point] => {
+    const b = quad[(i + 1) % 4] as Point;
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    // Clockwise on screen, the outside is to the left of the direction of travel.
+    const nx = (b.y - a.y) / length;
+    const ny = -(b.x - a.x) / length;
+    const along = (t: number, out: number) => ({
+      x: a.x + (b.x - a.x) * t + nx * out,
+      y: a.y + (b.y - a.y) * t + ny * out,
+    });
+    const halves: [number[], number[]] = [[], []];
+    for (let k = 1; k < 16; k++) {
+      if (k === 8) continue;
+      const steps: [number, number][] = [];
+      for (let move = -4; move <= 4; move++) {
+        const out = (move * SNAP) / 4;
+        const from = colorAt(grid, along(k / 16, out - 1));
+        const to = colorAt(grid, along(k / 16, out + 1));
+        if (from && to) steps.push([out, dist(from, to)]);
+      }
+      const clearest = Math.max(0, ...steps.map(([, step]) => step));
+      if (clearest < CLEAR) continue;
+      // The step is about as large wherever one cell is paper and the other is not: the edge
+      // is in the middle of those places.
+      const clear = steps.filter(([, step]) => step >= clearest * 0.85).map(([out]) => out);
+      halves[k < 8 ? 0 : 1].push(clear.reduce((sum, out) => sum + out, 0) / clear.length);
+    }
+    if (halves[0].length < 4 || halves[1].length < 4) return [a, b];
+    // The middles of the halves lie a quarter and three quarters along the side.
+    return [
+      along(0.25, quantile(Float32Array.from(halves[0]), INSIDE)),
+      along(0.75, quantile(Float32Array.from(halves[1]), INSIDE)),
+    ];
+  });
+  const corners = lines.map((line, i) => {
+    const before = lines[(i + 3) % 4] as [Point, Point];
+    return meet(before[0], before[1], line[0], line[1]) ?? (quad[i] as Point);
+  }) as Quad;
+  return convex(corners) ? corners : quad;
+}
+
+/** Where the line through `a` and `b` meets the line through `c` and `d`. */
+function meet(a: Point, b: Point, c: Point, d: Point): Point | null {
+  const denom = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
+  if (Math.abs(denom) < 1e-9) return null;
+  const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / denom;
+  return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
 }
 
 /** The patch of one colour around the print, as a quad with how clearly its edges stand out,
@@ -311,14 +445,6 @@ function inQuad(quad: Quad, p: Point): boolean {
  * paper a cell and a half inside each edge and what lies as far outside it. Where an edge runs
  * along the frame there is nothing outside to compare. */
 function contrast(grid: Grid, quad: Quad): number {
-  const { columns, rows, color } = grid;
-  const at = (x: number, y: number) => {
-    const cx = Math.floor(x);
-    const cy = Math.floor(y);
-    if (cx < 0 || cy < 0 || cx >= columns || cy >= rows) return null;
-    const cell = cy * columns + cx;
-    return [color[cell * 3], color[cell * 3 + 1], color[cell * 3 + 2]] as number[];
-  };
   const steps: number[] = [];
   quad.forEach((a, i) => {
     const b = quad[(i + 1) % 4] as Point;
@@ -330,12 +456,21 @@ function contrast(grid: Grid, quad: Quad): number {
     for (let k = 1; k < 16; k++) {
       const x = a.x + ((b.x - a.x) * k) / 16;
       const y = a.y + ((b.y - a.y) * k) / 16;
-      const inner = at(x - nx * 1.5, y - ny * 1.5);
-      const outer = at(x + nx * 1.5, y + ny * 1.5);
+      const inner = colorAt(grid, { x: x - nx * 1.5, y: y - ny * 1.5 });
+      const outer = colorAt(grid, { x: x + nx * 1.5, y: y + ny * 1.5 });
       if (inner && outer) steps.push(dist(inner, outer));
     }
   });
   return steps.length ? median(steps) : 0;
+}
+
+/** The colour of the cell that holds `p`, or null outside the image. */
+function colorAt({ columns, rows, color }: Grid, p: Point): number[] | null {
+  const x = Math.floor(p.x);
+  const y = Math.floor(p.y);
+  if (x < 0 || y < 0 || x >= columns || y >= rows) return null;
+  const cell = y * columns + x;
+  return [color[cell * 3], color[cell * 3 + 1], color[cell * 3 + 2]] as number[];
 }
 
 /** The cells with every cell that they enclose, which a flood from the border cannot reach. */
