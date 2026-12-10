@@ -152,6 +152,86 @@ def test_a_rewe_layout_without_rewe_above_it_is_not_a_rewe_receipt() -> None:
         parse_rewe(ITEMS.replace("REWE", "EDEKA"))
 
 
+# An eBon's items and total, and what REWE's till prints under the total at every market. The
+# digits are made up.
+BODY = """
+                                   EUR
+    BIO VOLLMILCH                     1,19 B
+    ----------------------------------------
+    SUMME                   EUR       1,19
+"""
+TILL = """
+    Seriennnummer Kasse: REWE:00:11:22:33:44:55:66
+    Markt:1234     Kasse:1   Bed.:000000
+"""
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        "REWE Markt GmbH",
+        "REWE Erika Mustermann oHG",
+        "R E W E",
+        "R E W E  Mustermann oHG",
+        "REWE City",
+        "REWE Center",
+        "REWE To Go",
+        "Rewe Markt GmbH",
+        "rewe",
+        "R  E  W  E",
+    ],
+)
+def test_a_head_that_names_rewe_is_a_rewe_receipt(head: str) -> None:
+    text = f"{head}\nMusterstr. 1\n12345 Musterstadt\nUID Nr.: DE000000000\n{BODY}"
+
+    receipt = parse_receipt(text, PARSERS)
+
+    assert receipt.store == "rewe"
+    assert receipt.lines == [line("BIO VOLLMILCH", 1)]
+
+
+def test_an_ebon_whose_head_names_no_store_is_rewe_by_its_till() -> None:
+    """Some markets print only their address above the items."""
+    text = f"Musterstr. 1\n12345 Musterstadt\nUID Nr.: DE000000000\n{BODY}{TILL}"
+
+    receipt = parse_receipt(text, PARSERS)
+
+    assert receipt.store == "rewe"
+    assert receipt.lines == [line("BIO VOLLMILCH", 1)]
+
+
+@pytest.mark.parametrize(
+    ("head", "foot"),
+    [
+        ("N A H K A U F", ""),
+        ("Nahkauf Muster", ""),
+        # No store in the head: the website under the total names it.
+        ("Muster GmbH+Co.KG", "    Antworten gibt es unter www.nahkauf.de\n"),
+    ],
+)
+def test_a_nahkauf_ebon_stays_nahkauf_though_rewes_till_printed_it(head: str, foot: str) -> None:
+    text = f"{head}\nMusterstr. 1\nSteuernummer 00000000000\n{BODY}{TILL}{foot}"
+
+    receipt = parse_receipt(text, PARSERS)
+
+    assert receipt.store == "nahkauf"
+    assert receipt.lines == [line("BIO VOLLMILCH", 1)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"Musterstr. 1\n12345 Musterstadt\nUID Nr.: DE000000000\n{BODY}",
+        f"EDEKA Muster\nMusterstr. 1\n{BODY}    Kasse: 1  Bon: 1234\n",
+        f"Brewery Shop\nPrewetter Str. 1\n{BODY}",
+        f"Muster Markt\nMusterstr. 1\n{BODY}    Seriennummer Kasse: 00:11:22\n",
+    ],
+)
+def test_an_eur_header_and_a_summe_line_alone_are_not_rewe(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_rewe(text)
+
+
 def test_lines_with_the_same_text_are_one_row_with_their_units() -> None:
     """Kaufland prints `EHRM.PROTEIN PUDD.` as 1, then 3, then 1 further down."""
     text = """

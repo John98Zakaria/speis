@@ -38,6 +38,7 @@ async def anna(make_user: MakeUser) -> Home:
 def test_the_text_of_a_receipt_reads_as_expected(receipt: Path) -> None:
     parsed = parse_receipt((receipt / "receipt.txt").read_text(), PARSERS)
 
+    assert parsed.store == receipt.name.split("-", 1)[0]
     assert msgspec.to_builtins({"rows": parsed.lines, "missing": parsed.missing}) == expected(
         receipt
     )
