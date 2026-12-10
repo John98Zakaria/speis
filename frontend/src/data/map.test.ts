@@ -277,6 +277,17 @@ describe("remembered links", () => {
     ]);
   });
 
+  it("never names a line by its Aldi article number", () => {
+    const old = { ...line, name: "ALDI 317329" };
+    const links = toRememberedLinks(
+      [],
+      [old, { ...old, text: "ALDI 665935", name: "ALDI 665935", variant: "Bauernschinken" }],
+      foods,
+      household,
+    );
+    expect(links.map((l) => l.name)).toEqual([null, "Bauernschinken"]);
+  });
+
   it("shows a fix and a forgotten link before the server has them", () => {
     const pending = withPendingLinks(
       [code],

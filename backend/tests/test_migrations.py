@@ -223,3 +223,40 @@ async def test_existing_links_keep_who_linked_them_and_count_as_chosen(settings:
             ("TRAGETASCHE", "TRAGETASCHE", None, False, True),
         ]
     await engine.dispose()
+
+
+async def test_old_aldi_links_are_named_by_their_variety_not_their_number(
+    settings: Settings,
+) -> None:
+    config = alembic_config(settings)
+    household = "00000000-0000-0000-0000-0000000000a4"
+    ham, milk = built_in_food_id("ham"), built_in_food_id("milk")
+    await asyncio.to_thread(command.downgrade, config, "2f7a9c3e5b18")
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("insert into households (id, name) values (:h, 'Aldi')"), {"h": household}
+        )
+        await connection.execute(
+            text(
+                "insert into receipt_aliases (household_id, text, food_id, variant) values"
+                " (:h, 'ALDI 317329', :ham, 'MEERSALZSCHINKEN'), (:h, 'ALDI 665935', null, null),"
+                " (:h, 'H-MILCH', :milk, 'Fettarm')"
+            ),
+            {"h": household, "ham": ham, "milk": milk},
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text(
+                "select text, name, store from receipt_aliases where household_id = :h"
+                " order by text"
+            ),
+            {"h": household},
+        )
+        assert [tuple(row) for row in rows] == [
+            ("ALDI 317329", "MEERSALZSCHINKEN", "aldi"),
+            ("ALDI 665935", "ALDI 665935", "aldi"),
+            ("H-MILCH", "H-MILCH", None),
+        ]
+    await engine.dispose()

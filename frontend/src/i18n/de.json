@@ -985,7 +985,10 @@
     "hintLine": "Speis merkt es sich für diese Bonzeile.",
     "hintCode": "Speis merkt es sich für diesen Barcode.",
     "moved": "{{name}} ist jetzt {{food}}",
-    "notFood": "{{name}}: kein Lebensmittel"
+    "notFood": "{{name}}: kein Lebensmittel",
+    "unnamed": "{{store}}-Artikel",
+    "receipt": "Bon",
+    "titleUnnamed": "Was ist dieser {{what}}?"
   },
   "remembers": {
     "title": "Was Speis sich merkt",

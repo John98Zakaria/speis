@@ -335,6 +335,14 @@ export function withPendingLinks(
   return { barcodes: [...codes.values()], lines: [...texts.values()] };
 }
 
+/** An Aldi key, `ALDI 317329`, or a name that OCR lost, `317329`: a number nobody can read. */
+const ARTICLE_NUMBER = /^(ALDI )?\d+$/;
+
+/** The first of a line's printed name and variety that a person can read, or null. */
+export function lineName(...names: readonly (string | null | undefined)[]): string | null {
+  return names.find((name): name is string => !!name && !ARTICLE_NUMBER.test(name)) ?? null;
+}
+
 /** The last digits of a code, enough to find it on the package. */
 export function codeTail(barcode: string): string {
   return `…${barcode.slice(-4)}`;
@@ -373,7 +381,7 @@ export function toRememberedLinks(
     links.push({
       source: "receipt_line",
       key: line.text,
-      name: line.name,
+      name: lineName(line.name, line.variant),
       store: line.store,
       food,
       variant: line.variant,
