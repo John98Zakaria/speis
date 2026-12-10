@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { type Found, findReceipt, type Pixels } from "./findReceipt";
 import { frame, homography, type Point, project, type Quad } from "./quad";
@@ -63,6 +65,7 @@ const WHITE: Rgb = [235, 233, 226];
 const ECO: Rgb = [150, 156, 168];
 const DARK_TABLE: Rgb = [45, 50, 60];
 const WOOD: Rgb = [205, 180, 140];
+const STONE: Rgb = [196, 178, 150];
 
 /** A receipt turned a little and seen at an angle: narrower at its far end. */
 const ANGLED: Quad = [
@@ -70,6 +73,44 @@ const ANGLED: Quad = [
   { x: 180, y: 50 },
   { x: 205, y: 320 },
   { x: 35, y: 310 },
+];
+
+/** A PNG of 8 bit RGB rows that are stored as they are (filter 0), as RGBA pixels. */
+function png(name: string): Pixels {
+  const file = readFileSync(new URL(name, import.meta.url));
+  const width = file.readUInt32BE(16);
+  const height = file.readUInt32BE(20);
+  const idat: Buffer[] = [];
+  for (let at = 8; at < file.length; ) {
+    const length = file.readUInt32BE(at);
+    if (file.toString("ascii", at + 4, at + 8) === "IDAT") {
+      idat.push(file.subarray(at + 8, at + 8 + length));
+    }
+    at += length + 12;
+  }
+  const rows = inflateSync(Buffer.concat(idat));
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 3 + 1);
+    if (rows[row] !== 0) throw new Error(`row ${y} is filtered`);
+    for (let x = 0; x < width; x++) {
+      data.set(rows.subarray(row + 1 + x * 3, row + 4 + x * 3), (y * width + x) * 4);
+      data[(y * width + x) * 4 + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
+/** A crumpled, torn receipt on pale travertine, at the 270 x 360 the app looks at. The stone's
+ * pores and veins are small dark marks on light ground, like print. Below the payment line, the
+ * pixels of each 4 x 4 cell on the paper are shuffled, so the cells keep their colour and ink
+ * but the card and terminal numbers are gone. */
+const PALE_STONE_TABLE = "./pale-stone-table.png";
+const TORN: Quad = [
+  { x: 71, y: 43 },
+  { x: 169, y: 35 },
+  { x: 187, y: 350 },
+  { x: 70, y: 351 },
 ];
 
 function quadOf(found: Found | null): Quad {
@@ -149,6 +190,42 @@ describe("findReceipt", () => {
 
     expect(found?.by).toBe("paper");
     expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
+  it("finds white paper on a pale stone table with pores and veins", () => {
+    const image = photo({ sheet: ANGLED, paper: WHITE, table: STONE });
+    const toSheet = homography(ANGLED, frame(1, 1));
+    let seed = 11;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const darken = (x: number, y: number, by: number) => {
+      const { x: u, y: v } = project(toSheet, { x: x + 0.5, y: y + 0.5 });
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) return;
+      const i = (y * image.width + x) * 4;
+      for (let c = 0; c < 3; c++) image.data[i + c] = (image.data[i + c] as number) - by;
+    };
+    // A pore in about every twelfth pixel, and a thin vein every 24 rows that wanders a little.
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const vein = y % 24 === Math.round(12 + 5 * Math.sin(x / 19 + y / 24));
+        if (vein) darken(x, y, 40);
+        else if (random() < 1 / 12) darken(x, y, 35 + random() * 30);
+      }
+    }
+
+    const found = findReceipt(image);
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
+  it("finds a crumpled, torn receipt on a pale stone table", () => {
+    const found = findReceipt(png(PALE_STONE_TABLE));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), TORN, 8);
   });
 
   it("finds nothing without print", () => {
