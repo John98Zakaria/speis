@@ -395,7 +395,7 @@ export function toScanResult(
 }
 
 export function toReceipt(
-  { items, missing }: ApiReceipt,
+  { items, missing, store }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
 ): Receipt {
   return {
@@ -409,6 +409,7 @@ export function toReceipt(
           : (matchedFood(match, foods) ?? { kind: "unknown" }),
     })),
     missing,
+    store,
   };
 }
 

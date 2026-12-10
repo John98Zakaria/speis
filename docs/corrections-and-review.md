@@ -27,7 +27,7 @@ Correcting takes two taps and a search, and every way in reuses **Not this?**, *
 
 **While adding.** The scan sheet and the receipt row form already have **Not this?**. A known code adds at once without a sheet, so its row in "Scanned this unpack" gets **Not this?** next to **Set date**. Picking a food there moves the units to the picked food, links the code again, and shows undo.
 
-**After the fact, from the lot.** A long press on a lot (Eat soon, Stock, a batch row) offers **This is not Milch** when the lot was added from a code or a receipt line. It opens the food search with "Pick another food". Picking moves the lot to that food, keeps its date, place and variety, and links the code or line to the new food for next time. Undo takes both back. For a receipt line the sheet also offers **Not food**, which takes the lot out of stock and marks the line, with undo. A lot that was added by tapping a tile has no code, and the sheet does not show the action. The design draft already names this action, but the app does not have it yet: an `add` does not record the code or line it came from, so a lot cannot find its link.
+**After the fact, from the lot.** A long press on a lot (Eat soon, Stock, a batch row) offers **This is not Milch** when the lot was added from a code or a receipt line. It opens the food search with "Pick another food". Picking moves the lot to that food, keeps its date, place and variety, and links the code or line to the new food for next time. Undo takes both back. For a receipt line the sheet also offers **Not food**, which takes the lot out of stock and marks the line, with undo. A lot that was added by tapping a tile has no code, and the sheet does not show the action. For a code, **Not food** forgets the link instead, since a code has no not-food link; the lot leaves stock the same way. A lot carries the code or line it came from (see Data model), so the long press finds its link without the network.
 
 **After the fact, from the food.** The food page shows "2 barcodes and 3 receipt lines add Salz". A tap opens **What Speis remembers** filtered to that food. This is where someone who wonders why the salt jar has ham in it finds the line.
 
@@ -61,6 +61,9 @@ A report is replaced by the household's next answer for the same key and deleted
 ## Data model
 
 ```sql
+-- where a lot came from; copied by move, freeze and split
+lots (..., barcode text, receipt_text text)
+
 -- household links: three new fields each, two more for lines
 barcode_aliases (
   ...,                                    -- household_id, barcode, food_id, variant, pack_size
@@ -106,9 +109,11 @@ match_counts (                            -- no household, kept forever
 
 Commands change in three places:
 
-- `add` gets an optional `origin`: `{barcode}` or `{receipt_text, store}`. The event keeps it, so the long press can find the code behind a lot.
-- `link_barcode` and `link_receipt_text` get `picked`, `offered_food_id`, `offered_by`, and `store` for a line. The phone knows all four when it links. A relink keeps the report's first `offered`, so a late fix shows what Speis got wrong.
-- New `set_food` (lot, food) moves a lot to another food and relinks its `origin` as picked, in one undoable event. New `forget_link` (source, key) deletes a link.
+- `add` gets an optional `barcode` or `receipt_text`, and the lot keeps it. A first draft kept an `origin` only on the `add` event, but a lot moves, merges and splits after it is added, and the phone needs the code offline for the long press, so the lot carries it. Two lots that merge keep the first one's code or line. An `add` with a code that is no valid barcode keeps its units and drops the code, since the units arrived either way.
+- `link_barcode` and `link_receipt_text` get `picked`, and a line gets `store` and the printed `name`. Phase 2 adds `offered_food_id` and `offered_by`; the phone knows both when it links. A relink keeps the report's first `offered`, so a late fix shows what Speis got wrong.
+- New `set_food` (lot, food) moves a lot to another food and relinks its code or line as picked, in one undoable event. A food of `null` takes the lot out of stock: a line is linked as not food, a code is forgotten. It is not counted as thrown away. New `forget_link` (source, key) deletes a link.
+
+Links from before this change get `picked = true`, and `linked_by` and `linked_at` from the newest `link_barcode` or `link_receipt_text` event for the key, if there is one. Speis cannot tell what it offered back then, and counting an old link as picked means phase 4 never drops it in favor of a shared link.
 
 `match_counts` grows by one when a household links a key the first time (kept or replaced), and by one `corrected_later` when it later picks another food for a key it had kept.
 

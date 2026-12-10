@@ -390,10 +390,12 @@ describe("toReceipt", () => {
             { text: "TRAGETASCHE", name: "TRAGETASCHE", units: 1, match: { type: "not_food" } },
           ],
           missing: { type: "items_missing", count: 1 },
+          store: "aldi",
         },
         foods,
       ),
     ).toMatchObject({
+      store: "aldi",
       items: [
         { text: "H-MILCH", units: 2, match: { kind: "known", food: { id: "milk" } } },
         {

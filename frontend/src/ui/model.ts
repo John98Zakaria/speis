@@ -192,7 +192,8 @@ export type Missing =
   | { type: "items_missing"; count: number }
   | { type: "amount_missing"; cents: number };
 
-export type Receipt = { items: ReceiptItem[]; missing: Missing | null };
+/** `store` is the parser that read it: rewe, aldi, ... */
+export type Receipt = { items: ReceiptItem[]; missing: Missing | null; store: string };
 
 /** A receipt that arrived by email and waits for someone to review it. */
 export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };

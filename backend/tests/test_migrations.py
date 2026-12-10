@@ -166,3 +166,60 @@ async def test_joined_members_get_the_reminder(settings: Settings) -> None:
         )
         assert sorted(tuple(row) for row in rows) == [("member", True), ("owner", False)]
     await engine.dispose()
+
+
+async def test_existing_links_keep_who_linked_them_and_count_as_chosen(settings: Settings) -> None:
+    config = alembic_config(settings)
+    household, anna = "00000000-0000-0000-0000-0000000000a3", "00000000-0000-0000-0000-0000000000b3"
+    milk = built_in_food_id("milk")
+    await asyncio.to_thread(command.downgrade, config, "2f7a9c3e5b18")
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("insert into households (id, name) values (:h, 'Links')"), {"h": household}
+        )
+        await connection.execute(
+            text(
+                "insert into users (id, google_sub, email, display_name, locale,"
+                " main_household_id) values (:u, 'dev:links', 'links@dev.localhost', 'Links',"
+                " 'en', :h)"
+            ),
+            {"u": anna, "h": household},
+        )
+        await connection.execute(
+            text(
+                "insert into memberships (user_id, household_id, role, notify_expiry)"
+                " values (:u, :h, 'owner', true)"
+            ),
+            {"u": anna, "h": household},
+        )
+        await connection.execute(
+            text(
+                "insert into receipt_aliases (household_id, text, food_id) values"
+                " (:h, 'H-MILCH', :milk), (:h, 'TRAGETASCHE', null)"
+            ),
+            {"h": household, "milk": milk},
+        )
+        await connection.execute(
+            text(
+                "insert into events (id, household_id, user_id, source, kind, payload,"
+                " occurred_at) values (gen_random_uuid(), :h, :u, 'app', 'link_receipt_text',"
+                " jsonb_build_object('command', jsonb_build_object('text', 'H-MILCH')),"
+                " '2026-11-02T10:00:00Z')"
+            ),
+            {"h": household, "u": anna},
+        )
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        rows = await connection.execute(
+            text(
+                "select text, name, linked_by::text, linked_at = '2026-11-02T10:00:00Z', picked"
+                " from receipt_aliases where household_id = :h order by text"
+            ),
+            {"h": household},
+        )
+        assert [tuple(row) for row in rows] == [
+            ("H-MILCH", "H-MILCH", anna, True, True),
+            ("TRAGETASCHE", "TRAGETASCHE", None, False, True),
+        ]
+    await engine.dispose()

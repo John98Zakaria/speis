@@ -335,6 +335,7 @@ export function useCommands(householdId: string) {
 /** The household's linked barcodes, the ones still in the outbox last. */
 export function useBarcodeLinks(householdId: string): Alias[] {
   const speis = useSpeis();
+  const meId = useMe().data?.id ?? null;
   const aliases = useQuery({
     queryKey: keys.barcodes(householdId),
     queryFn: () => speis.data.barcodes(householdId),
@@ -352,12 +353,15 @@ export function useBarcodeLinks(householdId: string): Alias[] {
                 food_id: c.food_id,
                 variant: c.variant ?? null,
                 pack_size: c.pack_size ?? null,
+                linked_by: meId,
+                linked_at: c.occurred_at,
+                picked: c.picked ?? true,
               },
             ]
           : [],
       ),
     ],
-    [aliases, pending],
+    [aliases, pending, meId],
   );
 }
 
@@ -419,7 +423,7 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      const { items, missing } = toReceipt(answer, map);
+      const { items, missing, store } = toReceipt(answer, map);
       const withPending = items.map((item): ReceiptItem => {
         const linked = links.findLast((link) => link.text === item.text);
         if (!linked) return item;
@@ -428,7 +432,7 @@ export function useReadReceipt(householdId: string) {
         const variant = linked.variant ?? null;
         return food ? { ...item, match: { kind: "known", food, variant } } : item;
       });
-      return { items: withPending, missing };
+      return { items: withPending, missing, store };
     },
     [speis, queryClient, householdId],
   );

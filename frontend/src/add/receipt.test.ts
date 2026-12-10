@@ -54,7 +54,7 @@ function context() {
 
 function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
   const ctx = context();
-  const start = receiptReview({ items, missing: null }, ctx);
+  const start = receiptReview({ items, missing: null, store: "rewe" }, ctx);
   return events.reduce((state, event) => receipt(state, event, ctx), start);
 }
 
@@ -129,7 +129,7 @@ describe("receipt review list", () => {
       match: { kind: "suggested", food: cream, variant: null },
     };
     const state = receiptReview(
-      { items: [aldi], missing: { type: "items_missing", count: 2 } },
+      { items: [aldi], missing: { type: "items_missing", count: 2 }, store: "aldi" },
       context(),
     );
 

@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -307,6 +308,11 @@ async def test_open_food_facts_is_asked_again_after_a_failure(
     assert answers == [None, {"name": "Space food", "quantity": None}]
 
 
+def link_of(alias: dict[str, Any]) -> dict[str, Any]:
+    """What a barcode link says, without who made it and when."""
+    return {key: alias[key] for key in ("barcode", "food_id", "variant", "pack_size")}
+
+
 async def test_a_linked_barcode_is_known_without_asking_open_food_facts(
     anna: Home, respx_mock: respx.Router
 ) -> None:
@@ -318,7 +324,7 @@ async def test_a_linked_barcode_is_known_without_asking_open_food_facts(
     aliases = await anna.client.get(f"/api/households/{anna.id}/barcodes")
 
     assert response.json() == {"type": "known", "food_id": MILK, "variant": None}
-    assert aliases.json() == [
+    assert [link_of(alias) for alias in aliases.json()] == [
         {"barcode": CODE, "food_id": MILK, "variant": None, "pack_size": None}
     ]
     assert not route.called
@@ -333,7 +339,7 @@ async def test_a_linked_barcode_remembers_its_variant(anna: Home) -> None:
 
     assert first == {"type": "known", "food_id": PUDDING, "variant": "Schoko"}
     assert second == {"type": "known", "food_id": PUDDING, "variant": None}
-    assert aliases.json() == [
+    assert [link_of(alias) for alias in aliases.json()] == [
         {"barcode": CODE, "food_id": PUDDING, "variant": None, "pack_size": None}
     ]
 
