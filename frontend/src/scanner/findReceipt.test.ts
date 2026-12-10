@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { type Found, findReceipt, type Pixels } from "./findReceipt";
-import { frame, homography, type Point, project, type Quad } from "./quad";
+import { frame, homography, inQuad, type Point, project, type Quad } from "./quad";
 
 type Rgb = [number, number, number];
 
@@ -163,6 +163,19 @@ describe("findReceipt", () => {
     expect(bl.y).toBe(360);
   });
 
+  it("finds a receipt photographed so close that it fills the frame", () => {
+    const sheet: Quad = [
+      { x: -20, y: -30 },
+      { x: 260, y: -30 },
+      { x: 260, y: 390 },
+      { x: -20, y: 390 },
+    ];
+    const found = findReceipt(photo({ sheet, paper: WHITE, table: DARK_TABLE }));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), frame(240, 360), 4);
+  });
+
   it("falls back to the print on paper the colour of the table", () => {
     const found = findReceipt(photo({ sheet: ANGLED, paper: ECO, table: ECO, grainy: false }));
 
@@ -226,6 +239,67 @@ describe("findReceipt", () => {
 
     expect(found?.by).toBe("paper");
     expectCornersNear(quadOf(found), TORN, 8);
+  });
+
+  it("finds the corners of a sheet that a thumb lies across", () => {
+    const image = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE });
+    // A thumb comes in from the lower left over the corner, a band of skin 80 px wide that
+    // reaches over half the sheet.
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const along = x * 0.8 - (y - 360) * 0.6;
+        const across = x * 0.6 + (y - 360) * 0.8;
+        if (along > 170 || Math.abs(across) > 40) continue;
+        image.data.set([196, 140, 120], (y * image.width + x) * 4);
+      }
+    }
+
+    const found = findReceipt(image);
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
+  it("finds the whole sheet when its lower part lies in shade", () => {
+    const image = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE });
+    // The shade deepens towards the bottom of the frame, to 0.6 of the light.
+    for (let y = 180; y < image.height; y++) {
+      const light = 1 - (0.4 * (y - 180)) / (image.height - 180);
+      for (let x = 0; x < image.width; x++) {
+        const i = (y * image.width + x) * 4;
+        for (let c = 0; c < 3; c++) image.data[i + c] = (image.data[i + c] as number) * light;
+      }
+    }
+
+    const found = findReceipt(image);
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
+  it("keeps the first letters of every line inside when the paper's edge curls into shade", () => {
+    const image = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE });
+    const toSheet = homography(ANGLED, frame(1, 1));
+    // The left fifth of the sheet curls away from the light: towards its edge the paper darkens
+    // to 0.45 of the light, and the first letters of the lines lie in the shade.
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const { x: u, y: v } = project(toSheet, { x: x + 0.5, y: y + 0.5 });
+        if (u < 0 || u >= 0.2 || v < 0 || v > 1) continue;
+        const light = 0.45 + (0.55 * u) / 0.2;
+        const i = (y * image.width + x) * 4;
+        for (let c = 0; c < 3; c++) image.data[i + c] = (image.data[i + c] as number) * light;
+      }
+    }
+
+    const found = quadOf(findReceipt(image));
+
+    // The lines begin a tenth of the way across the sheet.
+    const toImage = homography(frame(1, 1), ANGLED);
+    for (let v = 0.08; v < 0.85; v += 0.03) {
+      const start = project(toImage, { x: 0.1, y: v });
+      expect(inQuad(found, start), `line at ${v.toFixed(2)}`).toBe(true);
+    }
   });
 
   it("finds nothing without print", () => {

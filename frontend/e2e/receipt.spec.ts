@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { receiptPdf, signIn, textPdf } from "./support";
+import { openAdd, openGallery, receiptPdf, textPdf } from "./support";
 
 /** A redacted photo of a paper Aldi receipt with 35 lines, two of them printed twice. */
 const ALDI_PHOTO = readFileSync(
@@ -17,11 +17,6 @@ function upload(page: Page, name: string, buffer: Buffer) {
     mimeType: "application/pdf",
     buffer,
   });
-}
-
-async function openAdd(page: Page) {
-  await signIn(page);
-  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
 }
 
 const SCANNED = "In diesem Einkauf gescannt";
@@ -315,16 +310,6 @@ test("a receipt line fills in its printed name as the variety", async ({ page })
     await page.screenshot({ path: process.env.RECEIPT_VARIANT_SCREENSHOT });
   }
 });
-
-async function openGallery(page: Page, ...buffers: Buffer[]) {
-  await page.getByRole("button", { name: "Bon-Foto" }).click();
-  await page
-    .getByRole("region", { name: "Kassenbon fotografieren" })
-    .getByLabel("Aus der Galerie")
-    .setInputFiles(
-      buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
-    );
-}
 
 async function uploadPhoto(page: Page, buffer: Buffer) {
   await openGallery(page, buffer);

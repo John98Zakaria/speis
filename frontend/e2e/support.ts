@@ -114,3 +114,20 @@ export function textPdf(...lines: string[]): Buffer {
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(pdf, "latin1");
 }
+
+/** Signs in a new person and opens the page that adds what they bought. */
+export async function openAdd(page: Page) {
+  await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+}
+
+/** Picks the JPEG photos from the gallery in the receipt scanner. */
+export async function openGallery(page: Page, ...buffers: Buffer[]) {
+  await page.getByRole("button", { name: "Bon-Foto" }).click();
+  await page
+    .getByRole("region", { name: "Kassenbon fotografieren" })
+    .getByLabel("Aus der Galerie")
+    .setInputFiles(
+      buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
+    );
+}
