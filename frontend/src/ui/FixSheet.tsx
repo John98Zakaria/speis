@@ -1,13 +1,14 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FoodSearchPanel, Sheet } from "../add/FoodSearch";
 import { storeName } from "../add/ReceiptStores";
 import { createFoodCommand, setFoodCommand } from "../data/commands";
 import { codeTail } from "../data/map";
-import { useCommands, useRememberedLinks } from "../data/queries";
+import { useRememberedLinks } from "../data/queries";
 import { Icon } from "./Icon";
 import type { FoodChoice, LinkKey, RememberedLink, StockItem } from "./model";
 import { useName } from "./parts";
-import { useToast } from "./toast";
+import { useUndoable } from "./toast";
 
 /** The amber mark of a link Speis guessed and nobody checked. */
 export function GuessMark() {
@@ -55,6 +56,46 @@ export function useSourceLine(householdId: string, item: StockItem): string | nu
     : t("fix.fromReceipt", { name: sourceName(item.source, link, item.variant) });
 }
 
+/** "Was ist MEERSALZSCHINKEN?" with the food search, for a lot or a remembered link. */
+export function FixSearchSheet({
+  householdId,
+  title,
+  source,
+  onPick,
+  onCreate,
+  onClose,
+  children,
+}: {
+  householdId: string;
+  title: string;
+  source: LinkKey["source"];
+  onPick: (food: FoodChoice) => void;
+  onCreate: (text: string) => void;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Sheet label={title} onClose={onClose} tall>
+      <div>
+        <h2 className="m-0 text-[21px] font-extrabold leading-tight break-words">{title}</h2>
+        <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
+          {t(source === "barcode" ? "fix.hintCode" : "fix.hintLine")}
+        </p>
+      </div>
+      <FoodSearchPanel
+        householdId={householdId}
+        initialQuery=""
+        title={t("add.searchTitle.notThis")}
+        onPick={onPick}
+        onCreate={onCreate}
+        onClose={onClose}
+      />
+      {children}
+    </Sheet>
+  );
+}
+
 /**
  * "Was ist MEERSALZSCHINKEN?": the lot is another food, or no food at all. Speis moves the lot
  * and links its code or line to the answer, with undo.
@@ -70,8 +111,7 @@ export function FixLotSheet({
 }) {
   const { t } = useTranslation();
   const name = useName();
-  const toast = useToast();
-  const { send, undo } = useCommands(householdId);
+  const undoable = useUndoable(householdId);
   const link = useLinkOf(householdId, item.source);
   const what = sourceName(item.source, link, item.variant);
   const title = t("fix.title", { name: what });
@@ -82,9 +122,7 @@ export function FixLotSheet({
     before: ReturnType<typeof createFoodCommand>[] = [],
   ) => {
     onClose();
-    const command = setFoodCommand(item, foodId);
-    send(...before, command);
-    toast({ message, undo: () => undo(command.id) });
+    undoable(setFoodCommand(item, foodId), message, before);
   };
   const pick = (food: FoodChoice) =>
     food.id === item.foodId
@@ -96,21 +134,14 @@ export function FixLotSheet({
   };
 
   return (
-    <Sheet label={title} onClose={onClose} tall>
-      <div>
-        <h2 className="m-0 text-[21px] font-extrabold leading-tight break-words">{title}</h2>
-        <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
-          {t(item.source.source === "barcode" ? "fix.hintCode" : "fix.hintLine")}
-        </p>
-      </div>
-      <FoodSearchPanel
-        householdId={householdId}
-        initialQuery=""
-        title={t("add.searchTitle.notThis")}
-        onPick={pick}
-        onCreate={create}
-        onClose={onClose}
-      />
+    <FixSearchSheet
+      householdId={householdId}
+      title={title}
+      source={item.source.source}
+      onPick={pick}
+      onCreate={create}
+      onClose={onClose}
+    >
       <button
         type="button"
         onClick={() => move(null, t("fix.notFood", { name: what }))}
@@ -119,6 +150,6 @@ export function FixLotSheet({
         <Icon name="ban" className="text-ink-3" />
         <span className="flex-1">{t("add.receipt.notFood")}</span>
       </button>
-    </Sheet>
+    </FixSearchSheet>
   );
 }

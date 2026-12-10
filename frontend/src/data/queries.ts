@@ -364,7 +364,7 @@ export function useRememberedLinks(householdId: string): RememberedLink[] | unde
   }, [barcodes, lines, pending, me, foods, household]);
 }
 
-/** The household's linked barcodes, the ones still in the outbox last. */
+/** The household's linked barcodes, with the ones still in the outbox applied. */
 export function useBarcodeLinks(householdId: string): Alias[] {
   const speis = useSpeis();
   const meId = useMe().data?.id ?? null;
@@ -375,24 +375,7 @@ export function useBarcodeLinks(householdId: string): Alias[] {
   }).data;
   const pending = usePending(householdId);
   return useMemo(
-    () => [
-      ...(aliases ?? []),
-      ...pending.flatMap((c) =>
-        c.type === "link_barcode"
-          ? [
-              {
-                barcode: c.barcode,
-                food_id: c.food_id,
-                variant: c.variant ?? null,
-                pack_size: c.pack_size ?? null,
-                linked_by: meId,
-                linked_at: c.occurred_at,
-                picked: c.picked ?? true,
-              },
-            ]
-          : [],
-      ),
-    ],
+    () => withPendingLinks(aliases ?? [], [], pending, meId).barcodes,
     [aliases, pending, meId],
   );
 }

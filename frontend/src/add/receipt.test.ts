@@ -312,7 +312,9 @@ describe("receipt review list", () => {
         c.type === "link_receipt_text" ? [[c.text, c.food_id, c.picked, c.store, c.name]] : [],
       );
 
-    expect(links(review([aldi]))).toEqual([["ALDI 665935", "cream", false, "rewe", "SCHMAND LF 24%"]]);
+    expect(links(review([aldi]))).toEqual([
+      ["ALDI 665935", "cream", false, "rewe", "SCHMAND LF 24%"],
+    ]);
     expect(links(review([aldi], [{ type: "pick", index: 0, food: milk }]))).toEqual([
       ["ALDI 665935", "milk", true, "rewe", "SCHMAND LF 24%"],
     ]);

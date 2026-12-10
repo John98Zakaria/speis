@@ -42,6 +42,15 @@ function isPermanent(error: unknown): boolean {
 }
 
 /** Commands that change what `/foods` returns for a food. */
+/** The commands that change what a barcode or receipt line is linked to. */
+const LINK_COMMANDS = new Set<Command["type"]>([
+  "link_barcode",
+  "link_receipt_text",
+  "forget_link",
+  "set_food",
+  "undo",
+]);
+
 const FOOD_COMMANDS = new Set<Command["type"]>([
   "create_food",
   "rename_food",
@@ -91,11 +100,11 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
     // The shopping list lives in the stock just set, so a list change refetches nothing else.
     if (done.length > 0 && done.every((e) => e.command.type.startsWith("shopping_"))) return stock;
     const recipes = done.some((e) => e.command.type.endsWith("_recipe"));
+    const links = done.some((e) => LINK_COMMANDS.has(e.command.type));
     for (const key of [
       keys.household(householdId),
       keys.foods(householdId),
-      keys.barcodes(householdId),
-      keys.receiptLinks(householdId),
+      ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],
       ...(recipes ? [keys.recipes(householdId)] : []),
     ]) {

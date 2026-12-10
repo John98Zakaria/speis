@@ -1,16 +1,15 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FoodSearchPanel, Sheet } from "../add/FoodSearch";
+import { Sheet } from "../add/FoodSearch";
 import { storeName } from "../add/ReceiptStores";
 import { createFoodCommand, forgetLinkCommand, relinkCommand } from "../data/commands";
 import { codeTail, localDate } from "../data/map";
-import { useCommands } from "../data/queries";
 import type { Command } from "../data/speis";
-import { GuessMark } from "../ui/FixSheet";
+import { FixSearchSheet, GuessMark } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, type RememberedLink, relativeDay } from "../ui/model";
 import { Tile, useLanguage, useName, useToday } from "../ui/parts";
-import { useToast } from "../ui/toast";
+import { useUndoable } from "../ui/toast";
 
 /** "REWE" for a line, "…1621" for a code. */
 function whereFrom(link: RememberedLink): string | null {
@@ -112,17 +111,13 @@ export function LinkSheet({
   const { t } = useTranslation();
   const name = useName();
   const when = useWhen();
-  const toast = useToast();
-  const { send, undo } = useCommands(householdId);
+  const undoable = useUndoable(householdId);
   const [searching, setSearching] = useState(false);
   const kind = t(`remembers.kind.${link.source}`);
-  const where = link.source === "receipt_line" && link.store ? storeName(link.store) : null;
-  const title = link.name;
 
   const act = (command: Command, message: string, before: Command[] = []) => {
     onClose();
-    send(...before, command);
-    toast({ message, undo: () => undo(command.id) });
+    undoable(command, message, before);
   };
   const relinkTo = (food: FoodChoice) =>
     act(
@@ -140,47 +135,32 @@ export function LinkSheet({
 
   if (searching) {
     return (
-      <Sheet label={t("fix.title", { name: title })} onClose={onClose} tall>
-        <div>
-          <h2 className="m-0 text-[21px] font-extrabold leading-tight break-words">
-            {t("fix.title", { name: title })}
-          </h2>
-          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
-            {t(link.source === "barcode" ? "fix.hintCode" : "fix.hintLine")}
-          </p>
-        </div>
-        <FoodSearchPanel
-          householdId={householdId}
-          initialQuery=""
-          title={t("add.searchTitle.notThis")}
-          onPick={relinkTo}
-          onCreate={create}
-          onClose={() => setSearching(false)}
-        />
-      </Sheet>
+      <FixSearchSheet
+        householdId={householdId}
+        title={t("fix.title", { name: link.name })}
+        source={link.source}
+        onPick={relinkTo}
+        onCreate={create}
+        onClose={() => setSearching(false)}
+      />
     );
   }
 
   const who = link.linkedBy?.name;
-  const story = link.picked
-    ? who
-      ? t("remembers.picked", { name: who, when: when(link) })
-      : t("remembers.pickedNobody", { when: when(link) })
-    : who
-      ? t("remembers.kept", { name: who, when: when(link) })
-      : t("remembers.keptNobody", { when: when(link) });
+  const story = t(`remembers.${link.picked ? "picked" : "kept"}${who ? "" : "Nobody"}`, {
+    name: who,
+    when: when(link),
+  });
 
   return (
-    <Sheet label={title} onClose={onClose}>
+    <Sheet label={link.name} onClose={onClose}>
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="mx-1">
           <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-            {[kind, where ?? (link.source === "barcode" ? codeTail(link.key) : null)]
-              .filter(Boolean)
-              .join(" · ")}
+            {[kind, whereFrom(link)].filter(Boolean).join(" · ")}
           </span>
           <h2 className="m-0 mt-0.5 text-[21px] font-extrabold leading-tight break-words">
-            {title}
+            {link.name}
           </h2>
         </div>
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">

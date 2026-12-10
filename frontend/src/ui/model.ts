@@ -531,16 +531,16 @@ function fold(text: string): string {
     .replace(/gh/g, "g");
 }
 
-/**
- * Foods whose name or alias contains the query. When none does, foods whose name or alias is
- * inside the query, longest first, so a typed "Milch vom Bauern" or "Bio-Eier" still offers
- * Milch or Eier.
- */
 /** Whether `text` holds what is typed, ignoring case and accents. */
 export function matchesQuery(text: string, query: string): boolean {
   return fold(text).includes(fold(query.trim()));
 }
 
+/**
+ * Foods whose name or alias contains the query. When none does, foods whose name or alias is
+ * inside the query, longest first, so a typed "Milch vom Bauern" or "Bio-Eier" still offers
+ * Milch or Eier.
+ */
 export function searchFoods<T extends { names: Names; aliases?: readonly string[] }>(
   foods: readonly T[],
   query: string,

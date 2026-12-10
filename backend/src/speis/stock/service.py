@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from math import ceil
 from typing import Any
@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 import msgspec
 from msgspec import Struct, structs
-from sqlalchemy import and_, delete, func, insert, literal, or_, select, update
+from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -213,18 +213,21 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
                 raise Rejected("invalid_entry")
             if command.food_id is not None:
                 await _require_food(db, ctx, command.food_id)
-            key = LinkKey("receipt_line", text)
-            before = await _find_link(db, ctx, key)
-            state = LinkState(
-                food_id=command.food_id,
-                variant=command.variant,
-                linked_by=ctx.user_id,
-                linked_at=command.occurred_at,
-                picked=command.picked,
-                store=command.store or (before.store if before else None),
-                name=command.name or (before.name if before else None) or text,
+            link = await _replace_link(
+                db,
+                ctx,
+                LinkKey("receipt_line", text),
+                lambda before: LinkState(
+                    food_id=command.food_id,
+                    variant=command.variant,
+                    linked_by=ctx.user_id,
+                    linked_at=command.occurred_at,
+                    picked=command.picked,
+                    store=command.store or (before.store if before else None),
+                    name=command.name or (before.name if before else None) or text,
+                ),
             )
-            return Record(food_id=command.food_id, links=[await _replace_link(db, ctx, key, state)])
+            return Record(food_id=command.food_id, links=[link])
         case ForgetLink():
             key = LinkKey(
                 command.source,
@@ -264,54 +267,28 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
 
 
 async def _find_link(db: AsyncSession, ctx: Context, key: LinkKey) -> LinkState | None:
-    if key.source == "barcode":
-        row = (
-            await db.execute(
-                select(
-                    BarcodeAlias.food_id,
-                    BarcodeAlias.variant,
-                    BarcodeAlias.linked_by,
-                    BarcodeAlias.linked_at,
-                    BarcodeAlias.picked,
-                    BarcodeAlias.pack_size,
-                )
-                .where(
-                    BarcodeAlias.household_id == ctx.household_id,
-                    BarcodeAlias.barcode == key.key,
-                )
-                .with_for_update()
-            )
-        ).one_or_none()
-    else:
-        row = (
-            await db.execute(
-                select(
-                    ReceiptAlias.food_id,
-                    ReceiptAlias.variant,
-                    ReceiptAlias.linked_by,
-                    ReceiptAlias.linked_at,
-                    ReceiptAlias.picked,
-                    literal(None).label("pack_size"),
-                    ReceiptAlias.store,
-                    ReceiptAlias.name,
-                )
-                .where(ReceiptAlias.household_id == ctx.household_id, ReceiptAlias.text == key.key)
-                .with_for_update()
-            )
-        ).one_or_none()
+    table, column, fields = _LINK_TABLES[key.source]
+    row = (
+        await db.execute(
+            select(*(getattr(table, name) for name in fields))
+            .where(table.household_id == ctx.household_id, column == key.key)
+            .with_for_update()
+        )
+    ).one_or_none()
     return None if row is None else LinkState(**row._mapping)
 
 
 async def _replace_link(
-    db: AsyncSession, ctx: Context, key: LinkKey, state: LinkState | None
+    db: AsyncSession,
+    ctx: Context,
+    key: LinkKey,
+    new: LinkState | Callable[[LinkState | None], LinkState | None] | None,
 ) -> tuple[LinkKey, LinkState | None]:
     """Sets what a barcode or receipt line is, or with None forgets it, and returns the state
-    before."""
+    before. `new` may be built from that state, to keep what the command leaves out."""
     before = await _find_link(db, ctx, key)
-    if key.source == "barcode":
-        table, column, fields = BarcodeAlias, BarcodeAlias.barcode, BARCODE_LINK_FIELDS
-    else:
-        table, column, fields = ReceiptAlias, ReceiptAlias.text, RECEIPT_LINK_FIELDS
+    state = new(before) if callable(new) else new
+    table, column, fields = _LINK_TABLES[key.source]
     if state is None:
         await db.execute(
             delete(table).where(table.household_id == ctx.household_id, column == key.key)
@@ -333,6 +310,10 @@ async def _replace_link(
 LINK_FIELDS = ("food_id", "variant", "linked_by", "linked_at", "picked")
 BARCODE_LINK_FIELDS = (*LINK_FIELDS, "pack_size")
 RECEIPT_LINK_FIELDS = (*LINK_FIELDS, "store", "name")
+_LINK_TABLES = {
+    "barcode": (BarcodeAlias, BarcodeAlias.barcode, BARCODE_LINK_FIELDS),
+    "receipt_line": (ReceiptAlias, ReceiptAlias.text, RECEIPT_LINK_FIELDS),
+}
 
 
 async def _relink(
@@ -342,34 +323,41 @@ async def _relink(
     choice. A code cannot be "not food", so with no food its link is forgotten."""
     links = []
     if lot.barcode is not None:
-        key = LinkKey("barcode", lot.barcode)
-        before = await _find_link(db, ctx, key)
-        state = (
-            None
-            if command.food_id is None
-            else LinkState(
-                food_id=command.food_id,
-                variant=lot.variant,
-                linked_by=ctx.user_id,
-                linked_at=command.occurred_at,
-                picked=True,
-                pack_size=before.pack_size if before else None,
+        food_id = command.food_id
+        links.append(
+            await _replace_link(
+                db,
+                ctx,
+                LinkKey("barcode", lot.barcode),
+                None
+                if food_id is None
+                else lambda before: LinkState(
+                    food_id=food_id,
+                    variant=lot.variant,
+                    linked_by=ctx.user_id,
+                    linked_at=command.occurred_at,
+                    picked=True,
+                    pack_size=before.pack_size if before else None,
+                ),
             )
         )
-        links.append(await _replace_link(db, ctx, key, state))
-    if lot.receipt_text is not None:
-        key = LinkKey("receipt_line", lot.receipt_text)
-        before = await _find_link(db, ctx, key)
-        state = LinkState(
-            food_id=command.food_id,
-            variant=lot.variant if command.food_id else None,
-            linked_by=ctx.user_id,
-            linked_at=command.occurred_at,
-            picked=True,
-            store=before.store if before else None,
-            name=(before.name if before else None) or lot.receipt_text,
+    if (text := lot.receipt_text) is not None:
+        links.append(
+            await _replace_link(
+                db,
+                ctx,
+                LinkKey("receipt_line", text),
+                lambda before: LinkState(
+                    food_id=command.food_id,
+                    variant=lot.variant if command.food_id else None,
+                    linked_by=ctx.user_id,
+                    linked_at=command.occurred_at,
+                    picked=True,
+                    store=before.store if before else None,
+                    name=(before.name if before else None) or text,
+                ),
+            )
         )
-        links.append(await _replace_link(db, ctx, key, state))
     return links
 
 
@@ -504,8 +492,11 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
     )
     if isinstance(command, SetExpiry) and (lot := before.get(command.lot)) is not None:
         await _remember_correction(db, ctx, lot, command)
-    lot = before.get(command.lot) if isinstance(command, SetFood) else None
-    if isinstance(command, SetFood) and lot is not None and command.food_id != lot.food_id:
+    if (
+        isinstance(command, SetFood)
+        and (lot := before.get(command.lot)) is not None
+        and command.food_id != lot.food_id
+    ):
         record.links = await _relink(db, ctx, lot, command)
     if isinstance(command, Add):
         await _remember_add(db, ctx, command)
