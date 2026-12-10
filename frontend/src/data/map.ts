@@ -320,7 +320,7 @@ export function withPendingLinks(
       const before = texts.get(c.text);
       texts.set(c.text, {
         text: c.text,
-        name: c.name ?? before?.name ?? c.text,
+        name: c.name ?? before?.name ?? null,
         store: c.store ?? before?.store ?? null,
         food_id: c.food_id,
         variant: c.variant ?? null,

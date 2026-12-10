@@ -32,28 +32,43 @@ export function useLinkOf(householdId: string, key: LinkKey | null): RememberedL
   return links?.find((link) => link.source === key.source && link.key === key.key);
 }
 
-/** "MEERSALZSCHINKEN", or the variety a code was linked with, or the last digits of the code. */
-export function sourceName(
-  key: LinkKey,
+/**
+ * What a person calls a code or line, and the search title for it: "MEERSALZSCHINKEN" and "Was
+ * ist MEERSALZSCHINKEN?", or for an Aldi line known only by its article number "Aldi-Artikel"
+ * and "Was ist dieser Aldi-Artikel?".
+ */
+export function useLinkWords(name: string | null, store: string | null) {
+  const { t } = useTranslation();
+  const label = name ?? t("fix.unnamed", { store: store ? storeName(store) : t("fix.receipt") });
+  return { label, title: name ? t("fix.title", { name }) : t("fix.titleUnnamed", { what: label }) };
+}
+
+/**
+ * A lot's code or line by its link's name, else the variety, else the last digits of a code.
+ * A line's key is no name: Aldi's is an article number.
+ */
+function sourceName(
+  key: LinkKey | null,
   link: RememberedLink | undefined,
   variant: string | null,
-): string {
+): string | null {
   if (link) return link.name;
-  if (key.source === "barcode") return variant ?? codeTail(key.key);
-  return variant ?? key.key;
+  if (key?.source === "barcode") return variant ?? codeTail(key.key);
+  return variant;
 }
 
 /** Where a lot came from, under "Nicht Salz?": "Vom Bon bei REWE" or "Gescannt: …0613". */
 export function useSourceLine(householdId: string, item: StockItem): string | null {
   const { t } = useTranslation();
   const link = useLinkOf(householdId, item.source);
+  const { label } = useLinkWords(sourceName(item.source, link, item.variant), null);
   if (!item.source) return null;
   if (item.source.source === "barcode") {
     return t("fix.scanned", { code: codeTail(item.source.key) });
   }
   return link?.store
     ? t("fix.fromReceiptAt", { store: storeName(link.store) })
-    : t("fix.fromReceipt", { name: sourceName(item.source, link, item.variant) });
+    : t("fix.fromReceipt", { name: label });
 }
 
 /** "Was ist MEERSALZSCHINKEN?" with the food search, for a lot or a remembered link. */
@@ -113,8 +128,10 @@ export function FixLotSheet({
   const name = useName();
   const undoable = useUndoable(householdId);
   const link = useLinkOf(householdId, item.source);
-  const what = sourceName(item.source, link, item.variant);
-  const title = t("fix.title", { name: what });
+  const { label: what, title } = useLinkWords(
+    sourceName(item.source, link, item.variant),
+    link?.store ?? null,
+  );
 
   const move = (
     foodId: string | null,

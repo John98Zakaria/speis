@@ -1,0 +1,8 @@
+import { describe, expect, it } from "vitest";
+import { storeName } from "./ReceiptStores";
+
+describe("storeName", () => {
+  it("names the stores read from a PDF and from a photo", () => {
+    expect(["rewe", "aldi", "edeka"].map(storeName)).toEqual(["REWE", "Aldi", "EDEKA"]);
+  });
+});

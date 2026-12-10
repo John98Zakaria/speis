@@ -203,3 +203,20 @@ async def test_an_add_keeps_a_receipt_line_as_its_key(anna: Home) -> None:
 
     [lot] = await anna.lots()
     assert lot["receipt_text"] == "MEERSALZ SCHINKEN"
+
+
+async def test_an_aldi_line_is_never_named_by_its_article_number(anna: Home) -> None:
+    await anna.send(
+        command("link_receipt_text", text="ALDI 317329", food_id=HAM, name=LINE, store="aldi"),
+        command("link_receipt_text", text="ALDI 402113", food_id=MILK, name="402113"),
+        command("link_receipt_text", text="ALDI 665935", food_id=None),
+        command("link_receipt_text", text="H-MILCH", food_id=MILK),
+    )
+
+    names = {link["text"]: link["name"] for link in await receipt_links(anna)}
+    assert names == {
+        "ALDI 317329": LINE,
+        "ALDI 402113": None,
+        "ALDI 665935": None,
+        "H-MILCH": "H-MILCH",
+    }

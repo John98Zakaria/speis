@@ -1174,7 +1174,7 @@ export interface components {
         /** ReceiptLink */
         ReceiptLink: {
             text: string;
-            name: string;
+            name: string | null;
             store: string | null;
             food_id: string | null;
             variant: string | null;

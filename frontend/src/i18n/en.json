@@ -985,7 +985,10 @@
     "hintLine": "Speis remembers it for this receipt line.",
     "hintCode": "Speis remembers it for this barcode.",
     "moved": "{{name}} is now {{food}}",
-    "notFood": "{{name}}: not food"
+    "notFood": "{{name}}: not food",
+    "unnamed": "{{store}} item",
+    "receipt": "Receipt",
+    "titleUnnamed": "What is this {{what}}?"
   },
   "remembers": {
     "title": "What Speis remembers",

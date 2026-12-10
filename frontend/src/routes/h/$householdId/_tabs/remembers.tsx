@@ -18,7 +18,7 @@ export const Route = createFileRoute("/h/$householdId/_tabs/remembers")({
 /** A row matches what is typed by its printed name, its code, or the food's names. */
 function finds(link: RememberedLink, query: string): boolean {
   if (query.trim() === "") return true;
-  const texts = [link.name, link.key, ...(link.food ? Object.values(link.food.names) : [])];
+  const texts = [link.name ?? "", link.key, ...(link.food ? Object.values(link.food.names) : [])];
   return texts.some((text) => matchesQuery(text, query));
 }
 

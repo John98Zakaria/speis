@@ -155,8 +155,11 @@ export type LinkKey = { source: "barcode" | "receipt_line"; key: string };
 
 /** A barcode or receipt line the household linked, for "What Speis remembers". */
 export type RememberedLink = LinkKey & {
-  /** What the list calls it: the printed line, or the variety a code was linked with. */
-  name: string;
+  /**
+   * What the list calls it: the printed line, or the variety a code was linked with. Null for an
+   * Aldi line known only by its article number, which nobody can read.
+   */
+  name: string | null;
   /** The store a line was last linked from: rewe, aldi, ... */
   store: string | null;
   /** Null: the line is not food. */

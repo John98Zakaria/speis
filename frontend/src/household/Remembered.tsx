@@ -5,7 +5,7 @@ import { storeName } from "../add/ReceiptStores";
 import { createFoodCommand, forgetLinkCommand, relinkCommand } from "../data/commands";
 import { codeTail, localDate } from "../data/map";
 import type { Command } from "../data/speis";
-import { FixSearchSheet, GuessMark } from "../ui/FixSheet";
+import { FixSearchSheet, GuessMark, useLinkWords } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, type RememberedLink, relativeDay } from "../ui/model";
 import { Tile, useLanguage, useName, useToday } from "../ui/parts";
@@ -39,6 +39,7 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
   const { t } = useTranslation();
   const name = useName();
   const when = useWhen();
+  const { label } = useLinkWords(link.name, link.store);
   const food = link.food ? name(link.food.names) : t("remembers.notFood");
   const where = whereFrom(link);
   const who = `${link.linkedBy?.name ?? t("remembers.formerMember")}, ${when(link)}`;
@@ -51,7 +52,7 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
       >
         <LinkTile link={link} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-extrabold">{link.name}</span>
+          <span className="block truncate text-base font-extrabold">{label}</span>
           <span className="flex min-w-0 items-center gap-1 text-[13px] font-semibold text-ink-2">
             {link.source === "barcode" && <Icon name="barcode" size={14} className="shrink-0" />}
             <span className="truncate">
@@ -114,6 +115,7 @@ export function LinkSheet({
   const undoable = useUndoable(householdId);
   const [searching, setSearching] = useState(false);
   const kind = t(`remembers.kind.${link.source}`);
+  const { label: what, title } = useLinkWords(link.name, link.store);
 
   const act = (command: Command, message: string, before: Command[] = []) => {
     onClose();
@@ -122,13 +124,13 @@ export function LinkSheet({
   const relinkTo = (food: FoodChoice) =>
     act(
       relinkCommand(link, food.id),
-      t("remembers.relinked", { name: link.name, food: name(food.names) }),
+      t("remembers.relinked", { name: what, food: name(food.names) }),
     );
   const create = (text: string) => {
     const created = createFoodCommand(text);
     act(
       relinkCommand(link, created.id),
-      t("remembers.relinked", { name: link.name, food: created.name }),
+      t("remembers.relinked", { name: what, food: created.name }),
       [created],
     );
   };
@@ -137,7 +139,7 @@ export function LinkSheet({
     return (
       <FixSearchSheet
         householdId={householdId}
-        title={t("fix.title", { name: link.name })}
+        title={title}
         source={link.source}
         onPick={relinkTo}
         onCreate={create}
@@ -153,14 +155,14 @@ export function LinkSheet({
   });
 
   return (
-    <Sheet label={link.name} onClose={onClose}>
+    <Sheet label={what} onClose={onClose}>
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="mx-1">
           <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
             {[kind, whereFrom(link)].filter(Boolean).join(" · ")}
           </span>
           <h2 className="m-0 mt-0.5 text-[21px] font-extrabold leading-tight break-words">
-            {link.name}
+            {what}
           </h2>
         </div>
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">
@@ -184,7 +186,7 @@ export function LinkSheet({
               onClick={() =>
                 act(
                   relinkCommand(link, link.food?.id ?? null),
-                  t("remembers.confirmed", { name: link.name }),
+                  t("remembers.confirmed", { name: what }),
                 )
               }
             >
@@ -198,7 +200,7 @@ export function LinkSheet({
             <SheetButton
               icon="ban"
               onClick={() =>
-                act(relinkCommand(link, null), t("remembers.notFoodNow", { name: link.name }))
+                act(relinkCommand(link, null), t("remembers.notFoodNow", { name: what }))
               }
             >
               {t("remembers.notFood")}
@@ -208,9 +210,7 @@ export function LinkSheet({
             icon="bin"
             tone="text-danger-ink"
             hint={t("remembers.forgetHint")}
-            onClick={() =>
-              act(forgetLinkCommand(link), t("remembers.forgotten", { name: link.name }))
-            }
+            onClick={() => act(forgetLinkCommand(link), t("remembers.forgotten", { name: what }))}
           >
             {t("remembers.forget")}
           </SheetButton>
