@@ -1,4 +1,3 @@
-import logging
 import re
 from email.message import EmailMessage
 from pathlib import Path
@@ -17,7 +16,7 @@ from speis.config import Settings
 from speis.notifications.push import Push
 from speis.receipts.inbound import forget_old_receipts
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, STORE_NAMES
-from tests.conftest import EMAIL_INGEST_SECRET, PUBLIC_URL, FakePush, MakeUser
+from tests.conftest import EMAIL_INGEST_SECRET, PUBLIC_URL, FakePush, Logged, MakeUser
 from tests.stock_helpers import (
     MILK,
     Home,
@@ -306,12 +305,13 @@ async def test_only_readable_pdfs_wait_and_at_most_three(
     assert len(await waiting(anna)) == 3
 
 
-async def test_each_dropped_mail_and_refused_pdf_is_logged_with_why(
-    anna: Home, client: AsyncTestClient, make_user: MakeUser
+async def test_each_mail_logs_one_line_that_says_what_became_of_it(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser, logged: Logged
 ) -> None:
     address = await receipt_address(anna)
     await make_user("Eve")
     eve = "mx.cloudflare.net; dkim=pass header.d=example.com; dmarc=pass header.from=example.com"
+    lidl = ("lidl.pdf", text_pdf("LIDL", "Milch 1,19 A"))
     mails = [
         (receipt_mail(("eBon.pdf", REWE_EBON)), "bon-0000000000000@bon.speis.test"),
         (receipt_mail(("eBon.pdf", REWE_EBON)), address.replace("bon.speis.test", "x.test")),
@@ -320,32 +320,24 @@ async def test_each_dropped_mail_and_refused_pdf_is_logged_with_why(
             address,
         ),
         (receipt_mail(), address),
-        (
-            receipt_mail(("lidl.pdf", text_pdf("LIDL", "Milch 1,19 A")), ("eBon.pdf", REWE_EBON)),
-            address,
-        ),
+        (receipt_mail(lidl), address),
+        (receipt_mail(lidl, ("eBon.pdf", REWE_EBON)), address),
     ]
+    records = logged("speis.receipts.inbound")
 
-    # The app's logging config replaces the root's handlers, so caplog would miss these.
-    records: list[logging.LogRecord] = []
-    handler = logging.Handler()
-    handler.emit = records.append  # type: ignore[method-assign]
-    inbound = logging.getLogger("speis.receipts.inbound")
-    inbound.addHandler(handler)
-    try:
-        for raw, to in mails:
-            await deliver(client, raw, to)
-    finally:
-        inbound.removeHandler(handler)
+    for raw, to in mails:
+        await deliver(client, raw, to)
 
     assert [record.getMessage() for record in records] == [
         "Dropped receipt mail: no household has this address, or it was replaced",
         "Dropped receipt mail: recipient is in another domain",
         "Dropped receipt mail: no verified sender is a member or a member's mailbox",
         "Dropped receipt mail: the mail carries no PDF",
-        "Receipt mail: 1 of 2 PDFs not kept: unsupported_receipt",
-        "Receipt mail kept 1 receipts: rewe (18 lines)",
+        "Dropped receipt mail: no PDF is a readable receipt: unsupported_receipt",
+        "Kept receipt mail: rewe (18 lines); not kept: unsupported_receipt",
     ]
+    assert records[1].__dict__["recipient_domain"] == "x.test"
+    assert records[4].__dict__["refused"] == ["unsupported_receipt"]
 
 
 @pytest.mark.parametrize("pdf", [REWE_EBON, EDEKA_SHORT], ids=["rewe", "edeka-missing-an-item"])

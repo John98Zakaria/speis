@@ -1,7 +1,8 @@
 import asyncio
+import logging
 import os
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
@@ -102,6 +103,29 @@ class FakePush:
     async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult:
         self.sent.append((subscription.endpoint, push))
         return self.answers.get(subscription.endpoint, "sent")
+
+
+type Logged = Callable[[str], list[logging.LogRecord]]
+
+
+@pytest.fixture
+def logged() -> Iterator[Logged]:
+    """`logged("speis.errors")` collects what that logger writes from then on. caplog misses it,
+    as the app's logging config resets the root's handlers."""
+    attached: list[tuple[logging.Logger, logging.Handler]] = []
+
+    def watch(name: str) -> list[logging.LogRecord]:
+        records: list[logging.LogRecord] = []
+        handler = logging.Handler()
+        handler.emit = records.append  # type: ignore[method-assign]
+        logger = logging.getLogger(name)
+        logger.addHandler(handler)
+        attached.append((logger, handler))
+        return records
+
+    yield watch
+    for logger, handler in attached:
+        logger.removeHandler(handler)
 
 
 @pytest.fixture

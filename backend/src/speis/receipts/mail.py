@@ -36,10 +36,15 @@ _LEXEME = re.compile(
 _ESCAPED = re.compile(r"\\(.)")
 
 
+def recipient_domain(recipient: str) -> str:
+    """`bon.speis.example` for `Bon-K7M2XQ4HD9WC@Bon.Speis.Example`, empty without an `@`."""
+    return parseaddr(recipient)[1].lower().rpartition("@")[2]
+
+
 def recipient_local_part(recipient: str, domain: str) -> str | None:
     """`bon-k7m2xq4hd9wc` for `Bon-K7M2XQ4HD9WC@bon.speis.example`, None for another domain."""
-    local, at, recipient_domain = parseaddr(recipient)[1].lower().rpartition("@")
-    return local if at and recipient_domain == domain else None
+    local, at, _ = parseaddr(recipient)[1].lower().rpartition("@")
+    return local if at and recipient_domain(recipient) == domain else None
 
 
 def receipt_pdfs(message: EmailMessage) -> list[bytes]:

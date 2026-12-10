@@ -1,20 +1,16 @@
 import logging
-from collections.abc import Iterator
 
 import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tests.conftest import Logged
+
 
 @pytest.fixture
-def errors() -> Iterator[list[logging.LogRecord]]:
-    """What speis.errors logs. caplog misses it, as the app's logging config resets root."""
-    records: list[logging.LogRecord] = []
-    handler = logging.Handler()
-    handler.emit = records.append  # type: ignore[method-assign]
-    logging.getLogger("speis.errors").addHandler(handler)
-    yield records
-    logging.getLogger("speis.errors").removeHandler(handler)
+def errors(logged: Logged) -> list[logging.LogRecord]:
+    """What speis.errors logs."""
+    return logged("speis.errors")
 
 
 async def test_health_answers_ok(client: AsyncTestClient) -> None:
