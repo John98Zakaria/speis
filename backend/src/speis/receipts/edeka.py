@@ -35,8 +35,7 @@ _PRINT_ITEM = re.compile(rf"(?P<name>.*?\S)\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0
 # Counter goods print as their category, `Beleg Wurst/Schinken BED / PREPACK`, not their name.
 _CATEGORY = re.compile(r"(?P<category>BELEG .*?)\s*BED\s*/\s*PREPAC.*")
 # Several of one item print the price of one and the count before the amount:
-# `MBK BROETCHEN 0,55 € x 4  2,20 A`. OCR may drop the count, and the amount over the price
-# gives it.
+# `MBK BROETCHEN 0,55 € x 4  2,20 A`. OCR may drop the count.
 _QUANTITY = re.compile(rf"(?P<name>.*?\S)\s+(?P<price>{AMOUNT})\s*€\s*[xX×]\s*(?P<count>\d*)")  # noqa: RUF001
 
 
@@ -100,7 +99,7 @@ def _items(
     printed = [(found["name"], found["amount"]) for found in map(item.fullmatch, lines) if found]
     found: list[ReceiptLine] = []
     for name, amount in printed:
-        name, count = _quantity(receipt_text(name), amount)
+        name, count = _name_and_units(receipt_text(name), amount)
         if bought(name, amount):
             found.append(replace(line(name), units=count))
         elif amount.startswith("-"):
@@ -113,8 +112,7 @@ def _items(
     return ParsedReceipt(found, AmountMissing(short) if short > 0 else None)
 
 
-def _quantity(name: str, amount: str) -> tuple[str, int]:
-    """The name without a printed price and count, and the units it was bought."""
+def _name_and_units(name: str, amount: str) -> tuple[str, int]:
     quantity = _QUANTITY.fullmatch(name)
     if quantity is None:
         return name, 1
