@@ -113,3 +113,11 @@ export function convex(quad: Quad): boolean {
 export function scaleQuad(quad: Quad, by: number): Quad {
   return quad.map((p) => ({ x: p.x * by, y: p.y * by })) as Quad;
 }
+
+/** Whether `p` lies in the clockwise `quad` or on its edge. */
+export function inQuad(quad: Quad, p: Point): boolean {
+  return quad.every((a, i) => {
+    const b = quad[(i + 1) % 4] as Point;
+    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) >= 0;
+  });
+}
