@@ -14,6 +14,7 @@ import { DraftForm, useExpiryLine, VariantMissing } from "../../../add/DraftForm
 import {
   FoodGrid,
   FoodGridSkeleton,
+  FoodSearch,
   FoodSearchPanel,
   InlineFoodSearch,
   Sheet,
@@ -45,7 +46,8 @@ import {
 import { type CameraStatus, useCamera } from "../../../add/useCamera";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { ApiError } from "../../../data/api";
-import { newId, nowIso } from "../../../data/commands";
+import { createFoodCommand, newId, nowIso } from "../../../data/commands";
+import { codeTail, toPendingFood } from "../../../data/map";
 import {
   keys,
   type ReceiptUpload,
@@ -125,7 +127,9 @@ type Overlay =
   | ({ kind: "search" } & Search)
   | { kind: "session" }
   | { kind: "date"; target: DateTarget }
-  | { kind: "variant"; id: string };
+  | { kind: "variant"; id: string }
+  /** "Nicht das?" on a row a remembered code added. */
+  | { kind: "notThis"; id: string };
 
 function Unpack() {
   const { t } = useTranslation();
@@ -453,6 +457,23 @@ function Unpack() {
       : draft && { ...draft, estimated: !draft.expiryTouched };
   const naming =
     overlay?.kind === "variant" ? state.session.find((e) => e.id === overlay.id) : undefined;
+  const fixing =
+    overlay?.kind === "notThis" ? state.session.find((e) => e.id === overlay.id) : undefined;
+  const fixingName = fixing ? (fixing.variant ?? codeTail(fixing.barcode ?? "")) : "";
+  /** Moves the row's lot to `food` and links its code there, with undo in the toast. */
+  const fixEntry = (entry: SessionEntry, food: FoodChoice) => {
+    setOverlay(null);
+    if (food.id === entry.food.id) return;
+    step({ type: "set_entry_food", entryId: entry.id, food });
+    const command = stateRef.current.session.find((e) => e.id === entry.id)?.commands.at(-1);
+    toast({
+      message: t("fix.moved", { name: fixingName, food: name(food.names) }),
+      undo: () => {
+        if (command) undoCommand(command);
+        step({ type: "restore_entry", entry });
+      },
+    });
+  };
   const onList = (food: FoodChoice) =>
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id);
@@ -639,6 +660,7 @@ function Unpack() {
                         setOverlay({ kind: "date", target: { kind: "entry", id: entry.id } })
                       }
                       onSetVariant={(entry) => setOverlay({ kind: "variant", id: entry.id })}
+                      onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
                       onFromList={fromList}
                       onQuickAdd={() => setOverlay({ kind: "quick" })}
                       onDone={() => {
@@ -741,6 +763,20 @@ function Unpack() {
           onSave={(variant) => {
             step({ type: "set_entry_variant", entryId: naming.id, variant: variant ?? "" });
             setOverlay(null);
+          }}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+      {fixing && (
+        <FoodSearch
+          householdId={householdId}
+          initialQuery=""
+          title={t("fix.title", { name: fixingName })}
+          onPick={(food) => fixEntry(fixing, food)}
+          onCreate={(text) => {
+            const created = createFoodCommand(text, { location_kind: fixing.location.kind });
+            send(created);
+            fixEntry(fixing, toPendingFood(created));
           }}
           onClose={() => setOverlay(null)}
         />
@@ -935,6 +971,7 @@ function UnpackList({
   stillOnList,
   onSetDate,
   onSetVariant,
+  onNotThis,
   onFromList,
   onQuickAdd,
   onDone,
@@ -944,6 +981,8 @@ function UnpackList({
   onSetDate: (entry: SessionEntry) => void;
   /** A row of a food that needs a variety and has none opens this instead of the date. */
   onSetVariant: (entry: SessionEntry) => void;
+  /** The newest row, when a remembered code added it unseen, offers "Nicht das?". */
+  onNotThis: (entry: SessionEntry) => void;
   onFromList: (item: ShoppingItem) => void;
   onQuickAdd: () => void;
   onDone: () => void;
@@ -970,12 +1009,13 @@ function UnpackList({
               .join(" · ");
             const isLatest = entry.id === latest;
             const unnamed = variantMissing(entry.food, entry.variant);
+            const fixable = isLatest && entry.remembered && !unnamed;
             return (
-              <li key={entry.id}>
+              <li key={entry.id} className="relative">
                 <button
                   type="button"
                   onClick={() => (unnamed ? onSetVariant(entry) : onSetDate(entry))}
-                  className={`pressable flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 text-left ${isLatest ? "border-brand" : "border-transparent"}`}
+                  className={`pressable flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 text-left ${isLatest ? "border-brand" : "border-transparent"} ${fixable ? "pr-[116px]" : ""}`}
                 >
                   <Tile
                     short={entry.food.short}
@@ -991,13 +1031,20 @@ function UnpackList({
                         <span className="font-semibold text-ink-2"> ×{entry.units}</span>
                       )}
                     </span>
-                    <span className="mt-0.5 block truncate text-xs font-semibold text-ink-2">
-                      {meta}
+                    <span className="mt-0.5 flex min-w-0 gap-1 text-xs font-semibold text-ink-2">
+                      <span className="min-w-0 truncate">{meta}</span>
+                      {/* Read after the details, as on the other rows; shown first, so it fits. */}
+                      {fixable && (
+                        <span className="order-first inline-flex shrink-0 items-center gap-0.5 font-extrabold text-brand-ink">
+                          <Icon name="check" size={12} />
+                          {t("flows.add.justNow")} ·
+                        </span>
+                      )}
                     </span>
                   </span>
                   {unnamed ? (
                     <VariantMissing />
-                  ) : isLatest ? (
+                  ) : fixable ? null : isLatest ? (
                     <span className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-brand-ink">
                       <Icon name="check" size={14} />
                       {t("flows.add.justNow")}
@@ -1008,6 +1055,16 @@ function UnpackList({
                     </span>
                   ) : null}
                 </button>
+                {fixable && (
+                  <button
+                    type="button"
+                    onClick={() => onNotThis(entry)}
+                    aria-label={t("fix.notThis", { food: lotName(entry.food, null) })}
+                    className="pressable absolute top-1/2 right-2 inline-flex min-h-11 -translate-y-1/2 items-center rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink"
+                  >
+                    {t("add.notThis")}
+                  </button>
+                )}
               </li>
             );
           })}

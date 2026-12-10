@@ -18,6 +18,7 @@ export const keys = {
   stock: (h: string) => ["stock", h] as const,
   foods: (h: string) => ["foods", h] as const,
   barcodes: (h: string) => ["barcodes", h] as const,
+  receiptLinks: (h: string) => ["receiptLinks", h] as const,
   recipes: (h: string) => ["recipes", h] as const,
   history: (h: string, foodId: string) => ["history", h, foodId] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
@@ -94,6 +95,7 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
       keys.household(householdId),
       keys.foods(householdId),
       keys.barcodes(householdId),
+      keys.receiptLinks(householdId),
       ["history", householdId],
       ...(recipes ? [keys.recipes(householdId)] : []),
     ]) {

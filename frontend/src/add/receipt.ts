@@ -42,6 +42,8 @@ export type ReceiptReview = {
   linked: ReadonlyMap<string, Choice>;
   /** What the receipt itself shows was not read. */
   missing: Missing | null;
+  /** The store that printed it, so its links say where a line came from. */
+  store: string;
 };
 
 export type ReceiptEvent =
@@ -56,7 +58,10 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
   return row.text === null ? null : row.name;
 }
 
-export function receiptReview({ items, missing }: Receipt, context: UnpackContext): ReceiptReview {
+export function receiptReview(
+  { items, missing, store }: Receipt,
+  context: UnpackContext,
+): ReceiptReview {
   const linked = new Map<string, Choice>();
   const rows = items.map(({ text, name, units, match }): ReceiptRow => {
     if (match.kind === "unknown") return { text, name, units, line: { kind: "needs_food" } };
@@ -70,6 +75,7 @@ export function receiptReview({ items, missing }: Receipt, context: UnpackContex
     const draft = draftFor(match.food, context, {
       units,
       variant: match.variant ?? describedVariant(match.food, printedProduct({ text, name })),
+      receiptText: text,
     });
     return {
       text,
@@ -78,7 +84,7 @@ export function receiptReview({ items, missing }: Receipt, context: UnpackContex
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked, missing };
+  return { rows, linked, missing, store };
 }
 
 export function receipt(
@@ -114,6 +120,7 @@ export function receipt(
           kind: "food",
           draft: draftFor(event.food, context, {
             units: row.units,
+            receiptText: row.text,
             variant: keptVariant(
               row.line.kind === "food" ? row.line.draft : null,
               event.food,
@@ -149,13 +156,13 @@ export function receipt(
  * suggestion is no choice, so it links nothing.
  */
 export function commitReceipt(
-  { rows, linked }: ReceiptReview,
+  { rows, linked, store }: ReceiptReview,
   context: UnpackContext,
 ): { entries: SessionEntry[]; send: Command[] } {
   const entries: SessionEntry[] = [];
   const adds: Command[] = [];
-  const chosen = new Map<string, Choice>();
-  for (const { text, line } of rows) {
+  const chosen = new Map<string, Choice & { name: string; picked: boolean }>();
+  for (const { text, name, line } of rows) {
     if (line.kind === "needs_food" || (line.kind === "food" && !line.checked)) continue;
     if (line.kind === "food") {
       const added = commit(line.draft, context);
@@ -163,12 +170,15 @@ export function commitReceipt(
       adds.push(...added.send);
     }
     if (text !== null && !chosen.has(text)) {
-      chosen.set(
-        text,
-        line.kind === "food"
+      // A guess the member left as it was is Speis's, not theirs.
+      const picked = !(line.kind === "food" && line.suggested);
+      chosen.set(text, {
+        ...(line.kind === "food"
           ? { foodId: line.draft.food.id, variant: normalizeVariant(line.draft.variant) }
-          : NOT_FOOD,
-      );
+          : NOT_FOOD),
+        name,
+        picked,
+      });
     }
   }
   const links = [...chosen]
@@ -181,6 +191,9 @@ export function commitReceipt(
         text,
         food_id: choice.foodId,
         variant: choice.variant,
+        picked: choice.picked,
+        store,
+        name: choice.name,
       }),
     );
   return { entries, send: [...adds, ...links] };

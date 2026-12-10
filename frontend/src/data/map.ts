@@ -12,6 +12,7 @@ import {
   type MemberHue,
   type MemberRef,
   type Receipt,
+  type RememberedLink,
   type ScanResult,
   type ShoppingItem,
   type ShoppingTrip,
@@ -23,6 +24,7 @@ import {
 } from "../ui/model";
 import { keyOf, type Lot, lotId } from "./apply";
 import type {
+  Alias,
   ApiCatalog,
   ApiEvent,
   ApiFood,
@@ -34,6 +36,7 @@ import type {
   ApiTrip,
   ApiWaitingReceipt,
   Command,
+  ReceiptLink,
   Resolution,
 } from "./speis";
 
@@ -280,9 +283,107 @@ export function toStockItems(
         addedOn: localDate(lot.added_at),
         addedBy: memberRef(household, lot.added_by),
         confirmedOn: localDate(lot.last_confirmed_at),
+        source: lot.barcode
+          ? { source: "barcode", key: lot.barcode }
+          : lot.receipt_text
+            ? { source: "receipt_line", key: lot.receipt_text }
+            : null,
       },
     ];
   });
+}
+
+/**
+ * The links as they will be once the outbox is sent: a link replaces the one for its code or
+ * line, and a forgotten one is gone.
+ */
+export function withPendingLinks(
+  barcodes: readonly Alias[],
+  lines: readonly ReceiptLink[],
+  pending: readonly Command[],
+  me: string | null,
+): { barcodes: Alias[]; lines: ReceiptLink[] } {
+  const codes = new Map(barcodes.map((alias) => [alias.barcode, alias]));
+  const texts = new Map(lines.map((line) => [line.text, line]));
+  for (const c of pending) {
+    const linked = { linked_by: me, linked_at: c.occurred_at };
+    if (c.type === "link_barcode") {
+      codes.set(c.barcode, {
+        barcode: c.barcode,
+        food_id: c.food_id,
+        variant: c.variant ?? null,
+        pack_size: c.pack_size ?? null,
+        picked: c.picked ?? true,
+        ...linked,
+      });
+    } else if (c.type === "link_receipt_text") {
+      const before = texts.get(c.text);
+      texts.set(c.text, {
+        text: c.text,
+        name: c.name ?? before?.name ?? c.text,
+        store: c.store ?? before?.store ?? null,
+        food_id: c.food_id,
+        variant: c.variant ?? null,
+        picked: c.picked ?? true,
+        ...linked,
+      });
+    } else if (c.type === "forget_link") {
+      if (c.source === "barcode") codes.delete(c.key);
+      else texts.delete(c.key);
+    }
+  }
+  return { barcodes: [...codes.values()], lines: [...texts.values()] };
+}
+
+/** The last digits of a code, enough to find it on the package. */
+export function codeTail(barcode: string): string {
+  return `…${barcode.slice(-4)}`;
+}
+
+/**
+ * Every barcode and receipt line the household linked, the newest first. A link to a food this
+ * phone does not know yet is left out until the catalog catches up.
+ */
+export function toRememberedLinks(
+  barcodes: readonly Alias[],
+  lines: readonly ReceiptLink[],
+  foods: ReadonlyMap<string, FoodChoice>,
+  household: Household,
+): RememberedLink[] {
+  const links: RememberedLink[] = [];
+  for (const alias of barcodes) {
+    const food = foods.get(alias.food_id);
+    if (!food) continue;
+    links.push({
+      source: "barcode",
+      key: alias.barcode,
+      name: alias.variant ?? codeTail(alias.barcode),
+      store: null,
+      food,
+      variant: alias.variant,
+      packSize: alias.pack_size,
+      linkedBy: memberRef(household, alias.linked_by),
+      linkedAt: alias.linked_at,
+      picked: alias.picked,
+    });
+  }
+  for (const line of lines) {
+    const food = line.food_id === null ? null : foods.get(line.food_id);
+    if (food === undefined) continue;
+    links.push({
+      source: "receipt_line",
+      key: line.text,
+      name: line.name,
+      store: line.store,
+      food,
+      variant: line.variant,
+      packSize: null,
+      linkedBy: memberRef(household, line.linked_by),
+      linkedAt: line.linked_at,
+      picked: line.picked,
+    });
+  }
+  return links.sort((a, b) => Date.parse(b.linkedAt) - Date.parse(a.linkedAt));
 }
 
 export function shoppingId(key: { food_id?: string | null; text?: string | null }): string {

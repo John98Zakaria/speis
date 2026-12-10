@@ -298,4 +298,26 @@ describe("receipt review list", () => {
       ["add cream×1 fridge Bio", "link SAHNE=cream Bio"],
     );
   });
+
+  it("adds each lot with the line it came from, so the lot can be fixed later", () => {
+    const sent = commitReceipt(review([milkLine, waterLine]), context()).send;
+
+    expect(sent.flatMap((c) => (c.type === "add" ? [c.receipt_text] : []))).toEqual(["H-MILCH"]);
+  });
+
+  it("links a kept guess as Speis's and a picked food as the member's, with store and name", () => {
+    const aldi: ReceiptItem = { ...creamLine, text: "ALDI 665935", name: "SCHMAND LF 24%" };
+    const links = (state: ReceiptReview) =>
+      commitReceipt(state, context()).send.flatMap((c) =>
+        c.type === "link_receipt_text" ? [[c.text, c.food_id, c.picked, c.store, c.name]] : [],
+      );
+
+    expect(links(review([aldi]))).toEqual([["ALDI 665935", "cream", false, "rewe", "SCHMAND LF 24%"]]);
+    expect(links(review([aldi], [{ type: "pick", index: 0, food: milk }]))).toEqual([
+      ["ALDI 665935", "milk", true, "rewe", "SCHMAND LF 24%"],
+    ]);
+    expect(links(review([creamLine], [{ type: "not_food", index: 0 }]))).toEqual([
+      ["SAHNE", null, true, "rewe", "SAHNE"],
+    ]);
+  });
 });

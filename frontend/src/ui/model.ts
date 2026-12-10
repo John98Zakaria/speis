@@ -146,6 +146,27 @@ export type StockItem = {
   addedOn: IsoDate;
   addedBy: MemberRef | null;
   confirmedOn: IsoDate;
+  /** The code or receipt line it was added from, so a wrong match can be fixed from the lot. */
+  source: LinkKey | null;
+};
+
+/** A barcode, or a receipt line by its key: what Speis remembers a food for. */
+export type LinkKey = { source: "barcode" | "receipt_line"; key: string };
+
+/** A barcode or receipt line the household linked, for "What Speis remembers". */
+export type RememberedLink = LinkKey & {
+  /** What the list calls it: the printed line, or the variety a code was linked with. */
+  name: string;
+  /** The store a line was last linked from: rewe, aldi, ... */
+  store: string | null;
+  /** Null: the line is not food. */
+  food: FoodChoice | null;
+  variant: string | null;
+  packSize: number | null;
+  linkedBy: MemberRef | null;
+  linkedAt: string;
+  /** A member chose the food; false while it is what Speis guessed and someone kept. */
+  picked: boolean;
 };
 
 export type ShoppingItem = {
@@ -515,6 +536,11 @@ function fold(text: string): string {
  * inside the query, longest first, so a typed "Milch vom Bauern" or "Bio-Eier" still offers
  * Milch or Eier.
  */
+/** Whether `text` holds what is typed, ignoring case and accents. */
+export function matchesQuery(text: string, query: string): boolean {
+  return fold(text).includes(fold(query.trim()));
+}
+
 export function searchFoods<T extends { names: Names; aliases?: readonly string[] }>(
   foods: readonly T[],
   query: string,

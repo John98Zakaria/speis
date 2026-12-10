@@ -23,6 +23,7 @@ import type {
   Me,
   Receipt,
   ReceiptItem,
+  RememberedLink,
   ScanResult,
   ShoppingTrip,
   WaitingReceipt,
@@ -36,11 +37,13 @@ import {
   toHousehold,
   toMe,
   toReceipt,
+  toRememberedLinks,
   toScanResult,
   toShopping,
   toStockItems,
   toTrips,
   toWaitingReceipt,
+  withPendingLinks,
 } from "./map";
 import { applyAll, type FoodFacts, snapshot } from "./optimistic";
 import type { Alias, ApiHousehold, ApiStock, Command, Role, SpeisData } from "./speis";
@@ -330,6 +333,35 @@ export function useCommands(householdId: string) {
     [sync, householdId],
   );
   return { send, undo };
+}
+
+/**
+ * Every code and line the household linked, the newest first, with the outbox applied. It asks
+ * the server again whenever it is shown: a fix from a lot changes a link the phone cannot work
+ * out itself.
+ */
+export function useRememberedLinks(householdId: string): RememberedLink[] | undefined {
+  const speis = useSpeis();
+  const barcodes = useQuery({
+    queryKey: keys.barcodes(householdId),
+    queryFn: () => speis.data.barcodes(householdId),
+    staleTime: 5 * 60_000,
+    refetchOnMount: "always",
+  }).data;
+  const lines = useQuery({
+    queryKey: keys.receiptLinks(householdId),
+    queryFn: () => speis.data.receiptLinks(householdId),
+    refetchOnMount: "always",
+  }).data;
+  const pending = usePending(householdId);
+  const me = useMe().data?.id ?? null;
+  const foods = useFoodMap(householdId);
+  const household = useHousehold(householdId).data;
+  return useMemo(() => {
+    if (!barcodes || !lines || !foods || !household) return undefined;
+    const links = withPendingLinks(barcodes, lines, pending, me);
+    return toRememberedLinks(links.barcodes, links.lines, foods, household);
+  }, [barcodes, lines, pending, me, foods, household]);
 }
 
 /** The household's linked barcodes, the ones still in the outbox last. */

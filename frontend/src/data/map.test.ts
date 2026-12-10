@@ -9,11 +9,13 @@ import {
   toHistory,
   toHousehold,
   toReceipt,
+  toRememberedLinks,
   toScanResult,
   toShopping,
   toStockItems,
+  withPendingLinks,
 } from "./map";
-import type { ApiCatalog, ApiEvent, ApiFood, ApiHousehold } from "./speis";
+import type { Alias, ApiCatalog, ApiEvent, ApiFood, ApiHousehold, ReceiptLink } from "./speis";
 
 const ANNA = "00000000-0000-4000-8000-00000000000a";
 const BEN = "00000000-0000-4000-8000-00000000000b";
@@ -218,6 +220,99 @@ describe("toStockItems", () => {
 
   it("leaves out a lot whose food is not known yet", () => {
     expect(toStockItems([{ ...lot, food_id: "gone" }], foods, household)).toEqual([]);
+  });
+
+  it("knows the code or receipt line a lot came from", () => {
+    const items = toStockItems(
+      [
+        { ...lot, barcode: "4001513000613" },
+        { ...lot, location_id: FREEZER, receipt_text: "MEERSALZSCHINKEN" },
+        { ...lot, food_id: "cream" },
+      ],
+      foods,
+      household,
+    );
+    expect(items.map((i) => i.source)).toEqual([
+      { source: "barcode", key: "4001513000613" },
+      { source: "receipt_line", key: "MEERSALZSCHINKEN" },
+      null,
+    ]);
+  });
+});
+
+describe("remembered links", () => {
+  const code: Alias = {
+    barcode: "4001513000613",
+    food_id: "cream",
+    variant: null,
+    pack_size: null,
+    linked_by: ANNA,
+    linked_at: "2026-12-01T10:00:00Z",
+    picked: true,
+  };
+  const line: ReceiptLink = {
+    text: "ALDI 317329",
+    name: "MEERSALZSCHINKEN",
+    store: "aldi",
+    food_id: "milk",
+    variant: null,
+    linked_by: "someone-who-left",
+    linked_at: "2026-12-03T10:00:00Z",
+    picked: false,
+  };
+
+  it("lists codes and lines newest first, by the printed name or the end of the code", () => {
+    const links = toRememberedLinks(
+      [code],
+      [line, { ...line, text: "TASCHE", name: "TASCHE", food_id: null }],
+      foods,
+      household,
+    );
+    expect(
+      links.map((l) => [l.source, l.name, l.food?.id ?? null, l.linkedBy?.name ?? null, l.picked]),
+    ).toEqual([
+      ["receipt_line", "MEERSALZSCHINKEN", "milk", null, false],
+      ["receipt_line", "TASCHE", null, null, false],
+      ["barcode", "…0613", "cream", "Anna", true],
+    ]);
+  });
+
+  it("shows a fix and a forgotten link before the server has them", () => {
+    const pending = withPendingLinks(
+      [code],
+      [line],
+      [
+        {
+          type: "link_receipt_text",
+          id: "c1",
+          occurred_at: "2026-12-04T10:00:00Z",
+          text: "ALDI 317329",
+          food_id: "cream",
+          variant: null,
+          picked: true,
+        },
+        {
+          type: "forget_link",
+          id: "c2",
+          occurred_at: "2026-12-04T10:00:00Z",
+          source: "barcode",
+          key: "4001513000613",
+        },
+      ],
+      BEN,
+    );
+    expect(pending).toEqual({
+      barcodes: [],
+      lines: [
+        {
+          ...line,
+          food_id: "cream",
+          picked: true,
+          linked_by: BEN,
+          linked_at: "2026-12-04T10:00:00Z",
+        },
+      ],
+    });
   });
 });
 
