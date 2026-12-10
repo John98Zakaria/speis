@@ -23,6 +23,11 @@ _HEADER = re.compile("EUR")
 _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
+# OCR puts words of about one height on one line. The `EUR` over the prices stands between the
+# `UID Nr.` line, the last of the store's head, and the first item, so on a flat photo it can
+# join either.
+_JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
+_UID = re.compile(r"UID\b")
 
 
 class _Rules(NamedTuple):
@@ -85,24 +90,17 @@ def parse_rewe_photo(text: str) -> ParsedReceipt:
     return _parse(_header_apart(text), _PHOTO)
 
 
-# OCR puts words of about one height on one line. The `EUR` over the prices stands between the
-# `UID Nr.` line, the last of the store's head, and the first item, so on a flat photo it can
-# join either.
-_JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
-_UID = re.compile(r"UID\b")
-
-
 def _header_apart(text: str) -> str:
     """The text with an `EUR` header that OCR joined to the line above or below it on a line of
     its own: under the `UID Nr.` line, or else over the first item."""
     lines = text.splitlines()
-    for i, line in enumerate(lines):
-        if _HEADER.fullmatch(line.strip()) or _PHOTO.total.fullmatch(line.strip()):
+    for i, line in enumerate(map(str.strip, lines)):
+        if _HEADER.fullmatch(line) or _PHOTO.total.fullmatch(line):
             break
-        if joined := _JOINED.fullmatch(line.strip()):
+        if joined := _JOINED.fullmatch(line):
             other = joined["line"]
-            apart = [other, "EUR"] if _UID.match(other) else ["EUR", other]
-            return "\n".join([*lines[:i], *apart, *lines[i + 1 :]])
+            lines[i : i + 1] = [other, "EUR"] if _UID.match(other) else ["EUR", other]
+            return "\n".join(lines)
     return text
 
 
