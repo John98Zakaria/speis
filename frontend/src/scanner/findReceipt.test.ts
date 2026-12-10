@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { type Found, findReceipt, type Pixels } from "./findReceipt";
 import { frame, homography, type Point, project, type Quad } from "./quad";
@@ -70,6 +72,44 @@ const ANGLED: Quad = [
   { x: 180, y: 50 },
   { x: 205, y: 320 },
   { x: 35, y: 310 },
+];
+
+/** A PNG of 8 bit RGB rows that are stored as they are (filter 0), as RGBA pixels. */
+function png(name: string): Pixels {
+  const file = readFileSync(new URL(name, import.meta.url));
+  const width = file.readUInt32BE(16);
+  const height = file.readUInt32BE(20);
+  const idat: Buffer[] = [];
+  for (let at = 8; at < file.length; ) {
+    const length = file.readUInt32BE(at);
+    if (file.toString("ascii", at + 4, at + 8) === "IDAT") {
+      idat.push(file.subarray(at + 8, at + 8 + length));
+    }
+    at += length + 12;
+  }
+  const rows = inflateSync(Buffer.concat(idat));
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 3 + 1);
+    if (rows[row] !== 0) throw new Error(`row ${y} is filtered`);
+    for (let x = 0; x < width; x++) {
+      data.set(rows.subarray(row + 1 + x * 3, row + 4 + x * 3), (y * width + x) * 4);
+      data[(y * width + x) * 4 + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
+/** A crumpled, torn receipt on pale travertine, at the 270 x 360 the app looks at. The stone's
+ * pores and veins are small dark marks on light ground, like print. Below the payment line, the
+ * pixels of each 4 x 4 cell on the paper are shuffled, so the cells keep their colour and ink
+ * but the card and terminal numbers are gone. */
+const PALE_STONE_TABLE = "./pale-stone-table.png";
+const TORN: Quad = [
+  { x: 71, y: 43 },
+  { x: 169, y: 35 },
+  { x: 187, y: 350 },
+  { x: 70, y: 351 },
 ];
 
 function quadOf(found: Found | null): Quad {
@@ -149,6 +189,18 @@ describe("findReceipt", () => {
 
     expect(found?.by).toBe("paper");
     expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
+  it("does not take a pale stone table for the paper", () => {
+    const found = findReceipt(png(PALE_STONE_TABLE));
+
+    expect(found?.by).toBe("print");
+  });
+
+  // The stone's marks count as print and join the receipt's, and the creases stop every flood
+  // that stays on the paper short of a sheet.
+  it.fails("finds a crumpled receipt on a pale stone table", () => {
+    expectCornersNear(quadOf(findReceipt(png(PALE_STONE_TABLE))), TORN, 12);
   });
 
   it("finds nothing without print", () => {
