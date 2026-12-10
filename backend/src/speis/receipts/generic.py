@@ -7,43 +7,59 @@ from typing import NamedTuple
 from msgspec.structs import replace
 
 from speis.receipts.lines import (
-    AMOUNT,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
     bought,
-    cents,
     receipt_text,
     units,
 )
 
-# An amount, but not the end of `2.800,00`: a receipt prints no thousands.
-_AMOUNT = rf"(?<![\d.]){AMOUNT}"
-# A count as stores print it: `2 x 1,29`, `2 * 1,29`, `2 Stk x 1,29` or `1,29 € x 2`, where
-# OCR may lose the count.
 _TIMES = r"[xX*×]"  # noqa: RUF001
-_COUNT = (
-    rf"(?P<count>\d+)\s*(?:Stk|St)?\.?\s*{_TIMES}\s*(?P<price>{AMOUNT})(?:\s*€)?"
-    rf"|(?P<price2>{AMOUNT})\s*€?\s*{_TIMES}\s*(?P<count2>\d*)"
-)
-# A weight, `0,952 kg` or `1,614 kg x 1,29 EUR/kg`, which is one unit.
-_WEIGHT = rf"\d+,\d{{3}}\s*kg(?:\s*{_TIMES}\s*{AMOUNT}\s*(?:€|EUR)?/kg)?"
-# The amount closes the line, with the currency and a tax code such as `A`, `B *`, `*B` or
-# dm's `1` after it. A long name may run into it: `BED/PREPAC24,16 W`.
-_ITEM = re.compile(
-    rf"(?P<name>.*?)(?:(?:^|\s+)(?:{_COUNT}|{_WEIGHT}))?\s*(?P<amount>{_AMOUNT})"
-    rf"(?:\s*(?:€|EUR))?(?:\s*\*?[A-Z]{{1,2}}|\s+\d)?(?:\s*\*)?"
-)
-_COUNT_LINE = re.compile(_COUNT)
-# The total, `SUMME EUR 67,86` or `zu zahlen 1,19`. A `Zwischensumme` amid the items is no
-# total and no item.
-_TOTAL = re.compile(
-    rf"(?i:(?P<sub>zwischen)?summe|endsumme|gesamt\w*|total|zu\s+zahlen)\b\D*?"
-    rf"(?P<amount>{_AMOUNT})(?:\s*(?:€|EUR))?"
-)
+
+
+class _Rules(NamedTuple):
+    """How a receipt prints its lines, for one decimal mark: `1,29` in German, `1.29` in
+    English."""
+
+    item: re.Pattern[str]
+    count_line: re.Pattern[str]
+    total: re.Pattern[str]
+
+
+def _rules(point: str) -> _Rules:
+    """The rules for amounts with this decimal mark. An amount is never the end of a number
+    with thousands, `2.800,00` or `2,800.00`: a receipt prints none."""
+    amount = rf"(?<![\d.,])-?\d+{point}\d\d(?!\d)"
+    # A count as stores print it: `2 x 1,29`, `2 * 1,29`, `2 Stk x 1,29` or `1,29 € x 2`,
+    # where OCR may lose the count.
+    count = (
+        rf"(?P<count>\d+)\s*(?:Stk|St)?\.?\s*{_TIMES}\s*(?P<price>{amount})(?:\s*€)?"
+        rf"|(?P<price2>{amount})\s*€?\s*{_TIMES}\s*(?P<count2>\d*)"
+    )
+    # A weight, `0,952 kg` or `1,614 kg x 1,29 EUR/kg`, which is one unit.
+    weight = rf"\d+{point}\d{{3}}\s*kg(?:\s*{_TIMES}\s*{amount}\s*(?:€|EUR)?/kg)?"
+    # The amount closes the line, with the currency and a tax code such as `A`, `B *`, `*B`
+    # or dm's `1` after it. A long name may run into it: `BED/PREPAC24,16 W`.
+    item = (
+        rf"(?P<name>.*?)(?:(?:^|\s+)(?:{count}|{weight}))?\s*(?P<amount>{amount})"
+        rf"(?:\s*(?:€|EUR))?(?:\s*\*?[A-Z]{{1,2}}|\s+\d)?(?:\s*\*)?"
+    )
+    # The total, `SUMME EUR 67,86` or `zu zahlen 1,19`. A `Zwischensumme` amid the items is
+    # no total and no item.
+    total = (
+        rf"(?i:(?P<sub>zwischen)?summe|endsumme|gesamt\w*|total|zu\s+zahlen)\b\D*?"
+        rf"(?P<amount>{amount})(?:\s*(?:€|EUR))?"
+    )
+    return _Rules(re.compile(item), re.compile(count), re.compile(total))
+
+
+# The German mark first: on a German receipt `0.33` is a size, as in `SPEZI 0.33L`.
+_RULE_SETS = (_rules(","), _rules(r"\."))
 _CURRENCY = re.compile(r"\bEUR\b|€")
-# An invoice or an order adds its tax above the total, where a till prints it under.
-_TAX = re.compile(r"(?i:mwst|ust|vat|steuer)\b.*")
+# An invoice or an order adds its tax above the total, where a till prints it under, or gives
+# each row a column of its rate: `Mutti Passata 7% 1  3.19  3.19`.
+_TAX = re.compile(r"(?i:mwst|ust|vat|steuer)\b.*|.*\d\s?%\s+\d.*")
 _INVOICE = re.compile(r"(?i:invoice|rechnungs-?(?:nummer|nr)|rechnung\s*(?:#|nr)|bestellnummer)\b")
 
 
@@ -67,32 +83,38 @@ def parse_generic(text: str) -> ParsedReceipt:
     if not _CURRENCY.search(text) or _INVOICE.search(text):
         raise NotAReceipt
     texts = [line.strip() for line in text.splitlines()]
-    lines = list(map(_read, texts))
-    for end, total in enumerate(map(_TOTAL.fullmatch, texts)):
-        if total is None or total["sub"]:
-            continue
-        start = _start(lines[:end], cents(total["amount"]))
-        if start is None or any(line.tax for line in lines[start:end]):
-            continue
-        if items := _items(lines[max(start - 1, 0) : end]):
-            return ParsedReceipt(items)
+    for rules in _RULE_SETS:
+        lines = [_read(line, rules) for line in texts]
+        for end, total in enumerate(map(rules.total.fullmatch, texts)):
+            if total is None or total["sub"]:
+                continue
+            start = _start(lines[:end], _cents(total["amount"]))
+            if start is None or any(line.tax for line in lines[start:end]):
+                continue
+            if items := _items(lines[max(start - 1, 0) : end]):
+                return ParsedReceipt(items)
     raise NotAReceipt
 
 
-def _read(line: str) -> _Line:
-    if _TOTAL.fullmatch(line):
+def _read(line: str, rules: _Rules) -> _Line:
+    if rules.total.fullmatch(line):
         return _Line()
-    if found := _COUNT_LINE.fullmatch(line):
+    if found := rules.count_line.fullmatch(line):
         count, price = _count(found)
         return _Line(times=count, price=price) if count else _Line()
-    if found := _ITEM.fullmatch(line):
+    if found := rules.item.fullmatch(line):
         name = _name(found["name"])
-        amount = cents(found["amount"])
+        amount = _cents(found["amount"])
         count, price = _count(found)
         if count is None and price and amount > 0 and amount % price == 0:
             count = amount // price
         return _Line(name, amount, count, tax=bool(name and _TAX.match(name)))
     return _Line(name=_name(line))
+
+
+def _cents(amount: str) -> int:
+    """`-1,29` or `-1.29` as -129."""
+    return int(amount.replace(",", "").replace(".", ""))
 
 
 def _name(text: str) -> str | None:
@@ -103,7 +125,7 @@ def _name(text: str) -> str | None:
 def _count(found: re.Match[str]) -> tuple[int | None, int | None]:
     """The printed count, and the price of one."""
     count, price = found["count"] or found["count2"], found["price"] or found["price2"]
-    return (int(count) if count else None), (cents(price) if price else None)
+    return (int(count) if count else None), (_cents(price) if price else None)
 
 
 def _start(lines: list[_Line], total: int) -> int | None:
