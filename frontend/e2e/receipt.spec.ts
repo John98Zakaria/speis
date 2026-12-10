@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 import { receiptPdf, signIn, textPdf } from "./support";
 
 /** A redacted photo of a paper Aldi receipt with 35 lines, two of them printed twice. */
 const ALDI_PHOTO = readFileSync(
   new URL("../../backend/tests/receipts/corpus/aldi-sued/1.jpg", import.meta.url),
 );
+const TORN_REWE_PHOTO = readFileSync(
+  new URL("../../backend/tests/receipts/corpus/rewe-torn-single-item/1.jpg", import.meta.url),
+);
+const TORN_REWE_SIZE = { width: 1500, height: 2000 };
 
 function upload(page: Page, name: string, buffer: Buffer) {
   return page.getByLabel("eBon einlesen (PDF)").setInputFiles({
@@ -312,8 +316,7 @@ test("a receipt line fills in its printed name as the variety", async ({ page })
   }
 });
 
-/** Opens the receipt scanner and picks the images from the gallery. */
-async function uploadPhoto(page: Page, ...buffers: Buffer[]) {
+async function openGallery(page: Page, ...buffers: Buffer[]) {
   await page.getByRole("button", { name: "Bon-Foto" }).click();
   await page
     .getByRole("region", { name: "Kassenbon fotografieren" })
@@ -322,6 +325,77 @@ async function uploadPhoto(page: Page, ...buffers: Buffer[]) {
       buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
     );
 }
+
+async function uploadPhoto(page: Page, buffer: Buffer) {
+  await openGallery(page, buffer);
+  await page.getByRole("button", { name: "Bon lesen" }).click();
+}
+
+async function uploadedImageSizes(page: Page, upload: Request) {
+  const form = await new Response(new Uint8Array(upload.postDataBuffer() ?? []), {
+    headers: { "content-type": upload.headers()["content-type"] ?? "" },
+  }).formData();
+  const images = await Promise.all(
+    form
+      .getAll("file")
+      .map(async (file) => Buffer.from(await (file as File).arrayBuffer()).toString("base64")),
+  );
+  return page.evaluate(
+    (all) =>
+      Promise.all(
+        all.map(async (base64) => {
+          const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+          const { width, height } = await createImageBitmap(new Blob([bytes]));
+          return { width, height };
+        }),
+      ),
+    images,
+  );
+}
+
+test("a photo from the gallery is cropped to the receipt before it is read", async ({ page }) => {
+  await openAdd(page);
+
+  await openGallery(page, TORN_REWE_PHOTO);
+
+  const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
+  await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
+  await expect(scanner.getByRole("button", { name: "Anderes Foto" })).toBeVisible();
+  const photo = await scanner.locator("image").boundingBox();
+  if (!photo) throw new Error("no photo");
+  const scale = photo.width / TORN_REWE_SIZE.width;
+  const receipt: [string, number, number][] = [
+    ["oben links", 400, 250],
+    ["oben rechts", 945, 195],
+    ["unten rechts", 1030, 1960],
+    ["unten links", 370, 1960],
+  ];
+  for (const [corner, x, y] of receipt) {
+    const handle = await scanner.getByRole("button", { name: `Ecke ${corner}` }).boundingBox();
+    if (!handle) throw new Error(`no corner ${corner}`);
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(photo.x + x * scale, photo.y + y * scale, { steps: 4 });
+    await page.mouse.up();
+  }
+  if (process.env.GALLERY_CHECK_SCREENSHOT) {
+    await page.screenshot({ path: process.env.GALLERY_CHECK_SCREENSHOT });
+  }
+  let upload: Request | null = null;
+  await page.route("**/receipts/photo", (route) => {
+    upload = route.request();
+    return route.continue();
+  });
+  await scanner.getByRole("button", { name: "Bon lesen" }).click();
+
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await expect(list.getByText("1 Zeile", { exact: true })).toBeVisible({ timeout: 30_000 });
+  if (!upload) throw new Error("no upload");
+  const [sent, ...more] = await uploadedImageSizes(page, upload);
+  expect(more).toEqual([]);
+  expect(sent?.height).toBeGreaterThan(2 * (sent?.width ?? Infinity));
+  await expect(list.getByText(/FLAMMKUCHENB\./).first()).toBeVisible();
+});
 
 test("a photo of an Aldi receipt opens as a list of its items", async ({ page }) => {
   await openAdd(page);
@@ -384,7 +458,7 @@ test("the screenshots of an EDEKA receipt open as one list that names what is mi
 }) => {
   await openAdd(page);
 
-  await uploadPhoto(
+  await openGallery(
     page,
     ...[1, 2, 3, 4, 5].map((n) =>
       readFileSync(
@@ -409,7 +483,7 @@ test("the screenshots of an EDEKA receipt open as one list that names what is mi
 test("a file that is not a photo is named so", async ({ page }) => {
   await openAdd(page);
 
-  await uploadPhoto(page, Buffer.from("not a photo"));
+  await openGallery(page, Buffer.from("not a photo"));
 
   await expect(page.getByText("Das ist kein Foto.")).toBeVisible();
 });

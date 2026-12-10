@@ -1,9 +1,17 @@
-import { type PointerEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { convex, type Point, type Quad } from "../scanner/quad";
-import { Icon } from "../ui/Icon";
+import { Icon, type IconName } from "../ui/Icon";
 import { CameraBlocked } from "./CameraBlocked";
-import { flatPhoto, frameLooker, look, preview, takeStill } from "./scan";
+import { flatPhoto, frameLooker, look, openPhoto, preview, takeStill } from "./scan";
 import { useCameraStream } from "./useCamera";
 
 /** How often the live view looks for the receipt. */
@@ -13,15 +21,44 @@ const LOST_LOOKS = 6;
 /** A receipt line in a 1280 x 720 frame is a few pixels tall, so the scanner asks for 4K. */
 const IDEAL = { width: 3840, height: 2160 };
 
+type Source = { kind: "camera" } | { kind: "gallery"; file: File };
+
 type Phase =
   | { kind: "live" }
-  | { kind: "taking" }
-  | { kind: "check"; still: ImageBitmap; quad: Quad; shown: Blob; url: string; busy: boolean };
+  | { kind: "taking"; source: Source }
+  | {
+      kind: "check";
+      source: Source;
+      still: ImageBitmap;
+      quad: Quad;
+      shown: Blob;
+      url: string;
+      busy: boolean;
+    };
+
+const SOURCES = {
+  camera: {
+    insetWhenNotFound: 0.08,
+    opening: "add.scan.taking",
+    again: "add.scan.retake",
+    icon: "camera",
+  },
+  gallery: {
+    insetWhenNotFound: 0,
+    opening: "add.scan.opening",
+    again: "add.scan.otherPhoto",
+    icon: "image",
+  },
+} as const satisfies Record<
+  Source["kind"],
+  { insetWhenNotFound: number; opening: string; again: string; icon: IconName }
+>;
 
 /**
  * A receipt scanner over the add screen. The camera shows the receipt it sees outlined, the
  * shutter takes a still, and the user checks its corners before the flat receipt goes to be
- * read. **Aus der Galerie** picks a photo or the screenshots of a receipt as they are.
+ * read. **Aus der Galerie** takes one photo to the same check, and several screenshots of a
+ * receipt as they are.
  */
 export function ReceiptScanner({
   onPhoto,
@@ -35,7 +72,9 @@ export function ReceiptScanner({
   const { t } = useTranslation();
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "live" });
-  const camera = useCameraStream(video, phase.kind !== "check", IDEAL);
+  const source = phase.kind === "taking" ? phase.source : null;
+  const camera = useCameraStream(video, phase.kind === "live" || source?.kind === "camera", IDEAL);
+  const sendAsIs = useEffectEvent((file: File) => onFiles([file]));
   const outline = useOutline(video, camera.status === "live" && phase.kind === "live");
 
   // The still and its picture are freed when the scanner closes or takes another.
@@ -44,41 +83,52 @@ export function ReceiptScanner({
   useEffect(() => () => still?.close(), [still]);
   useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url]);
 
-  // The shutter takes the still. Closing the scanner meanwhile drops it.
   useEffect(() => {
     const element = video.current;
-    if (phase.kind !== "taking" || !element) return;
+    if (!source || (source.kind === "camera" && !element)) return;
     let cancelled = false;
     void (async () => {
-      let taken: ImageBitmap | undefined;
+      const taken = await (source.kind === "gallery"
+        ? openPhoto(source.file)
+        : takeStill(element as HTMLVideoElement)
+      ).catch(() => null);
+      if (!taken) {
+        if (cancelled) return;
+        if (source.kind === "gallery") sendAsIs(source.file);
+        setPhase({ kind: "live" });
+        return;
+      }
       try {
-        taken = await takeStill(element);
         const showing = preview(taken);
         const found = look(taken);
         const shown = await showing;
-        if (cancelled) throw new Error("closed");
+        if (cancelled) {
+          taken.close();
+          return;
+        }
         setPhase({
           kind: "check",
+          source,
           still: taken,
-          quad: found?.quad ?? insetFrame(taken.width, taken.height),
+          quad:
+            found?.quad ?? inset(taken.width, taken.height, SOURCES[source.kind].insetWhenNotFound),
           shown,
           url: URL.createObjectURL(shown),
           busy: false,
         });
       } catch {
-        taken?.close();
+        taken.close();
         if (!cancelled) setPhase({ kind: "live" });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [phase.kind]);
+  }, [source]);
 
   const use = async () => {
     if (phase.kind !== "check") return;
     setPhase({ ...phase, busy: true });
-    // Should the phone fail to flatten it, the photo goes as it is, like one from the gallery.
     onPhoto(await flatPhoto(phase.still, phase.quad).catch(() => phase.shown));
   };
 
@@ -94,6 +144,7 @@ export function ReceiptScanner({
           height={phase.still.height}
           quad={phase.quad}
           busy={phase.busy}
+          source={phase.source.kind}
           onChange={(quad) => setPhase({ ...phase, quad })}
           onRetake={() => setPhase({ kind: "live" })}
           onUse={() => void use()}
@@ -138,13 +189,13 @@ export function ReceiptScanner({
               role="status"
               className="absolute inset-x-4 bottom-4 m-0 text-center text-sm font-semibold text-[#e8ece8]"
             >
-              {camera.status === "live" ? (
+              {phase.kind === "taking" ? (
                 <span className="rounded-full bg-black/45 px-3 py-1.5">
-                  {phase.kind === "taking"
-                    ? t("add.scan.taking")
-                    : outline
-                      ? t("add.scan.found")
-                      : t("add.scan.aim")}
+                  {t(SOURCES[phase.source.kind].opening)}
+                </span>
+              ) : camera.status === "live" ? (
+                <span className="rounded-full bg-black/45 px-3 py-1.5">
+                  {outline ? t("add.scan.found") : t("add.scan.aim")}
                 </span>
               ) : camera.status === "starting" ? (
                 t("add.camera.starting")
@@ -162,12 +213,21 @@ export function ReceiptScanner({
             )}
           </div>
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))]">
-            <GalleryInput onFiles={onFiles} />
+            <GalleryInput
+              onFiles={(files) =>
+                files.length === 1
+                  ? setPhase({
+                      kind: "taking",
+                      source: { kind: "gallery", file: files[0] as File },
+                    })
+                  : onFiles(files)
+              }
+            />
             <button
               type="button"
               aria-label={t("add.scan.shutter")}
               disabled={camera.status !== "live" || phase.kind !== "live"}
-              onClick={() => setPhase({ kind: "taking" })}
+              onClick={() => setPhase({ kind: "taking", source: { kind: "camera" } })}
               className="pressable flex size-[72px] shrink-0 items-center justify-center rounded-full border-4 border-white disabled:opacity-40"
             >
               <span className="size-[56px] rounded-full bg-white" />
@@ -180,10 +240,9 @@ export function ReceiptScanner({
   );
 }
 
-/** The corners a little inside the photo's edges, where they are easy to grab. */
-function insetFrame(width: number, height: number): Quad {
-  const dx = width * 0.08;
-  const dy = height * 0.08;
+function inset(width: number, height: number, by: number): Quad {
+  const dx = width * by;
+  const dy = height * by;
   return [
     { x: dx, y: dy },
     { x: width - dx, y: dy },
@@ -227,6 +286,7 @@ function Check({
   height,
   quad,
   busy,
+  source,
   onChange,
   onRetake,
   onUse,
@@ -236,6 +296,7 @@ function Check({
   height: number;
   quad: Quad;
   busy: boolean;
+  source: Source["kind"];
   onChange: (quad: Quad) => void;
   onRetake: () => void;
   onUse: () => void;
@@ -353,8 +414,8 @@ function Check({
           disabled={busy}
           className="pressable flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-[16px] bg-white/15 text-[15px] font-extrabold disabled:opacity-50"
         >
-          <Icon name="camera" size={20} />
-          {t("add.scan.retake")}
+          <Icon name={SOURCES[source].icon} size={20} />
+          {t(SOURCES[source].again)}
         </button>
         <button
           type="button"

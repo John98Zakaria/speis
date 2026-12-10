@@ -457,6 +457,7 @@
       "aim": "Halte den Bon ins Bild.",
       "found": "Bon erkannt. Foto aufnehmen.",
       "taking": "Foto wird aufgenommen …",
+      "opening": "Foto wird geöffnet …",
       "shutter": "Foto aufnehmen",
       "gallery": "Aus der Galerie",
       "galleryHint": "Ein Foto vom Bon oder die Screenshots aus der EDEKA-App",
@@ -472,6 +473,7 @@
         "bottomLeft": "Ecke unten links"
       },
       "retake": "Neues Foto",
+      "otherPhoto": "Anderes Foto",
       "use": "Bon lesen"
     },
     "perPack": "Pro Packung",
