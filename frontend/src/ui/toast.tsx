@@ -109,13 +109,13 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
-/** Sends a stock command and offers to undo it for five seconds. */
+/** Sends a stock command, after any it needs first, and offers to undo it for five seconds. */
 export function useUndoable(householdId: string) {
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
   return useCallback(
-    (next: Command, message: string) => {
-      send(next);
+    (next: Command, message: string, before: readonly Command[] = []) => {
+      send(...before, next);
       toast({ message, undo: () => undo(next.id) });
     },
     [send, undo, toast],

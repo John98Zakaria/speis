@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -17,10 +18,16 @@ from speis.db.models import BarcodeAlias, Food, User
 
 
 class Alias(Struct):
+    """`linked_by` is None for a member who is gone. `picked` is false when the member kept the
+    food Speis guessed."""
+
     barcode: str
     food_id: UUID
     variant: str | None
     pack_size: int | None
+    linked_by: UUID | None
+    linked_at: datetime
+    picked: bool
 
 
 class Product(Struct):
@@ -63,6 +70,9 @@ class BarcodesController(Controller):
                 BarcodeAlias.food_id,
                 BarcodeAlias.variant,
                 BarcodeAlias.pack_size,
+                BarcodeAlias.linked_by,
+                BarcodeAlias.linked_at,
+                BarcodeAlias.picked,
             )
             .where(BarcodeAlias.household_id == household_id)
             .order_by(BarcodeAlias.barcode)

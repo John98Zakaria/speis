@@ -11,8 +11,17 @@ import {
   shoppingAddCommand,
 } from "../../../data/commands";
 import { isCounted } from "../../../data/map";
-import { useCommands, useFoods, useHistory, useShopping, useStock } from "../../../data/queries";
+import {
+  useCommands,
+  useFoods,
+  useHistory,
+  useRememberedLinks,
+  useShopping,
+  useStock,
+} from "../../../data/queries";
+import { LinkRow, LinkSheet } from "../../../household/Remembered";
 import { Stepper } from "../../../recipes/CookSheet";
+import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { MoveSheet, useCanMove } from "../../../ui/MoveSheet";
@@ -108,6 +117,7 @@ function FoodDetail() {
           {lots.map((lot) => (
             <Batch key={lot.id} lot={lot} householdId={householdId} />
           ))}
+          <RecognizedBy householdId={householdId} foodId={foodId} />
           <History householdId={householdId} foodId={foodId} />
         </>
       )}
@@ -299,7 +309,9 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const canMove = useCanMove(householdId);
+  const source = useSourceLine(householdId, lot);
 
   const takeOut = useTakeOut(householdId);
   const act = (action: StockAction) => takeOut.act(lot, action);
@@ -337,6 +349,13 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
       )}
       {naming && (
         <VariantSheet householdId={householdId} item={lot} onClose={() => setNaming(false)} />
+      )}
+      {fixing && lot.source && (
+        <FixLotSheet
+          householdId={householdId}
+          item={{ ...lot, source: lot.source }}
+          onClose={() => setFixing(false)}
+        />
       )}
       {takeOut.sheet}
 
@@ -397,6 +416,19 @@ function Batch({ lot, householdId }: { lot: StockItem; householdId: string }) {
           </span>
           <span className="font-extrabold text-brand-ink">{t("variant.change")}</span>
         </button>
+        {lot.source && (
+          <span className="-my-1 flex min-h-8 items-center gap-2">
+            <Icon name={lot.source.source === "barcode" ? "barcode" : "receipt"} size={15} />
+            <span className="min-w-0 flex-1 truncate">{source}</span>
+            <button
+              type="button"
+              onClick={() => setFixing(true)}
+              className="-my-1.5 min-h-11 shrink-0 rounded-lg px-1 font-extrabold text-brand-ink"
+            >
+              {t("fix.notThis", { food: lotName(lot, null) })}
+            </button>
+          </span>
+        )}
         {lot.counted ? null : lot.openedOn ? (
           <span className="flex items-center gap-2">
             <Icon name="opened" size={15} />
@@ -496,6 +528,41 @@ const HISTORY_ICON: Record<HistoryKind, IconName> = {
   confirmed: "fridgeCheck",
   moved: "box",
 };
+
+/** The codes and lines that add this food, so someone can find why the salt jar holds ham. */
+function RecognizedBy({ householdId, foodId }: { householdId: string; foodId: string }) {
+  const { t } = useTranslation();
+  const links = useRememberedLinks(householdId)?.filter((link) => link.food?.id === foodId);
+  const [open, setOpen] = useState<{ source: string; key: string } | null>(null);
+  if (!links || links.length === 0) return null;
+  const current = open && links.find((l) => l.source === open.source && l.key === open.key);
+  return (
+    <section aria-label={t("remembers.byFood")} className="mt-1 flex flex-col gap-1.5">
+      <SectionTitle
+        aside={
+          <Link
+            to="/h/$householdId/remembers"
+            params={{ householdId }}
+            search={{ food: foodId }}
+            className="inline-flex min-h-11 items-center text-[13px] font-extrabold text-brand-ink no-underline"
+          >
+            {t("remembers.showAll")}
+          </Link>
+        }
+      >
+        {t("remembers.byFood")}
+      </SectionTitle>
+      <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
+        {links.slice(0, 3).map((link) => (
+          <LinkRow key={`${link.source}:${link.key}`} link={link} onOpen={() => setOpen(link)} />
+        ))}
+      </ul>
+      {current && (
+        <LinkSheet householdId={householdId} link={current} onClose={() => setOpen(null)} />
+      )}
+    </section>
+  );
+}
 
 function History({ householdId, foodId }: { householdId: string; foodId: string }) {
   const { t } = useTranslation();

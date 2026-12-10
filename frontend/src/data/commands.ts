@@ -4,8 +4,10 @@ import {
   type FoodChoice,
   type IsoDate,
   type Level,
+  type LinkKey,
   type Location,
   namedExactly,
+  type RememberedLink,
   type ShoppingItem,
   type StockItem,
   toIsoDate,
@@ -95,6 +97,47 @@ export function goneCommand(item: StockItem): Command {
 /** Re-keys the lot, so it merges with a lot of that variety in the same place and date. */
 export function setVariantCommand(item: StockItem, variant: string | null): Command {
   return { type: "set_variant", ...stamp(), lot: item.key, variant: normalizeVariant(variant) };
+}
+
+/**
+ * The lot is another food, or with `null` not food at all. The server links its code or receipt
+ * line to the new food, so the next scan or receipt gets it right.
+ */
+export function setFoodCommand(item: StockItem, foodId: string | null): Command {
+  return { type: "set_food", ...stamp(), lot: item.key, food_id: foodId };
+}
+
+/** Speis forgets a code or line, and asks again the next time it sees it. */
+export function forgetLinkCommand(link: LinkKey): Command {
+  return { type: "forget_link", ...stamp(), source: link.source, key: link.key };
+}
+
+/**
+ * Links a remembered code or line to the food a member picked, or a line with `null` to not
+ * food. Another food starts without the old one's pack size.
+ */
+export function relinkCommand(link: RememberedLink, foodId: string | null): Command {
+  if (link.source === "receipt_line") {
+    return {
+      type: "link_receipt_text",
+      ...stamp(),
+      text: link.key,
+      food_id: foodId,
+      variant: foodId === null ? null : link.variant,
+      picked: true,
+    };
+  }
+  if (foodId === null) return forgetLinkCommand(link);
+  const same = foodId === link.food?.id;
+  return {
+    type: "link_barcode",
+    ...stamp(),
+    barcode: link.key,
+    food_id: foodId,
+    variant: link.variant,
+    ...(same && link.packSize !== null ? { pack_size: link.packSize } : {}),
+    picked: true,
+  };
 }
 
 export function confirmCommand(item: StockItem): Command {

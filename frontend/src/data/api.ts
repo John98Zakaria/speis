@@ -53,6 +53,8 @@ export function createApiData(baseUrl = ""): SpeisData {
       ),
     foods: (id) => ok(api.GET("/api/households/{household_id}/foods", household(id))),
     barcodes: (id) => ok(api.GET("/api/households/{household_id}/barcodes", household(id))),
+    receiptLinks: (id) =>
+      ok(api.GET("/api/households/{household_id}/receipts/links", household(id))),
     recipes: (id) => ok(api.GET("/api/households/{household_id}/recipes", household(id))),
     events: (id, foodId) =>
       ok(

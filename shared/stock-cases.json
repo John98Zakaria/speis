@@ -33,7 +33,9 @@
     "added_by": "00000000-0000-4000-8000-00000000000a",
     "added_at": "2026-12-01T10:00:00+01:00",
     "last_confirmed_at": "2026-12-01T10:00:00+01:00",
-    "last_confirmed_by": "00000000-0000-4000-8000-00000000000a"
+    "last_confirmed_by": "00000000-0000-4000-8000-00000000000a",
+    "barcode": null,
+    "receipt_text": null
   },
   "cases": [
     {
@@ -401,6 +403,62 @@
       "stock": [{"variant": "Schoko", "expires_on": null, "needs_review": true}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0092", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": null, "variant": "Schoko"}, "expires_on": "2026-12-09", "date_kind": "use_by"},
       "expected": [{"variant": "Schoko", "expires_on": "2026-12-09", "date_kind": "use_by"}],
+      "units": 1
+    },
+    {
+      "name": "add keeps the code it was scanned from",
+      "stock": [],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0201", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "date_kind": "best_before", "barcode": "4001513000613"},
+      "expected": [{"barcode": "4001513000613", "added_at": "2026-12-04T18:30:00+01:00", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "add merging keeps the first add's code and takes a receipt line the first lacks",
+      "stock": [{"barcode": "4001513000613"}],
+      "command": {"type": "add", "id": "00000000-0000-4000-8000-0000000c0202", "occurred_at": "2026-12-04T18:30:00+01:00", "food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "date_kind": "best_before", "barcode": "40084004", "receipt_text": "MEERSALZSCHINKEN"},
+      "expected": [{"units": 2, "barcode": "4001513000613", "receipt_text": "MEERSALZSCHINKEN", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "set_food moves the lot to the other food with its place, date, variant and line",
+      "stock": [{"units": 2, "variant": "MEERSALZSCHINKEN", "receipt_text": "MEERSALZSCHINKEN", "level": "half", "opened_on": "2026-12-02"}],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0203", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "MEERSALZSCHINKEN"}, "food_id": "00000000-0000-4000-8000-000000000f02"},
+      "expected": [{"food_id": "00000000-0000-4000-8000-000000000f02", "units": 2, "variant": "MEERSALZSCHINKEN", "receipt_text": "MEERSALZSCHINKEN", "level": "half", "opened_on": "2026-12-02"}],
+      "units": 2
+    },
+    {
+      "name": "set_food into a lot of that food with the same key merges",
+      "stock": [{"receipt_text": "MEERSALZSCHINKEN"}, {"food_id": "00000000-0000-4000-8000-000000000f02", "units": 3}],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0204", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "food_id": "00000000-0000-4000-8000-000000000f02"},
+      "expected": [{"food_id": "00000000-0000-4000-8000-000000000f02", "units": 4, "receipt_text": "MEERSALZSCHINKEN"}],
+      "units": 1
+    },
+    {
+      "name": "set_food without a food takes the lot out of the stock",
+      "stock": [{"units": 2, "receipt_text": "BAUMWOLLTASCHE"}],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0205", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "food_id": null},
+      "expected": [],
+      "units": 2
+    },
+    {
+      "name": "set_food to the food it is changes nothing",
+      "stock": [{"barcode": "4001513000613"}],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0206", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "food_id": "00000000-0000-4000-8000-000000000f01"},
+      "expected": [{"barcode": "4001513000613"}],
+      "units": 0
+    },
+    {
+      "name": "set_food of a lot that is gone changes nothing",
+      "stock": [],
+      "command": {"type": "set_food", "id": "00000000-0000-4000-8000-0000000c0207", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "food_id": "00000000-0000-4000-8000-000000000f02"},
+      "expected": [],
+      "units": 0
+    },
+    {
+      "name": "move keeps the code the lot came from",
+      "stock": [{"units": 2, "barcode": "4001513000613"}],
+      "command": {"type": "move", "id": "00000000-0000-4000-8000-0000000c0208", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "to_location_id": "00000000-0000-4000-8000-000000000102", "units": 1},
+      "expected": [{"barcode": "4001513000613"}, {"location_id": "00000000-0000-4000-8000-000000000102", "barcode": "4001513000613"}],
       "units": 1
     }
   ],

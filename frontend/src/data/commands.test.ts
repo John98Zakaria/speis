@@ -34,6 +34,7 @@ function lot(location: Location, units: number): StockItem {
     addedOn: today,
     addedBy: null,
     confirmedOn: today,
+    source: null,
   };
 }
 

@@ -70,10 +70,27 @@ class ReceiptItem(Struct):
 
 
 class Receipt(Struct):
-    """`missing` says what the receipt itself shows was not read."""
+    """`missing` says what the receipt itself shows was not read. `store` is the key of the store
+    that printed it: rewe, aldi, ..."""
 
     items: list[ReceiptItem]
     missing: ItemsMissing | AmountMissing | None
+    store: str
+
+
+class ReceiptLink(Struct):
+    """What a receipt line is for this household: `food_id` None means not food. `name` is the
+    line as printed and `store` where, as last linked. `linked_by` is None for a member who is
+    gone. `picked` is false when the member kept the food Speis guessed."""
+
+    text: str
+    name: str
+    store: str | None
+    food_id: UUID | None
+    variant: str | None
+    linked_by: UUID | None
+    linked_at: datetime
+    picked: bool
 
 
 class WaitingReceiptSummary(Struct):
@@ -141,7 +158,7 @@ class ReceiptsController(Controller):
         2 MB answers 413 before it is read, and so does a PDF with more pages or distinct
         lines than a receipt, or one that takes too long to read."""
         receipt = await read_receipt(await data.file.read())
-        return await match_receipt(db_session, household_id, receipt)
+        return await match_receipt(db_session, household_id, receipt, receipt.store)
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
     async def photo(
@@ -155,7 +172,29 @@ class ReceiptsController(Controller):
         read, and so do more than 8 images, an image with more pixels than a phone photo, or
         images that take too long to read."""
         text = await read_photo([await file.read() for file in data.file])
-        return await match_receipt(db_session, household_id, parse_text(text, PHOTO_PARSERS))
+        receipt = parse_text(text, PHOTO_PARSERS)
+        return await match_receipt(db_session, household_id, receipt, receipt.store)
+
+    @get("/links")
+    async def links(
+        self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
+    ) -> list[ReceiptLink]:
+        """Every receipt line the household linked, newest first."""
+        rows = await db_session.execute(
+            select(
+                ReceiptAlias.text,
+                func.coalesce(ReceiptAlias.name, ReceiptAlias.text),
+                ReceiptAlias.store,
+                ReceiptAlias.food_id,
+                ReceiptAlias.variant,
+                ReceiptAlias.linked_by,
+                ReceiptAlias.linked_at,
+                ReceiptAlias.picked,
+            )
+            .where(ReceiptAlias.household_id == household_id)
+            .order_by(ReceiptAlias.linked_at.desc(), ReceiptAlias.text)
+        )
+        return [ReceiptLink(*row) for row in rows]
 
     @get("/waiting")
     async def waiting(
@@ -185,7 +224,7 @@ class ReceiptsController(Controller):
         it arrived count."""
         row = (
             await db_session.execute(
-                select(WaitingReceipt.lines, WaitingReceipt.missing).where(
+                select(WaitingReceipt.lines, WaitingReceipt.missing, WaitingReceipt.store).where(
                     WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id
                 )
             )
@@ -193,7 +232,7 @@ class ReceiptsController(Controller):
         if row is None:
             raise NotFoundException()
         receipt = msgspec.convert({"lines": row.lines, "missing": row.missing}, ParsedReceipt)
-        return await match_receipt(db_session, household_id, receipt)
+        return await match_receipt(db_session, household_id, receipt, row.store)
 
     @delete("/waiting/{receipt_id:uuid}", status_code=204)
     async def throw_away(
@@ -221,7 +260,9 @@ def parse_text(text: str, parsers: Parsers) -> StoreReceipt:
     return parsed
 
 
-async def match_receipt(db: AsyncSession, household_id: UUID, parsed: ParsedReceipt) -> Receipt:
+async def match_receipt(
+    db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
+) -> Receipt:
     """The receipt's items, each with the food its alias links or a search on its name finds."""
     names = {line.text: line.name for line in parsed.lines if line.text is not None}
     rows = await db.execute(
@@ -252,4 +293,5 @@ async def match_receipt(db: AsyncSession, household_id: UUID, parsed: ParsedRece
             for line in parsed.lines
         ],
         missing=parsed.missing,
+        store=store,
     )

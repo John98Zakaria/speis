@@ -16,6 +16,7 @@ from speis.stock.apply import (
     Move,
     Open,
     SetExpiry,
+    SetFood,
     SetLevel,
     SetVariant,
     Units,
@@ -26,6 +27,8 @@ FoodName = Annotated[str, Meta(min_length=1, max_length=60)]
 ShoppingText = Annotated[str, Meta(min_length=1, max_length=80)]
 RECEIPT_TEXT_LENGTH = 80
 ReceiptText = Annotated[str, Meta(min_length=1, max_length=RECEIPT_TEXT_LENGTH)]
+StoreKey = Annotated[str, Meta(min_length=1, max_length=20)]
+LinkSource = Literal["barcode", "receipt_line"]
 
 
 class CreateFood(Struct, tag="create_food", kw_only=True):
@@ -121,7 +124,8 @@ class ShoppingRemove(Struct, tag="shopping_remove", kw_only=True):
 
 class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
     """Remembers that a barcode is this food and variant, replacing an earlier link.
-    `pack_size` is the pieces in this package, for a food counted by the piece."""
+    `pack_size` is the pieces in this package, for a food counted by the piece. `picked` is
+    false when the member kept the food Speis guessed, and true when they chose it."""
 
     id: UUID
     occurred_at: datetime
@@ -129,17 +133,32 @@ class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
     food_id: UUID
     variant: Variant | None = None
     pack_size: Units | None = None
+    picked: bool = True
 
 
 class LinkReceiptText(NormalizesVariant, Struct, tag="link_receipt_text", kw_only=True):
     """Remembers that a receipt line is this food and variant, or with no food that it is not
-    food, replacing an earlier link."""
+    food, replacing an earlier link. `picked` is false when the member kept the food Speis
+    guessed. `store` and `name` are where the line was printed and how, for the list of links."""
 
     id: UUID
     occurred_at: datetime
     text: ReceiptText
     food_id: UUID | None
     variant: Variant | None = None
+    picked: bool = True
+    store: StoreKey | None = None
+    name: ReceiptText | None = None
+
+
+class ForgetLink(Struct, tag="forget_link", kw_only=True):
+    """Forgets what a barcode or receipt line is, so the next scan or receipt asks again. `key`
+    is the barcode, or the receipt line's text."""
+
+    id: UUID
+    occurred_at: datetime
+    source: LinkSource
+    key: ReceiptText
 
 
 class Undo(Struct, tag="undo", kw_only=True):
@@ -162,12 +181,14 @@ Command = (
     | SetExpiry
     | Confirm
     | SetVariant
+    | SetFood
     | CreateFood
     | RenameFood
     | SetPackSize
     | SetMinQuantity
     | LinkBarcode
     | LinkReceiptText
+    | ForgetLink
     | ShoppingAdd
     | ShoppingCheck
     | ShoppingClaim
@@ -191,12 +212,14 @@ CommandKind = Literal[
     "set_expiry",
     "confirm",
     "set_variant",
+    "set_food",
     "create_food",
     "rename_food",
     "set_pack_size",
     "set_min_quantity",
     "link_barcode",
     "link_receipt_text",
+    "forget_link",
     "shopping_add",
     "shopping_check",
     "shopping_claim",
@@ -235,6 +258,8 @@ UNDOABLE: frozenset[str] = frozenset(
         "set_expiry",
         "confirm",
         "set_variant",
+        "set_food",
+        "forget_link",
         "shopping_add",
         "shopping_check",
         "shopping_set_quantity",

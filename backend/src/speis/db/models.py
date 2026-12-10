@@ -292,6 +292,9 @@ class LotRow(Base):
     last_confirmed_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    # The barcode or receipt line the lot was added from, so a wrong match can be fixed later.
+    barcode: Mapped[str | None]
+    receipt_text: Mapped[str | None]
 
 
 class EventRow(Base):
@@ -369,6 +372,10 @@ class BarcodeAlias(Base):
     variant: Mapped[str | None]
     # The pieces in this package, for a food counted by the piece.
     pack_size: Mapped[int | None]
+    linked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    linked_at: Mapped[datetime]
+    # A member chose the food; false: they kept the food Speis guessed.
+    picked: Mapped[bool]
 
 
 class ReceiptAlias(Base):
@@ -380,6 +387,13 @@ class ReceiptAlias(Base):
     text: Mapped[str] = mapped_column(primary_key=True)
     food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
     variant: Mapped[str | None]
+    linked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    linked_at: Mapped[datetime]
+    # A member chose the food; false: they kept the food Speis guessed.
+    picked: Mapped[bool]
+    # The store the line was last linked from, and its printed name, for the list of links.
+    store: Mapped[str | None]
+    name: Mapped[str | None]
 
 
 class Recipe(Base):

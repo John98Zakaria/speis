@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   useHousehold,
   useHouseholdAdmin,
+  useRememberedLinks,
   useSetLanguage,
   useSignOut,
 } from "../../../../data/queries";
@@ -14,6 +15,7 @@ import { Members } from "../../../../household/Members";
 import { useServerChange } from "../../../../household/parts";
 import { ReceiptMail } from "../../../../household/ReceiptMail";
 import { Reminder } from "../../../../household/Reminder";
+import { GuessMark } from "../../../../ui/FixSheet";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import type { Household, Language } from "../../../../ui/model";
@@ -96,6 +98,8 @@ function HouseholdSettings() {
         <Icon name="chevronRight" className="text-ink-2" />
       </Link>
 
+      <RemembersRow householdId={householdId} />
+
       {household && (
         <>
           <Members household={household} />
@@ -170,6 +174,42 @@ function Title({ household }: { household: Household }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** The way to "What Speis remembers", with how many links are Speis's unchecked guesses. */
+function RemembersRow({ householdId }: { householdId: string }) {
+  const { t } = useTranslation();
+  const links = useRememberedLinks(householdId);
+  const guessed = links?.filter((link) => !link.picked).length ?? 0;
+  return (
+    <Link
+      to="/h/$householdId/remembers"
+      params={{ householdId }}
+      className="pressable flex min-h-[64px] items-center gap-3 rounded-2xl bg-card px-4 py-2 text-base font-extrabold text-ink no-underline"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+        <Icon name="barcode" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block">{t("remembers.title")}</span>
+        {links && links.length > 0 && (
+          <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-ink-2">
+            {t("remembers.summary", { count: links.length })}
+            {guessed > 0 && (
+              <>
+                {" · "}
+                <GuessMark />
+                <span className="font-extrabold text-amber-ink">
+                  {t("remembers.summaryGuessed", { count: guessed })}
+                </span>
+              </>
+            )}
+          </span>
+        )}
+      </span>
+      <Icon name="chevronRight" className="text-ink-2" />
+    </Link>
   );
 }
 

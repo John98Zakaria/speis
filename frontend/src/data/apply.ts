@@ -18,7 +18,8 @@ export type LotCommand =
   | Schemas["Move"]
   | Schemas["SetExpiry"]
   | Schemas["Confirm"]
-  | Schemas["SetVariant"];
+  | Schemas["SetVariant"]
+  | Schemas["SetFood"];
 export type Outcome = { stock: Lot[]; units: number };
 
 const LEVEL_ORDER = { low: 0, half: 1, full: 2 } as const;
@@ -83,6 +84,9 @@ export function touchedKeys(command: LotCommand): LotKey[] {
       return [command.lot, { ...keyOf(command.lot), expires_on: command.opened_expires_on }];
     case "set_variant":
       return [command.lot, { ...keyOf(command.lot), variant: command.variant }];
+    case "set_food":
+      if (command.food_id == null) return [command.lot];
+      return [command.lot, { ...keyOf(command.lot), food_id: command.food_id }];
     default:
       return [command.lot];
   }
@@ -94,6 +98,7 @@ function before(a: string, b: string): boolean {
 
 export function merge(existing: Lot, incoming: Lot): Lot {
   const first = before(incoming.added_at, existing.added_at) ? incoming : existing;
+  const second = first === incoming ? existing : incoming;
   const last = before(existing.last_confirmed_at, incoming.last_confirmed_at) ? incoming : existing;
   const opened = [existing.opened_on, incoming.opened_on].filter((d): d is string => d != null);
   return {
@@ -111,6 +116,8 @@ export function merge(existing: Lot, incoming: Lot): Lot {
     added_at: first.added_at,
     last_confirmed_at: last.last_confirmed_at,
     last_confirmed_by: last.last_confirmed_by,
+    barcode: first.barcode ?? second.barcode ?? null,
+    receipt_text: first.receipt_text ?? second.receipt_text ?? null,
   };
 }
 
@@ -188,6 +195,8 @@ export function apply(
       added_at: command.occurred_at,
       last_confirmed_at: command.occurred_at,
       last_confirmed_by: actor,
+      barcode: command.barcode ?? null,
+      receipt_text: command.receipt_text ?? null,
     });
     return stock.done(units);
   }
@@ -263,6 +272,11 @@ export function apply(
       if (command.variant === (lot.variant ?? null)) return stock.done(0);
       stock.delete(lot);
       stock.put({ ...lot, variant: command.variant });
+      return stock.done(lot.units);
+    case "set_food":
+      if (command.food_id === lot.food_id) return stock.done(0);
+      stock.delete(lot);
+      if (command.food_id != null) stock.put({ ...lot, food_id: command.food_id });
       return stock.done(lot.units);
   }
 }

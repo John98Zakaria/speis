@@ -7,7 +7,7 @@ import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import { HOLDABLE, useLongPress } from "../../../../ui/longPress";
-import { MoveSheet } from "../../../../ui/MoveSheet";
+import { MoveSheet, opensSheet } from "../../../../ui/MoveSheet";
 import {
   agoLabel,
   byFood,
@@ -46,7 +46,8 @@ function Inventory() {
   const [locationId, setLocationId] = useState<string | null>(null);
   const [category, setCategory] = useState<Category | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
-  const onMove = (household?.locations.length ?? 0) > 1 ? setMoving : null;
+  const canMove = (household?.locations.length ?? 0) > 1;
+  const onMove = (lot: StockItem) => opensSheet(canMove, lot) && setMoving(lot);
 
   const items = stock.data ?? [];
   // Each row of chips counts what the other row lets through.

@@ -1660,6 +1660,9 @@
                                             "$ref": "#/components/schemas/SetVariant"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/SetFood"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/CreateFood"
                                         },
                                         {
@@ -1676,6 +1679,9 @@
                                         },
                                         {
                                             "$ref": "#/components/schemas/LinkReceiptText"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ForgetLink"
                                         },
                                         {
                                             "$ref": "#/components/schemas/ShoppingAdd"
@@ -2364,6 +2370,79 @@
                                             "$ref": "#/components/schemas/Unknown"
                                         }
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/receipts/links": {
+            "get": {
+                "summary": "Links",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsLinksLinks",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/ReceiptLink"
+                                    },
+                                    "type": "array"
                                 }
                             }
                         }
@@ -3459,6 +3538,26 @@
                         "maximum": 999,
                         "minimum": 1
                     },
+                    "barcode": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "receipt_text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "add"
@@ -3504,13 +3603,34 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "linked_by": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "linked_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "picked": {
+                        "type": "boolean"
                     }
                 },
                 "type": "object",
                 "required": [
                     "barcode",
                     "food_id",
+                    "linked_at",
+                    "linked_by",
                     "pack_size",
+                    "picked",
                     "variant"
                 ],
                 "title": "Alias"
@@ -3806,12 +3926,14 @@
                             "set_expiry",
                             "confirm",
                             "set_variant",
+                            "set_food",
                             "create_food",
                             "rename_food",
                             "set_pack_size",
                             "set_min_quantity",
                             "link_barcode",
                             "link_receipt_text",
+                            "forget_link",
                             "shopping_add",
                             "shopping_check",
                             "shopping_claim",
@@ -3894,6 +4016,9 @@
                                 "$ref": "#/components/schemas/SetVariant"
                             },
                             {
+                                "$ref": "#/components/schemas/SetFood"
+                            },
+                            {
                                 "$ref": "#/components/schemas/CreateFood"
                             },
                             {
@@ -3910,6 +4035,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/LinkReceiptText"
+                            },
+                            {
+                                "$ref": "#/components/schemas/ForgetLink"
                             },
                             {
                                 "$ref": "#/components/schemas/ShoppingAdd"
@@ -4167,6 +4295,43 @@
                     "variants"
                 ],
                 "title": "FoodOut"
+            },
+            "ForgetLink": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "source": {
+                        "type": "string",
+                        "enum": [
+                            "barcode",
+                            "receipt_line"
+                        ]
+                    },
+                    "key": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "forget_link"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "key",
+                    "occurred_at",
+                    "source",
+                    "type"
+                ],
+                "title": "ForgetLink"
             },
             "ForwardingRequest": {
                 "properties": {
@@ -4585,6 +4750,10 @@
                         "maximum": 999,
                         "minimum": 1
                     },
+                    "picked": {
+                        "type": "boolean",
+                        "default": true
+                    },
                     "type": {
                         "type": "string",
                         "const": "link_barcode"
@@ -4636,6 +4805,34 @@
                             }
                         ],
                         "maxLength": 40
+                    },
+                    "picked": {
+                        "type": "boolean",
+                        "default": true
+                    },
+                    "store": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 20,
+                        "minLength": 1
+                    },
+                    "name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 80,
+                        "minLength": 1
                     },
                     "type": {
                         "type": "string",
@@ -4822,6 +5019,26 @@
                             {
                                 "type": "string",
                                 "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "barcode": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "receipt_text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
                             },
                             {
                                 "type": "null"
@@ -5348,12 +5565,16 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "store": {
+                        "type": "string"
                     }
                 },
                 "type": "object",
                 "required": [
                     "items",
-                    "missing"
+                    "missing",
+                    "store"
                 ],
                 "title": "Receipt"
             },
@@ -5412,6 +5633,77 @@
                     "units"
                 ],
                 "title": "ReceiptItem"
+            },
+            "ReceiptLink": {
+                "properties": {
+                    "text": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "store": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "linked_by": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "linked_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "picked": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "linked_at",
+                    "linked_by",
+                    "name",
+                    "picked",
+                    "store",
+                    "text",
+                    "variant"
+                ],
+                "title": "ReceiptLink"
             },
             "ReceiptUpload": {
                 "properties": {
@@ -5613,6 +5905,45 @@
                     "type"
                 ],
                 "title": "SetExpiry"
+            },
+            "SetFood": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "lot": {
+                        "$ref": "#/components/schemas/LotKey"
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "set_food"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "food_id",
+                    "id",
+                    "lot",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "SetFood"
             },
             "SetLevel": {
                 "properties": {

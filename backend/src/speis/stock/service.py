@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from math import ceil
 from typing import Any
@@ -40,6 +40,7 @@ from speis.stock.apply import (
     LotKey,
     Move,
     SetExpiry,
+    SetFood,
     SetLevel,
     UseUp,
     apply,
@@ -50,8 +51,10 @@ from speis.stock.commands import (
     Command,
     CommandResult,
     CreateFood,
+    ForgetLink,
     LinkBarcode,
     LinkReceiptText,
+    LinkSource,
     Rejected,
     RenameFood,
     SetMinQuantity,
@@ -94,6 +97,27 @@ class ShoppingEntry(Struct, kw_only=True):
 SHOPPING_FIELDS = ShoppingEntry.__struct_fields__
 
 
+class LinkKey(Struct, frozen=True):
+    """A barcode, or a receipt line's text, that the household linked to a food."""
+
+    source: LinkSource
+    key: str
+
+
+class LinkState(Struct, kw_only=True):
+    """What a link says. `food_id` None: the receipt line is not food. `pack_size` is a
+    barcode's, `store` and `name` a receipt line's."""
+
+    food_id: UUID | None
+    variant: str | None
+    linked_by: UUID | None
+    linked_at: datetime
+    picked: bool
+    pack_size: int | None = None
+    store: str | None = None
+    name: str | None = None
+
+
 class Record(Struct, kw_only=True):
     """What an event stores besides the command: the state before it, for undo and history."""
 
@@ -102,6 +126,7 @@ class Record(Struct, kw_only=True):
     lot_expires_on: date | None = None
     lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
     shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
+    links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)
 
 
 class Context(Struct, frozen=True):
@@ -145,7 +170,12 @@ async def run_commands(
             .where(EventRow.household_id == household_id, EventRow.id == command.id)
             .values(
                 payload=msgspec.to_builtins(
-                    {"command": command, "lots": record.lots, "shopping": record.shopping}
+                    {
+                        "command": command,
+                        "lots": record.lots,
+                        "shopping": record.shopping,
+                        "links": record.links,
+                    }
                 ),
                 food_id=record.food_id,
                 units=record.units,
@@ -167,45 +197,44 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             if not is_valid_barcode(command.barcode):
                 raise Rejected("invalid_barcode")
             await _require_food(db, ctx, command.food_id)
-            statement = pg_insert(BarcodeAlias).values(
-                household_id=ctx.household_id,
-                barcode=command.barcode,
+            state = LinkState(
                 food_id=command.food_id,
                 variant=command.variant,
                 pack_size=command.pack_size,
+                linked_by=ctx.user_id,
+                linked_at=command.occurred_at,
+                picked=command.picked,
             )
-            await db.execute(
-                statement.on_conflict_do_update(
-                    index_elements=[BarcodeAlias.household_id, BarcodeAlias.barcode],
-                    set_={
-                        column: statement.excluded[column]
-                        for column in ("food_id", "variant", "pack_size")
-                    },
-                )
-            )
-            return Record(food_id=command.food_id)
+            link = await _replace_link(db, ctx, LinkKey("barcode", command.barcode), state)
+            return Record(food_id=command.food_id, links=[link])
         case LinkReceiptText():
             text = receipt_text(command.text)
             if not text:
                 raise Rejected("invalid_entry")
             if command.food_id is not None:
                 await _require_food(db, ctx, command.food_id)
-            statement = pg_insert(ReceiptAlias).values(
-                household_id=ctx.household_id,
-                text=text,
-                food_id=command.food_id,
-                variant=command.variant,
+            link = await _replace_link(
+                db,
+                ctx,
+                LinkKey("receipt_line", text),
+                lambda before: LinkState(
+                    food_id=command.food_id,
+                    variant=command.variant,
+                    linked_by=ctx.user_id,
+                    linked_at=command.occurred_at,
+                    picked=command.picked,
+                    store=command.store or (before.store if before else None),
+                    name=command.name or (before.name if before else None) or text,
+                ),
             )
-            await db.execute(
-                statement.on_conflict_do_update(
-                    index_elements=[ReceiptAlias.household_id, ReceiptAlias.text],
-                    set_={
-                        "food_id": statement.excluded.food_id,
-                        "variant": statement.excluded.variant,
-                    },
-                )
+            return Record(food_id=command.food_id, links=[link])
+        case ForgetLink():
+            key = LinkKey(
+                command.source,
+                receipt_text(command.key) if command.source == "receipt_line" else command.key,
             )
-            return Record(food_id=command.food_id)
+            link = await _replace_link(db, ctx, key, None)
+            return Record(food_id=link[1].food_id if link[1] else None, links=[link])
         case SetPackSize():
             food = await _require_own_food(db, ctx, command.food_id)
             food.pack_size = command.pack_size
@@ -235,6 +264,101 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return await _undo(db, ctx, command)
         case _:
             return await _lot_command(db, ctx, command)
+
+
+async def _find_link(db: AsyncSession, ctx: Context, key: LinkKey) -> LinkState | None:
+    table, column, fields = _LINK_TABLES[key.source]
+    row = (
+        await db.execute(
+            select(*(getattr(table, name) for name in fields))
+            .where(table.household_id == ctx.household_id, column == key.key)
+            .with_for_update()
+        )
+    ).one_or_none()
+    return None if row is None else LinkState(**row._mapping)
+
+
+async def _replace_link(
+    db: AsyncSession,
+    ctx: Context,
+    key: LinkKey,
+    new: LinkState | Callable[[LinkState | None], LinkState | None] | None,
+) -> tuple[LinkKey, LinkState | None]:
+    """Sets what a barcode or receipt line is, or with None forgets it, and returns the state
+    before. `new` may be built from that state, to keep what the command leaves out."""
+    before = await _find_link(db, ctx, key)
+    state = new(before) if callable(new) else new
+    table, column, fields = _LINK_TABLES[key.source]
+    if state is None:
+        await db.execute(
+            delete(table).where(table.household_id == ctx.household_id, column == key.key)
+        )
+        return key, before
+    values = {name: getattr(state, name) for name in fields}
+    statement = pg_insert(table).values(
+        household_id=ctx.household_id, **{column.key: key.key}, **values
+    )
+    await db.execute(
+        statement.on_conflict_do_update(
+            index_elements=[table.household_id, column],
+            set_={name: statement.excluded[name] for name in fields},
+        )
+    )
+    return key, before
+
+
+LINK_FIELDS = ("food_id", "variant", "linked_by", "linked_at", "picked")
+BARCODE_LINK_FIELDS = (*LINK_FIELDS, "pack_size")
+RECEIPT_LINK_FIELDS = (*LINK_FIELDS, "store", "name")
+_LINK_TABLES = {
+    "barcode": (BarcodeAlias, BarcodeAlias.barcode, BARCODE_LINK_FIELDS),
+    "receipt_line": (ReceiptAlias, ReceiptAlias.text, RECEIPT_LINK_FIELDS),
+}
+
+
+async def _relink(
+    db: AsyncSession, ctx: Context, lot: Lot, command: SetFood
+) -> list[tuple[LinkKey, LinkState | None]]:
+    """The code and receipt line a lot came from now name the lot's new food, as the member's
+    choice. A code cannot be "not food", so with no food its link is forgotten."""
+    links = []
+    if lot.barcode is not None:
+        food_id = command.food_id
+        links.append(
+            await _replace_link(
+                db,
+                ctx,
+                LinkKey("barcode", lot.barcode),
+                None
+                if food_id is None
+                else lambda before: LinkState(
+                    food_id=food_id,
+                    variant=lot.variant,
+                    linked_by=ctx.user_id,
+                    linked_at=command.occurred_at,
+                    picked=True,
+                    pack_size=before.pack_size if before else None,
+                ),
+            )
+        )
+    if (text := lot.receipt_text) is not None:
+        links.append(
+            await _replace_link(
+                db,
+                ctx,
+                LinkKey("receipt_line", text),
+                lambda before: LinkState(
+                    food_id=command.food_id,
+                    variant=lot.variant if command.food_id else None,
+                    linked_by=ctx.user_id,
+                    linked_at=command.occurred_at,
+                    picked=True,
+                    store=before.store if before else None,
+                    name=(before.name if before else None) or text,
+                ),
+            )
+        )
+    return links
 
 
 async def _require_own_food(db: AsyncSession, ctx: Context, food_id: UUID) -> Food:
@@ -332,6 +456,13 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
     needs_review = False
     match command:
         case Add():
+            # The units arrived whatever the code says, so a code no link could use is dropped.
+            if command.barcode is not None and not is_valid_barcode(command.barcode):
+                command = structs.replace(command, barcode=None)
+            if command.receipt_text is not None:
+                command = structs.replace(
+                    command, receipt_text=receipt_text(command.receipt_text) or None
+                )
             food = await _require_food(db, ctx, command.food_id)
             location = await _require_location(db, ctx, command.location_id)
             if command.expires_on is None:
@@ -343,6 +474,8 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 needs_review = predicted_shelf_life(recent, catalog_days) is None
         case Move() | Freeze():
             await _require_location(db, ctx, command.to_location_id)
+        case SetFood() if command.food_id is not None:
+            await _require_food(db, ctx, command.food_id)
         case _:
             pass
     keys = list(dict.fromkeys(touched_keys(command)))
@@ -359,6 +492,12 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
     )
     if isinstance(command, SetExpiry) and (lot := before.get(command.lot)) is not None:
         await _remember_correction(db, ctx, lot, command)
+    if (
+        isinstance(command, SetFood)
+        and (lot := before.get(command.lot)) is not None
+        and command.food_id != lot.food_id
+    ):
+        record.links = await _relink(db, ctx, lot, command)
     if isinstance(command, Add):
         await _remember_add(db, ctx, command)
         packs = (
@@ -651,10 +790,12 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     stored = msgspec.convert(event.payload, StoredState)
     lots = await _replace_lots(db, ctx, stored.lots) if stored.lots else []
     shopping = [await _replace_entry(db, ctx, key, entry) for key, entry in stored.shopping]
+    links = [await _replace_link(db, ctx, key, state) for key, state in stored.links]
     event.undone_by = command.id
-    return Record(food_id=event.food_id, lots=lots, shopping=shopping)
+    return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)
 
 
 class StoredState(Struct):
     lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
     shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
+    links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)

@@ -577,3 +577,88 @@ describe("unpack session", () => {
     });
   });
 });
+
+describe("fixing what a code added", () => {
+  const context = () => {
+    let counter = 0;
+    return {
+      locations,
+      today: "2026-12-04",
+      newId: () => `cmd-${++counter}`,
+      now: () => "2026-12-04T18:00:00+01:00",
+    };
+  };
+  function sentBy(events: UnpackEvent[]): { state: UnpackState; sent: Command[] } {
+    const ctx = context();
+    let state = initialUnpack;
+    const sent: Command[] = [];
+    for (const event of events) {
+      const step = unpack(state, event, ctx);
+      state = step.state;
+      sent.push(...step.send);
+    }
+    return { state, sent };
+  }
+  const scanned = (kind: "known" | "suggested"): UnpackEvent[] => [
+    { type: "read", barcode: "4001513000613" },
+    {
+      type: "resolved",
+      result: {
+        kind,
+        barcode: "4001513000613",
+        food: cream,
+        variant: null,
+        productName: null,
+        packSize: null,
+      },
+    },
+  ];
+
+  it("adds a scanned lot with its code, so the lot can be fixed later", () => {
+    const { sent } = sentBy(scanned("known"));
+
+    expect(sent).toMatchObject([{ type: "add", food_id: "cream", barcode: "4001513000613" }]);
+  });
+
+  it("links a guess the member kept as Speis's, and another food as the member's", () => {
+    const kept = sentBy([...scanned("suggested"), { type: "commit" }]).sent;
+    const picked = sentBy([
+      ...scanned("suggested"),
+      { type: "pick", food: milk },
+      { type: "commit" },
+    ]).sent;
+
+    expect(kept.find((c) => c.type === "link_barcode")).toMatchObject({ picked: false });
+    expect(picked.find((c) => c.type === "link_barcode")).toMatchObject({
+      food_id: "milk",
+      picked: true,
+    });
+  });
+
+  it("offers a fix only for a row a remembered code added unseen", () => {
+    expect(sentBy(scanned("known")).state.session[0]?.remembered).toBe(true);
+    expect(sentBy([...scanned("suggested"), { type: "commit" }]).state.session[0]?.remembered).toBe(
+      false,
+    );
+  });
+
+  it("moves the row's lot to the picked food, and undo puts the row back", () => {
+    const added = sentBy(scanned("known")).state.session[0];
+    if (!added) throw new Error("nothing added");
+    const { state, sent } = sentBy([
+      ...scanned("known"),
+      { type: "set_entry_food", entryId: added.id, food: milk },
+    ]);
+
+    expect(sent.at(-1)).toMatchObject({
+      type: "set_food",
+      lot: { food_id: "cream", location_id: "fridge", expires_on: "2026-12-11", variant: null },
+      food_id: "milk",
+    });
+    expect(state.session[0]).toMatchObject({ food: milk, remembered: false });
+    expect(state.session[0]?.commands).toEqual([added.id, sent.at(-1)?.id]);
+    const back = unpack(state, { type: "restore_entry", entry: added }, context());
+    expect(back.state.session[0]).toEqual(added);
+    expect(back.send).toEqual([]);
+  });
+});

@@ -58,6 +58,8 @@ async def test_an_add_shows_in_the_stock(anna: Home) -> None:
             "added_at": "2026-12-04T17:30:00Z",
             "last_confirmed_at": "2026-12-04T17:30:00Z",
             "last_confirmed_by": anna_id,
+            "barcode": None,
+            "receipt_text": None,
         }
     ]
 

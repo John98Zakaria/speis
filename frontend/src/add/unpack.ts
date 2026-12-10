@@ -18,6 +18,10 @@ export type Draft = {
   food: FoodChoice;
   /** The scanned code, so a confirmed food can be linked to it. */
   barcode: string | null;
+  /** The receipt line's key, so the lot can find its line when the match was wrong. */
+  receiptText: string | null;
+  /** The food Speis guessed. Linking any other food counts as the member's own pick. */
+  offeredFoodId: string | null;
   /** The food the code is already linked to on the server, if any. */
   linkedFoodId: string | null;
   /** The variety the code is linked with, so a changed one is linked again. */
@@ -54,6 +58,9 @@ export type SessionEntry = {
   variant: string | null;
   location: Location;
   barcode: string | null;
+  receiptText: string | null;
+  /** A remembered code added it at once, so nobody saw which food it became. */
+  remembered: boolean;
   expiresOn: IsoDate | null;
   dateKind: DateKind;
   estimated: boolean;
@@ -99,6 +106,10 @@ export type UnpackEvent =
     }
   | { type: "set_date"; entryId: string; expiresOn: IsoDate; dateKind: DateKind }
   | { type: "set_entry_variant"; entryId: string; variant: string }
+  /** "Nicht das?": the row's lot is another food, and its code is linked to that one. */
+  | { type: "set_entry_food"; entryId: string; food: FoodChoice }
+  /** Undo of a fix: the row is as it was, and the server takes the fix back on its own. */
+  | { type: "restore_entry"; entry: SessionEntry }
   | { type: "undo"; entryId: string }
   | { type: "added"; entries: SessionEntry[] };
 
@@ -150,6 +161,8 @@ export function draftFor(
     Pick<
       Draft,
       | "barcode"
+      | "receiptText"
+      | "offeredFoodId"
       | "linkedFoodId"
       | "linkedVariant"
       | "variant"
@@ -166,6 +179,8 @@ export function draftFor(
   return {
     food,
     barcode: null,
+    receiptText: null,
+    offeredFoodId: null,
     linkedFoodId: null,
     linkedVariant: null,
     variant: "",
@@ -204,7 +219,16 @@ function addCommand(
   context: UnpackContext,
   lot: Pick<
     SessionEntry,
-    "food" | "variant" | "location" | "expiresOn" | "dateKind" | "units" | "estimated" | "packSize"
+    | "food"
+    | "variant"
+    | "location"
+    | "expiresOn"
+    | "dateKind"
+    | "units"
+    | "estimated"
+    | "packSize"
+    | "barcode"
+    | "receiptText"
   >,
 ): AddCommand {
   return {
@@ -218,6 +242,8 @@ function addCommand(
     estimated: lot.estimated,
     variant: lot.variant,
     ...(lot.packSize === null ? {} : { pack_size: lot.packSize }),
+    ...(lot.barcode === null ? {} : { barcode: lot.barcode }),
+    ...(lot.receiptText === null ? {} : { receipt_text: lot.receiptText }),
   };
 }
 
@@ -257,6 +283,7 @@ function linkCommand(
   context: UnpackContext,
   barcode: string,
   lot: Pick<SessionEntry, "food" | "variant" | "packSize">,
+  picked = true,
 ): Command {
   return {
     type: "link_barcode",
@@ -265,6 +292,7 @@ function linkCommand(
     food_id: lot.food.id,
     variant: lot.variant,
     ...(lot.packSize === null ? {} : { pack_size: lot.packSize }),
+    picked,
   };
 }
 
@@ -292,7 +320,8 @@ export function commit(
   const command = addCommand(context, { ...draft, variant, estimated });
   const send: Command[] = [...before, command];
   if (draft.barcode && relinks(draft, variant)) {
-    send.push(linkCommand(context, draft.barcode, { ...draft, variant }));
+    const picked = draft.food.id !== draft.offeredFoodId;
+    send.push(linkCommand(context, draft.barcode, { ...draft, variant }, picked));
   }
   const commands = [command.id];
   const listed = draft.shoppingItem;
@@ -312,6 +341,8 @@ export function commit(
       variant,
       location: draft.location,
       barcode: draft.barcode,
+      receiptText: draft.receiptText,
+      remembered: false,
       expiresOn: draft.expiresOn,
       dateKind: draft.dateKind,
       estimated,
@@ -395,6 +426,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       }
       const draft = draftFor(result.food, context, {
         barcode: result.barcode,
+        offeredFoodId: result.kind === "suggested" ? result.food.id : null,
         linkedFoodId: result.kind === "known" ? result.food.id : null,
         linkedVariant: result.variant,
         variant: result.variant ?? describedVariant(result.food, result.productName),
@@ -403,7 +435,8 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
       });
       if (result.kind === "known") {
         const { entry, send } = commit(draft, context);
-        return done({ sheet: empty, session: [...state.session, entry] }, send, true);
+        const remembered = { ...entry, remembered: true };
+        return done({ sheet: empty, session: [...state.session, remembered] }, send, true);
       }
       return done({ ...state, sheet: { kind: "draft", draft } });
     }
@@ -412,6 +445,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         sheet.kind === "draft"
           ? {
               barcode: sheet.draft.barcode,
+              offeredFoodId: sheet.draft.offeredFoodId,
               linkedFoodId: sheet.draft.linkedFoodId,
               linkedVariant: sheet.draft.linkedVariant,
               variant: keptVariant(sheet.draft, event.food, sheet.draft.productName),
@@ -524,6 +558,27 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         [command, ...link],
       );
     }
+    case "set_entry_food": {
+      const entry = state.session.find((e) => e.id === event.entryId);
+      if (!entry || entry.undone || entry.food.id === event.food.id) return done(state);
+      const command: Command = {
+        type: "set_food",
+        ...stamp(context),
+        lot: entryLot(entry),
+        food_id: event.food.id,
+      };
+      return done(
+        withEntry(state, entry.id, (e) => ({
+          ...e,
+          food: event.food,
+          remembered: false,
+          commands: [...e.commands, command.id],
+        })),
+        [command],
+      );
+    }
+    case "restore_entry":
+      return done(withEntry(state, event.entry.id, () => event.entry));
     case "undo":
       return done(withEntry(state, event.entryId, (e) => ({ ...e, undone: true })));
     case "added":

@@ -13,6 +13,7 @@ export type ApiEvent = Schemas["EventOut"];
 export type ApiShoppingEntry = Schemas["ShoppingEntry"];
 export type ApiTrip = Schemas["Trip"];
 export type Alias = Schemas["Alias"];
+export type ReceiptLink = Schemas["ReceiptLink"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
@@ -33,6 +34,8 @@ export interface SpeisData {
   stock(householdId: string): Promise<ApiStock>;
   foods(householdId: string): Promise<ApiCatalog>;
   barcodes(householdId: string): Promise<Alias[]>;
+  /** The receipt lines the household linked, the newest first. */
+  receiptLinks(householdId: string): Promise<ReceiptLink[]>;
   recipes(householdId: string): Promise<ApiRecipe[]>;
   events(householdId: string, foodId: string): Promise<Schemas["EventPage"]>;
   resolveBarcode(householdId: string, barcode: string): Promise<Resolution>;

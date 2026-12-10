@@ -8,7 +8,7 @@ import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import { MoveSheet, useCanMove } from "../../../../ui/MoveSheet";
+import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
 import {
   daysBetween,
   formatDate,
@@ -158,7 +158,7 @@ function Groups({
             open={openId === item.id}
             onOpenChange={(open) => setOpenId(open ? item.id : null)}
             onAction={(action) => act(item, action)}
-            onMove={canMove ? () => move(item) : null}
+            onMove={opensSheet(canMove, item) ? () => move(item) : null}
           />
         ))}
       </section>
