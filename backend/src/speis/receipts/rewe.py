@@ -23,6 +23,11 @@ _HEADER = re.compile("EUR")
 _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
+# OCR puts words of about one height on one line. The `EUR` over the prices stands between the
+# `UID Nr.` line, the last of the store's head, and the first item, so on a flat photo it can
+# join either.
+_JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
+_UID = re.compile(r"UID\b")
 
 
 class _Rules(NamedTuple):
@@ -82,7 +87,21 @@ def parse_nahkauf(text: str) -> ParsedReceipt:
 
 def parse_rewe_photo(text: str) -> ParsedReceipt:
     """The items of a photo of a paper receipt. Its prices play no part."""
-    return _parse(text, _PHOTO)
+    return _parse(_header_apart(text), _PHOTO)
+
+
+def _header_apart(text: str) -> str:
+    """The text with an `EUR` header that OCR joined to the line above or below it on a line of
+    its own: under the `UID Nr.` line, or else over the first item."""
+    lines = text.splitlines()
+    for i, line in enumerate(map(str.strip, lines)):
+        if _HEADER.fullmatch(line) or _PHOTO.total.fullmatch(line):
+            break
+        if joined := _JOINED.fullmatch(line):
+            other = joined["line"]
+            lines[i : i + 1] = [other, "EUR"] if _UID.match(other) else ["EUR", other]
+            return "\n".join(lines)
+    return text
 
 
 def _parse(text: str, rules: _Rules) -> ParsedReceipt:
