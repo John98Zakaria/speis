@@ -34,6 +34,9 @@ const STRICTNESS = [0.5, 0.75, 1, 1.4];
 const SHARP = 28;
 // A sheet is convex: what grew must fill most of its outline, and its four sides most of that.
 const SOLID = 0.86;
+// A sheet ends at an edge: the colour changes across its outline by at least this much. A flood
+// that ran over a pale table ends at none.
+const CLEAR = 40;
 
 type Grid = {
   columns: number;
@@ -293,7 +296,8 @@ function paperQuad(
     return inQuad(quad, { x: x + 0.5, y: (cell - x) / columns + 0.5 });
   }).length;
   if (held < near.length * 0.85) return null;
-  return { quad, edge: contrast(grid, quad) };
+  const edge = contrast(grid, quad);
+  return edge < CLEAR ? null : { quad, edge };
 }
 
 function inQuad(quad: Quad, p: Point): boolean {
