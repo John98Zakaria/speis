@@ -74,7 +74,14 @@ export async function takeStill(video: HTMLVideoElement): Promise<ImageBitmap> {
       // Some cameras refuse a photo while they stream. The video frame will do.
     }
   }
-  still ??= await createImageBitmap(video);
+  return fitStill(still ?? (await createImageBitmap(video)));
+}
+
+export async function openPhoto(file: File): Promise<ImageBitmap> {
+  return fitStill(await createImageBitmap(file, { imageOrientation: "from-image" }));
+}
+
+async function fitStill(still: ImageBitmap): Promise<ImageBitmap> {
   const size = fitted(still.width, still.height, STILL_EDGE);
   if (size.width === still.width) return still;
   const smaller = await createImageBitmap(still, {

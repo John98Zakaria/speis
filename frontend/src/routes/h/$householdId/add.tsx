@@ -345,7 +345,6 @@ function Unpack() {
     return readAndReview({ kind: "pdf", count: 1 }, async () => ({ kind: "pdf", file }));
   };
 
-  /** Images from the gallery go as they are, a photo from the scanner flat. */
   const importImages = (files: File[]) => {
     setOverlay(null);
     void readAndReview({ kind: "photo", count: files.length }, async () => ({
