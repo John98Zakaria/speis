@@ -21,6 +21,11 @@ def receipt_pdf(*items: str) -> bytes:
     return text_pdf("REWE Markt GmbH", "EUR", *items, "-" * 20, "SUMME EUR 0,00")
 
 
+def lidl_pdf() -> bytes:
+    """A one-page PDF whose text is a receipt of a store without rules of its own."""
+    return text_pdf("LIDL", "EUR", "Milch  1,19 A", "Butter  2,29 A", "zu zahlen  3,48")
+
+
 def kaufland_pdf(*items: str) -> bytes:
     """A one-page PDF whose text is a Kaufland receipt with these item lines."""
     return text_pdf("Kaufland", "Preis EUR", *items, "Summe 0,00")

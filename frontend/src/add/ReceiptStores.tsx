@@ -40,8 +40,13 @@ export const EMAIL_STORES = RECEIPT_STORES.filter(
   (store): store is Extract<ReceiptStore, { byEmail: true }> => store.byEmail,
 );
 
-/** "REWE" for the backend's store key `rewe`, "Aldi" for `aldi`. */
-export function storeName(key: string): string {
+/** The backend's key for a receipt of a store without rules of its own, whose name it does
+ * not know. */
+export const OTHER_STORE = "other";
+
+/** "REWE" for the backend's store key `rewe`, "Aldi" for `aldi`, null for `other`. */
+export function storeName(key: string): string | null {
+  if (key === OTHER_STORE) return null;
   return STORES.find((store) => store.key === key)?.name ?? key;
 }
 

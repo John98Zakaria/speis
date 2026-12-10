@@ -1,0 +1,133 @@
+"""A receipt from a store without rules of its own reads with the rules for any store, and text
+that is no receipt does not. `scripts/generic_receipts.py` prints the same comparison for every
+receipt Speis has."""
+
+import json
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+
+import msgspec
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+from speis.receipts.generic import parse_generic
+from speis.receipts.lines import NotAReceipt
+from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
+from tests.conftest import MakeUser
+from tests.stock_helpers import Home, lidl_pdf
+
+RECEIPTS = Path(__file__).parent / "receipts"
+GENERIC = RECEIPTS / "generic"
+OTHER_STORES = sorted(path for path in (GENERIC / "receipts").iterdir() if path.is_dir())
+NOT_RECEIPTS = sorted((GENERIC / "not").glob("*.txt"))
+# The corpus PDFs whose rows the rules for any store give exactly, alone. EDEKA's counter goods
+# print as a category, which only EDEKA's rules know is no product, and Wolt prints `3.19`.
+SAME_AS_THEIR_STORE = [
+    "kaufland-1",
+    "kaufland-2",
+    "kaufland-3",
+    "kaufland-4",
+    "kaufland-5",
+    "kaufland-ebon",
+    "nahkauf-ebon",
+    "rewe-ebon",
+    "rewe-paper-ebon",
+]
+
+
+def expected(receipt: Path) -> dict[str, Any]:
+    return json.loads((receipt / "expected.json").read_text())
+
+
+@pytest.mark.parametrize("receipt", OTHER_STORES, ids=lambda receipt: receipt.name)
+def test_a_receipt_of_a_store_without_rules_reads_as_another_store(receipt: Path) -> None:
+    parsed = parse_receipt((receipt / "receipt.txt").read_text(), UPLOAD_PARSERS)
+
+    assert parsed.store == "other"
+    assert msgspec.to_builtins({"rows": parsed.lines, "missing": parsed.missing}) == expected(
+        receipt
+    )
+
+
+@pytest.mark.parametrize("text", NOT_RECEIPTS, ids=lambda text: text.stem)
+def test_text_with_amounts_that_is_no_receipt_is_not_read(text: Path) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.read_text())
+
+
+@pytest.mark.parametrize("receipt", SAME_AS_THEIR_STORE)
+def test_the_rules_for_any_store_read_a_known_store_as_its_own_rules_do(receipt: str) -> None:
+    text = (RECEIPTS / "corpus" / receipt / "receipt.txt").read_text()
+
+    assert parse_receipt(text, {"other": parse_generic}).lines == parse_receipt(text, PARSERS).lines
+
+
+def test_a_store_with_rules_keeps_its_own() -> None:
+    text = (RECEIPTS / "corpus" / "edeka-b-ebon" / "receipt.txt").read_text()
+
+    assert parse_receipt(text, UPLOAD_PARSERS) == parse_receipt(text, PARSERS)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "LIDL\nMilch 1,19 A\nzu zahlen 1,19 EUR",
+        "LIDL\nMilch 1,19 A\nButter 2,29 A\nzu zahlen 3,49 EUR",
+        "LIDL\nMilch 1,19 A\nButter 2,29 A\nzu zahlen 3,48",
+        "LIDL\nPfand 0,25 A\nLeergut -0,25 A\nzu zahlen 0,00 EUR",
+    ],
+    ids=["one-line", "wrong-sum", "no-currency", "nothing-bought"],
+)
+def test_amounts_that_do_not_make_a_receipt(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_generic(text)
+
+
+def test_a_count_line_belongs_to_the_item_whose_amount_it_gives() -> None:
+    text = "EUR\nMilch 1,19 A\n2 x 0,79\nBananen 1,58 A\nEier 2,49 A\n3 x 0,83\nSUMME 5,26"
+
+    assert [(line.name, line.units) for line in parse_generic(text).lines] == [
+        ("MILCH", 1),
+        ("BANANEN", 2),
+        ("EIER", 3),
+    ]
+
+
+@pytest.fixture
+async def anna(make_user: MakeUser) -> Home:
+    return await Home.of(await make_user("Anna"))
+
+
+async def test_an_uploaded_receipt_of_any_store_is_read(anna: Home) -> None:
+    response = await anna.read_receipt(lidl_pdf())
+
+    assert response.status_code == 200, response.text
+    receipt = response.json()
+    assert receipt["store"] == "other"
+    assert [item["name"] for item in receipt["items"]] == ["MILCH", "BUTTER"]
+
+
+def photo(text: str) -> bytes:
+    """A sharp photo of the text, black on white."""
+    lines = text.splitlines()
+    image = Image.new("RGB", (1100, 60 + 48 * len(lines)), "white")
+    draw = ImageDraw.Draw(image)
+    for i, line in enumerate(lines):
+        draw.text((40, 30 + 48 * i), line, fill="black", font=ImageFont.load_default(size=36))
+    out = BytesIO()
+    image.save(out, "JPEG", quality=90)
+    return out.getvalue()
+
+
+@pytest.mark.ocr
+async def test_a_sharp_photo_of_a_receipt_of_any_store_is_read(anna: Home) -> None:
+    lidl = GENERIC / "receipts" / "lidl"
+
+    response = await anna.read_receipt_photo(photo((lidl / "receipt.txt").read_text()))
+
+    assert response.status_code == 200, response.text
+    receipt = response.json()
+    assert receipt["store"] == "other"
+    rows = [{key: item[key] for key in ("text", "name", "units")} for item in receipt["items"]]
+    assert rows == expected(lidl)["rows"]
