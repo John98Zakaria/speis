@@ -142,6 +142,24 @@ def test_a_paper_edeka_receipt_reads_its_counts_even_one_that_ocr_dropped() -> N
 
 
 @pytest.mark.parametrize(
+    "item", ["MBK BROETCHEN 0,00 € X  2,20 A", "MBK BROETCHEN 0,55 € X42,20 A"]
+)
+def test_a_count_that_the_price_does_not_divide_is_one_unit(item: str) -> None:
+    """A misread price or amount gives no count, rather than hundreds of rolls."""
+    text = f"EUR\n{item}\nPosten: 1\nSUMME€ 2,20"
+
+    assert parse_receipt(text, PHOTO_PARSERS).lines[0].units == 1
+
+
+def test_app_screenshots_read_a_price_and_count_as_part_of_the_name() -> None:
+    text = "Einkauf vom 08.10.2026\nSTICKERPACK 1,99 € X 3  5,97€\nSumme  5,97 €"
+
+    assert parse_edeka(text).lines == [
+        ReceiptLine("STICKERPACK 1,99 € X 3", "STICKERPACK 1,99 € X 3", 1)
+    ]
+
+
+@pytest.mark.parametrize(
     "text", ["", "EUR\nBIO AEPFEL 3,99 A\nSumme 3,99", "EUR\nBIO AEPFEL 3,99 A\n----Posten: 1"]
 )
 def test_text_without_a_count_and_a_total_is_not_an_edeka_pdf(text: str) -> None:

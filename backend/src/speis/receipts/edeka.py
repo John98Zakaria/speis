@@ -4,8 +4,6 @@ receipt, as the text of its eBon PDF or a photo of the paper. Pure: no database,
 import re
 from collections.abc import Callable
 
-from msgspec.structs import replace
-
 from speis.receipts.lines import (
     AMOUNT,
     AmountMissing,
@@ -28,7 +26,7 @@ _PRINT_HEADER = re.compile("EUR")
 # `----------Posten: 9`.
 _PRINT_END = re.compile(r"-*\s*Posten:\s*\d+")
 # `Summe 37,62` in the PDF, `SUMME  €  87,89` on paper.
-_PRINT_TOTAL = re.compile(rf"(?i:summe)\s+(?:€\s*)?(?P<amount>{AMOUNT})")
+_PRINT_TOTAL = re.compile(rf"(?i:summe)\s*(?:€\s*)?(?P<amount>{AMOUNT})")
 # The name, the amount, which a long name runs into (`BED/PREPAC24,16`), and a tax code such
 # as `B`, `AW` or `*B`, or none.
 _PRINT_ITEM = re.compile(rf"(?P<name>.*?\S)\s*(?P<amount>{AMOUNT})\s*\*?[A-Z]{{0,2}}")
@@ -73,23 +71,24 @@ def parse_edeka_print(text: str) -> ParsedReceipt:
     return _items(lines[:end], _PRINT_ITEM, total["amount"], _print_line)
 
 
-def _line(name: str) -> ReceiptLine:
+def _line(name: str, amount: str) -> ReceiptLine:
     return ReceiptLine(name, name, 1)
 
 
-def _print_line(name: str) -> ReceiptLine:
+def _print_line(name: str, amount: str) -> ReceiptLine:
     """A line named by its category is no product: it has no key, so the user picks the food
     each time and no link remembers it."""
     if category := _CATEGORY.fullmatch(name):
         return ReceiptLine(None, category["category"], 1)
-    return _line(name)
+    name, count = _name_and_units(name, amount)
+    return ReceiptLine(name, name, count)
 
 
 def _items(
     lines: list[str],
     item: re.Pattern[str],
     total: str,
-    line: Callable[[str], ReceiptLine],
+    line: Callable[[str, str], ReceiptLine],
 ) -> ParsedReceipt:
     """The bought items of the lines that `item` reads as a name and an amount. A deposit, a
     discount or empties are no item. A negative line named like an earlier item cancels it:
@@ -99,9 +98,9 @@ def _items(
     printed = [(found["name"], found["amount"]) for found in map(item.fullmatch, lines) if found]
     found: list[ReceiptLine] = []
     for name, amount in printed:
-        name, count = _name_and_units(receipt_text(name), amount)
+        name = receipt_text(name)
         if bought(name, amount):
-            found.append(replace(line(name), units=count))
+            found.append(line(name, amount))
         elif amount.startswith("-"):
             cancelled = next(
                 (i for i in reversed(range(len(found))) if found[i].name == name), None
@@ -116,6 +115,11 @@ def _name_and_units(name: str, amount: str) -> tuple[str, int]:
     quantity = _QUANTITY.fullmatch(name)
     if quantity is None:
         return name, 1
-    price = cents(quantity["price"])
-    count = int(quantity["count"]) if quantity["count"] else round(cents(amount) / max(price, 1))
+    price, total = cents(quantity["price"]), cents(amount)
+    if quantity["count"]:
+        count = int(quantity["count"])
+    elif price > 0 and total % price == 0:
+        count = total // price
+    else:
+        count = 1
     return quantity["name"], units(count)
