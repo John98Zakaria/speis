@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from speis.receipts import routes
-from speis.receipts.edeka import parse_edeka, parse_edeka_pdf
+from speis.receipts.edeka import parse_edeka, parse_edeka_print
 from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
 from speis.receipts.photo import Word, page_lines, stitch
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
@@ -118,12 +118,35 @@ def test_an_edeka_pdf_line_with_a_glued_amount_or_any_tax_code_is_an_item() -> N
     assert receipt.missing is None
 
 
+def test_a_paper_edeka_receipt_reads_its_counts_even_one_that_ocr_dropped() -> None:
+    text = """
+    EDEKA
+    E-Center Patschull
+    EUR
+    DALLM.ROESTKA 7,99 € x 10  79,90 AW
+    MBK BROETCHEN 0,55 € X  2,20 A
+    DALLM.PRODOMO  7,99 AW
+    Coupon: 10002078
+    Posten: 15
+    SUMME  €  90,09
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.lines == [
+        ReceiptLine("DALLM.ROESTKA", "DALLM.ROESTKA", 10),
+        ReceiptLine("MBK BROETCHEN", "MBK BROETCHEN", 4),
+        ReceiptLine("DALLM.PRODOMO", "DALLM.PRODOMO", 1),
+    ]
+    assert receipt.missing is None
+
+
 @pytest.mark.parametrize(
     "text", ["", "EUR\nBIO AEPFEL 3,99 A\nSumme 3,99", "EUR\nBIO AEPFEL 3,99 A\n----Posten: 1"]
 )
 def test_text_without_a_count_and_a_total_is_not_an_edeka_pdf(text: str) -> None:
     with pytest.raises(NotAReceipt):
-        parse_edeka_pdf(text)
+        parse_edeka_print(text)
 
 
 @pytest.fixture
