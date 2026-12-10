@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.edeka import parse_edeka_photo, parse_edeka_print
+from speis.receipts.generic import parse_generic
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import NotAReceipt, ParsedReceipt, merged
 from speis.receipts.rewe import parse_nahkauf, parse_rewe, parse_rewe_photo
@@ -22,7 +23,18 @@ PARSERS: Parsers = {
     "edeka": parse_edeka_print,
     "wolt": parse_wolt,
 }
-PHOTO_PARSERS: Parsers = {"aldi": parse_aldi, "rewe": parse_rewe_photo, "edeka": parse_edeka_photo}
+# A receipt the user uploads may be from any store: after every store's own rules, the rules
+# for a store without any read it as `other`. They take an exact sum of the amounts, so a photo
+# whose prices OCR misread is refused rather than read wrong. Mail stays with the stores whose
+# rules Speis has: any PDF of a forwarded mail is tried, and an invoice there is no receipt.
+OTHER = "other"
+UPLOAD_PARSERS: Parsers = {**PARSERS, OTHER: parse_generic}
+PHOTO_PARSERS: Parsers = {
+    "aldi": parse_aldi,
+    "rewe": parse_rewe_photo,
+    "edeka": parse_edeka_photo,
+    OTHER: parse_generic,
+}
 # The names people know the stores by, as `RECEIPT_STORES` in the frontend shows them.
 STORE_NAMES: Mapping[str, str] = {
     "kaufland": "Kaufland",

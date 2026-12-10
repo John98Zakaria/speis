@@ -11,7 +11,7 @@ from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import NotAReceipt, ParsedReceipt, ReceiptLine, receipt_text
 from speis.receipts.rewe import parse_rewe, parse_rewe_photo
 from speis.receipts.routes import MAX_BYTES
-from speis.receipts.stores import PARSERS, parse_receipt
+from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -260,9 +260,14 @@ def test_a_receipt_names_the_store_that_read_it(receipt: str, store: str) -> Non
     assert parsed.lines
 
 
-def test_text_of_no_store_we_read_is_not_a_receipt() -> None:
+def test_a_store_without_rules_is_read_from_an_upload_but_not_from_mail() -> None:
+    """Every PDF of a forwarded mail is tried, so mail reads only the stores Speis has rules
+    for."""
+    text = (CORPUS.parent / "generic" / "receipts" / "lidl" / "receipt.txt").read_text()
+
+    assert parse_receipt(text, UPLOAD_PARSERS).store == "other"
     with pytest.raises(NotAReceipt):
-        parse_receipt("LIDL\nMilch 1,19 A\nzu zahlen 1,19", PARSERS)
+        parse_receipt(text, PARSERS)
 
 
 def test_one_key_for_every_spelling_of_a_line() -> None:

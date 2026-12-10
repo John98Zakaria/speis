@@ -46,7 +46,7 @@ from speis.receipts.mail import (
     verified_senders,
 )
 from speis.receipts.routes import MAX_BYTES, read_receipt
-from speis.receipts.stores import STORE_NAMES
+from speis.receipts.stores import PARSERS, STORE_NAMES
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -383,7 +383,7 @@ async def _take_mail(
             refused.append(f"too_large ({len(content)} bytes)")
             continue
         try:
-            receipt = await read_receipt(content)
+            receipt = await read_receipt(content, PARSERS)
         except ClientException as error:
             refused.append(str(error.detail))
             continue

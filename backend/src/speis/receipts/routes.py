@@ -25,7 +25,13 @@ from speis.foods.terms import search_foods
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import NotAPdf, pdf_text
 from speis.receipts.photo import NotAnImage, TooLarge, photo_text
-from speis.receipts.stores import PARSERS, PHOTO_PARSERS, Parsers, StoreReceipt, parse_receipt
+from speis.receipts.stores import (
+    PHOTO_PARSERS,
+    UPLOAD_PARSERS,
+    Parsers,
+    StoreReceipt,
+    parse_receipt,
+)
 
 MAX_BYTES = 2 * 1024 * 1024
 READ_SECONDS = 10
@@ -71,7 +77,7 @@ class ReceiptItem(Struct):
 
 class Receipt(Struct):
     """`missing` says what the receipt itself shows was not read. `store` is the key of the store
-    that printed it: rewe, aldi, ..."""
+    that printed it: rewe, aldi, ..., or `other` for a store without rules of its own."""
 
     items: list[ReceiptItem]
     missing: ItemsMissing | AmountMissing | None
@@ -127,12 +133,12 @@ async def read_pdf(content: bytes) -> str:
     return await in_worker(pdf_text, content, READ_SECONDS, (NotAPdf, "not_a_pdf"), ())
 
 
-async def read_receipt(content: bytes) -> StoreReceipt:
-    """The store and lines of a receipt PDF."""
+async def read_receipt(content: bytes, parsers: Parsers) -> StoreReceipt:
+    """The store and lines of a receipt PDF, as the first of `parsers` that reads it."""
     text = await read_pdf(content)
     if not text.strip():
         raise ClientException("scanned_receipt", status_code=422)
-    return parse_text(text, PARSERS)
+    return parse_text(text, parsers)
 
 
 async def read_photo(images: list[bytes]) -> str:
@@ -158,7 +164,7 @@ class ReceiptsController(Controller):
         """The receipt's items, each with the food it most likely is. Stores nothing. A body over
         2 MB answers 413 before it is read, and so does a PDF with more pages or distinct
         lines than a receipt, or one that takes too long to read."""
-        receipt = await read_receipt(await data.file.read())
+        receipt = await read_receipt(await data.file.read(), UPLOAD_PARSERS)
         return await match_receipt(db_session, household_id, receipt, receipt.store)
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)

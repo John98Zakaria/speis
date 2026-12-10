@@ -77,7 +77,9 @@ export function WaitingReceipts({
       {folded
         ? null
         : receipts.map((receipt) => {
-            const title = t("add.waiting.title", { store: storeName(receipt.store) });
+            const title = t("add.waiting.title", {
+              store: storeName(receipt.store) ?? receipt.store,
+            });
             const when = relativeDay(localDate(receipt.receivedAt), today, t, language);
             return (
               <article

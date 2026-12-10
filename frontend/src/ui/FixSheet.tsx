@@ -39,7 +39,8 @@ export function useLinkOf(householdId: string, key: LinkKey | null): RememberedL
  */
 export function useLinkWords(name: string | null, store: string | null) {
   const { t } = useTranslation();
-  const label = name ?? t("fix.unnamed", { store: store ? storeName(store) : t("fix.receipt") });
+  const label =
+    name ?? t("fix.unnamed", { store: (store ? storeName(store) : null) ?? t("fix.receipt") });
   return { label, title: name ? t("fix.title", { name }) : t("fix.titleUnnamed", { what: label }) };
 }
 
@@ -66,9 +67,8 @@ export function useSourceLine(householdId: string, item: StockItem): string | nu
   if (item.source.source === "barcode") {
     return t("fix.scanned", { code: codeTail(item.source.key) });
   }
-  return link?.store
-    ? t("fix.fromReceiptAt", { store: storeName(link.store) })
-    : t("fix.fromReceipt", { name: label });
+  const store = link?.store ? storeName(link.store) : null;
+  return store ? t("fix.fromReceiptAt", { store }) : t("fix.fromReceipt", { name: label });
 }
 
 /** "Was ist MEERSALZSCHINKEN?" with the food search, for a lot or a remembered link. */

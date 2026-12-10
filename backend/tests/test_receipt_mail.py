@@ -15,7 +15,7 @@ from speis.app import create_app
 from speis.config import Settings
 from speis.notifications.push import Push
 from speis.receipts.inbound import forget_old_receipts
-from speis.receipts.stores import PARSERS, PHOTO_PARSERS, STORE_NAMES
+from speis.receipts.stores import OTHER, PARSERS, PHOTO_PARSERS, STORE_NAMES
 from tests.conftest import EMAIL_INGEST_SECRET, PUBLIC_URL, FakePush, Logged, MakeUser
 from tests.stock_helpers import (
     MILK,
@@ -23,6 +23,7 @@ from tests.stock_helpers import (
     command,
     join,
     kaufland_pdf,
+    lidl_pdf,
     receipt_pdf,
     signed_up,
     text_pdf,
@@ -290,7 +291,7 @@ async def test_only_readable_pdfs_wait_and_at_most_three(
     unreadable = receipt_mail(
         ("broken.pdf", b"%PDF-1.4 broken"),
         ("scan.pdf", text_pdf()),
-        ("lidl.pdf", text_pdf("LIDL", "Milch 1,19 A")),
+        ("lidl.pdf", lidl_pdf()),
         others=[("image", "png", b"\x89PNG"), ("text", "plain", b"EUR\nMILCH 1,19 B")],
     )
     four = receipt_mail(*[(f"{n}.pdf", receipt_pdf(f"MILCH{n}  1,19 B")) for n in range(4)])
@@ -881,4 +882,4 @@ def test_the_stores_have_the_names_the_frontend_shows() -> None:
 
     assert shown
     assert {key: STORE_NAMES[key] for key in shown} == shown
-    assert set(STORE_NAMES) == set(PARSERS) | set(PHOTO_PARSERS)
+    assert set(STORE_NAMES) | {OTHER} == set(PARSERS) | set(PHOTO_PARSERS)
