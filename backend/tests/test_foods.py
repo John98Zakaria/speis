@@ -106,6 +106,11 @@ async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None
         ("protein joghurt", "protein_yogurt"),
         ("Hüttenkäse", "cottage_cheese"),
         ("Gorgonzola", "blue_cheese"),
+        ("MEERSALZSCHINKEN", "ham"),
+        ("Meersalz", "salt"),
+        ("BERT.GRILL OLIVEN.", "oil"),
+        ("SUPREMA CALABRESE", "frozen_pizza"),
+        ("Oliven", "olives"),
     ],
 )
 async def test_search_finds_both_languages_and_spellings(
