@@ -21,8 +21,8 @@ import {
 } from "../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../household/Remembered";
 import { Stepper } from "../../../recipes/CookSheet";
-import type { FoodTileIcon } from "../../../ui/customFoodIcons";
 import { FixLotSheet, useSourceLine } from "../../../ui/FixSheet";
+import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { MoveSheet, useCanMove } from "../../../ui/MoveSheet";
 import {
@@ -138,7 +138,7 @@ function FoodHeader({
   food: FoodChoice | undefined;
   names: Names;
   short: Names;
-  icon: FoodTileIcon | null;
+  icon: FoodIconName | null;
   tile: TileHue;
   subtitle: string;
 }) {

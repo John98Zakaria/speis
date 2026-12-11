@@ -1,14 +1,19 @@
 import asyncio
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id
+from tests.conftest import MakeUser
+from tests.stock_helpers import Home
+from tests.stock_helpers import command as stock_command
 
 
 def alembic_config(settings: Settings) -> Config:
@@ -260,3 +265,56 @@ async def test_old_aldi_links_are_named_by_their_variety_not_their_number(
             ("H-MILCH", "H-MILCH", None),
         ]
     await engine.dispose()
+
+
+async def test_catalog_promotion_preserves_stock_shopping_and_undo(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    config = alembic_config(settings)
+    await asyncio.to_thread(command.downgrade, config, "8c4f2b6e1d07")
+    home = await Home.of(await make_user("Anna"))
+    target = str(built_in_food_id("spaghetti"))
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as conn:
+        # A pre-upgrade installation has never synchronized the new catalog.
+        await conn.execute(text("delete from foods where id = :id"), {"id": target})
+    custom = stock_command(
+        "create_food", name="Spaghetti", category="pantry", location_kind="pantry"
+    )
+    old = custom["id"]
+    add = home.add(old, units=3)
+    results = await home.send(
+        custom,
+        add,
+        stock_command("shopping_add", food_id=old, quantity=2),
+        stock_command("link_barcode", barcode="4006381333931", food_id=old),
+        stock_command(
+            "save_recipe",
+            recipe_id=str(uuid4()),
+            name="Dinner",
+            servings=2,
+            ingredients=[{"food_id": old, "amount": "200 g"}],
+        ),
+        stock_command("link_receipt_text", text="PASTA", food_id=old),
+    )
+    assert all(r["status"] == "applied" for r in results)
+
+    await asyncio.to_thread(command.upgrade, config, "head")
+    await run_sync_foods(settings.database_url)
+
+    assert [(lot["food_id"], lot["units"]) for lot in await home.lots()] == [(target, 3)]
+    assert [(row["food_id"], row["quantity"]) for row in await home.shopping()] == [(target, 2)]
+    async with engine.connect() as conn:
+        for table in ("receipt_aliases", "barcode_aliases", "food_habits", "recipe_ingredients"):
+            assert str(await conn.scalar(text(f"select food_id from {table}"))) == target
+        assert not await conn.scalar(text("select 1 from foods where id = :id"), {"id": old})
+        event = (
+            await conn.execute(
+                text("select food_id, payload from events where id = :id"), {"id": old}
+            )
+        ).one()
+        assert str(event.food_id) == target
+        assert event.payload["command"]["id"] == old
+    await engine.dispose()
+    assert (await home.send(stock_command("undo", event_id=add["id"])))[0]["status"] == "applied"
+    assert await home.lots() == []
