@@ -16,7 +16,9 @@ from speis.receipts.lines import (
     ReceiptLine,
     body,
     bought,
+    named,
     receipt_text,
+    stripped,
     units,
 )
 
@@ -33,8 +35,7 @@ _AMOUNT = re.compile(AMOUNT)
 # Signs that identify a REWE photo when the header and store name are painted out.
 _PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
 _REWE_PRICE = re.compile(rf"{AMOUNT}\s+[AB](?:\s*\*)?$")
-_SUMME_EUR = re.compile(r"\bSUMME\s+EUR\b")
-_SUMME_AMOUNT = re.compile(rf"\bSUMME\s+EUR\s+{AMOUNT}")
+_SUMME_EUR = re.compile(rf"\bSUMME\s+EUR\b(?P<amount>\s+{AMOUNT})?")
 _POSTEN = re.compile(r"\bPosten:\s*\d+")
 _OTHER_STORE = re.compile(
     r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|NAHKAUF|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
@@ -68,7 +69,7 @@ def _photo_item(line: str) -> tuple[str, str] | None:
     """No amount, so `bought` drops deposits and empties by name. A first column that is only
     `EUR` is the currency of the total, which OCR may put on a line of its own."""
     column = _COLUMN.match(line)
-    if column is None or _HEADER.fullmatch(column[0]) or sum(map(str.isalpha, column[0])) < 2:
+    if column is None or _HEADER.fullmatch(column[0]) or not named(column[0]):
         return None
     return column[0], ""
 
@@ -114,7 +115,11 @@ def parse_rewe_photo(text: str) -> ParsedReceipt:
     """The items of a photo of a paper receipt. Its prices play no part. Without a `REWE`
     header, REWE's till layout (`Geg.` payment, `Stk` counts, or `A`/`B` tax letters with
     `SUMME EUR`) still identifies it."""
-    return _parse_photo(_header_apart(text))
+    text = _header_apart(text)
+    try:
+        return _parse(text, _PHOTO)
+    except NotAReceipt:
+        return _parse_photo_without_name(text)
 
 
 def _header_apart(text: str) -> str:
@@ -155,22 +160,19 @@ def _items_of(lines: list[str], rules: _Rules) -> list[ReceiptLine]:
     return items
 
 
-def _parse_photo(text: str) -> ParsedReceipt:
-    lines = [line.strip() for line in text.splitlines()]
+def _parse_photo_without_name(text: str) -> ParsedReceipt:
+    """The items of a photo whose `REWE` is painted out: after the `EUR` header, or the last
+    `UID` line, or from the top, up to the total. Other stores print `SUMME` too, so it takes a
+    sign of REWE's till under the items and refuses a line that names another store."""
+    lines = stripped(text)
     end = next((i for i, line in enumerate(lines) if _PHOTO.total.fullmatch(line)), None)
     if end is None:
         raise NotAReceipt
     start = next((i for i, line in enumerate(lines[:end]) if _HEADER.fullmatch(line)), None)
-    if start is not None:
-        head = lines[:start]
-        body_lines = lines[start + 1 : end]
-    else:
-        head = []
-        uid = max((i for i, line in enumerate(lines[:end]) if _UID.match(line)), default=-1)
-        body_lines = lines[uid + 1 : end]
+    if start is None:
+        start = max((i for i, line in enumerate(lines[:end]) if _UID.match(line)), default=-1)
+    body_lines = lines[start + 1 : end]
     items = _items_of(body_lines, _PHOTO)
-    if any(map(_PHOTO.store.search, head)):
-        return ParsedReceipt(items)
     if (
         not items
         or INVOICE.search(text)
@@ -186,7 +188,7 @@ def _parse_photo(text: str) -> ParsedReceipt:
     has_taxed_total = (
         len(items) >= 2
         and sum(bool(_REWE_PRICE.search(line)) for line in body_lines) >= 2
-        and bool(_SUMME_AMOUNT.search(lines[end]))
+        and bool((summe := _SUMME_EUR.search(lines[end])) and summe["amount"])
     )
     if not (has_payment or has_stk or has_taxed_total):
         raise NotAReceipt

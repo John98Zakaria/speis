@@ -8,10 +8,12 @@ from msgspec.structs import replace
 
 from speis.receipts.lines import (
     INVOICE,
+    TAX_WORD,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
     bought,
+    named,
     receipt_text,
     units,
 )
@@ -60,7 +62,7 @@ _RULE_SETS = (_rules(","), _rules(r"\."))
 _CURRENCY = re.compile(r"\bEUR\b|€")
 # An invoice or an order adds its tax above the total, where a till prints it under, or gives
 # each row a column of its rate: `Mutti Passata 7% 1  3.19  3.19`.
-_TAX = re.compile(r"(?i:mwst|ust|vat|steuer)\b.*|.*\d\s?%\s+\d.*")
+_TAX = re.compile(rf"{TAX_WORD.pattern}.*|.*\d\s?%\s+\d.*")
 
 
 class _Line(NamedTuple):
@@ -119,7 +121,7 @@ def _cents(amount: str) -> int:
 
 def _name(text: str) -> str | None:
     """The text as a name, or None for a divider or a stray mark."""
-    return text if sum(map(str.isalpha, text)) >= 2 else None
+    return text if named(text) else None
 
 
 def _count(found: re.Match[str]) -> tuple[int | None, int | None]:

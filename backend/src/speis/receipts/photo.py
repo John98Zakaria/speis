@@ -77,9 +77,15 @@ def photo_text(images: list[bytes]) -> str:
 
 
 def upright(content: bytes) -> tuple[list[Word], int]:
-    """What OCR finds on the image turned upright, and its height. An upright image is read
-    once, a turned one up to three times. OCR's own classifier stays off: it turns a box that
-    it doubts upside down, and `0,99€` reads `366'0`."""
+    """What OCR finds on the image turned upright, and its height."""
+    image, read = upright_image(content)
+    return [box_word(text, box) for text, box in read.boxes], image.height
+
+
+def upright_image(content: bytes) -> tuple[Image.Image, Read]:
+    """The image turned upright, and what OCR finds on it. An upright image is read once, a
+    turned one up to three times. OCR's own classifier stays off: it turns a box that it
+    doubts upside down, and `0,99€` reads `366'0`."""
     try:
         image = Image.open(BytesIO(content))
         if image.width * image.height > MAX_PIXELS:
@@ -98,9 +104,10 @@ def upright(content: bytes) -> tuple[list[Word], int]:
         image = image.rotate(90, expand=True)
         read = ocr(image)
     if read.score < SURE:
-        image = image.rotate(180)
-        read = max(read, ocr(image), key=lambda read: read.score)
-    return [box_word(text, box) for text, box in read.boxes], image.height
+        turned = image.rotate(180)
+        if (other := ocr(turned)).score > read.score:
+            image, read = turned, other
+    return image, read
 
 
 def ocr(image: Image.Image) -> Read:

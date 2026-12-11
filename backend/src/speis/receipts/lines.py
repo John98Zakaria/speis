@@ -13,6 +13,8 @@ _SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
 AMOUNT = r"-?\d+,\d\d"
 # Marks an invoice or order confirmation, not a till receipt.
 INVOICE = re.compile(r"(?i:invoice|rechnungs-?(?:nummer|nr)|rechnung\s*(?:#|nr)|bestellnummer)\b")
+# A tax line, which a till prints under its total and an invoice above it.
+TAX_WORD = re.compile(r"\b(?i:mwst|ust|vat|steuer)\b")
 
 
 class NotAReceipt(Exception):
@@ -89,10 +91,19 @@ def units(count: int) -> int:
     return min(max(count, 1), MAX_UNITS)
 
 
+def stripped(text: str) -> list[str]:
+    return [line.strip() for line in text.splitlines()]
+
+
+def named(text: str) -> bool:
+    """Two letters at least: a product's name, not a price, a code or OCR noise."""
+    return sum(map(str.isalpha, text)) >= 2
+
+
 def after(text: str, header: re.Pattern[str]) -> list[str]:
     """The stripped lines after the first header line. Without one it is not this store's
     receipt."""
-    lines = [line.strip() for line in text.splitlines()]
+    lines = stripped(text)
     start = next((i for i, line in enumerate(lines) if header.fullmatch(line)), None)
     if start is None:
         raise NotAReceipt

@@ -11,7 +11,9 @@ from speis.receipts.lines import (
     ReceiptLine,
     after,
     bought,
+    named,
     receipt_text,
+    stripped,
 )
 
 # The number, then the name up to the first gap between columns and the price when OCR read
@@ -20,7 +22,7 @@ _ITEM = re.compile(r"(?P<number>\d{6})(?:\s+(?P<name>\S+(?: \S+)*)(?P<rest>.*))?
 # OCR reads `,` as `.` on some photos (`0.99 A`).
 _AMOUNT = re.compile(r"-?\d+[,.]\d\d")
 _PRICED_ITEM = re.compile(
-    r"(?P<number>\d{6})\s+(?P<name>\S+(?: \S+)*)\s+(?P<amount>-?\d+[,.]\d\d)(?P<tail>.*)"
+    rf"(?P<number>\d{{6}})\s+(?P<name>\S+(?: \S+)*)\s+(?P<amount>{_AMOUNT.pattern})(?P<tail>.*)"
 )
 _TAX_LETTER = re.compile(r"\s+[AB](?:\s|$)")
 _HEADER = re.compile(r"ALDI\b.*")
@@ -48,12 +50,12 @@ def _body_without_header(text: str) -> list[str]:
     and an Aldi tax letter, item count, letter-spaced total, or banner."""
     if INVOICE.search(text):
         raise NotAReceipt
-    lines = [line.strip() for line in text.splitlines()]
+    lines = stripped(text)
     before_end = list(takewhile(lambda line: not _END.fullmatch(line), lines))
     priced = [
         match
         for line in before_end
-        if (match := _PRICED_ITEM.fullmatch(line)) and sum(map(str.isalpha, match["name"])) >= 2
+        if (match := _PRICED_ITEM.fullmatch(line)) and named(match["name"])
     ]
     has_sign = (
         any(_TAX_LETTER.match(match["tail"]) for match in priced)
@@ -65,9 +67,7 @@ def _body_without_header(text: str) -> list[str]:
     start = next(
         i
         for i, line in enumerate(lines)
-        if (match := _ITEM.fullmatch(line))
-        and match["name"]
-        and sum(map(str.isalpha, match["name"])) >= 2
+        if (match := _ITEM.fullmatch(line)) and match["name"] and named(match["name"])
     )
     return lines[start:]
 
