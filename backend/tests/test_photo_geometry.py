@@ -1,0 +1,167 @@
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import ANY, Mock
+
+import pytest
+from PIL import Image
+
+from speis.receipts import photo
+from speis.receipts.generic import parse_generic
+from speis.receipts.photo import Word, lines, photo_text, recover_total, text
+
+
+def test_opposing_column_slopes_keep_amounts_on_their_own_rows() -> None:
+    words = []
+    for y, label, amount in [
+        (80, "Butter", "1,50"),
+        (120, "Apfel", "0,60"),
+        (160, "SUMME", "2,10"),
+    ]:
+        words.extend(
+            [
+                Word(label, x=50, y=y, height=28, width=76, slope=0.04),
+                Word("EUR", x=350, y=y + 12, height=28, width=54, slope=-0.08),
+                Word(amount, x=500, y=y, height=28, width=70, slope=-0.08),
+            ]
+        )
+    assert [text(row) for row in lines(words)] == [
+        "Butter  EUR  1,50",
+        "Apfel  EUR  0,60",
+        "SUMME  EUR  2,10",
+    ]
+
+
+def test_touching_decimal_boxes_on_a_slanted_row_form_one_amount() -> None:
+    words = [
+        Word("Nudeln", x=60, y=54, height=22, slope=0.4, width=72),
+        Word("5,", x=200, y=110, height=22, slope=0.4, width=22),
+        Word("38", x=226, y=120, height=22, slope=0.4, width=24),
+    ]
+    assert [text(row) for row in lines(words)] == ["Nudeln  5,38"]
+
+
+def test_separate_numeric_columns_keep_their_boundary() -> None:
+    row = [
+        Word("5,", x=75, y=80, height=24, width=20),
+        Word("38", x=130, y=80, height=24, width=22),
+        Word("2,49", x=190, y=80, height=24, width=42),
+    ]
+    assert text(row) == "5,  38  2,49"
+
+
+def item_rows() -> list[list[Word]]:
+    return [
+        [Word("EUR", 30, 20, 20)],
+        [Word("Butter", 45, 50, 20), Word("1,50", 180, 50, 20)],
+        [Word("Apfel", 45, 80, 20), Word("0,60", 180, 80, 20)],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("amount", "last_x", "previous_total"),
+    [("99,99", 95, False), ("2,10", 135, False), ("2,10", 95, True)],
+    ids=["non-reconciling", "wide-gap", "earlier-total"],
+)
+def test_unqualified_totals_skip_the_retry(
+    monkeypatch: pytest.MonkeyPatch, amount: str, last_x: int, previous_total: bool
+) -> None:
+    reread = Mock(return_value=True)
+    monkeypatch.setattr(photo, "read_total_label", reread)
+    rows = item_rows()
+    if previous_total:
+        rows.append([Word("Summe", 45, 103, 20), Word("99,99", 180, 103, 20)])
+    rows.append(
+        [
+            Word("Su", 45, 130, 20, width=35),
+            Word("me", last_x, 130, 20, width=35),
+            Word(amount, 180, 130, 20),
+        ]
+    )
+    transcript = [text(row) for row in rows]
+    original = transcript.copy()
+    recover_total(Image.new("RGB", (240, 200)), rows, transcript)
+    assert transcript == original
+    reread.assert_not_called()
+
+
+@pytest.mark.parametrize(("label", "score"), [("Suma", 0.99), ("Summe", 0.89)])
+def test_reread_requires_the_exact_label_with_high_confidence(
+    monkeypatch: pytest.MonkeyPatch, label: str, score: float
+) -> None:
+    engine = Mock(return_value=SimpleNamespace(txts=(label,), scores=(score,)))
+    monkeypatch.setattr(photo, "_engine", engine)
+    rows = [
+        *item_rows(),
+        [
+            Word("Su", 45, 130, 20, width=35),
+            Word("me", 95, 130, 20, width=35),
+            Word("2,10", 180, 130, 20),
+        ],
+    ]
+    transcript = [text(row) for row in rows]
+    original = transcript.copy()
+    recover_total(Image.new("RGB", (240, 200)), rows, transcript)
+    assert transcript == original
+    engine.assert_called_once()
+
+
+def test_reread_uses_the_label_centers_and_initializes_the_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = Mock(return_value=SimpleNamespace(txts=("Summe",), scores=(0.99,)))
+    load = Mock(return_value=engine)
+    monkeypatch.setattr(photo, "_engine", None)
+    monkeypatch.setattr(photo, "load_engine", load)
+    image = Image.new("RGB", (240, 200))
+    transform = Mock(wraps=image.transform)
+    monkeypatch.setattr(image, "transform", transform)
+    label = [
+        Word("S", 35, 115, 20, slope=0.6, width=10),
+        Word("ume", 105, 129, 20, width=50),
+    ]
+    assert photo.read_total_label(image, label, 20)
+    load.assert_called_once()
+    engine.assert_called_once_with(ANY, use_det=False, use_cls=False)
+    affine = transform.call_args.args[2]
+    assert affine[3] / affine[0] == pytest.approx(0.2)
+
+
+def test_tilted_total_uses_the_row_center_and_keeps_a_separate_currency() -> None:
+    rows = [
+        *item_rows(),
+        [
+            Word("Sum", 40, 100, 20, width=40),
+            Word("me", 95, 126, 20, width=40),
+            Word("2,10", 180, 160, 20),
+            Word("€", 205, 169, 20),
+        ],
+        [Word("Bon", 40, 205, 20)],
+    ]
+    transcript = [text(row) for row in rows]
+    recover_total(Image.new("RGB", (240, 230)), rows, transcript)
+    assert transcript[-2] == "Summe  2,10  €"
+
+
+def test_one_box_with_a_missing_letter_can_be_reread(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = Mock(return_value=SimpleNamespace(txts=("SUMME",), scores=(0.99,)))
+    monkeypatch.setattr(photo, "_engine", engine)
+    rows = [
+        *item_rows(),
+        [Word("Sume", 60, 130, 20, width=90), Word("2,10", 180, 130, 20)],
+    ]
+    transcript = [text(row) for row in rows]
+    recover_total(Image.new("RGB", (240, 200)), rows, transcript)
+    assert transcript[-1] == "Summe  2,10"
+    engine.assert_called_once()
+
+
+@pytest.mark.ocr
+def test_a_letter_spaced_total_is_reread_without_disabling_detection() -> None:
+    corpus = Path(__file__).parent / "receipts" / "corpus"
+    tilted = (corpus / "aldi-tilted" / "1.jpg").read_bytes()
+    rossmann = (corpus / "other-rossmann" / "1.jpg").read_bytes()
+
+    receipt = photo_text([tilted])
+    assert "Summe  31.97" in receipt.splitlines()
+    assert len(parse_generic(receipt).lines) == 3
+    assert len(parse_generic(photo_text([rossmann])).lines) == 2

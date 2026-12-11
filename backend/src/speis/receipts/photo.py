@@ -3,15 +3,20 @@ worker imports the OCR engine: it holds about 500 MB while it reads."""
 
 import ctypes
 import os
+import re
 from collections.abc import Iterable
 from heapq import nsmallest
 from io import BytesIO
+from itertools import pairwise
 from math import ceil, floor
 from statistics import median
 from typing import Any, NamedTuple
 
 from msgspec import Struct
 from PIL import Image, ImageOps
+
+from speis.receipts.generic import parse_generic
+from speis.receipts.lines import NotAReceipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
 MAX_PIXELS = 50_000_000
@@ -65,26 +70,30 @@ def photo_text(images: list[bytes]) -> str:
     """The receipt's lines as text, from one photo or from screenshots scrolled down it in
     order. The engine loads its models once per worker process, and the worker gives back the
     memory OCR freed."""
+    pages = []
+    last = len(images) - 1
     try:
-        pages = [upright(image) for image in images]
+        for i, content in enumerate(images):
+            words, image = upright(content)
+            pages.append(
+                page_lines(
+                    words,
+                    image.height,
+                    cut_top=i > 0,
+                    cut_bottom=i < last,
+                    image=image if last == 0 else None,
+                )
+            )
     finally:
         if _malloc_trim:
             _malloc_trim(0)
-    last = len(pages) - 1
-    return "\n".join(
-        stitch(
-            [
-                page_lines(words, height, cut_top=i > 0, cut_bottom=i < last)
-                for i, (words, height) in enumerate(pages)
-            ]
-        )
-    )
+    return "\n".join(stitch(pages))
 
 
-def upright(content: bytes) -> tuple[list[Word], int]:
-    """What OCR finds on the image turned upright, and its height."""
+def upright(content: bytes) -> tuple[list[Word], Image.Image]:
+    """What OCR finds on the image turned upright, and the image it read."""
     image, read = upright_image(content)
-    return [box_word(text, box) for text, box in read.boxes], image.height
+    return [box_word(text, box) for text, box in read.boxes], image
 
 
 def upright_image(content: bytes) -> tuple[Image.Image, Read]:
@@ -147,11 +156,16 @@ def close_read(image: Image.Image, read: Read) -> Read:
     return Read(boxes, read.score) if len(boxes) > len(read.boxes) else read
 
 
-def ocr(image: Image.Image) -> Read:
+def get_engine() -> Any:
     global _engine
     if _engine is None:
         _engine = load_engine()
-    result = _engine(image, use_cls=False)
+    return _engine
+
+
+def ocr(image: Image.Image) -> Read:
+    # RapidOCR keeps the previous call's flags on the worker's cached engine.
+    result = get_engine()(image, use_det=True, use_cls=False)
     if result.boxes is None:
         return Read([], 0)
     return Read(list(zip(result.txts, result.boxes, strict=True)), median(result.scores))
@@ -220,7 +234,18 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
     baseline = [word.y - slope * (word.x - middle) for word in words]
     wide = [i for i, word in enumerate(words) if word.width >= 3 * word.height]
     levels = baseline
-    if len(wide) >= 5:
+    # Across a crease, the two halves can tilt in opposite directions. Project
+    # each half to the same x before comparing row heights across the columns.
+    # Require several landscape boxes per side to avoid taking a glyph as a tilt.
+    landscape = [w for w in words if w.width >= 1.2 * w.height]
+    left = [w.slope for w in landscape if w.x < middle]
+    right = [w.slope for w in landscape if w.x >= middle]
+    if len(left) >= 3 and len(right) >= 3 and median(left) * median(right) < 0:
+        left_slope, right_slope = median(left), median(right)
+        levels = [
+            w.y - (left_slope if w.x < middle else right_slope) * (w.x - middle) for w in words
+        ]
+    elif len(wide) >= 5:
         levels = []
         for word, at in zip(words, baseline, strict=True):
             nearby = nsmallest(5, wide, key=lambda i: abs(baseline[i] - at))
@@ -239,12 +264,112 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
     return [sorted(line, key=lambda word: word.x) for line in found]
 
 
+_DECIMAL_HEAD = re.compile(r"-?\d+[,.]")
+_DECIMAL_TAIL = re.compile(r"\d{2}(?:\s*[A-Z€])?")
+
+
 def text(line: list[Word]) -> str:
-    """A line with two spaces between boxes, like the columns of a PDF."""
-    return "  ".join(word.text for word in line)
+    """Keep box boundaries except where two touching boxes form one decimal amount."""
+    parts = []
+    for i, word in enumerate(line):
+        if i and _DECIMAL_TAIL.fullmatch(word.text):
+            prev = line[i - 1]
+            if _DECIMAL_HEAD.fullmatch(prev.text) and prev.width > 0 and word.width > 0:
+                # Project the centers along the upright row. Widths are the x
+                # components of the box edges, so compare in the same units.
+                slope = (prev.slope + word.slope) / 2
+                dx, dy = word.x - prev.x, word.y - prev.y
+                advance = (dx + slope * dy) / (1 + slope * slope)
+                gap = advance - (prev.width + word.width) / 2
+                height = min(prev.height, word.height)
+                if abs(gap) <= height / 4 and abs(dy - slope * dx) <= height / 2:
+                    parts[-1] += word.text
+                    continue
+        parts.append(word.text)
+    return "  ".join(parts)
 
 
-def page_lines(words: list[Word], height: int, *, cut_top: bool, cut_bottom: bool) -> list[str]:
+_TOTAL_AMOUNT = re.compile(r"(?:EUR\s*|€\s*)?\d+[.,]\d{2}(?:\s*EUR|\s*€)?")
+_CURRENCY_TOKENS = {"EUR", "€"}
+
+
+def recover_total(image: Image.Image, rows: list[list[Word]], transcript: list[str]) -> None:
+    """Rejoin a widely spaced Summe or reread its label if OCR dropped a letter."""
+    if not rows:
+        return
+    top = min(word.y for word in rows[0])
+    bottom = max(word.y for word in rows[-1])
+    for i, row in reversed(list(enumerate(rows))):
+        if len(row) < 2 or median(word.y for word in row) < top + 0.55 * (bottom - top):
+            continue
+        amount_start = len(row) - 1
+        if row[-1].text in _CURRENCY_TOKENS:
+            amount_start -= 1
+        if amount_start > 0 and row[amount_start - 1].text in _CURRENCY_TOKENS:
+            amount_start -= 1
+        amount = text(row[amount_start:])
+        if not _TOTAL_AMOUNT.fullmatch(amount):
+            continue
+        label = row[:amount_start]
+        spelling = "".join(word.text for word in label).casefold()
+        if spelling not in {"summe", "sume"}:
+            continue
+        height = max(word.height for word in label)
+        if any(
+            right.x - left.x - (right.width + left.width) / 2 > 2 * height
+            for left, right in pairwise(label)
+        ):
+            continue
+        try:
+            parse_generic("\n".join(transcript))
+        except NotAReceipt:
+            pass
+        else:
+            return
+        repaired = f"Summe  {amount}"
+        try:
+            parse_generic("\n".join([*transcript[:i], repaired, *transcript[i + 1 :]]))
+        except NotAReceipt:
+            continue
+        if spelling == "summe" or read_total_label(image, label, height):
+            transcript[i] = repaired
+        # A retry reads at most one label per photo.
+        return
+
+
+def read_total_label(image: Image.Image, label: list[Word], height: float) -> bool:
+    """Deskew and compress one left-hand label for recognition without detection."""
+    first, last = label[0], label[-1]
+    left = first.x - first.width / 2
+    width = last.x + last.width / 2 - left
+    if width <= 0.75 * height * 4 or first.width <= 0 or height <= 0:
+        return False
+    padding = 2
+    x = left - padding
+    slope = (last.y - first.y) / (last.x - first.x) if last.x > first.x else first.slope
+    band_height = ceil(height * 1.2)
+    y = first.y + slope * (x - first.x) - band_height / 2
+    squeeze = 0.72
+    crop = image.transform(
+        (ceil((width + 2 * padding) * squeeze), band_height),
+        Image.Transform.AFFINE,
+        (1 / squeeze, 0, x, slope / squeeze, 1, y),
+        Image.Resampling.BICUBIC,
+    )
+    read = get_engine()(crop, use_det=False, use_cls=False)
+    return bool(
+        read.txts and read.scores[0] >= SURE and "".join(read.txts[0].split()).casefold() == "summe"
+    )
+
+
+def page_lines(
+    words: list[Word],
+    height: int,
+    *,
+    cut_top: bool,
+    cut_bottom: bool,
+    image: Image.Image | None = None,
+) -> list[str]:
     """A screenshot's lines without those cut where it meets the screenshot before or after.
     A cut line reads as junk, such as a lone `2,99€` without its name, and the next screenshot
     shows it whole."""
@@ -254,7 +379,11 @@ def page_lines(words: list[Word], height: int, *, cut_top: bool, cut_bottom: boo
             cut_bottom and word.y + word.height / 2 >= height - EDGE
         )
 
-    return [text(line) for line in lines(words) if not any(map(cut, line))]
+    rows = [line for line in lines(words) if not any(map(cut, line))]
+    transcript = [text(row) for row in rows]
+    if image is not None:
+        recover_total(image, rows, transcript)
+    return transcript
 
 
 def stitch(pages: list[list[str]]) -> list[str]:
