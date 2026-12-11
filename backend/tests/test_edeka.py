@@ -173,6 +173,53 @@ def test_text_without_a_count_and_a_total_is_not_a_printed_edeka_receipt(text: s
         parse_edeka_print(text)
 
 
+def test_app_screenshots_without_header_read_as_edeka() -> None:
+    text = """
+    GUTFR.HAEHN.BRUST  1,86€
+    HERZ.MANGOS  2,99€
+    Summe  4,85 €
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.lines == [
+        ReceiptLine("GUTFR.HAEHN.BRUST", "GUTFR.HAEHN.BRUST", 1),
+        ReceiptLine("HERZ.MANGOS", "HERZ.MANGOS", 1),
+    ]
+
+
+def test_paper_edeka_photo_without_eur_header_reads_as_edeka() -> None:
+    text = """
+    BIO KAI.5-KORNBROT  5,05 A
+    MBK BROETCHEN 0,55 € X  2,20 A
+    Posten: 5
+    SUMME  €  7,25
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.lines == [
+        ReceiptLine("BIO KAI.5-KORNBROT", "BIO KAI.5-KORNBROT", 1),
+        ReceiptLine("MBK BROETCHEN", "MBK BROETCHEN", 4),
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Online-Ticket\nFlexpreis  16,90 €\nSumme  16,90 €",
+        "Speisekarte\nSchnitzel  14,50 €\nSalat  8,90 €",
+        "Rechnungsnummer DE-1\nKabel  9,99€\nHülle  14,99€\nSumme  24,98 €",
+        "MwSt.  19,00€\nKabel  9,99€\nSumme  28,99 €",
+    ],
+)
+def test_non_edeka_text_without_header_is_not_an_edeka_photo(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_receipt(text, {"edeka": PHOTO_PARSERS["edeka"]})
+
+
 @pytest.fixture
 async def anna(make_user: MakeUser) -> Home:
     return await Home.of(await make_user("Anna"))

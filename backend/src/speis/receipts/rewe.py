@@ -10,12 +10,15 @@ from msgspec.structs import replace
 
 from speis.receipts.lines import (
     AMOUNT,
+    INVOICE,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
     body,
     bought,
+    named,
     receipt_text,
+    stripped,
     units,
 )
 
@@ -28,6 +31,16 @@ _COLUMN = re.compile(r"\S+(?: \S+)*")
 # join either.
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
 _UID = re.compile(r"UID\b")
+_AMOUNT = re.compile(AMOUNT)
+# Signs that identify a REWE photo when the header and store name are painted out.
+_PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
+_REWE_PRICE = re.compile(rf"{AMOUNT}\s+[AB](?:\s*\*)?$")
+_SUMME_EUR = re.compile(rf"\bSUMME\s+EUR\b(?P<amount>\s+{AMOUNT})?")
+_POSTEN = re.compile(r"\bPosten:\s*\d+")
+_OTHER_STORE = re.compile(
+    r"\b(?:EDEKA|E-?\s*CENTER|PATSCHULL|PENNY|NAHKAUF|KAUFLAND|LIDL|ALDI|DM-DROGERIE)\b",
+    re.IGNORECASE,
+)
 
 
 class _Rules(NamedTuple):
@@ -56,7 +69,7 @@ def _photo_item(line: str) -> tuple[str, str] | None:
     """No amount, so `bought` drops deposits and empties by name. A first column that is only
     `EUR` is the currency of the total, which OCR may put on a line of its own."""
     column = _COLUMN.match(line)
-    if column is None or _HEADER.fullmatch(column[0]) or sum(map(str.isalpha, column[0])) < 2:
+    if column is None or _HEADER.fullmatch(column[0]) or not named(column[0]):
         return None
     return column[0], ""
 
@@ -99,35 +112,39 @@ def parse_nahkauf(text: str) -> ParsedReceipt:
 
 
 def parse_rewe_photo(text: str) -> ParsedReceipt:
-    """The items of a photo of a paper receipt. Its prices play no part."""
-    return _parse(_header_apart(text), _PHOTO)
+    """The items of a photo of a paper receipt. Its prices play no part. Without a `REWE`
+    header, REWE's till layout (`Geg.` payment, `Stk` counts, or `A`/`B` tax letters with
+    `SUMME EUR`) still identifies it."""
+    text = _header_apart(text)
+    try:
+        return _parse(text, _PHOTO)
+    except NotAReceipt:
+        return _parse_photo_without_name(text)
 
 
 def _header_apart(text: str) -> str:
     """The text with an `EUR` header that OCR joined to the line above or below it on a line of
     its own: under the `UID Nr.` line, or else over the first item."""
     lines = text.splitlines()
+    priced = 0
     for i, line in enumerate(map(str.strip, lines)):
         if _HEADER.fullmatch(line) or _PHOTO.total.fullmatch(line):
             break
-        if joined := _JOINED.fullmatch(line):
+        if (joined := _JOINED.fullmatch(line)) and not _AMOUNT.search(joined["line"]):
             other = joined["line"]
             lines[i : i + 1] = [other, "EUR"] if _UID.match(other) else ["EUR", other]
             return "\n".join(lines)
+        if _AMOUNT.search(line):
+            priced += 1
+            if priced > 1:
+                break
     return text
 
 
-def _parse(text: str, rules: _Rules) -> ParsedReceipt:
-    """The bought items between the `EUR` header and the total, when a line above the header or
-    the store's sign names the store: other stores print the same `EUR` and `SUMME`. A count line
-    sets the units of the item line above it, across lines that are neither, such as a page
-    break or a weight."""
-    head = takewhile(lambda line: not _HEADER.fullmatch(line.strip()), text.splitlines())
-    if not any(map(rules.store.search, head)) and not (rules.sign and rules.sign.search(text)):
-        raise NotAReceipt
+def _items_of(lines: list[str], rules: _Rules) -> list[ReceiptLine]:
     items: list[ReceiptLine] = []
     last: int | None = None
-    for line in body(text, _HEADER, rules.total):
+    for line in lines:
         if count := rules.quantity.fullmatch(line):
             if last is not None:
                 items[last] = replace(items[last], units=units(int(count["units"])))
@@ -140,4 +157,50 @@ def _parse(text: str, rules: _Rules) -> ParsedReceipt:
             continue
         items.append(ReceiptLine(name, name, 1))
         last = len(items) - 1
+    return items
+
+
+def _parse_photo_without_name(text: str) -> ParsedReceipt:
+    """The items of a photo whose `REWE` is painted out: after the `EUR` header, or the last
+    `UID` line, or from the top, up to the total. Other stores print `SUMME` too, so it takes a
+    sign of REWE's till under the items and refuses a line that names another store."""
+    lines = stripped(text)
+    end = next((i for i, line in enumerate(lines) if _PHOTO.total.fullmatch(line)), None)
+    if end is None:
+        raise NotAReceipt
+    start = next((i for i, line in enumerate(lines[:end]) if _HEADER.fullmatch(line)), None)
+    if start is None:
+        start = max((i for i, line in enumerate(lines[:end]) if _UID.match(line)), default=-1)
+    body_lines = lines[start + 1 : end]
+    items = _items_of(body_lines, _PHOTO)
+    if (
+        not items
+        or INVOICE.search(text)
+        or _POSTEN.search(text)
+        or any(_OTHER_STORE.search(line) for line in lines if not _AMOUNT.search(line))
+    ):
+        raise NotAReceipt
+    footer = lines[end + 1 :]
+    has_payment = any(_PAYMENT.match(line) for line in footer)
+    has_stk = any(_PHOTO.quantity.fullmatch(line) for line in body_lines) and (
+        bool(_SUMME_EUR.search(lines[end])) or any(_HEADER.fullmatch(line) for line in footer[:2])
+    )
+    has_taxed_total = (
+        len(items) >= 2
+        and sum(bool(_REWE_PRICE.search(line)) for line in body_lines) >= 2
+        and bool((summe := _SUMME_EUR.search(lines[end])) and summe["amount"])
+    )
+    if not (has_payment or has_stk or has_taxed_total):
+        raise NotAReceipt
     return ParsedReceipt(items)
+
+
+def _parse(text: str, rules: _Rules) -> ParsedReceipt:
+    """The bought items between the `EUR` header and the total, when a line above the header or
+    the store's sign names the store: other stores print the same `EUR` and `SUMME`. A count line
+    sets the units of the item line above it, across lines that are neither, such as a page
+    break or a weight."""
+    head = takewhile(lambda line: not _HEADER.fullmatch(line.strip()), text.splitlines())
+    if not any(map(rules.store.search, head)) and not (rules.sign and rules.sign.search(text)):
+        raise NotAReceipt
+    return ParsedReceipt(_items_of(body(text, _HEADER, rules.total), rules))

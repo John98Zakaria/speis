@@ -1,5 +1,8 @@
-from speis.receipts.lines import ReceiptLine
+import pytest
+
+from speis.receipts.lines import NotAReceipt, ReceiptLine
 from speis.receipts.rewe import parse_rewe_photo
+from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
 def test_a_rewe_photo_ignores_prices_that_ocr_garbled() -> None:
@@ -52,3 +55,59 @@ def test_a_rewe_photo_reads_an_eur_header_that_ocr_joined_to_the_first_item() ->
     """
 
     assert parse_rewe_photo(text).lines == [ReceiptLine("FLAMMKUCHENB.", "FLAMMKUCHENB.", 1)]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "FLAMMKUCHENB.  2,99 D\nSUMME  EUR  2,99\nGeg.  Mastercard  EUR  2,99",
+            [ReceiptLine("FLAMMKUCHENB.", "FLAMMKUCHENB.", 1)],
+        ),
+        (
+            "FLAMMKUCHENB.  2,95\nSUMME  EUR  2,99\nGeg  Mastercard  EUR  2,99",
+            [ReceiptLine("FLAMMKUCHENB.", "FLAMMKUCHENB.", 1)],
+        ),
+        (
+            "FLAMMKUCHENB.\n2, 95 U\nSUMME  2,99\nEUR\nGeg.  Mastercard  EUR  2,99",
+            [ReceiptLine("FLAMMKUCHENB.", "FLAMMKUCHENB.", 1)],
+        ),
+        (
+            "H-MILCH MINUS L\n2 Stk x  1,89\nPFAND 3,30 EUR\nSUMME  EUR  3,78",
+            [ReceiptLine("H-MILCH MINUS L", "H-MILCH MINUS L", 2)],
+        ),
+        (
+            "SERRANO SCHINKEN  3,29 B\nGALBANI GER.  2,89 B\nSUMME  EUR  6,18",
+            [
+                ReceiptLine("SERRANO SCHINKEN", "SERRANO SCHINKEN", 1),
+                ReceiptLine("GALBANI GER.", "GALBANI GER.", 1),
+            ],
+        ),
+    ],
+    ids=["payment", "payment-no-dot", "split-summe-eur", "stk-and-pfand", "taxed-items"],
+)
+def test_a_rewe_photo_without_header_or_store_name_reads_by_its_layout(
+    text: str, expected: list[ReceiptLine]
+) -> None:
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "rewe"
+    assert receipt.lines == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        (
+            "PENNY Markt GmbH\nEUR\nH-MILCH 1,5%  2,18 B\n"
+            "2 Stk x 1,09\nSUMME EUR 2,18\nGeg. VISA EUR 2,18"
+        ),
+        "dm-drogerie markt\nBalea  0,95  1\nAlverde  2,45  1\nSUMME EUR  3,40",
+        "BIO KAI.5-KORNBROT  5,05 A\nPosten: 1\nSUMME  €  5,05",
+        "FLAMMKUCHENB.  2,99 B\nSUMME  EUR  2,99",
+    ],
+    ids=["penny", "dm", "edeka-paper", "single-item-without-payment"],
+)
+def test_other_stores_or_bare_totals_without_rewe_are_not_rewe_photos(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_rewe_photo(text)
