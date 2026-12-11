@@ -4,6 +4,7 @@ worker imports the OCR engine: it holds about 500 MB while it reads."""
 import ctypes
 import os
 from collections.abc import Iterable
+from heapq import nsmallest
 from io import BytesIO
 from math import ceil, floor
 from statistics import median
@@ -122,6 +123,7 @@ def close_read(image: Image.Image, read: Read) -> Read:
     corners = [(float(x), float(y)) for _, box in read.boxes for x, y in box]
     xs, ys = zip(*corners, strict=True)
     height = median(box_word(text, box).height for text, box in read.boxes)
+    # Few boxes on a narrow strip: the header is torn or painted off, and so may be rows.
     sparse = len(read.boxes) < 10
     if max(xs) - min(xs) > image.width / 3 or (height >= SMALL_PRINT and not sparse):
         return read
@@ -221,7 +223,7 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
     if len(wide) >= 5:
         levels = []
         for word, at in zip(words, baseline, strict=True):
-            nearby = sorted(wide, key=lambda i: abs(baseline[i] - at))[:5]
+            nearby = nsmallest(5, wide, key=lambda i: abs(baseline[i] - at))
             local = median(words[i].slope for i in nearby)
             levels.append(word.y - local * (word.x - middle))
 

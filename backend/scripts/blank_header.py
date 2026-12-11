@@ -15,7 +15,6 @@ import sys
 from difflib import SequenceMatcher
 from io import BytesIO
 from pathlib import Path
-from typing import Any
 
 import msgspec
 from PIL import ImageDraw
@@ -50,32 +49,25 @@ def blanked_pages(receipt: Path) -> list[bytes]:
     return pages
 
 
-def _box_of(read: photo.Read, name: str) -> Any:
-    squeeze = name.replace(" ", "").upper()
-    _, box = max(
-        read.boxes,
-        key=lambda tb: SequenceMatcher(None, tb[0].replace(" ", "").upper(), squeeze).ratio(),
-    )
-    return box
-
-
 def _paint_above(draw: ImageDraw.ImageDraw, width: int, read: photo.Read, name: str) -> None:
-    """White above the first item's row, including when its price sits above its name."""
-    box = _box_of(read, name)
-    (x0, y0), (x1, y1), _, _ = box
-    slope = (y1 - y0) / max(x1 - x0, 1)
-    by_word = {photo.box_word(text, corners): corners for text, corners in read.boxes}
-    first = next(word for word, corners in by_word.items() if corners is box)
-    rows = photo.lines(by_word)
-    n = next(i for i, row in enumerate(rows) if first in row)
-    top = min(y - slope * x for word in rows[n] for x, y in by_word[word][:2])
-    left = y0 - slope * x0 - 4
+    """White above the first item's row, or above the row over it when that row is its price,
+    printed a line above the name."""
+    words = [photo.box_word(text, box) for text, box in read.boxes]
+    corners = {id(word): box for word, (_, box) in zip(words, read.boxes, strict=True)}
+    squeeze = name.replace(" ", "").upper()
+    first = max(
+        words, key=lambda w: SequenceMatcher(None, w.text.replace(" ", "").upper(), squeeze).ratio()
+    )
+    (x0, y0), *_ = corners[id(first)]
+    rows = photo.lines(words)
+    n = next(i for i, row in enumerate(rows) if any(word is first for word in row))
+    top = min(y - first.slope * x for word in rows[n] for x, y in corners[id(word)][:2])
+    left = y0 - first.slope * x0 - 4
     if n and top < left:
-        header = max(y - slope * x for word in rows[n - 1] for x, y in by_word[word][2:])
-        if header + 4 <= top - 4:
+        header = max(y - first.slope * x for word in rows[n - 1] for x, y in corners[id(word)][2:])
+        if header + 8 <= top:
             left = header + 4
-    right = left + slope * width
-    draw.polygon([(0, 0), (width, 0), (width, right), (0, left)], fill="white")
+    draw.polygon([(0, 0), (width, 0), (width, left + first.slope * width), (0, left)], fill="white")
 
 
 def main(out: Path) -> None:

@@ -16,6 +16,7 @@ from speis.receipts.lines import (
     bought,
     named,
     receipt_text,
+    stripped,
     units,
 )
 
@@ -86,7 +87,7 @@ def parse_generic(text: str) -> ParsedReceipt:
     invoice number above the total marks an invoice."""
     if not _CURRENCY.search(text) or INVOICE.search(text):
         raise NotAReceipt
-    texts = [line.strip() for line in text.splitlines()]
+    texts = stripped(text)
     subtotal: tuple[int, int] | None = None
     for end, total in enumerate(map(_TOTAL.fullmatch, texts)):
         if total is None:
@@ -108,7 +109,9 @@ def parse_generic(text: str) -> ParsedReceipt:
 def _paid_items(
     lines: list[_Line], total: int, subtotal: tuple[int, int] | None
 ) -> list[ReceiptLine]:
-    """Read unsigned coupon savings only between a subtotal and a verified final total."""
+    """The items whose prices add up to the total. A till may print a coupon or discount
+    between the subtotal and the total without its minus, so when every positive line there
+    names one, they come off the subtotal, which the items must then add up to."""
     if subtotal is not None:
         end, amount = subtotal
         after = lines[end + 1 :]
