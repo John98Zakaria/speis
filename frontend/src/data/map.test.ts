@@ -119,12 +119,16 @@ describe("toFoods", () => {
         type: "create_food",
         id: "new",
         occurred_at: "2026-12-04T18:00:00+01:00",
-        name: "Hummus",
+        name: "Kürbis",
         category: "pantry",
         location_kind: "fridge",
       },
     ]);
-    expect(pending[0]).toMatchObject({ id: "new", names: { de: "Hummus", en: "Hummus" } });
+    expect(pending[0]).toMatchObject({
+      id: "new",
+      names: { de: "Kürbis", en: "Kürbis" },
+      icon: { image: "/food-icons/kuerbis.png" },
+    });
   });
 
   it("shows a rename and a new minimum the outbox still holds", () => {
@@ -138,13 +142,14 @@ describe("toFoods", () => {
         category: "pantry",
         location_kind: "fridge",
       },
-      { type: "rename_food", id: "r", occurred_at: at, food_id: "new", name: " Humus " },
+      { type: "rename_food", id: "r", occurred_at: at, food_id: "new", name: " Rösti " },
       { type: "set_min_quantity", id: "s", occurred_at: at, food_id: "milk", min_quantity: 4 },
       { type: "set_pack_size", id: "p", occurred_at: at, food_id: "new", pack_size: 4 },
     ]);
     expect(pending.find((f) => f.id === "new")).toMatchObject({
-      names: { de: "Humus", en: "Humus" },
-      short: { de: "Hu", en: "Hu" },
+      names: { de: "Rösti", en: "Rösti" },
+      short: { de: "Rö", en: "Rö" },
+      icon: { image: "/food-icons/roesti.png" },
       custom: true,
       packSize: 4,
     });
@@ -508,6 +513,11 @@ describe("toReceipt", () => {
 });
 
 describe("toFood", () => {
+  it("matches the existing custom food name independently of capitalization", () => {
+    const steak = food("steak", "ENTRECOTE", { key: null, custom: true, icon: null });
+    expect(toFood(steak).icon).toEqual({ image: "/food-icons/entrecote.png" });
+  });
+
   it("keeps an icon this build has and shows letters for any other", () => {
     expect(toFood(food("milk", "Milch", { icon: "milk" })).icon).toBe("milk");
     expect(toFood(food("kale", "Grünkohl", { icon: "kale-from-a-newer-server" })).icon).toBeNull();

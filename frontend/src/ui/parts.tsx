@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { FOOD_ICONS, type FoodIconName } from "./foodIcons.gen";
+import type { FoodTileIcon } from "./customFoodIcons";
+import { FOOD_ICONS } from "./foodIcons.gen";
 import { Icon, type IconName, StrokeSvg } from "./Icon";
 import {
   type DatedItem,
@@ -52,7 +53,16 @@ const TILE_SIZE = {
 };
 
 /** A food's picture, drawn in the tile's foreground colour at a little over half its size. */
-export function FoodIcon({ name }: { name: FoodIconName }) {
+export function FoodIcon({ name }: { name: FoodTileIcon }) {
+  if (typeof name === "object") {
+    return (
+      <span
+        aria-hidden="true"
+        className="size-[58%] bg-current"
+        style={{ mask: `url(${name.image}) center / contain no-repeat` }}
+      />
+    );
+  }
   return (
     <StrokeSvg className="size-[58%]">
       {FOOD_ICONS[name].map(([tag, attrs], index) => createElement(tag, { key: index, ...attrs }))}
@@ -69,8 +79,8 @@ export function Tile({
 }: {
   /** The food's two tile letters; `shortNames` makes them for a name the catalog does not know. */
   short: Names;
-  /** Shown in place of the letters. A custom food, a dish or a recipe has none. */
-  icon: FoodIconName | null;
+  /** Shown in place of the letters when available. */
+  icon: FoodTileIcon | null;
   tile: TileHue;
   size?: keyof typeof TILE_SIZE;
   /** Something the household cooked carries the pot mark. */

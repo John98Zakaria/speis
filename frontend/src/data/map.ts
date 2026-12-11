@@ -1,3 +1,4 @@
+import { customFoodIcon } from "../ui/customFoodIcons";
 import { FOOD_ICONS, type FoodIconName } from "../ui/foodIcons.gen";
 import {
   type Category,
@@ -145,7 +146,7 @@ export function toFood(food: ApiFood): FoodChoice {
     names: food.name,
     aliases: food.aliases,
     short: food.short,
-    icon: foodIcon(food.icon),
+    icon: foodIcon(food.icon) ?? (food.custom ? customFoodIcon(food.name.de) : null),
     category: food.category,
     tile: CATEGORY_TILE[food.category],
     locationKind: food.location_kind,
@@ -184,7 +185,7 @@ export function toPendingFood(
     names: { de: command.name, en: command.name },
     aliases: [],
     short: shortNames(command.name),
-    icon: null,
+    icon: customFoodIcon(command.name),
     category: command.category,
     tile: CATEGORY_TILE[command.category],
     locationKind: command.location_kind,
@@ -223,6 +224,7 @@ function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice 
     minQuantity,
     packSize,
     short: names === food.names ? food.short : shortNames(names.de),
+    icon: food.custom && names !== food.names ? customFoodIcon(names.de) : food.icon,
   };
 }
 
