@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import type { components } from "../api/schema";
-import type { FoodTileIcon } from "./customFoodIcons";
+import type { FoodIconName } from "./foodIcons.gen";
 
 export type Language = "de" | "en";
 
@@ -81,8 +81,8 @@ export type FoodChoice = {
   aliases: readonly string[];
   /** The two letters on its tile. The catalog sets them where two foods would look alike. */
   short: Names;
-  /** The picture on its tile, when one is available. */
-  icon: FoodTileIcon | null;
+  /** The picture on its tile in place of the letters: a catalog food has one, a custom food none. */
+  icon: FoodIconName | null;
   category: Category;
   tile: TileHue;
   locationKind: LocationKind;
@@ -121,7 +121,7 @@ export type StockItem = {
   foodId: string;
   names: Names;
   short: Names;
-  icon: FoodTileIcon | null;
+  icon: FoodIconName | null;
   /** The flavor or variety, such as "Schoko": part of the lot's key. */
   variant: string | null;
   /** The food goes by its variety, as spices do: "Zimt". */
