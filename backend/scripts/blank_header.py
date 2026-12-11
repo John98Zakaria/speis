@@ -39,7 +39,7 @@ def blanked_pages(receipt: Path) -> list[bytes]:
         image, read = photo.upright_image(path.read_bytes())
         draw = ImageDraw.Draw(image)
         if i == 0:
-            _paint_above(draw, image.width, _box_of(read, first_row))
+            _paint_above(draw, image.width, read, first_row)
         for text, box in read.boxes:
             if STORE.search(text):
                 # The box's own corners, so a tilted word does not take the rows beside it along.
@@ -59,12 +59,22 @@ def _box_of(read: photo.Read, name: str) -> Any:
     return box
 
 
-def _paint_above(draw: ImageDraw.ImageDraw, width: int, box: Any) -> None:
-    """White above the line through the box's top edge, extended across the image."""
+def _paint_above(draw: ImageDraw.ImageDraw, width: int, read: photo.Read, name: str) -> None:
+    """White above the first item's row, including when its price sits above its name."""
+    box = _box_of(read, name)
     (x0, y0), (x1, y1), _, _ = box
     slope = (y1 - y0) / max(x1 - x0, 1)
+    by_word = {photo.box_word(text, corners): corners for text, corners in read.boxes}
+    first = next(word for word, corners in by_word.items() if corners is box)
+    rows = photo.lines(by_word)
+    n = next(i for i, row in enumerate(rows) if first in row)
+    top = min(y - slope * x for word in rows[n] for x, y in by_word[word][:2])
     left = y0 - slope * x0 - 4
-    right = y0 + slope * (width - x0) - 4
+    if n and top < left:
+        header = max(y - slope * x for word in rows[n - 1] for x, y in by_word[word][2:])
+        if header + 4 <= top - 4:
+            left = header + 4
+    right = left + slope * width
     draw.polygon([(0, 0), (width, 0), (width, right), (0, left)], fill="white")
 
 
