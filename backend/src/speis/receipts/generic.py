@@ -7,6 +7,7 @@ from typing import NamedTuple
 from msgspec.structs import replace
 
 from speis.receipts.lines import (
+    INVOICE,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -60,7 +61,6 @@ _CURRENCY = re.compile(r"\bEUR\b|€")
 # An invoice or an order adds its tax above the total, where a till prints it under, or gives
 # each row a column of its rate: `Mutti Passata 7% 1  3.19  3.19`.
 _TAX = re.compile(r"(?i:mwst|ust|vat|steuer)\b.*|.*\d\s?%\s+\d.*")
-_INVOICE = re.compile(r"(?i:invoice|rechnungs-?(?:nummer|nr)|rechnung\s*(?:#|nr)|bestellnummer)\b")
 
 
 class _Line(NamedTuple):
@@ -80,7 +80,7 @@ def parse_generic(text: str) -> ParsedReceipt:
     the first total whose amount they add up to exactly. Other text with amounts fails that
     sum, and so does an invoice that adds tax above its total. One priced line would meet it by
     chance, so it takes two, and a receipt of nothing bought is none either."""
-    if not _CURRENCY.search(text) or _INVOICE.search(text):
+    if not _CURRENCY.search(text) or INVOICE.search(text):
         raise NotAReceipt
     texts = [line.strip() for line in text.splitlines()]
     for rules in _RULE_SETS:

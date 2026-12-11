@@ -101,10 +101,35 @@ def test_an_aldi_receipt_without_a_count_has_nothing_missing() -> None:
     assert parse_aldi("ALDI\n665935 Schmand  0,99 A\nSumme 0,99").missing is None
 
 
-@pytest.mark.parametrize("text", ["", "665935 Schmand  0,99 A\nSumme 0,99"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "665935 Schmand  0,99 A\nSumme 0,99",
+        "123456 Widget  12,99\n234567 Gadget  24,99\nSumme  37,98",
+        "Rechnungsnummer 1\n665935 Schmand  0,99 A\n477931 Teig  1,99 A",
+    ],
+)
 def test_text_that_is_not_an_aldi_receipt(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_aldi(text)
+
+
+def test_an_aldi_receipt_without_its_header_reads_by_article_numbers_and_tax_letters() -> None:
+    text = """
+    EUR
+    700351 Flexi Korb Eimer  5,99 B
+    700351 Flexi Korb Eimer  5,99
+    702002 Aufbewahrungsbox  19,99
+    123456 Leergut  -0.25 A
+    **  Zahlung erfolgt
+    """
+
+    assert parse_aldi(text).lines == [
+        ReceiptLine("ALDI 700351", "FLEXI KORB EIMER", 1),
+        ReceiptLine("ALDI 700351", "FLEXI KORB EIMER", 1),
+        ReceiptLine("ALDI 702002", "AUFBEWAHRUNGSBOX", 1),
+    ]
 
 
 def png(width: int, height: int) -> bytes:

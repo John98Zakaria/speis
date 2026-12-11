@@ -11,6 +11,8 @@ from speis.stock.commands import RECEIPT_TEXT_LENGTH
 _SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
 # An amount as every store prints it: `-1,29`.
 AMOUNT = r"-?\d+,\d\d"
+# Marks an invoice or order confirmation, not a till receipt.
+INVOICE = re.compile(r"(?i:invoice|rechnungs-?(?:nummer|nr)|rechnung\s*(?:#|nr)|bestellnummer)\b")
 
 
 class NotAReceipt(Exception):

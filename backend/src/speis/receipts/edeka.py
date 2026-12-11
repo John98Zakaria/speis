@@ -8,6 +8,7 @@ from msgspec.structs import replace
 
 from speis.receipts.lines import (
     AMOUNT,
+    INVOICE,
     AmountMissing,
     NotAReceipt,
     ParsedReceipt,
@@ -22,6 +23,15 @@ from speis.receipts.lines import (
 _HEADER = re.compile(r"Einkauf vom\b.*")
 _TOTAL = re.compile(rf"Summe\s+(?P<amount>{AMOUNT})\s*€")
 _ITEM = re.compile(rf"(?P<name>.*\S)\s+(?P<amount>{AMOUNT})\s*€")
+# The EDEKA app glues `€` onto every item amount (`2,89€`), unlike `Summe  128,13 €` or other
+# receipts with a space before `€`.
+_APP_ITEM = re.compile(rf"(?P<name>.*\S)\s+(?P<amount>{AMOUNT})€")
+_APP_FOOTER = re.compile(
+    rf"Hinweis:\s*Diese Einkaufsübersicht\b"
+    rf"|Vielen Dank für deinen Einkauf!"
+    rf"|Zu bezahlen\s+{AMOUNT}\s*€"
+)
+_TAX_WORD = re.compile(r"\b(?i:mwst|ust|vat|steuer)\b")
 
 _PRINT_HEADER = re.compile("EUR")
 # The printed receipt counts its lines under the items, which other stores do not:
@@ -42,14 +52,36 @@ _CATEGORY = re.compile(r"(?P<category>BELEG .*?)\s*BED\s*/\s*PREPAC.*")
 
 def parse_edeka(text: str) -> ParsedReceipt:
     """The items between `Einkauf vom …` and the first `Summe`; the app draws junk under it.
-    Each item line ends in an amount and `€`, and a line without one, such as the store's
-    address, is skipped."""
-    lines = after(text, _HEADER)
+    Without `Einkauf vom …`, the app's tight `1,29€` item amounts or its footer before the
+    first `Summe` identify it. Each item line ends in an amount and `€`, and a line without
+    one, such as the store's address, is skipped."""
+    try:
+        lines = after(text, _HEADER)
+        pattern = _ITEM
+        has_header = True
+    except NotAReceipt:
+        if INVOICE.search(text):
+            raise
+        lines = [line.strip() for line in text.splitlines()]
+        pattern = _APP_ITEM
+        has_header = False
     totals = ((i, total) for i, line in enumerate(lines) if (total := _TOTAL.fullmatch(line)))
     end, total = next(totals, (0, None))
     if total is None:
         raise NotAReceipt
-    return _items(lines[:end], _ITEM, total["amount"], _line)
+    body_lines = lines[:end]
+    if not has_header:
+        app_items = [
+            match
+            for line in body_lines
+            if (match := _APP_ITEM.fullmatch(line)) and sum(map(str.isalpha, match["name"])) >= 2
+        ]
+        if any(_TAX_WORD.search(match["name"]) for match in app_items):
+            raise NotAReceipt
+        footer = "\n".join(lines[end + 1 :])
+        if len(app_items) < 2 and not (app_items and _APP_FOOTER.search(footer)):
+            raise NotAReceipt
+    return _items(body_lines, pattern, total["amount"], _line)
 
 
 def parse_edeka_photo(text: str) -> ParsedReceipt:
@@ -57,21 +89,30 @@ def parse_edeka_photo(text: str) -> ParsedReceipt:
     try:
         return parse_edeka(text)
     except NotAReceipt:
-        return parse_edeka_print(text)
+        return parse_edeka_print(text, require_header=False)
 
 
-def parse_edeka_print(text: str) -> ParsedReceipt:
+def parse_edeka_print(text: str, *, require_header: bool = True) -> ParsedReceipt:
     """The items of the printed receipt, as an eBon PDF or a photo of the paper: between the
-    `EUR` header and the `Posten:` count, with the `Summe` under it. The store's name is no
-    sign: one branch is called "E Center Patschull"."""
-    lines = after(text, _PRINT_HEADER)
+    `EUR` header and the `Posten:` count, with the `Summe` under it. A photo with the `EUR`
+    header painted out still reads by `Posten:` and `Summe`. The store's name is no sign: one
+    branch is called "E Center Patschull"."""
+    lines = [line.strip() for line in text.splitlines()]
     end = next((i for i, line in enumerate(lines) if _PRINT_END.fullmatch(line)), None)
     if end is None:
         raise NotAReceipt
     total = next(filter(None, map(_PRINT_TOTAL.fullmatch, lines[end + 1 :])), None)
     if total is None:
         raise NotAReceipt
-    return _items(lines[:end], _PRINT_ITEM, total["amount"], _print_line)
+    start = next((i for i, line in enumerate(lines[:end]) if _PRINT_HEADER.fullmatch(line)), None)
+    if start is not None:
+        return _items(lines[start + 1 : end], _PRINT_ITEM, total["amount"], _print_line)
+    if require_header or INVOICE.search(text):
+        raise NotAReceipt
+    parsed = _items(lines[:end], _PRINT_ITEM, total["amount"], _print_line)
+    if not parsed.lines:
+        raise NotAReceipt
+    return parsed
 
 
 def _line(name: str) -> ReceiptLine:
