@@ -6,6 +6,7 @@ from typing import NamedTuple
 
 from msgspec.structs import replace
 
+from speis.barcodes.rules import is_valid_barcode
 from speis.receipts.lines import (
     INVOICE,
     TAX_WORD,
@@ -19,6 +20,15 @@ from speis.receipts.lines import (
 )
 
 _TIMES = r"[xX*×]"  # noqa: RUF001
+_EURO = r"(?:€|EUR\b)"
+_NUMBER = r"\d+[.,]\d\d(?!\d)"
+_MONEY = rf"(?:-\s*{_EURO}\s*|{_EURO}\s*-?\s*){_NUMBER}|-?{_NUMBER}\s*{_EURO}"
+_TOTAL = re.compile(
+    rf"(?i:(?P<sub>zwischen)?summe|endsumme|gesamt\w*|total|zu\s+zahlen)\b"
+    rf"[^\d-]*?(?P<amount>{_MONEY}|-?{_NUMBER})"
+)
+_DISCOUNT = re.compile(r"(?i)(?<![^\W\d_])(?:coupon|rabatt|discount|gutschein)")
+_BARCODE = re.compile(r"(\d{13})\s*(?=\D)")
 
 
 class _Rules(NamedTuple):
@@ -27,34 +37,27 @@ class _Rules(NamedTuple):
 
     item: re.Pattern[str]
     count_line: re.Pattern[str]
-    total: re.Pattern[str]
 
 
 def _rules(point: str) -> _Rules:
     """The rules for amounts with this decimal mark. An amount is never the end of a number
     with thousands, `2.800,00` or `2,800.00`: a receipt prints none."""
-    amount = rf"(?<![\d.,])-?\d+{point}\d\d(?!\d)"
+    amount = rf"(?<![\d.,])(?:{_MONEY}|-?\d+{point}\d\d(?!\d))"
     # A count as stores print it: `2 x 1,29`, `2 * 1,29`, `2 Stk x 1,29` or `1,29 € x 2`,
     # where OCR may lose the count.
     count = (
-        rf"(?P<count>\d+)\s*(?:Stk|St)?\.?\s*{_TIMES}\s*(?P<price>{amount})(?:\s*€)?"
-        rf"|(?P<price2>{amount})\s*€?\s*{_TIMES}\s*(?P<count2>\d*)"
+        rf"(?P<count>\d+)\s*(?:Stk|St)?\.?\s*{_TIMES}\s*(?P<price>{amount})"
+        rf"|(?P<price2>{amount})\s*{_TIMES}\s*(?P<count2>\d*)"
     )
     # A weight, `0,952 kg` or `1,614 kg x 1,29 EUR/kg`, which is one unit.
-    weight = rf"\d+{point}\d{{3}}\s*kg(?:\s*{_TIMES}\s*{amount}\s*(?:€|EUR)?/kg)?"
+    weight = rf"\d+{point}\d{{3}}\s*kg(?:\s*{_TIMES}\s*{amount}/kg)?"
     # The amount closes the line, with the currency and a tax code such as `A`, `B *`, `*B`
     # or dm's `1` after it. A long name may run into it: `BED/PREPAC24,16 W`.
     item = (
         rf"(?P<name>.*?)(?:(?:^|\s+)(?:{count}|{weight}))?\s*(?P<amount>{amount})"
-        rf"(?:\s*(?:€|EUR))?(?:\s*\*?[A-Z]{{1,2}}|\s+\d)?(?:\s*\*)?"
+        rf"(?:\s*\*?[A-Z]{{1,2}}|\s+\d)?(?:\s*\*)?"
     )
-    # The total, `SUMME EUR 67,86` or `zu zahlen 1,19`. A `Zwischensumme` amid the items is
-    # no total and no item.
-    total = (
-        rf"(?i:(?P<sub>zwischen)?summe|endsumme|gesamt\w*|total|zu\s+zahlen)\b\D*?"
-        rf"(?P<amount>{amount})(?:\s*(?:€|EUR))?"
-    )
-    return _Rules(re.compile(item), re.compile(count), re.compile(total))
+    return _Rules(re.compile(item), re.compile(count))
 
 
 # The German mark first: on a German receipt `0.33` is a size, as in `SPEZI 0.33L`.
@@ -62,7 +65,7 @@ _RULE_SETS = (_rules(","), _rules(r"\."))
 _CURRENCY = re.compile(r"\bEUR\b|€")
 # An invoice or an order adds its tax above the total, where a till prints it under, or gives
 # each row a column of its rate: `Mutti Passata 7% 1  3.19  3.19`.
-_TAX = re.compile(rf"{TAX_WORD.pattern}.*|.*\d\s?%\s+\d.*")
+_TAX = re.compile(rf"{TAX_WORD.pattern}|(?:[A-Z]\s*)?\d{{1,2}}\s*%\s*:|.*\d\s?%\s+\d")
 
 
 class _Line(NamedTuple):
@@ -78,28 +81,61 @@ class _Line(NamedTuple):
 
 
 def parse_generic(text: str) -> ParsedReceipt:
-    """The bought items of a receipt from any store: the lines that end in an amount, above
-    the first total whose amount they add up to exactly. Other text with amounts fails that
-    sum, and so does an invoice that adds tax above its total. One priced line would meet it by
-    chance, so it takes two, and a receipt of nothing bought is none either."""
+    """The bought items of a receipt from any store. At least two prices must add to its
+    first total, or to a subtotal whose discounts bring it to that total. A tax table or
+    invoice number above the total marks an invoice."""
     if not _CURRENCY.search(text) or INVOICE.search(text):
         raise NotAReceipt
     texts = [line.strip() for line in text.splitlines()]
+    subtotal: tuple[int, int] | None = None
+    for end, total in enumerate(map(_TOTAL.fullmatch, texts)):
+        if total is None:
+            continue
+        amount = _cents(total["amount"])
+        if total["sub"]:
+            subtotal = end, amount
+        else:
+            break
+    else:
+        raise NotAReceipt
     for rules in _RULE_SETS:
-        lines = [_read(line, rules) for line in texts]
-        for end, total in enumerate(map(rules.total.fullmatch, texts)):
-            if total is None or total["sub"]:
-                continue
-            start = _start(lines[:end], _cents(total["amount"]))
-            if start is None or any(line.tax for line in lines[start:end]):
-                continue
-            if items := _items(lines[max(start - 1, 0) : end]):
-                return ParsedReceipt(items)
+        lines = [_read(line, rules) for line in texts[:end]]
+        if items := _paid_items(lines, amount, subtotal):
+            return ParsedReceipt(items)
     raise NotAReceipt
 
 
+def _paid_items(
+    lines: list[_Line], total: int, subtotal: tuple[int, int] | None
+) -> list[ReceiptLine]:
+    """Read unsigned coupon savings only between a subtotal and a verified final total."""
+    if subtotal is not None:
+        end, amount = subtotal
+        after = lines[end + 1 :]
+        positive = [line for line in after if (line.cents or 0) > 0]
+        if positive and all(_DISCOUNT.search(line.name or "") for line in positive):
+            start = _start(lines[:end], amount)
+            if (
+                start is None
+                or any(line.tax for line in after)
+                or amount - sum(abs(line.cents or 0) for line in after) != total
+            ):
+                return []
+            return _checked_items(
+                lines[:end] + [line for line in after if (line.cents or 0) < 0], start
+            )
+    start = _start(lines, total)
+    return [] if start is None else _checked_items(lines, start)
+
+
+def _checked_items(lines: list[_Line], start: int) -> list[ReceiptLine]:
+    if any(line.tax for line in lines[start:]):
+        return []
+    return _items(lines[max(start - 1, 0) :])
+
+
 def _read(line: str, rules: _Rules) -> _Line:
-    if rules.total.fullmatch(line):
+    if _TOTAL.fullmatch(line):
         return _Line()
     if found := rules.count_line.fullmatch(line):
         count, price = _count(found)
@@ -110,17 +146,19 @@ def _read(line: str, rules: _Rules) -> _Line:
         count, price = _count(found)
         if count is None and price and amount > 0 and amount % price == 0:
             count = amount // price
-        return _Line(name, amount, count, tax=bool(name and _TAX.match(name)))
+        return _Line(name, amount, count, tax=bool(_TAX.match(found["name"])))
     return _Line(name=_name(line))
 
 
 def _cents(amount: str) -> int:
-    """`-1,29` or `-1.29` as -129."""
-    return int(amount.replace(",", "").replace(".", ""))
+    """`-1,29` or `-€1.29` as -129."""
+    return int(re.sub(r"EUR|[.,€\s]", "", amount))
 
 
 def _name(text: str) -> str | None:
     """The text as a name, or None for a divider or a stray mark."""
+    if (barcode := _BARCODE.match(text)) and is_valid_barcode(barcode[1]):
+        text = text[barcode.end() :]
     return text if named(text) else None
 
 
