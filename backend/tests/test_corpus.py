@@ -54,6 +54,7 @@ async def test_the_images_of_a_receipt_read_as_expected(anna: Home, receipt: Pat
 
     assert response.status_code == 200, response.text
     answer = response.json()
+    assert answer["store"] == receipt.name.split("-", 1)[0]
     rows = [{key: item[key] for key in ("text", "name", "units")} for item in answer["items"]]
     assert {"rows": rows, "missing": answer["missing"]} == expected(receipt)
 

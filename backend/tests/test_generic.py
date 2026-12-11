@@ -94,6 +94,30 @@ def test_a_count_line_belongs_to_the_item_whose_amount_it_gives() -> None:
     ]
 
 
+def test_prices_with_a_currency_prefix_and_a_signed_void_read() -> None:
+    text = "Milch 2 x €1,19 €2,38 A\nButter €2.29 A\nKekse €0,99\nKekse -€0,99\nSUMME €4,67"
+
+    assert [(line.name, line.units) for line in parse_generic(text).lines] == [
+        ("MILCH", 2),
+        ("BUTTER", 1),
+    ]
+
+
+def test_an_unsigned_coupon_reconciles_the_subtotal_and_total() -> None:
+    text = "Milch €1,19\nButter €2,29\nZwischensumme €3,48\n10% Rabatt €0,35\nSumme €3,13"
+
+    assert [line.name for line in parse_generic(text).lines] == ["MILCH", "BUTTER"]
+
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("Summe €3,13", "Summe €3,83"))
+
+
+@pytest.mark.parametrize("total", ["Summe €6,61\n", ""])
+def test_a_tax_table_cannot_supply_the_receipt_total(total: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_generic(f"Milch €1,19\nButter €2,29\n{total}B 7%: €1,22\nA 19%: €5,39\nTotal €6,61")
+
+
 @pytest.fixture
 async def anna(make_user: MakeUser) -> Home:
     return await Home.of(await make_user("Anna"))
