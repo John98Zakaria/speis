@@ -1,7 +1,8 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { openAdd, openGallery } from "./support";
+import type { ApiReceipt } from "../src/data/speis";
+import { openCornerCheck, readWithCorners } from "./support";
 
 /**
  * Every single-photo receipt of the OCR corpus reads the rows of its `expected.json` after the
@@ -31,7 +32,6 @@ const RECEIPTS = readdirSync(CORPUS, { withFileTypes: true })
   .sort((a, b) => a.name.localeCompare(b.name));
 
 type Row = { text: string | null; name: string; units: number };
-type Answer = { items: Row[]; missing: unknown };
 
 /** A name without spaces, case or accents: `MÜ11S.ZUGB` and `mu11s. zugb` fold alike. */
 const fold = (name: string) =>
@@ -71,21 +71,14 @@ for (const { name: receipt, image } of RECEIPTS) {
     const expected = JSON.parse(readFileSync(new URL("expected.json", folder), "utf8"));
     mkdirSync(SHOTS, { recursive: true });
 
-    await openAdd(page);
-    await openGallery(page, readFileSync(new URL(image, folder)));
-    const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
-    await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${SHOTS}${receipt}-corners.png` });
-
-    const response = page.waitForResponse("**/receipts/photo", { timeout: 60_000 });
-    await scanner.getByRole("button", { name: "Bon lesen" }).click();
-    const answer = await response;
+    const photo = readFileSync(new URL(image, folder));
+    const scanner = await openCornerCheck(page, photo, `${SHOTS}${receipt}-corners.png`);
+    const answer = await readWithCorners(page, scanner);
     const body = await answer.text();
     writeFileSync(`${SHOTS}${receipt}.json`, body);
 
     expect(answer.status(), body).toBe(200);
-    const { items, missing } = JSON.parse(body) as Answer;
+    const { items, missing } = JSON.parse(body) as ApiReceipt;
     const rows: Row[] = items.map(({ text, name, units }) => ({ text, name, units }));
     const want = expected.rows as Row[];
 

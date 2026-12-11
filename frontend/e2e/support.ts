@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Signs in a new person and leaves them on the first welcome step. */
 export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
@@ -130,4 +130,23 @@ export async function openGallery(page: Page, ...buffers: Buffer[]) {
     .setInputFiles(
       buffers.map((buffer, i) => ({ name: `bon-${i + 1}.jpg`, mimeType: "image/jpeg", buffer })),
     );
+}
+
+/** Signs in, picks a receipt photo from the gallery and waits for the corner check, saving a
+ * screenshot to `shot` once its corners have settled. Returns the scanner. */
+export async function openCornerCheck(page: Page, photo: Buffer, shot: string) {
+  await openAdd(page);
+  await openGallery(page, photo);
+  const scanner = page.getByRole("region", { name: "Kassenbon fotografieren" });
+  await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: shot });
+  return scanner;
+}
+
+/** Presses "Bon lesen" with the corners as found, and returns the photo route's answer. */
+export async function readWithCorners(page: Page, scanner: Locator) {
+  const answer = page.waitForResponse("**/receipts/photo", { timeout: 60_000 });
+  await scanner.getByRole("button", { name: "Bon lesen" }).click();
+  return answer;
 }
