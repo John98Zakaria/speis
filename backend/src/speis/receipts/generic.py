@@ -24,9 +24,12 @@ _TIMES = r"[xX*×]"  # noqa: RUF001
 _EURO = r"(?:€|EUR\b)"
 _NUMBER = r"\d+[.,]\d\d(?!\d)"
 _MONEY = rf"(?:-\s*{_EURO}\s*|{_EURO}\s*-?\s*){_NUMBER}|-?{_NUMBER}\s*{_EURO}"
+# One small OCR token (the photo corpus includes "A  ctrl") and/or punctuation.
+# Keep digits out: a quantity or a second price is a column, never trailing noise.
+_NOISE = r"(?:\s+[A-Za-z]{1,4})?(?:\s*[.,*:|]{1,3})?"
 _TOTAL = re.compile(
     rf"(?i:(?P<sub>zwischen)?summe|endsumme|gesamt\w*|total|zu\s+zahlen)\b"
-    rf"[^\d-]*?(?P<amount>{_MONEY}|-?{_NUMBER})"
+    rf"[^\d-]*?(?P<amount>{_MONEY}|-?{_NUMBER}){_NOISE}"
 )
 _DISCOUNT = re.compile(r"(?i)(?<![^\W\d_])(?:coupon|rabatt|discount|gutschein)")
 _BARCODE = re.compile(r"(\d{13})\s*(?=\D)")
@@ -54,9 +57,13 @@ def _rules(point: str) -> _Rules:
     weight = rf"\d+{point}\d{{3}}\s*kg(?:\s*{_TIMES}\s*{amount}/kg)?"
     # The amount closes the line, with the currency and a tax code such as `A`, `B *`, `*B`
     # or dm's `1` after it. A long name may run into it: `BED/PREPAC24,16 W`.
+    # Do not let the name absorb a separate unit-price column. A deposit label
+    # legitimately includes its denomination ("Pfand 0,25"), even before a price.
+    price_token = rf"(?<![\d.,])(?:{_MONEY}|-?{_NUMBER})(?=[AB]?[.,*:|]?(?:\s|$))"
+    name = rf"(?P<name>(?:(?i:pfand)\s+{_NUMBER})?(?:(?!{price_token}).)*?)"
     item = (
-        rf"(?P<name>.*?)(?:(?:^|\s+)(?:{count}|{weight}))?\s*(?P<amount>{amount})"
-        rf"(?:\s*\*?[A-Z]{{1,2}}|\s+\d)?(?:\s*\*)?"
+        rf"{name}(?:(?:^|\s+)(?:{count}|{weight}))?\s*(?P<amount>{amount})"
+        rf"(?:\s*\*?[A-Z]{{1,2}}|\s+\d)?{_NOISE}"
     )
     return _Rules(re.compile(item), re.compile(count))
 

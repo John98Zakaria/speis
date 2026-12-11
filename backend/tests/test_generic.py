@@ -3,18 +3,17 @@ that is no receipt does not. `scripts/generic_receipts.py` prints the same compa
 receipt Speis has."""
 
 import json
-from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import msgspec
 import pytest
-from PIL import Image, ImageDraw, ImageFont
 
 from speis.receipts.generic import parse_generic
 from speis.receipts.lines import NotAReceipt
 from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
 from tests.conftest import MakeUser
+from tests.receipt_image import photo
 from tests.stock_helpers import Home, lidl_pdf
 
 RECEIPTS = Path(__file__).parent / "receipts"
@@ -132,18 +131,6 @@ async def test_an_uploaded_receipt_of_any_store_is_read(anna: Home) -> None:
     assert [item["name"] for item in receipt["items"]] == ["MILCH", "BUTTER"]
 
 
-def photo(text: str) -> bytes:
-    """A sharp photo of the text, black on white."""
-    lines = text.splitlines()
-    image = Image.new("RGB", (1100, 60 + 48 * len(lines)), "white")
-    draw = ImageDraw.Draw(image)
-    for i, line in enumerate(lines):
-        draw.text((40, 30 + 48 * i), line, fill="black", font=ImageFont.load_default(size=36))
-    out = BytesIO()
-    image.save(out, "JPEG", quality=90)
-    return out.getvalue()
-
-
 @pytest.mark.ocr
 async def test_a_sharp_photo_of_a_receipt_of_any_store_is_read(anna: Home) -> None:
     lidl = GENERIC / "receipts" / "lidl"
@@ -155,3 +142,28 @@ async def test_a_sharp_photo_of_a_receipt_of_any_store_is_read(anna: Home) -> No
     assert receipt["store"] == "other"
     rows = [{key: item[key] for key in ("text", "name", "units")} for item in receipt["items"]]
     assert rows == expected(lidl)["rows"]
+
+
+@pytest.mark.parametrize("suffix", [".", ",", ":", " |", " ctrl"])
+def test_short_trailing_noise_reconciles(suffix: str) -> None:
+    text = f"EUR\nMilch 1,15 A{suffix}\nBrot 9,76 EUR{suffix}\nzu zahlen 10,91 *"
+    assert [(r.name, r.units) for r in parse_generic(text).lines] == [("MILCH", 1), ("BROT", 1)]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("10,91", "10,90"))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Invoice\nMilch 1,15 A.\nBrot 2,00 A.\nTotal EUR 3,15 *",
+        "EUR\nMilch 1,15 2,30 A.\nBrot 2,00 4,00 A.\nTotal 6,30 *",
+        "EUR\nMilch 1,15A 2,30\nBrot 2,00B 4,00\nTotal 6,30",
+        "EUR\nMilch 1.15 2.30\nBrot 2.00 4.00\nTotal 6.30",
+        "EUR\nMilch 1,15 A 7\nBrot 2,00 B 8\nTotal 3,15 *",
+        "EUR\nMilch 1,15 12\nBrot 2,00 13\nTotal 3,15 *",
+        "EUR\nMilch 1,15 A.\nBrot 2,00 B.\nTotal 3,15 1",
+    ],
+)
+def test_trailing_noise_cannot_hide_an_invoice_or_an_extra_column(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_generic(text)
