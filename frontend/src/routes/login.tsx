@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery, useData } from "../data/queries";
@@ -52,6 +52,17 @@ function Login() {
         {t("login.signIn")}
       </a>
       {import.meta.env.DEV && <DevLogin next={next} />}
+      <nav
+        aria-label="Legal"
+        className="flex justify-center gap-5 pt-2 text-xs font-bold text-ink-2"
+      >
+        <Link to="/impressum" className="hover:text-ink hover:underline">
+          {t("landing.footer.impressum")}
+        </Link>
+        <Link to="/datenschutz" className="hover:text-ink hover:underline">
+          {t("landing.footer.privacy")}
+        </Link>
+      </nav>
     </main>
   );
 }

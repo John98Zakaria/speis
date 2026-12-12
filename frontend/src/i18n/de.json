@@ -1024,5 +1024,130 @@
     "showAll": "Alle zeigen",
     "forFood": "Nur {{food}}",
     "everything": "Alles zeigen"
+  },
+  "landing": {
+    "metaTitle": "Speis — Immer wissen, was im Kühlschrank, Vorrat & Gefrierfach ist",
+    "metaDescription": "Weniger Lebensmittel wegwerfen. Speis behält Kühlschrank, Vorrat und Gefrierfach im Blick – mit Bon-OCR, eBon-PDF-Import, E-Mail-Weiterleitung und gemeinsamer Einkaufsliste.",
+    "nav": {
+      "features": "Funktionen",
+      "receipts": "Kassenbons",
+      "shopping": "Einkaufen",
+      "signIn": "Anmelden",
+      "language": "Sprache"
+    },
+    "hero": {
+      "title": "Nie wieder vergessen, was schon in deiner Küche liegt.",
+      "subtitle": "Lebensmittel landen selten im Müll, weil sie uns egal sind – sondern weil wir nicht sehen, was hinter der Milch steht. Speis hält Kühlschrank, Gefrierfach und Vorrat ohne Fleißarbeit im Blick.",
+      "ctaPrimary": "Kostenlos starten",
+      "ctaSecondary": "So funktioniert's",
+      "previewTitle": "Bald essen",
+      "previewBadge": "3 Dinge bald fällig",
+      "previewItem1": "Griechischer Joghurt",
+      "previewItem1Meta": "Kühlschrank · noch 2 Tage",
+      "previewItem2": "Babyspinat",
+      "previewItem2Meta": "Kühlschrank · noch 3 Tage",
+      "previewItem3": "Hafermilch",
+      "previewItem3Meta": "Vorrat · noch 5 Tage"
+    },
+    "problem": {
+      "eyebrow": "Das Problem",
+      "title": "Du hast es längst gekauft. Es steht nur ganz hinten.",
+      "body": "Jede Woche verdirbt gutes Essen, weil es aus dem Blick gerät – oder du kaufst im Supermarkt noch ein Glas Pesto, weil du zu Hause nicht nachsehen kannst.",
+      "card1Title": "Ganz hinten vergessen",
+      "card1Body": "Joghurt, Kräuter und Reste laufen still ab, während neue Einkäufe davor geschoben werden.",
+      "card2Title": "Doppelt eingekauft",
+      "card2Body": "Vor dem Regal stehen und raten, ob noch Butter oder Tomatensauce zu Hause ist.",
+      "frictionEyebrow": "Warum Listen scheitern",
+      "frictionTitle": "Jedes Teil von Hand einzutragen ist viel zu mühsam.",
+      "frictionBody": "Nach jedem Einkauf 25 Produkte abtippen, Lagerorte wählen und Haltbarkeiten schätzen kostet Nerven. Das hält niemand länger als ein paar Tage durch."
+    },
+    "ocr": {
+      "eyebrow": "Bon-OCR & Barcode-Scan",
+      "title": "Papierbon fotografieren. Speis liest den ganzen Einkauf.",
+      "body": "Statt jedes Produkt einzeln einzutippen, fotografierst du einfach den Kassenbon – oder wählst Screenshots aus der Galerie. Unsere OCR liest jede Zeile, erkennt das Lebensmittel, wählt den Lagerort und schätzt die Haltbarkeit.",
+      "point1": "Automatische Kantenerkennung für zerknitterte Papierbons",
+      "point2": "Merkt sich kryptische Bon-Abkürzungen schon nach dem ersten Bestätigen",
+      "point3": "Lieber beim Auspacken scannen? Einfach Barcode vor die Kamera halten – ganz ohne Tippen",
+      "mockHeader": "Bon erkannt · 4 Artikel",
+      "mockLine1": "BIO VOLLMILCH 3,8%",
+      "mockFood1": "Vollmilch · Kühlschrank · ~7 Tage",
+      "mockLine2": "RISPENTOMATEN 500G",
+      "mockFood2": "Tomaten · Vorrat · ~6 Tage",
+      "mockLine3": "TK ERBSEN JUNG",
+      "mockFood3": "TK-Erbsen · Gefrierfach · ~180 Tage",
+      "mockAction": "Alles einräumen"
+    },
+    "ereceipts": {
+      "eyebrow": "Schluss mit Postfach-Chaos",
+      "title": "Genug von eBons, die dein E-Mail-Postfach verstopfen?",
+      "body": "Supermärkte schicken dir längst digitale Kassenbons – doch im Postfach nutzen sie niemandem. Speis verwandelt deine eBons in einen aktuellen Vorratsüberblick.",
+      "pdfTitle": "eBon-PDF-Import",
+      "pdfBody": "Speichere das eBon-PDF aus der REWE- oder Kaufland-App und lade es in Speis. In Sekunden ist der komplette Einkauf erfasst.",
+      "mailTitle": "Automatische E-Mail-Weiterleitung",
+      "mailBody": "Jeder Haushalt bekommt eine eigene Speis-Adresse. Leite eBons von REWE, EDEKA oder Wolt Market weiter – oder richte in Gmail, Outlook oder Yahoo eine automatische Weiterleitung ein. Dein Vorrat füllt sich von selbst.",
+      "mailChip": "dein-haushalt@bon.speis.app",
+      "storesLabel": "Funktioniert mit digitalen Bons von"
+    },
+    "shopping": {
+      "eyebrow": "Gemeinsame Einkaufsliste",
+      "title": "Immer wissen, was fehlt – und wer gerade im Laden steht.",
+      "body": "Geht etwas zur Neige oder wird aufgebraucht, landet es von selbst auf der Einkaufsliste des Haushalts. Kein Hin-und-her-Schreiben mehr vor dem Regal.",
+      "liveTitle": "„Ich bin einkaufen“ – Live-Modus",
+      "liveBody": "Tipp auf „Ich bin einkaufen“, sobald du losgehst. Alle zu Hause bekommen Bescheid und können noch schnell etwas ergänzen, während du im Laden bist. Zu zweit unterwegs? Mit „Hol ich“ teilt ihr die Liste auf.",
+      "mockStatus": "Maya ist einkaufen, seit 17:42",
+      "mockHint": "Du kannst noch etwas auf die Liste setzen",
+      "mockItem1": "Vollmilch",
+      "mockClaim1": "Maya holt es",
+      "mockItem2": "Sauerteigbrot",
+      "mockClaim2": "Hol ich",
+      "mockItem3": "Frisches Basilikum",
+      "mockBadge3": "Gerade ergänzt"
+    },
+    "cta": {
+      "title": "Weniger wegwerfen. Weniger tippen.",
+      "body": "Erstelle deinen Haushalt in Sekunden, lade Mitbewohner oder Familie ein und verliere nie wieder den Überblick.",
+      "button": "Haushalt starten"
+    },
+    "footer": {
+      "tagline": "Speis — Vorrat, Kühlschrank & Gefrierfach gemeinsam im Blick.",
+      "signIn": "Anmelden",
+      "impressum": "Impressum",
+      "privacy": "Datenschutz"
+    }
+  },
+  "legal": {
+    "backHome": "Zurück zu Speis",
+    "lastUpdated": "Stand: Dezember 2026",
+    "impressum": {
+      "metaTitle": "Impressum — Speis",
+      "title": "Impressum",
+      "ddgHeading": "Angaben gemäß § 5 DDG",
+      "providerPlaceholder": "Max Mustermann\nc/o Impressum-Service\nMusterstraße 12\n10115 Berlin\nDeutschland",
+      "contactHeading": "Kontakt",
+      "contactPlaceholder": "E-Mail: kontakt@speis.app",
+      "editorialHeading": "Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV",
+      "editorialPlaceholder": "Max Mustermann, Anschrift wie oben",
+      "disputeHeading": "Verbraucherstreitbeilegung (§ 36 VSBG)",
+      "disputeBody": "Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen."
+    },
+    "privacy": {
+      "metaTitle": "Datenschutzerklärung — Speis",
+      "title": "Datenschutzerklärung",
+      "intro": "Diese Datenschutzerklärung informiert dich darüber, wie Speis personenbezogene Daten bei der Nutzung unserer Website und Web-App gemäß DSGVO und TDDDG verarbeitet.",
+      "controllerHeading": "1. Verantwortlicher",
+      "controllerBody": "Max Mustermann\nc/o Impressum-Service, Musterstraße 12, 10115 Berlin, Deutschland\nE-Mail: datenschutz@speis.app",
+      "hostingHeading": "2. Server-Logfiles & Hosting",
+      "hostingBody": "Beim Aufruf dieser Website erfasst der Server automatisch technische Zugriffsdaten (IP-Adresse, Zeitstempel, aufgerufener Pfad, HTTP-Status und Browser-Kennung), um Betrieb und Sicherheit zu gewährleisten (Art. 6 Abs. 1 lit. f DSGVO).",
+      "authHeading": "3. Anmeldung über Google",
+      "authBody": "Für die Registrierung und Anmeldung nutzt Speis Google OAuth. Dabei erhalten und speichern wir deinen Namen, deine E-Mail-Adresse und deine Google-Konto-ID ausschließlich zur Authentifizierung und Zuordnung zu deinem Haushalt (Art. 6 Abs. 1 lit. b DSGVO).",
+      "pantryHeading": "4. Haushalts-, Vorrats- & Einkaufsdaten",
+      "pantryBody": "Einträge in Kühlschrank, Gefrierfach, Vorrat, Rezepten sowie auf der gemeinsamen Einkaufsliste (einschließlich des Live-Modus „Ich bin einkaufen“) werden für deinen Haushalt gespeichert, damit alle eingeladenen Mitglieder synchron bleiben (Art. 6 Abs. 1 lit. b DSGVO).",
+      "receiptsHeading": "5. Kassenbon-OCR, PDF-Import & E-Mail-Weiterleitung",
+      "receiptsBody": "Wenn du ein Bon-Foto hochlädst, ein eBon-PDF importierst oder digitale Bons an die Speis-Adresse deines Haushalts weiterleitest, werden die Datei bzw. der E-Mail-Inhalt verarbeitet, um Lebensmittel zu erkennen. Weitergeleitete E-Mails werden nur von deiner Anmelde-Adresse sowie ausdrücklich freigegebenen Postfächern angenommen (Art. 6 Abs. 1 lit. b DSGVO).",
+      "cookiesHeading": "6. Cookies, Offline-Speicher & Push-Mitteilungen",
+      "cookiesBody": "Speis verwendet ausschließlich ein technisch notwendiges Session-Cookie für die Anmeldung (§ 25 Abs. 2 TDDDG) und setzt keine Werbe- oder Tracking-Cookies ein. Im lokalen Browserspeicher (IndexedDB) werden Haushaltsdaten für die Offline-Nutzung zwischengespeichert. Optionale tägliche Erinnerungen per Web-Push erfolgen nur mit deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a DSGVO) und können jederzeit in den Einstellungen deaktiviert werden.",
+      "rightsHeading": "7. Deine Rechte",
+      "rightsBody": "Du hast nach der DSGVO das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21) sowie ein Beschwerderecht bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO)."
+    }
   }
 }
