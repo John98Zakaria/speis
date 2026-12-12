@@ -150,3 +150,91 @@ def test_pdf_parsers_extract_unit_price_cents() -> None:
     kaufland = parse_kaufland("Preis EUR\nK-Classic Milch 2 * 1,15 2,30 B\nSumme 2,30\n")
     assert kaufland.lines[0].units == 2
     assert kaufland.lines[0].unit_price_cents == 115
+
+
+async def test_ebon_lot_price_survives_set_expiry_move_variant_and_food_changes(
+    anna: Home,
+) -> None:
+    now = datetime.now().astimezone()
+    initial_date = (now + timedelta(days=7)).date().isoformat()
+    soon = (now + timedelta(days=1)).date().isoformat()
+
+    # Add 2 units from an eBon at €1.89 each, then SetExpiry -> Move -> SetVariant -> SetFood,
+    # then eat 1 (rescued) and discard 1 (wasted) — both must remain exact!
+    await anna.send(
+        at(
+            now,
+            anna.add(food_id=MILK, units=2, expires_on=initial_date) | {"unit_price_cents": 189},
+        ),
+        at(
+            now,
+            command(
+                "set_expiry",
+                lot=anna.key(food_id=MILK, expires_on=initial_date),
+                expires_on=soon,
+                date_kind="best_before",
+            ),
+        ),
+        at(
+            now,
+            command(
+                "move",
+                lot=anna.key(food_id=MILK, expires_on=soon),
+                to_location_id=anna.pantry,
+            ),
+        ),
+        at(
+            now,
+            command(
+                "set_variant",
+                lot=anna.key(food_id=MILK, location_id=anna.pantry, expires_on=soon),
+                variant="Bio 3,8%",
+            ),
+        ),
+        at(
+            now,
+            command(
+                "set_food",
+                lot=anna.key(
+                    food_id=MILK,
+                    location_id=anna.pantry,
+                    expires_on=soon,
+                    variant="Bio 3,8%",
+                ),
+                food_id=CREAM,
+            ),
+        ),
+        at(
+            now,
+            command(
+                "use_up",
+                lot=anna.key(
+                    food_id=CREAM,
+                    location_id=anna.pantry,
+                    expires_on=soon,
+                    variant="Bio 3,8%",
+                ),
+            ),
+        ),
+        at(
+            now,
+            command(
+                "discard",
+                lot=anna.key(
+                    food_id=CREAM,
+                    location_id=anna.pantry,
+                    expires_on=soon,
+                    variant="Bio 3,8%",
+                ),
+            ),
+        ),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+    assert report["rescued_cents"] == 189
+    assert report["exact_count"] == 1
+    assert report["estimated_count"] == 0
+    assert report["biggest_saves"][0]["exact"] is True
+    assert report["wasted_cents"] == 189
+    assert report["entries"][0]["exact"] is True
+    assert report["top_wasted"][0]["exact"] is True

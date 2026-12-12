@@ -5,7 +5,13 @@ import { localDate } from "../../../../data/map";
 import { useCategoryName, useFoods, useHousehold, useImpact } from "../../../../data/queries";
 import { ROW } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
-import { co2ToCarKm, formatGrams, formatLiters, formatMoney } from "../../../../ui/impactFormat";
+import {
+  co2ToCarKm,
+  formatGrams,
+  formatLiters,
+  formatMoney,
+  formatWastedMoney,
+} from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
 import {
   Avatar,
@@ -110,7 +116,7 @@ function ImpactPage() {
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))]">
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           aria-label={t("flows.waste.back")}
@@ -119,14 +125,16 @@ function ImpactPage() {
               ? router.history.back()
               : void router.navigate({ to: "/h/$householdId/settings", params: { householdId } })
           }
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+          className="pressable flex size-10 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
         >
-          <Icon name="back" size={22} />
+          <Icon name="back" size={20} />
         </button>
-        <h1 className="m-0 flex-1 text-2xl font-extrabold">{t("flows.impact.title")}</h1>
+        <h1 className="m-0 min-w-0 flex-1 truncate text-[20px] font-extrabold leading-tight">
+          {t("flows.impact.title")}
+        </h1>
         <fieldset
           aria-label={t("flows.impact.rangeLabel")}
-          className="m-0 flex gap-[3px] rounded-xl border-0 bg-track p-[3px]"
+          className="m-0 flex shrink-0 gap-[2px] rounded-xl border-0 bg-track p-[3px]"
         >
           {(
             [
@@ -140,7 +148,7 @@ function ImpactPage() {
               type="button"
               aria-pressed={range === key}
               onClick={() => setRange(key)}
-              className={`min-h-9 rounded-[9px] px-2.5 text-sm font-extrabold ${range === key ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
+              className={`min-h-8 rounded-[9px] px-2 text-xs font-extrabold ${range === key ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
             >
               {label}
             </button>
@@ -320,16 +328,20 @@ function ImpactPage() {
                 })}
               </div>
               {activeMonth && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas px-3 py-2 text-xs font-bold">
-                  <span>{monthName(activeMonth.month as IsoDate, "long")}</span>
-                  <span className="text-brand-ink">
-                    {t("flows.impact.trendSaved")}:{" "}
-                    {formatMoney(activeMonth.saved_cents, impact.currency, language, true)}
+                <div className="flex flex-col gap-1 rounded-xl bg-canvas px-3 py-2 text-xs font-bold">
+                  <span className="font-extrabold text-ink">
+                    {monthName(activeMonth.month as IsoDate, "long")}
                   </span>
-                  <span className="text-danger-ink">
-                    {t("flows.impact.trendWasted")}:{" "}
-                    {formatMoney(activeMonth.wasted_cents, impact.currency, language, true)}
-                  </span>
+                  <div className="flex items-center justify-between gap-2 tabular-nums">
+                    <span className="text-brand-ink">
+                      {t("flows.impact.trendSaved")}:{" "}
+                      {formatMoney(activeMonth.saved_cents, impact.currency, language, true)}
+                    </span>
+                    <span className="text-danger-ink">
+                      {t("flows.impact.trendWasted")}:{" "}
+                      {formatMoney(activeMonth.wasted_cents, impact.currency, language, true)}
+                    </span>
+                  </div>
                 </div>
               )}
             </section>
@@ -420,10 +432,10 @@ function ImpactPage() {
                     }`}
                     aside={
                       <span className="shrink-0 text-right">
-                        <span className="block text-sm font-extrabold tabular-nums text-brand-ink">
+                        <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-brand-ink">
                           {formatMoney(save.value_cents, impact.currency, language, !save.exact)}
                         </span>
-                        <span className="block text-xs font-bold text-ink-2">
+                        <span className="block whitespace-nowrap text-[11px] font-bold text-ink-2">
                           {formatGrams(save.co2e_g, language, false)} ·{" "}
                           {save.exact ? t("flows.impact.exactTag") : t("flows.impact.estTag")}
                         </span>
@@ -452,8 +464,13 @@ function ImpactPage() {
                     aside={
                       <span className="shrink-0 text-right">
                         {!hideEstimates && top.wasted_cents > 0 && (
-                          <span className="block text-sm font-extrabold tabular-nums text-danger-ink">
-                            −{formatMoney(top.wasted_cents, impact.currency, language, true)}
+                          <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-danger-ink">
+                            {formatWastedMoney(
+                              top.wasted_cents,
+                              impact.currency,
+                              language,
+                              !top.exact,
+                            )}
                           </span>
                         )}
                         <span className="block whitespace-nowrap text-xs font-extrabold text-ink-3">
@@ -490,8 +507,13 @@ function ImpactPage() {
                       aside={
                         <span className="inline-flex shrink-0 items-center gap-2">
                           {!hideEstimates && entry.wasted_cents > 0 && (
-                            <span className="text-xs font-extrabold tabular-nums text-danger-ink">
-                              −{formatMoney(entry.wasted_cents, impact.currency, language, true)}
+                            <span className="whitespace-nowrap text-xs font-extrabold tabular-nums text-danger-ink">
+                              {formatWastedMoney(
+                                entry.wasted_cents,
+                                impact.currency,
+                                language,
+                                !entry.exact,
+                              )}
                             </span>
                           )}
                           {member && <Avatar member={member} />}

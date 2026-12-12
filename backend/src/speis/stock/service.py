@@ -70,7 +70,7 @@ from speis.stock.commands import (
     ShoppingSetQuantity,
     Undo,
 )
-from speis.stock.impact import record_event_impact, remember_receipt_price
+from speis.stock.impact import carry_lot_price, record_event_impact, remember_receipt_price
 
 LOT_FIELDS = Lot.__struct_fields__
 
@@ -529,6 +529,16 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
             )
         if isinstance(command, UseUp | Discard | Gone | SetLevel):
             record.shopping = await _top_up(db, ctx, food, command.occurred_at)
+    if not isinstance(command, Add) and source in before:
+        dests = [key for key in after if key != source]
+        if dests:
+            await carry_lot_price(
+                db,
+                ctx.household_id,
+                source,
+                dests,
+                source_kept=source in after,
+            )
     return record
 
 

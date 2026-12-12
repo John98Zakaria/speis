@@ -4970,6 +4970,10 @@
                     },
                     "wasted_cents": {
                         "type": "integer"
+                    },
+                    "exact": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object",
@@ -5005,6 +5009,10 @@
                     },
                     "wasted_cents": {
                         "type": "integer"
+                    },
+                    "exact": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object",

@@ -15,6 +15,17 @@ export function formatMoney(
   return estimated ? `~${formatted}` : formatted;
 }
 
+/** Formats a wasted amount with consistent tilde-before-minus ordering: `~−€0.89` or exact `−€0.89`. */
+export function formatWastedMoney(
+  cents: number,
+  currency: string,
+  language: Language,
+  estimated = true,
+): string {
+  const formatted = formatMoney(cents, currency, language, false);
+  return estimated ? `~−${formatted}` : `−${formatted}`;
+}
+
 export function formatGrams(grams: number, language: Language, estimated = true): string {
   const locale = language === "de" ? "de-DE" : "en-US";
   const prefix = estimated ? "~" : "";

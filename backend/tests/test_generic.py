@@ -44,9 +44,8 @@ def test_a_receipt_of_a_store_without_rules_reads_as_another_store(receipt: Path
     parsed = parse_receipt((receipt / "receipt.txt").read_text(), UPLOAD_PARSERS)
 
     assert parsed.store == "other"
-    assert msgspec.to_builtins({"rows": parsed.lines, "missing": parsed.missing}) == expected(
-        receipt
-    )
+    rows = [{"text": row.text, "name": row.name, "units": row.units} for row in parsed.lines]
+    assert msgspec.to_builtins({"rows": rows, "missing": parsed.missing}) == expected(receipt)
 
 
 @pytest.mark.parametrize("text", NOT_RECEIPTS, ids=lambda text: text.stem)

@@ -1004,6 +1004,8 @@ export interface components {
             occurred_at: string;
             units: number;
             wasted_cents: number;
+            /** @default false */
+            exact?: boolean;
         };
         /** ImpactWastedFood */
         ImpactWastedFood: {
@@ -1014,6 +1016,8 @@ export interface components {
             tip: "opened" | "days";
             days: number;
             wasted_cents: number;
+            /** @default false */
+            exact?: boolean;
         };
         /** Ingredient */
         Ingredient: {

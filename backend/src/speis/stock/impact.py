@@ -5,7 +5,7 @@ from statistics import median_low
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -89,6 +89,80 @@ async def remember_receipt_price(
                 price_source="receipt",
             )
         )
+
+
+async def carry_lot_price(
+    db: AsyncSession,
+    household_id: UUID,
+    source: LotKey,
+    dests: list[LotKey],
+    *,
+    source_kept: bool,
+) -> None:
+    """Moves or copies a lot's exact receipt price when its key changes (SetExpiry, Move,
+    SetVariant, SetFood, Open, Freeze)."""
+    if not dests:
+        return
+    existing = await db.scalar(
+        select(LotPrice).where(
+            LotPrice.household_id == household_id,
+            LotPrice.food_id == source.food_id,
+            LotPrice.location_id == source.location_id,
+            LotPrice.expires_on.is_not_distinct_from(source.expires_on),
+            LotPrice.variant.is_not_distinct_from(source.variant),
+        )
+    )
+    if existing is None:
+        return
+    unit_price_cents = existing.unit_price_cents
+    currency = existing.currency
+    price_source = existing.price_source
+    for dest in dests:
+        target = await db.scalar(
+            select(LotPrice).where(
+                LotPrice.household_id == household_id,
+                LotPrice.food_id == dest.food_id,
+                LotPrice.location_id == dest.location_id,
+                LotPrice.expires_on.is_not_distinct_from(dest.expires_on),
+                LotPrice.variant.is_not_distinct_from(dest.variant),
+            )
+        )
+        if target is not None:
+            target.unit_price_cents = unit_price_cents
+            target.currency = currency
+            target.price_source = price_source
+        else:
+            db.add(
+                LotPrice(
+                    id=uuid4(),
+                    household_id=household_id,
+                    food_id=dest.food_id,
+                    location_id=dest.location_id,
+                    expires_on=dest.expires_on,
+                    variant=dest.variant,
+                    unit_price_cents=unit_price_cents,
+                    currency=currency,
+                    price_source=price_source,
+                )
+            )
+        if dest.food_id != source.food_id and price_source == "receipt":
+            habit = await db.get(FoodPriceHabit, (household_id, dest.food_id))
+            recent = [*(habit.recent_unit_prices_cents if habit else []), unit_price_cents][
+                -MAX_RECENT_PRICES:
+            ]
+            habit_stmt = pg_insert(FoodPriceHabit).values(
+                household_id=household_id,
+                food_id=dest.food_id,
+                recent_unit_prices_cents=recent,
+            )
+            await db.execute(
+                habit_stmt.on_conflict_do_update(
+                    index_elements=[FoodPriceHabit.household_id, FoodPriceHabit.food_id],
+                    set_={"recent_unit_prices_cents": habit_stmt.excluded.recent_unit_prices_cents},
+                )
+            )
+    if not source_kept:
+        await db.execute(delete(LotPrice).where(LotPrice.id == existing.id))
 
 
 async def resolve_unit_price(

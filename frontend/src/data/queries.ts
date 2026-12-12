@@ -87,6 +87,7 @@ export const householdQuery = (speis: Speis, queryClient: QueryClient, household
       ]);
       return toHousehold(detail, stats, me?.id ?? "");
     },
+    refetchOnMount: "always",
   });
 
 const stockQuery = ({ sync }: Speis, householdId: string) =>

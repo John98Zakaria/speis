@@ -147,6 +147,7 @@ class ImpactWastedFood(Struct):
     tip: Literal["opened", "days"]
     days: int
     wasted_cents: int
+    exact: bool = False
 
 
 class ImpactWasteEntry(Struct):
@@ -157,6 +158,7 @@ class ImpactWasteEntry(Struct):
     occurred_at: datetime
     units: int
     wasted_cents: int
+    exact: bool = False
 
 
 class ImpactReport(Struct):
@@ -502,7 +504,9 @@ class StockController(Controller):
         cat_co2: dict[str, int] = defaultdict(int)
         cat_cents: dict[str, int] = defaultdict(int)
         saves: list[ImpactSave] = []
-        discards_by_food: dict[UUID, list[tuple[datetime, StoredState, int]]] = defaultdict(list)
+        discards_by_food: dict[UUID, list[tuple[datetime, StoredState, int, bool]]] = defaultdict(
+            list
+        )
         waste_entries: list[ImpactWasteEntry] = []
 
         for row, imp, category in event_impact_rows:
@@ -519,7 +523,12 @@ class StockController(Controller):
                 variant = msgspec.convert(row.payload["command"], Discard).lot.variant
                 if row.food_id is not None:
                     discards_by_food[row.food_id].append(
-                        (row.occurred_at, msgspec.convert(row.payload, StoredState), val_cents)
+                        (
+                            row.occurred_at,
+                            msgspec.convert(row.payload, StoredState),
+                            val_cents,
+                            is_exact,
+                        )
                     )
                 waste_entries.append(
                     ImpactWasteEntry(
@@ -530,6 +539,7 @@ class StockController(Controller):
                         occurred_at=row.occurred_at,
                         units=row.units,
                         wasted_cents=val_cents,
+                        exact=is_exact,
                     )
                 )
             elif is_rescued and row.kind in ("use_up", "freeze"):
@@ -577,7 +587,7 @@ class StockController(Controller):
         )
         top_wasted: list[ImpactWastedFood] = []
         for fid, frows in ranked_wasted[:WASTE_TOP_FOODS]:
-            tip, days = _waste_tip([(at_dt, st) for at_dt, st, _ in frows])
+            tip, days = _waste_tip([(at_dt, st) for at_dt, st, _, _ in frows])
             top_wasted.append(
                 ImpactWastedFood(
                     food_id=fid,
@@ -585,6 +595,7 @@ class StockController(Controller):
                     tip=tip,
                     days=days,
                     wasted_cents=sum(x[2] for x in frows),
+                    exact=bool(frows) and all(x[3] for x in frows),
                 )
             )
 
