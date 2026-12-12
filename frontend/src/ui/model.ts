@@ -49,6 +49,7 @@ export type Me = {
 };
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };
+export type MonthImpact = { savedCents: number; co2eSavedG: number; currency: string };
 
 export type Household = {
   id: string;
@@ -59,6 +60,8 @@ export type Household = {
   thisMonth: MonthStats;
   lastMonthDiscarded: number;
   rescuedThisWeek: number;
+  impactThisMonth?: MonthImpact;
+  impactLastMonth?: MonthImpact;
   /** A member's mail has reached the receipt address, so receipts by email are set up. */
   getsReceiptMail: boolean;
 };
@@ -198,6 +201,7 @@ export type ReceiptItem = {
   name: string;
   units: number;
   match: FoodMatch | { kind: "unknown" } | { kind: "not_food" };
+  unitPriceCents?: number | null;
 };
 
 /** What the receipt itself shows was not read: items it counts, or an amount its total has

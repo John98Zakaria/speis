@@ -87,6 +87,7 @@ export const householdQuery = (speis: Speis, queryClient: QueryClient, household
       ]);
       return toHousehold(detail, stats, me?.id ?? "");
     },
+    refetchOnMount: "always",
   });
 
 const stockQuery = ({ sync }: Speis, householdId: string) =>
@@ -152,6 +153,14 @@ export function useWaste(householdId: string, month: string) {
   return useQuery({
     queryKey: keys.waste(householdId, month),
     queryFn: () => data.waste(householdId, month),
+  });
+}
+
+export function useImpact(householdId: string, range: "month" | "3m" | "year") {
+  const { data } = useSpeis();
+  return useQuery({
+    queryKey: keys.impact(householdId, range),
+    queryFn: () => data.impact(householdId, range),
   });
 }
 
@@ -586,6 +595,8 @@ export function useHouseholdAdmin(householdId: string) {
               thisMonth: old.thisMonth,
               lastMonthDiscarded: old.lastMonthDiscarded,
               rescuedThisWeek: old.rescuedThisWeek,
+              impactThisMonth: old.impactThisMonth,
+              impactLastMonth: old.impactLastMonth,
             }
           : next;
       });
