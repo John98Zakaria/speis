@@ -91,8 +91,11 @@ export function ingredientChoices(
   foods: readonly FoodChoice[],
   text: string,
   used: ReadonlySet<string>,
+  language?: "de" | "en",
 ): FoodChoice[] {
-  return searchFoods(foods, text).filter((f) => f.category !== "petfood" && !used.has(f.id));
+  return searchFoods(foods, text, language).filter(
+    (f) => f.category !== "petfood" && !used.has(f.id),
+  );
 }
 
 export function deleteRecipeCommand(id: string): Command {

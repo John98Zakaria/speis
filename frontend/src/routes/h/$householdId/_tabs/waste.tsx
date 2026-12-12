@@ -1,4 +1,4 @@
-import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localDate } from "../../../../data/map";
@@ -171,6 +171,7 @@ function WasteLog() {
                 {waste.top.map((top) => (
                   <FoodRow
                     key={top.food_id}
+                    householdId={householdId}
                     food={food(top.food_id)}
                     detail={
                       top.tip === "opened"
@@ -203,6 +204,7 @@ function WasteLog() {
                   return (
                     <FoodRow
                       key={entry.id}
+                      householdId={householdId}
                       food={food(entry.food_id)}
                       variant={entry.variant}
                       units={entry.units}
@@ -221,12 +223,14 @@ function WasteLog() {
 }
 
 function FoodRow({
+  householdId,
   food,
   variant = null,
   units = 1,
   detail,
   aside,
 }: {
+  householdId: string;
   food: FoodChoice | undefined;
   variant?: string | null;
   units?: number;
@@ -235,8 +239,8 @@ function FoodRow({
 }) {
   const lotName = useLotName();
   const label = food ? lotName(food, variant) : "?";
-  return (
-    <div className={`${ROW} py-2`}>
+  const content = (
+    <>
       <Tile
         short={food?.short ?? shortNames("?")}
         icon={food?.icon ?? null}
@@ -252,7 +256,17 @@ function FoodRow({
         <span className="block truncate text-xs font-semibold text-ink-2">{detail}</span>
       </span>
       {aside}
-    </div>
+    </>
+  );
+  if (!food) return <div className={`${ROW} py-2`}>{content}</div>;
+  return (
+    <Link
+      to="/h/$householdId/food/$foodId"
+      params={{ householdId, foodId: food.id }}
+      className={`pressable ${ROW} py-2 text-ink no-underline`}
+    >
+      {content}
+    </Link>
   );
 }
 

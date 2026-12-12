@@ -11,10 +11,13 @@ import {
   expiredItems,
   expiryBadge,
   groupByUrgency,
+  isOnShoppingList,
   type Language,
   lotName,
   monthGrid,
+  parseInviteCode,
   relativeDay,
+  type ShoppingItem,
   type StockItem,
   searchFoods,
   shortLabel,
@@ -311,5 +314,56 @@ describe("agoLabel", () => {
   it("says weeks after two weeks and months after two months", () => {
     expect(agoLabel("2026-11-12", "2026-12-05", tEn, "en")).toBe("3 weeks ago");
     expect(agoLabel("2026-09-01", "2026-12-05", tDe, "de")).toBe("vor 3 Monaten");
+  });
+});
+
+describe("parseInviteCode and isOnShoppingList", () => {
+  it("extracts bare invite codes from pasted invite URLs or raw codes", () => {
+    expect(parseInviteCode("  ABCD-1234  ")).toBe("ABCD-1234");
+    expect(parseInviteCode("https://speis.example/invite/ABCD1234")).toBe("ABCD1234");
+    expect(parseInviteCode("https://speis.example/invite/ABCD1234?ref=share#top")).toBe("ABCD1234");
+  });
+
+  it("ignores checked-off basket items in isOnShoppingList", () => {
+    const items: ShoppingItem[] = [
+      {
+        id: "1",
+        foodId: "milk",
+        text: null,
+        name: "Milk",
+        units: 1,
+        checked: true,
+        source: "manual",
+        addedBy: null,
+        claimedBy: null,
+      },
+      {
+        id: "2",
+        foodId: "eggs",
+        text: null,
+        name: "Eggs",
+        units: 1,
+        checked: false,
+        source: "manual",
+        addedBy: null,
+        claimedBy: null,
+      },
+    ];
+    expect(isOnShoppingList(items, "milk")).toBe(false);
+    expect(isOnShoppingList(items, "eggs")).toBe(true);
+    expect(isOnShoppingList(items, "butter")).toBe(false);
+  });
+
+  it("ranks prefix and active-language matches first in searchFoods", () => {
+    const foods = [
+      { names: { de: "Buttermilch", en: "Buttermilk" } },
+      { names: { de: "H-Milch", en: "UHT milk" } },
+      { names: { de: "Milch", en: "Milk" } },
+    ];
+    expect(searchFoods(foods, "milch", "de").map((f) => f.names.de)).toEqual([
+      "Milch",
+      "H-Milch",
+      "Buttermilch",
+    ]);
   });
 });

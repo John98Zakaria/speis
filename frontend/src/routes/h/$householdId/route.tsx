@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
 import { householdQuery, meQuery, useData, useMe } from "../../../data/queries";
 import { keepSignedUp } from "../../../pwa/push";
+import { OfflineBanner } from "../../../ui/OfflineBanner";
+import { PendingMarker } from "../../../ui/PendingMarker";
 
 export const Route = createFileRoute("/h/$householdId")({
   beforeLoad: async ({ context, params, location }) => {
@@ -38,5 +40,18 @@ function HouseholdLayout() {
   useEffect(() => {
     if (language) void i18n.changeLanguage(language);
   }, [language, i18n]);
-  return <Outlet />;
+  return (
+    <>
+      <div className="mx-auto max-w-md">
+        <OfflineBanner />
+      </div>
+      <Outlet />
+      <div
+        className="pointer-events-none fixed inset-x-0 z-40 mx-auto flex max-w-md justify-end px-3"
+        style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
+      >
+        <PendingMarker />
+      </div>
+    </>
+  );
 }

@@ -8,7 +8,7 @@ import { useFoods, useHousehold, useShopping, useStock } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon, type IconName } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
-import { type Location, relativeDay, type StockItem } from "./model";
+import { isOnShoppingList, type Location, relativeDay, type StockItem } from "./model";
 import {
   Avatar,
   ExpiryStack,
@@ -60,7 +60,10 @@ export function canOpen(item: StockItem): boolean {
 }
 
 /** "6 pieces" or "3 portions" for a counted lot, null for one with a level. */
-export function countLabel(t: TFunction, item: StockItem): string | null {
+export function countLabel(
+  t: TFunction,
+  item: Pick<StockItem, "counted" | "units" | "homemade">,
+): string | null {
   if (!item.counted) return null;
   return item.homemade
     ? t("flows.homemade.portionCount", { count: item.units })
@@ -104,7 +107,7 @@ export function useStockAction(householdId: string) {
       .filter((other) => other.foodId === item.foodId)
       .reduce((sum, other) => sum + countedUnits(other.units, other.level), 0);
     const leftAfter = left - countedUnits(item.units, item.level) + Math.max(0, item.units - units);
-    const listed = (shopping ?? []).some((entry) => entry.foodId === item.foodId);
+    const listed = isOnShoppingList(shopping, item.foodId);
     const restocks =
       (action === "eaten" || action === "discarded") &&
       shortfall(food?.minQuantity ?? 1, food?.packSize ?? 1, leftAfter) > 0;
@@ -147,6 +150,7 @@ export function SwipeCard({
   onOpenChange,
   onAction,
   onMove,
+  canFreeze = true,
 }: {
   item: StockItem;
   householdId: string;
@@ -155,6 +159,8 @@ export function SwipeCard({
   onAction: (action: StockAction) => void;
   /** Opens the move sheet, from the Move action or a long press. `null`: nowhere to move to. */
   onMove: (() => void) | null;
+  /** False when the household has no freezer location to freeze into. */
+  canFreeze?: boolean;
 }) {
   const { t } = useTranslation();
   const name = useLotName()(item, item.variant);
@@ -207,7 +213,7 @@ export function SwipeCard({
       <div className="absolute inset-y-0 right-0 flex" aria-hidden={!open} inert={!open}>
         {ACTIONS.map(({ action, icon, className }) => {
           const disabled =
-            (action === "freeze" && item.location.kind === "freezer") ||
+            (action === "freeze" && (!canFreeze || item.location.kind === "freezer")) ||
             (action === "move" && !onMove) ||
             (action === "open" && !canOpen(item));
           return (

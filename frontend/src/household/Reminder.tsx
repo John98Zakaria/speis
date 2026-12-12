@@ -98,7 +98,9 @@ export function Reminder({ householdId }: { householdId: string }) {
             type="time"
             value={me.digestTime}
             onChange={(event) => {
-              if (event.target.value) void updateMe({ digest_time: event.target.value });
+              if (event.target.value) {
+                void change(() => updateMe({ digest_time: event.target.value }));
+              }
             }}
             className="h-11 rounded-xl border-[1.5px] border-line bg-card px-2 text-base font-bold text-ink outline-none focus:border-brand"
           />

@@ -1,9 +1,9 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, variantFrom } from "../data/apply";
-import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { FoodChoice, Location, Missing } from "../ui/model";
+import { useOverlay } from "../ui/overlay";
 import {
   Checkbox,
   PrimaryButton,
@@ -60,7 +60,7 @@ export function ReceiptList({
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
-  const { send } = useCommands(householdId);
+  useOverlay(onClose);
   const [editing, setEditing] = useState<number | null>(null);
   const [dating, setDating] = useState(false);
   const [picking, setPicking] = useState<number | null>(null);
@@ -76,12 +76,9 @@ export function ReceiptList({
     setPicking(null);
   };
 
-  /** A food named on New product is created at once and picked for its line. */
+  /** A food named on New product is queued on the receipt and picked for all matching lines. */
   const create = (index: number, { food, create, location, expiry }: NewProductAdd) => {
-    send(create);
-    onChange({ type: "pick", index, food });
-    onChange({ type: "set_location", index, location });
-    if (expiry) onChange({ type: "set_expiry", index, ...expiry });
+    onChange({ type: "pick", index, food, create, location, expiry });
     setCreating(null);
   };
 
@@ -193,7 +190,7 @@ export function ReceiptList({
         </PrimaryButton>
       </div>
 
-      {edited && (
+      {edited && picking === null && creating === null && (
         <Sheet label={edited.row.name} onClose={() => setEditing(null)}>
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
             <DraftForm
@@ -225,7 +222,7 @@ export function ReceiptList({
           </div>
         </Sheet>
       )}
-      {dating && edited && (
+      {dating && edited && picking === null && creating === null && (
         <SetDateSheet
           name={lotName(edited.line.draft.food, normalizeVariant(edited.line.draft.variant))}
           current={edited.line.draft}
@@ -260,6 +257,7 @@ export function ReceiptList({
           initialName={creating.name}
           locations={locations}
           backLabel={t("add.receipt.back")}
+          submitLabel={t("add.receipt.useFood")}
           onBack={() => setCreating(null)}
           onPickExisting={(food) => {
             onChange({ type: "pick", index: creating.index, food });

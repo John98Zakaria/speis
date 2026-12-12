@@ -117,6 +117,9 @@ function Groups({
   const [openId, setOpenId] = useState<string | null>(null);
   const [moving, setMoving] = useState<StockItem | null>(null);
   const canMove = useCanMove(householdId);
+  const hasFreezer =
+    useHousehold(householdId).data?.locations.some((location) => location.kind === "freezer") ??
+    false;
   const takeOut = useTakeOut(householdId);
   const act = (item: StockItem, action: StockAction) => {
     setOpenId(null);
@@ -159,6 +162,7 @@ function Groups({
             onOpenChange={(open) => setOpenId(open ? item.id : null)}
             onAction={(action) => act(item, action)}
             onMove={opensSheet(canMove, item) ? () => move(item) : null}
+            canFreeze={hasFreezer}
           />
         ))}
       </section>
@@ -204,7 +208,13 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
                 params={{ householdId, foodId: item.foodId }}
                 className="flex min-h-[52px] items-center gap-3 border-divider border-t px-3.5 text-[15px] font-bold text-ink no-underline first:border-t-0"
               >
-                <Tile short={item.short} icon={item.icon} tile={item.tile} size="sm" />
+                <Tile
+                  short={item.short}
+                  icon={item.icon}
+                  tile={item.tile}
+                  size="sm"
+                  homemade={item.homemade}
+                />
                 <span className="flex-1">{lotName(item, item.variant)}</span>
                 <Pill badge={badge(item)} />
               </Link>

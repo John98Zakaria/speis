@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   confirmCommand,
@@ -71,6 +71,9 @@ function FridgeCheck() {
   const [session, setSession] = useState<CheckSession | null>(
     () => sessions.get(sessionKey) ?? null,
   );
+  const closingRef = useRef(false);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   const update = (next: CheckSession | null) => {
     if (next) sessions.set(sessionKey, next);
@@ -78,11 +81,16 @@ function FridgeCheck() {
     setSession(next);
   };
 
-  if (!session && stock.data) {
+  useEffect(() => {
+    setSession(sessions.get(sessionKey) ?? null);
+  }, [sessionKey]);
+
+  useEffect(() => {
+    if (closingRef.current || session || !stock.data) return;
     const queue = stock.data
       .filter((item) => (unsure ? isUnsure(item, today) : item.location.kind === "fridge"))
       .sort((a, b) => (a.confirmedOn < b.confirmedOn ? -1 : a.confirmedOn > b.confirmedOn ? 1 : 0));
-    update({
+    const next: CheckSession = {
       queue,
       before: new Set(stock.data.map((item) => item.id)),
       done: 0,
@@ -90,8 +98,20 @@ function FridgeCheck() {
       gone: [],
       startedAt: Date.now(),
       finishedAt: queue.length === 0 ? Date.now() : null,
-    });
-  }
+    };
+    sessions.set(sessionKey, next);
+    setSession(next);
+  }, [session, stock.data, unsure, today, sessionKey]);
+
+  // Clear finished or empty sessions on unmount (including browser Back) so re-entering starts fresh.
+  useEffect(() => {
+    return () => {
+      const active = sessionRef.current;
+      if (!active || active.finishedAt !== null || active.queue.length === 0) {
+        sessions.delete(sessionKey);
+      }
+    };
+  }, [sessionKey]);
 
   const lots = session?.queue ?? null;
   const current = session ? lots?.[session.done] : undefined;
@@ -99,7 +119,8 @@ function FridgeCheck() {
   const done = session?.done ?? 0;
 
   const close = () => {
-    update(null);
+    closingRef.current = true;
+    sessions.delete(sessionKey);
     if (canGoBack) router.history.back();
     else void router.navigate({ to: "/h/$householdId/inventory", params: { householdId } });
   };
@@ -118,7 +139,7 @@ function FridgeCheck() {
       next.confirmed += 1;
     } else if (kind === "less") {
       commands = [takeOutCommand(current, "eaten", 1)];
-      if (current.counted && current.units > 1) {
+      if (current.units > 1) {
         commands.push(confirmCommand(current));
         next.confirmed += 1;
       }
@@ -132,13 +153,19 @@ function FridgeCheck() {
     update(next);
     if (kind === "still") return;
     const label = lotName(current, current.variant);
+    const remaining = current.units - 1;
     toast({
       message:
         kind === "gone"
           ? t("check.goneDone", { name: label })
           : lower
             ? t("check.lessDone", { name: label, level: t(`level.${lower}`).toLowerCase() })
-            : t("actions.done.eaten", { name: label }),
+            : current.counted && remaining > 0
+              ? t("check.lessCounted", {
+                  name: label,
+                  left: countLabel(t, { ...current, units: remaining }),
+                })
+              : t("actions.done.eaten", { name: label }),
       undo: () => {
         for (const command of commands) undo(command.id);
         update(session);
@@ -177,7 +204,9 @@ function FridgeCheck() {
         >
           <Icon name="close" size={22} />
         </button>
-        <h1 className="m-0 text-lg font-extrabold">{t("check.title")}</h1>
+        <h1 className="m-0 text-lg font-extrabold">
+          {t(unsure ? "check.unsureTitle" : "check.title")}
+        </h1>
         <span className="min-w-11 text-right text-[15px] font-extrabold text-brand-ink">
           {lots && current ? `${done + 1}/${total}` : total > 0 ? t("common.done") : ""}
         </span>
@@ -233,13 +262,7 @@ function FridgeCheck() {
           </div>
         </>
       ) : total > 0 && session ? (
-        <CheckDone
-          householdId={householdId}
-          session={session}
-          added={added}
-          onReclassify={reclassify}
-          onFinish={() => update(null)}
-        />
+        <CheckDone session={session} added={added} onReclassify={reclassify} onFinish={close} />
       ) : (
         <div className="flex h-[min(440px,52dvh)] flex-col items-center justify-center gap-3 rounded-[28px] bg-card p-6 text-center">
           <span className="flex size-[88px] items-center justify-center rounded-full bg-brand-soft text-brand-ink">
@@ -265,13 +288,11 @@ function FridgeCheck() {
 }
 
 function CheckDone({
-  householdId,
   session,
   added,
   onReclassify,
   onFinish,
 }: {
-  householdId: string;
   session: CheckSession;
   added: number;
   onReclassify: (lot: GoneLot, outcome: "eaten" | "discarded") => void;
@@ -369,14 +390,13 @@ function CheckDone({
           </p>
         </section>
       )}
-      <Link
-        to="/h/$householdId"
-        params={{ householdId }}
+      <button
+        type="button"
         onClick={onFinish}
-        className="pressable mt-auto flex min-h-14 items-center justify-center rounded-[18px] bg-brand text-[17px] font-extrabold text-white no-underline"
+        className="pressable mt-auto flex min-h-14 items-center justify-center rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
       >
         {t("flows.check.back")}
-      </Link>
+      </button>
     </>
   );
 }
@@ -387,6 +407,15 @@ function CheckCard({ item }: { item: StockItem }) {
   const badge = useBadge()(item);
   const language = useLanguage();
   const today = useToday();
+  const state = item.counted
+    ? null
+    : item.openedOn
+      ? t("stock.openedWhenCap", { when: relativeDay(item.openedOn, today, t, language) })
+      : t("stock.sealed");
+  const expiry =
+    item.expiresOn && badge.caption
+      ? `${badge.caption} ${formatDayMonth(item.expiresOn, language)}`
+      : badge.label;
   return (
     <article className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 rounded-[28px] bg-card p-6 text-center shadow-[0_8px_24px_rgba(30,38,33,.10)] motion-safe:animate-[toast-in_180ms_ease-out]">
       <Tile
@@ -411,13 +440,7 @@ function CheckCard({ item }: { item: StockItem }) {
         )}
       </span>
       <span className="text-sm font-semibold text-ink-2">
-        {item.openedOn
-          ? t("stock.openedWhenCap", { when: relativeDay(item.openedOn, today, t, language) })
-          : t("stock.sealed")}
-        {" · "}
-        {item.expiresOn && badge.caption
-          ? `${badge.caption} ${formatDayMonth(item.expiresOn, language)}`
-          : badge.label}
+        {[item.location.name, state, expiry].filter(Boolean).join(" · ")}
       </span>
       {item.addedBy && (
         <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">

@@ -138,7 +138,9 @@
     "nothingTitle": "Nothing to check yet",
     "nothingBody": "Once something is stocked, you go through it here in a minute.",
     "goneDone": "{{name}} is gone",
-    "lessDone": "{{name}}: now {{level}}"
+    "lessDone": "{{name}}: now {{level}}",
+    "unsureTitle": "Check unsure items",
+    "lessCounted": "{{name}} — {{left}} left"
   },
   "detail": {
     "inStock_one": "{{count}} at home",
@@ -359,9 +361,11 @@
         "label": "Another mailbox of yours",
         "placeholder": "you@web.de",
         "add": "Add",
-        "remove": "Remove {{email}}"
+        "remove": "Remove {{email}}",
+        "removed": "{{email}} removed"
       }
-    }
+    },
+    "copyLink": "Copy link"
   },
   "add": {
     "close": "Close unpack mode",
@@ -449,7 +453,8 @@
         "receipt_too_large": "That file is too big for a receipt.",
         "offline": "Reading a receipt needs internet.",
         "failed": "That did not work. Try again."
-      }
+      },
+      "useFood": "Use for receipt"
     },
     "scan": {
       "title": "Photograph a receipt",
@@ -621,7 +626,8 @@
       "checkIt": "{{when}}, check it",
       "binIt": "{{when}}, use by",
       "setRealDateInstead": "Set real date instead",
-      "addNext": "Add & scan next"
+      "addNext": "Add & scan next",
+      "createAndUse": "Create & select"
     },
     "quick": {
       "title": "Quick add",
@@ -637,7 +643,8 @@
       "addToStock": "Add to stock",
       "less": "One {{name}} fewer",
       "added_one": "{{count}} item added",
-      "added_other": "{{count}} items added"
+      "added_other": "{{count}} items added",
+      "noMatches": "No matching foods"
     },
     "homemade": {
       "mark": "Homemade",

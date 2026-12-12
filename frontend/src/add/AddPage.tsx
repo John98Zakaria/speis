@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "../ui/Icon";
+import { useOverlay } from "../ui/overlay";
 
 /** A full screen step of the add screen, such as Quick add. The camera keeps running behind it. */
 export function AddPage({
@@ -17,6 +18,7 @@ export function AddPage({
   children: ReactNode;
   footer: ReactNode;
 }) {
+  useOverlay(onBack);
   return (
     <section
       aria-label={title}

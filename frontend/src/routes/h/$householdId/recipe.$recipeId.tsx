@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { shoppingAddCommand } from "../../../data/commands";
-import { useCommands, useShopping } from "../../../data/queries";
+import { useShopping } from "../../../data/queries";
 import { CookSheet } from "../../../recipes/CookSheet";
 import type { IngredientMatch, RecipeMatch } from "../../../recipes/model";
 import {
@@ -12,8 +12,9 @@ import {
   useRecipeMatches,
 } from "../../../recipes/parts";
 import { Icon } from "../../../ui/Icon";
+import { isOnShoppingList } from "../../../ui/model";
 import { Pill, SectionTitle, SkeletonList, useBadge } from "../../../ui/parts";
-import { useToast } from "../../../ui/toast";
+import { useUndoable } from "../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/recipe/$recipeId")({
   component: RecipeDetail,
@@ -26,6 +27,14 @@ function RecipeDetail() {
   const matches = useRecipeMatches(householdId);
   const match = matches?.find((m) => m.recipe.id === recipeId);
   const [cooking, setCooking] = useState(false);
+  const tallFooter = (match?.missing.length ?? 0) > 0;
+
+  useEffect(() => {
+    document.documentElement.style.setProperty("--toast-offset", tallFooter ? "176px" : "104px");
+    return () => {
+      document.documentElement.style.removeProperty("--toast-offset");
+    };
+  }, [tallFooter]);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(160px+env(safe-area-inset-bottom))]">
@@ -140,10 +149,9 @@ function IngredientRow({ match, householdId }: { match: IngredientMatch; househo
   const badge = useBadge();
   const ingredientName = useIngredientName();
   const shopping = useShopping(householdId).data;
-  const { send } = useCommands(householdId);
-  const toast = useToast();
+  const undoable = useUndoable(householdId);
   const name = ingredientName(match);
-  const listed = shopping?.some((entry) => entry.foodId === match.ingredient.foodId) ?? false;
+  const listed = isOnShoppingList(shopping, match.ingredient.foodId);
   const home = match.status === "home";
 
   return (
@@ -183,10 +191,12 @@ function IngredientRow({ match, householdId }: { match: IngredientMatch; househo
           <button
             type="button"
             aria-label={t("recipes.detail.addOne", { name })}
-            onClick={() => {
-              send(shoppingAddCommand({ food_id: match.ingredient.foodId }));
-              toast({ message: t("recipes.detail.addedOne", { name }) });
-            }}
+            onClick={() =>
+              undoable(
+                shoppingAddCommand({ food_id: match.ingredient.foodId }),
+                t("recipes.detail.addedOne", { name }),
+              )
+            }
             className="pressable inline-flex min-h-9 items-center gap-1 rounded-[10px] border-[1.5px] border-brand bg-card px-3 text-[13px] font-extrabold text-brand-ink"
           >
             <Icon name="plus" size={14} />
@@ -208,10 +218,8 @@ function Actions({
 }) {
   const { t } = useTranslation();
   const shopping = useShopping(householdId).data;
-  const { send } = useCommands(householdId);
-  const toast = useToast();
-  const listed = new Set((shopping ?? []).flatMap((entry) => entry.foodId ?? []));
-  const unlisted = match.missing.filter((m) => !listed.has(m.ingredient.foodId));
+  const undoable = useUndoable(householdId);
+  const unlisted = match.missing.filter((m) => !isOnShoppingList(shopping, m.ingredient.foodId));
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-md flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
@@ -227,10 +235,12 @@ function Actions({
         <button
           type="button"
           disabled={unlisted.length === 0}
-          onClick={() => {
-            send(...unlisted.map((m) => shoppingAddCommand({ food_id: m.ingredient.foodId })));
-            toast({ message: t("recipes.detail.added", { count: unlisted.length }) });
-          }}
+          onClick={() =>
+            undoable(
+              unlisted.map((m) => shoppingAddCommand({ food_id: m.ingredient.foodId })),
+              t("recipes.detail.added", { count: unlisted.length }),
+            )
+          }
           className="pressable flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-brand-ink disabled:text-ink-2"
         >
           <Icon name={unlisted.length === 0 ? "check" : "basket"} size={18} />

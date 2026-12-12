@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 
@@ -19,14 +19,20 @@ export function SettingsLink({ householdId }: { householdId: string }) {
 
 export function BackHome({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   return (
-    <Link
-      to="/h/$householdId"
-      params={{ householdId }}
+    <button
+      type="button"
       aria-label={t("recipes.backHome")}
+      onClick={() =>
+        canGoBack
+          ? router.history.back()
+          : void router.navigate({ to: "/h/$householdId", params: { householdId } })
+      }
       className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
     >
       <Icon name="back" size={22} />
-    </Link>
+    </button>
   );
 }

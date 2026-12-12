@@ -46,8 +46,8 @@ import {
 import { type CameraStatus, useCamera } from "../../../add/useCamera";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { ApiError } from "../../../data/api";
-import { createFoodCommand, newId, nowIso } from "../../../data/commands";
-import { codeTail, toPendingFood } from "../../../data/map";
+import { newId, nowIso } from "../../../data/commands";
+import { codeTail } from "../../../data/map";
 import {
   keys,
   type ReceiptUpload,
@@ -116,7 +116,13 @@ type Search = {
 type DateTarget = { kind: "draft" } | { kind: "entry"; id: string };
 
 type Page =
-  | { kind: "new"; barcode: string | null; name: string; units: number }
+  | {
+      kind: "new";
+      barcode: string | null;
+      name: string;
+      units: number;
+      shoppingItem?: ShoppingItem;
+    }
   | { kind: "quick" };
 
 /** What covers the scanner. One at a time: opening one closes the one before. */
@@ -129,7 +135,9 @@ type Overlay =
   | { kind: "date"; target: DateTarget }
   | { kind: "variant"; id: string }
   /** "Nicht das?" on a row a remembered code added. */
-  | { kind: "notThis"; id: string };
+  | { kind: "notThis"; id: string }
+  /** Creating a new food from "Nicht das?" on a remembered scan. */
+  | { kind: "fixNew"; id: string; name: string };
 
 function Unpack() {
   const { t } = useTranslation();
@@ -256,6 +264,9 @@ function Unpack() {
           undo: () => undoCommands(added),
         });
       }
+    }
+    if (trip.mine && stateRef.current.session.some((e) => !e.undone)) {
+      void trip.end().catch(() => undefined);
     }
     if (canGoBack) router.history.back();
     else void router.navigate({ to: "/h/$householdId", params: { householdId } });
@@ -395,6 +406,8 @@ function Unpack() {
 
   const addNewProduct = ({ food, create, location, expiry }: NewProductAdd) => {
     const barcode = newProduct?.barcode;
+    const shoppingItem =
+      newProduct && "shoppingItem" in newProduct ? newProduct.shoppingItem : undefined;
     const open = stateRef.current.sheet;
     if (open.kind === "draft" && !open.draft.barcode) step({ type: "discard" });
     step({
@@ -404,6 +417,7 @@ function Unpack() {
       location,
       ...(barcode ? { barcode } : {}),
       ...(expiry ? { expiry: { ...expiry, estimated: false } } : {}),
+      ...(shoppingItem ? { shoppingItem } : {}),
       before: [create],
     });
     setOverlay(null);
@@ -411,12 +425,11 @@ function Unpack() {
 
   const pickExisting = (food: FoodChoice) => {
     const page = overlay?.kind === "new" ? overlay : null;
-    const barcode = page?.barcode ?? null;
-    if (barcode && stateRef.current.sheet.kind !== "unknown") {
-      step({ type: "add_now", food, units: page?.units ?? 1, barcode });
-    } else {
-      step({ type: "pick", food });
-    }
+    step({
+      type: "pick",
+      food,
+      ...(page?.shoppingItem ? { shoppingItem: page.shoppingItem } : {}),
+    });
     setOverlay(null);
   };
 
@@ -458,7 +471,17 @@ function Unpack() {
     overlay?.kind === "variant" ? state.session.find((e) => e.id === overlay.id) : undefined;
   const fixing =
     overlay?.kind === "notThis" ? state.session.find((e) => e.id === overlay.id) : undefined;
-  const fixingName = fixing ? (fixing.variant ?? codeTail(fixing.barcode ?? "")) : "";
+  const fixingNew =
+    overlay?.kind === "fixNew"
+      ? {
+          entry: state.session.find((e) => e.id === overlay.id),
+          name: overlay.name,
+        }
+      : null;
+  const fixingTarget = fixing ?? fixingNew?.entry;
+  const fixingName = fixingTarget
+    ? (fixingTarget.variant ?? codeTail(fixingTarget.barcode ?? ""))
+    : "";
   /** Moves the row's lot to `food` and links its code there, with undo in the toast. */
   const fixEntry = (entry: SessionEntry, food: FoodChoice) => {
     setOverlay(null);
@@ -475,7 +498,7 @@ function Unpack() {
   };
   const onList = (food: FoodChoice) =>
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
-    (shopping ?? []).some((item) => item.foodId === food.id);
+    (shopping ?? []).some((item) => item.foodId === food.id && !item.checked);
 
   if (review && household) {
     return (
@@ -578,7 +601,8 @@ function Unpack() {
                   kind: "new",
                   barcode: draft?.barcode ?? null,
                   name: text,
-                  units: draft?.units ?? 1,
+                  units: draft?.units ?? search.shoppingItem?.units ?? 1,
+                  shoppingItem: search.shoppingItem,
                 });
               }}
               onClose={() => setOverlay(null)}
@@ -662,11 +686,7 @@ function Unpack() {
                       onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
                       onFromList={fromList}
                       onQuickAdd={() => setOverlay({ kind: "quick" })}
-                      onDone={() => {
-                        // Unpacking means the shopping is done. Offline the trip ends on its own.
-                        if (trip.mine) void trip.end().catch(() => undefined);
-                        close();
-                      }}
+                      onDone={close}
                     />
                   ) : (
                     <>
@@ -691,6 +711,14 @@ function Unpack() {
                           <FoodGridSkeleton />
                         )}
                       </fieldset>
+                      <button
+                        type="button"
+                        onClick={() => setOverlay({ kind: "quick" })}
+                        className="pressable flex min-h-12 items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-line bg-card text-[15px] font-extrabold text-brand-ink"
+                      >
+                        <Icon name="plus" size={18} />
+                        {t("flows.add.quickAdd")}
+                      </button>
                     </>
                   )}
                 </InlineFoodSearch>
@@ -741,6 +769,7 @@ function Unpack() {
           locations={household.locations}
           onBack={() => setOverlay(null)}
           onAdd={addQuick}
+          onCreate={(name) => setOverlay({ kind: "new", barcode: null, name, units: 1 })}
         />
       )}
       {overlay?.kind === "scan" && (
@@ -772,12 +801,26 @@ function Unpack() {
           initialQuery=""
           title={t("fix.title", { name: fixingName })}
           onPick={(food) => fixEntry(fixing, food)}
-          onCreate={(text) => {
-            const created = createFoodCommand(text, { location_kind: fixing.location.kind });
-            send(created);
-            fixEntry(fixing, toPendingFood(created));
-          }}
+          onCreate={(text) => setOverlay({ kind: "fixNew", id: fixing.id, name: text })}
           onClose={() => setOverlay(null)}
+        />
+      )}
+      {household && fixingNew?.entry && (
+        <NewProduct
+          householdId={householdId}
+          barcode={null}
+          initialName={fixingNew.name}
+          locations={household.locations}
+          backLabel={t("common.back")}
+          submitLabel={t("flows.manual.createAndUse")}
+          showDate={false}
+          onBack={() => setOverlay({ kind: "notThis", id: fixingNew.entry?.id ?? "" })}
+          onPickExisting={(food) => fixingNew.entry && fixEntry(fixingNew.entry, food)}
+          onAdd={({ food, create }) => {
+            if (!fixingNew.entry) return;
+            send(create);
+            fixEntry(fixingNew.entry, food);
+          }}
         />
       )}
       {dating && dated && (

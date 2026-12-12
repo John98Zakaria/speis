@@ -41,12 +41,13 @@ export function searchHave(
   foods: readonly FoodChoice[],
   stock: readonly StockItem[],
   query: string,
+  language?: "de" | "en",
 ): { food: FoodChoice | null; also: FoodChoice[] } {
   if (query.trim() === "") return { food: null, also: [] };
   const inStock = new Set(stock.map((item) => item.foodId));
   const rank = (food: FoodChoice) =>
     (namedExactly(food.names, query) ? 0 : 2) + (inStock.has(food.id) ? 0 : 1);
-  const matches = searchFoods(foods, query)
+  const matches = searchFoods(foods, query, language)
     .map((food, index) => ({ food, index }))
     .sort((a, b) => rank(a.food) - rank(b.food) || a.index - b.index)
     .map(({ food }) => food);

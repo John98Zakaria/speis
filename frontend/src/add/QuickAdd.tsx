@@ -11,7 +11,7 @@ import {
   predictedShelfLife,
   searchFoods,
 } from "../ui/model";
-import { SectionLabel, Tile, useName } from "../ui/parts";
+import { SectionLabel, Tile, useLanguage, useName } from "../ui/parts";
 import { AddPage } from "./AddPage";
 
 const LOOSE: ReadonlySet<Category> = new Set(["vegetables", "fruit", "bread"]);
@@ -24,14 +24,17 @@ export function QuickAdd({
   locations,
   onBack,
   onAdd,
+  onCreate,
 }: {
   householdId: string;
   locations: readonly Location[];
   onBack: () => void;
   onAdd: (picks: QuickPick[]) => void;
+  onCreate?: (name: string) => void;
 }) {
   const { t } = useTranslation();
   const name = useName();
+  const language = useLanguage();
   const foods = useFoods(householdId).data ?? [];
   const [query, setQuery] = useState("");
   const [counts, setCounts] = useState<ReadonlyMap<string, number>>(new Map());
@@ -40,7 +43,13 @@ export function QuickAdd({
     0,
     12,
   );
-  const shown = query.trim() ? searchFoods(foods, query).slice(0, 12) : often;
+  const text = query.trim();
+  const shown = text ? searchFoods(foods, text, language).slice(0, 12) : often;
+  const exact =
+    text !== "" &&
+    shown.some((food) =>
+      Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
+    );
   const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
   const bump = (food: FoodChoice, by: number) =>
     setCounts((current) => {
@@ -104,45 +113,66 @@ export function QuickAdd({
           className="min-w-0 flex-1 border-0 bg-transparent text-base font-semibold text-ink outline-none"
         />
       </label>
-      <SectionLabel>
-        {query.trim() ? t("flows.quick.results") : t("flows.quick.often")}
-      </SectionLabel>
-      <div className="grid grid-cols-3 gap-2">
-        {shown.map((food) => {
-          const n = counts.get(food.id) ?? 0;
-          const days = predictedShelfLife(food, defaultLocation(food, locations));
-          const foodName = name(food.names);
-          return (
-            <div key={food.id} className="relative">
-              <button
-                type="button"
-                onClick={() => bump(food, 1)}
-                className={`pressable flex min-h-[104px] w-full flex-col items-center gap-1 rounded-2xl border-2 bg-card px-1 pt-2.5 pb-2 ${n > 0 ? "border-brand" : "border-transparent"}`}
-              >
-                <Tile short={food.short} icon={food.icon} tile={food.tile} />
-                <span className="w-full line-clamp-2 break-words hyphens-auto text-center text-sm font-extrabold leading-tight">
-                  {foodName}
-                </span>
-                {days !== null && (
-                  <span className="text-xs font-semibold text-ink-2">
-                    ~ {durationLabel(days, t)}
-                  </span>
-                )}
-              </button>
-              {n > 0 && (
+      <SectionLabel>{text ? t("flows.quick.results") : t("flows.quick.often")}</SectionLabel>
+      {text && !exact && onCreate && (
+        <button
+          type="button"
+          onClick={() => onCreate(text)}
+          className="pressable flex min-h-14 w-full items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold text-brand-ink"
+        >
+          <span className="flex size-[38px] items-center justify-center rounded-[11px] bg-brand-soft">
+            <Icon name="plus" />
+          </span>
+          {t("add.createFood", { name: text })}
+        </button>
+      )}
+      {shown.length > 0 ? (
+        <div className="grid grid-cols-3 gap-2">
+          {shown.map((food) => {
+            const n = counts.get(food.id) ?? 0;
+            const days = predictedShelfLife(food, defaultLocation(food, locations));
+            const foodName = name(food.names);
+            return (
+              <div key={food.id} className="relative">
                 <button
                   type="button"
-                  aria-label={t("flows.quick.less", { name: foodName })}
-                  onClick={() => bump(food, -1)}
-                  className="absolute -top-1.5 -right-1 flex h-[26px] min-w-[26px] items-center justify-center rounded-full border-2 border-canvas bg-brand px-1.5 text-sm font-extrabold text-white"
+                  onClick={() => bump(food, 1)}
+                  className={`pressable flex min-h-[104px] w-full flex-col items-center gap-1 rounded-2xl border-2 bg-card px-1 pt-2.5 pb-2 ${n > 0 ? "border-brand" : "border-transparent"}`}
                 >
-                  ×{n}
+                  <Tile
+                    short={food.short}
+                    icon={food.icon}
+                    tile={food.tile}
+                    homemade={food.homemade}
+                  />
+                  <span className="w-full line-clamp-2 break-words hyphens-auto text-center text-sm font-extrabold leading-tight">
+                    {foodName}
+                  </span>
+                  {days !== null && (
+                    <span className="text-xs font-semibold text-ink-2">
+                      ~ {durationLabel(days, t)}
+                    </span>
+                  )}
                 </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                {n > 0 && (
+                  <button
+                    type="button"
+                    aria-label={t("flows.quick.less", { name: foodName })}
+                    onClick={() => bump(food, -1)}
+                    className="absolute -top-1.5 -right-1 flex h-[26px] min-w-[26px] items-center justify-center rounded-full border-2 border-canvas bg-brand px-1.5 text-sm font-extrabold text-white"
+                  >
+                    ×{n}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="m-0 py-6 text-center text-sm font-semibold text-ink-2">
+          {t("flows.quick.noMatches")}
+        </p>
+      )}
     </AddPage>
   );
 }
