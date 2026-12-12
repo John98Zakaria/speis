@@ -27,8 +27,14 @@ def resolve_static_file(static_dir: Path, path: str) -> Path | None:
     candidate = (root / relative).resolve()
     if relative and candidate.is_relative_to(root) and candidate.is_file():
         return candidate
-    index = root / "index.html"
-    return index if index.is_file() else None
+    # Public pages have their own HTML. All other client routes use the noindex shell.
+    if not relative:
+        page = root / "index.html"
+    elif relative in {"impressum", "datenschutz", "en", "en/impressum", "en/datenschutz"}:
+        page = root / f"{relative}.html"
+    else:
+        page = root / "app.html"
+    return page if page.is_file() else None
 
 
 def frontend_file(path: str) -> File:

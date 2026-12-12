@@ -52,4 +52,10 @@ It writes `frontend/src/api/openapi.json` and `frontend/src/api/schema.d.ts`. Co
 docker build -t speis .
 ```
 
+During `pnpm build`, TanStack Start prerenders the homepage, Impressum and privacy policy in German and English. English URLs start with `/en`. Start also generates a separate `app.html` shell for client-side routes, a sitemap, `robots.txt` and `version.json`. Workbox then precaches the generated HTML for offline use.
+
+Docker copies only `frontend/dist/client` into the runtime image. Litestar serves these files and the API. Production needs no Node.js or TanStack Start server. For a local preview, run `pnpm build && pnpm preview` in `frontend/`.
+
+Canonical links, social previews and the sitemap default to `https://speis.jsorial.com`. For another deployment, pass `--build-arg SITE_URL=https://your-domain.example` to Docker or set `SITE_URL` when running `pnpm build`. Use the same origin as the runtime `PUBLIC_URL`.
+
 The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`. Receipts by email also needs `EMAIL_INGEST_SECRET` and `EMAIL_INGEST_MAIL_DOMAIN`, and the mail worker in [`mail/`](mail/README.md). The daily reminder needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. To make a pair, run `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/`: the printed Application Server Key is `VAPID_PUBLIC_KEY`, and `sed '1d;$d' private_key.pem | tr -d '\n'` is `VAPID_PRIVATE_KEY`.

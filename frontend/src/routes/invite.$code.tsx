@@ -7,6 +7,7 @@ import { Icon } from "../ui/Icon";
 import { useSettleNewcomer } from "../welcome/join";
 
 export const Route = createFileRoute("/invite/$code")({
+  ssr: false,
   beforeLoad: async ({ context, params }) => {
     const me = await context.queryClient.ensureQueryData(meQuery(context.speis.data));
     if (!me) throw redirect({ to: "/login", search: { redirect: `/invite/${params.code}` } });

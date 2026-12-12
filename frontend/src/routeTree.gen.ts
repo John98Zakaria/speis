@@ -13,7 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as VersionDotjsonRouteImport } from './routes/version[.]json'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as EnIndexRouteImport } from './routes/en.index'
+import { Route as EnDatenschutzRouteImport } from './routes/en.datenschutz'
+import { Route as EnImpressumRouteImport } from './routes/en.impressum'
 import { Route as HHouseholdIdRouteRouteImport } from './routes/h/$householdId/route'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as HHouseholdIdTabsRouteRouteImport } from './routes/h/$householdId/_tabs/route'
@@ -53,9 +58,34 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VersionDotjsonRoute = VersionDotjsonRouteImport.update({
+  id: '/version.json',
+  path: '/version.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
   path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnIndexRoute = EnIndexRouteImport.update({
+  id: '/en/',
+  path: '/en/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnDatenschutzRoute = EnDatenschutzRouteImport.update({
+  id: '/en/datenschutz',
+  path: '/en/datenschutz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnImpressumRoute = EnImpressumRouteImport.update({
+  id: '/en/impressum',
+  path: '/en/impressum',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HHouseholdIdRouteRoute = HHouseholdIdRouteRouteImport.update({
@@ -161,9 +191,14 @@ export interface FileRoutesByFullPath {
   '/datenschutz': typeof DatenschutzRoute
   '/impressum': typeof ImpressumRoute
   '/login': typeof LoginRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/version.json': typeof VersionDotjsonRoute
   '/welcome': typeof WelcomeRoute
   '/h/$householdId': typeof HHouseholdIdRouteRouteWithChildren
+  '/en/datenschutz': typeof EnDatenschutzRoute
+  '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/en/': typeof EnIndexRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
@@ -185,9 +220,14 @@ export interface FileRoutesByTo {
   '/datenschutz': typeof DatenschutzRoute
   '/impressum': typeof ImpressumRoute
   '/login': typeof LoginRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/version.json': typeof VersionDotjsonRoute
   '/welcome': typeof WelcomeRoute
   '/h/$householdId': typeof HHouseholdIdTabsIndexRoute
+  '/en/datenschutz': typeof EnDatenschutzRoute
+  '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/en': typeof EnIndexRoute
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
   '/h/$householdId/inventory': typeof HHouseholdIdTabsInventoryRoute
@@ -209,9 +249,14 @@ export interface FileRoutesById {
   '/datenschutz': typeof DatenschutzRoute
   '/impressum': typeof ImpressumRoute
   '/login': typeof LoginRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/version.json': typeof VersionDotjsonRoute
   '/welcome': typeof WelcomeRoute
   '/h/$householdId': typeof HHouseholdIdRouteRouteWithChildren
+  '/en/datenschutz': typeof EnDatenschutzRoute
+  '/en/impressum': typeof EnImpressumRoute
   '/invite/$code': typeof InviteCodeRoute
+  '/en/': typeof EnIndexRoute
   '/h/$householdId/_tabs': typeof HHouseholdIdTabsRouteRouteWithChildren
   '/h/$householdId/add': typeof HHouseholdIdAddRoute
   '/h/$householdId/check': typeof HHouseholdIdCheckRoute
@@ -236,9 +281,14 @@ export interface FileRouteTypes {
     | '/datenschutz'
     | '/impressum'
     | '/login'
+    | '/robots.txt'
+    | '/version.json'
     | '/welcome'
     | '/h/$householdId'
+    | '/en/datenschutz'
+    | '/en/impressum'
     | '/invite/$code'
+    | '/en/'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
     | '/h/$householdId/inventory'
@@ -260,9 +310,14 @@ export interface FileRouteTypes {
     | '/datenschutz'
     | '/impressum'
     | '/login'
+    | '/robots.txt'
+    | '/version.json'
     | '/welcome'
     | '/h/$householdId'
+    | '/en/datenschutz'
+    | '/en/impressum'
     | '/invite/$code'
+    | '/en'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
     | '/h/$householdId/inventory'
@@ -283,9 +338,14 @@ export interface FileRouteTypes {
     | '/datenschutz'
     | '/impressum'
     | '/login'
+    | '/robots.txt'
+    | '/version.json'
     | '/welcome'
     | '/h/$householdId'
+    | '/en/datenschutz'
+    | '/en/impressum'
     | '/invite/$code'
+    | '/en/'
     | '/h/$householdId/_tabs'
     | '/h/$householdId/add'
     | '/h/$householdId/check'
@@ -309,9 +369,14 @@ export interface RootRouteChildren {
   DatenschutzRoute: typeof DatenschutzRoute
   ImpressumRoute: typeof ImpressumRoute
   LoginRoute: typeof LoginRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  VersionDotjsonRoute: typeof VersionDotjsonRoute
   WelcomeRoute: typeof WelcomeRoute
   HHouseholdIdRouteRoute: typeof HHouseholdIdRouteRouteWithChildren
+  EnDatenschutzRoute: typeof EnDatenschutzRoute
+  EnImpressumRoute: typeof EnImpressumRoute
   InviteCodeRoute: typeof InviteCodeRoute
+  EnIndexRoute: typeof EnIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -344,11 +409,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/version.json': {
+      id: '/version.json'
+      path: '/version.json'
+      fullPath: '/version.json'
+      preLoaderRoute: typeof VersionDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/welcome': {
       id: '/welcome'
       path: '/welcome'
       fullPath: '/welcome'
       preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/': {
+      id: '/en/'
+      path: '/en'
+      fullPath: '/en/'
+      preLoaderRoute: typeof EnIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/datenschutz': {
+      id: '/en/datenschutz'
+      path: '/en/datenschutz'
+      fullPath: '/en/datenschutz'
+      preLoaderRoute: typeof EnDatenschutzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/impressum': {
+      id: '/en/impressum'
+      path: '/en/impressum'
+      fullPath: '/en/impressum'
+      preLoaderRoute: typeof EnImpressumRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/h/$householdId': {
@@ -538,10 +638,24 @@ const rootRouteChildren: RootRouteChildren = {
   DatenschutzRoute: DatenschutzRoute,
   ImpressumRoute: ImpressumRoute,
   LoginRoute: LoginRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  VersionDotjsonRoute: VersionDotjsonRoute,
   WelcomeRoute: WelcomeRoute,
   HHouseholdIdRouteRoute: HHouseholdIdRouteRouteWithChildren,
+  EnDatenschutzRoute: EnDatenschutzRoute,
+  EnImpressumRoute: EnImpressumRoute,
   InviteCodeRoute: InviteCodeRoute,
+  EnIndexRoute: EnIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.ts'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

@@ -17,7 +17,10 @@ async def site(
 ) -> AsyncIterator[AsyncTestClient]:
     static = tmp_path / "static"
     (static / "assets").mkdir(parents=True)
-    (static / "index.html").write_text(INDEX)
+    (static / "app.html").write_text(INDEX)
+    (static / "en").mkdir()
+    for page in ("index", "impressum", "datenschutz", "en", "en/impressum", "en/datenschutz"):
+        (static / f"{page}.html").write_text(f"<h1>{page}</h1>")
     (static / "sw.js").write_text("self.addEventListener('install', () => {})")
     (static / "manifest.webmanifest").write_text('{"name": "Speis"}')
     (static / "assets" / "index-Bx7f3k2a.js").write_text("console.log('app')")
@@ -26,7 +29,18 @@ async def site(
         yield client
 
 
-@pytest.mark.parametrize("path", ["/", "/scanner-test", "/h/123/add"])
+@pytest.mark.parametrize(
+    "path", ["/", "/impressum", "/datenschutz", "/en", "/en/impressum", "/en/datenschutz"]
+)
+async def test_public_pages_get_static_html(site: AsyncTestClient, path: str) -> None:
+    response = await site.get(path)
+
+    assert response.status_code == 200
+    assert response.text == f"<h1>{path.strip('/') or 'index'}</h1>"
+    assert response.headers["content-type"].startswith("text/html")
+
+
+@pytest.mark.parametrize("path", ["/login", "/scanner-test", "/h/123/add"])
 async def test_client_routes_get_the_app_shell(site: AsyncTestClient, path: str) -> None:
     response = await site.get(path)
 

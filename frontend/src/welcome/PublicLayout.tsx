@@ -1,97 +1,112 @@
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
+import { localizedPath, type PublicPath } from "./publicPaths";
 
-export function PublicLayout({
-  landing = false,
-  children,
-}: {
-  landing?: boolean;
-  children: ReactNode;
-}) {
+const themeKey = "speis.publicTheme";
+
+export function PublicLayout({ path, children }: { path: PublicPath; children: ReactNode }) {
   const { t, i18n } = useTranslation();
-  const nextLang = i18n.language.startsWith("de") ? "en" : "de";
-  const width = landing ? "max-w-5xl" : "max-w-3xl";
+  const [dark, setDark] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    try {
+      setDark(localStorage.getItem(themeKey) === "dark");
+    } catch {
+      // Storage may be disabled.
+    }
+    setReady(true);
+  }, []);
+
+  function toggleTheme() {
+    setDark(!dark);
+    try {
+      localStorage.setItem(themeKey, dark ? "light" : "dark");
+    } catch {
+      // The switch still works on this page.
+    }
+  }
+
+  const themeLabel = t(dark ? "landing.nav.lightMode" : "landing.nav.darkMode");
+  const lang = i18n.language.startsWith("de") ? "de" : "en";
+  const next = lang === "de" ? "en" : "de";
+  const home = localizedPath("/", lang);
+  const landing = path === "/";
+  const links = [
+    ["problem", "features"],
+    ["ereceipts", "receipts"],
+    ["shopping", "shopping"],
+  ] as const;
+
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <header className="sticky top-0 z-20 border-b border-line/80 bg-canvas/90 backdrop-blur-md">
-        <div
-          className={`mx-auto flex ${width} items-center justify-between gap-4 px-5 py-3.5 sm:px-8`}
-        >
-          <Link
-            to="/"
-            hash={landing ? "top" : undefined}
-            id="landing-brand"
-            className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-brand-ink"
-          >
-            <img src="/logo.svg" alt="" className="size-8" />
-            <span>Speis</span>
-          </Link>
-          {landing && (
-            <nav
-              aria-label="Primary"
-              className="hidden items-center gap-7 text-sm font-bold text-ink-2 md:flex"
-            >
-              <a href="#problem" className="transition-colors hover:text-ink">
-                {t("landing.nav.features")}
+    <div className="speis-public" id="top" data-theme={dark ? "dark" : "light"}>
+      <meta name="theme-color" content={dark ? "#102219" : "#ffffff"} />
+      <header className="site-bar">
+        <div className="site-width flex items-center justify-between gap-3">
+          <a className="site-mark" id="landing-brand" href={landing ? "#top" : home}>
+            <img src="/logo.svg" width="36" height="36" alt="" />
+            Speis
+          </a>
+          <nav className="site-nav hidden md:flex" aria-label={t("landing.nav.menu")}>
+            {links.map(([id, key]) => (
+              <a key={id} href={`${landing ? "" : home}#${id}`}>
+                {t(`landing.nav.${key}`)}
               </a>
-              <a href="#ereceipts" className="transition-colors hover:text-ink">
-                {t("landing.nav.receipts")}
-              </a>
-              <a href="#shopping" className="transition-colors hover:text-ink">
-                {t("landing.nav.shopping")}
-              </a>
-            </nav>
-          )}
-          <div className="flex items-center gap-2.5">
+            ))}
+          </nav>
+          <div className="site-tools">
             <button
               type="button"
-              id={landing ? "landing-lang-toggle" : "legal-lang-toggle"}
-              aria-label={t("landing.nav.language")}
-              onClick={() => void i18n.changeLanguage(nextLang)}
-              className="pressable inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-card px-3 text-xs font-extrabold uppercase tracking-wider text-ink-2 hover:text-ink"
+              className="site-theme pressable"
+              aria-label={themeLabel}
+              title={themeLabel}
+              onClick={toggleTheme}
+              disabled={!ready}
             >
-              <Icon name="globe" size={15} />
-              <span>{nextLang.toUpperCase()}</span>
+              <Icon name={dark ? "sun" : "moon"} size={20} />
             </button>
-            <Link
-              to="/login"
-              id="landing-nav-signin"
-              className="pressable inline-flex min-h-10 items-center rounded-xl bg-brand px-4 text-sm font-extrabold text-white"
+            <a
+              className="site-language"
+              id={landing ? "landing-lang-toggle" : "legal-lang-toggle"}
+              href={localizedPath(path, next)}
+              hrefLang={next}
+              aria-label={next === "en" ? "English" : "Deutsch"}
             >
+              <Icon name="globe" size={18} />
+              {next.toUpperCase()}
+            </a>
+            <a href="/login" id="landing-nav-signin" className="site-login pressable">
               {t("landing.nav.signIn")}
-            </Link>
+            </a>
           </div>
         </div>
       </header>
       {children}
-      <footer className="border-t border-line/80 py-8">
-        <div
-          className={`mx-auto flex ${width} flex-col items-center justify-between gap-4 px-5 text-sm text-ink-2 sm:flex-row sm:px-8`}
-        >
-          <Link to="/" className="flex items-center gap-2.5 font-bold">
-            <img src="/logo.svg" alt="" className="size-6" />
-            <span>{t("landing.footer.tagline")}</span>
-          </Link>
-          <nav aria-label="Legal" className="flex flex-wrap items-center gap-5 font-extrabold">
-            <Link
-              to="/impressum"
+      <footer className="site-foot">
+        <div className="site-width flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <a href={home} className="flex items-center gap-3">
+            <img src="/logo.svg" alt="" width="28" height="28" />
+            {t("landing.footer.tagline")}
+          </a>
+          <nav
+            className="flex flex-wrap gap-x-6 font-extrabold"
+            aria-label={t("landing.footer.legal")}
+          >
+            <a
               id="landing-footer-impressum"
-              className="text-brand-ink hover:underline"
+              href={localizedPath("/impressum", lang)}
+              aria-current={path === "/impressum" ? "page" : undefined}
             >
               {t("landing.footer.impressum")}
-            </Link>
-            <Link
-              to="/datenschutz"
+            </a>
+            <a
               id="landing-footer-privacy"
-              className="text-brand-ink hover:underline"
+              href={localizedPath("/datenschutz", lang)}
+              aria-current={path === "/datenschutz" ? "page" : undefined}
             >
               {t("landing.footer.privacy")}
-            </Link>
-            <Link to="/login" className="text-brand-ink hover:underline">
-              {t("landing.footer.signIn")}
-            </Link>
+            </a>
+            <a href="/login">{t("landing.nav.signIn")}</a>
           </nav>
         </div>
       </footer>
