@@ -101,6 +101,7 @@ export type UnpackEvent =
       barcode?: string;
       variant?: string | null;
       expiry?: Expiry;
+      shoppingItem?: ShoppingItem;
       /** Commands the add depends on, such as creating the food. They go first. */
       before?: Command[];
     }
@@ -501,6 +502,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
         barcode: event.barcode ?? null,
         variant: event.variant ?? "",
         ...(event.location ? { location: event.location } : {}),
+        ...(event.shoppingItem ? { shoppingItem: event.shoppingItem } : {}),
       });
       const dated = event.expiry
         ? {

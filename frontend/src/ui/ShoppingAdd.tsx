@@ -128,7 +128,7 @@ export function ShoppingAdd({
           type="submit"
           aria-label={t("shopping.addButton")}
           // Keeps the focus and the keyboard in the field between adds.
-          onMouseDown={(event) => event.preventDefault()}
+          onPointerDown={(event) => event.preventDefault()}
           className="pressable flex size-[50px] items-center justify-center rounded-[14px] bg-brand text-white"
         >
           <Icon name="plus" size={24} />
@@ -152,7 +152,7 @@ export function ShoppingAdd({
                 tabIndex={-1}
                 aria-selected={index === active}
                 // Keeps the focus in the field, so a tap adds the item instead of closing the list.
-                onMouseDown={(event) => event.preventDefault()}
+                onPointerDown={(event) => event.preventDefault()}
                 onClick={() => pick(option)}
                 // Never focused, since the field keeps the focus; Biome asks for it with onClick.
                 onKeyDown={(event) => event.key === "Enter" && pick(option)}

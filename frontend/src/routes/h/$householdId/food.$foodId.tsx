@@ -80,15 +80,15 @@ function FoodDetail() {
       <div>
         <button
           type="button"
+          aria-label={t("common.back")}
           onClick={() =>
             canGoBack
               ? router.history.back()
               : void router.navigate({ to: "/h/$householdId/inventory", params: { householdId } })
           }
-          className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-xl pr-2 text-[15px] font-extrabold text-brand-ink"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
         >
           <Icon name="back" size={22} />
-          {t("common.back")}
         </button>
       </div>
 
@@ -103,8 +103,17 @@ function FoodDetail() {
             short={food?.short ?? first?.short ?? shortNames(names.de)}
             icon={food?.icon ?? first?.icon ?? null}
             tile={food?.tile ?? first?.tile ?? "grey"}
+            homemade={food?.homemade ?? first?.homemade ?? false}
             subtitle={`${t(`category.${food?.category ?? first?.category ?? "pantry"}`)} · ${
-              units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")
+              units > 0
+                ? (food ? isCounted(food) : first?.counted)
+                  ? countLabel(t, {
+                      counted: true,
+                      units,
+                      homemade: food?.homemade ?? first?.homemade ?? false,
+                    })
+                  : t("detail.inStock", { count: units })
+                : t("detail.noneLeft")
             }`}
           />
           {food && <MinQuantity householdId={householdId} food={food} />}
@@ -132,6 +141,7 @@ function FoodHeader({
   short,
   icon,
   tile,
+  homemade,
   subtitle,
 }: {
   householdId: string;
@@ -140,6 +150,7 @@ function FoodHeader({
   short: Names;
   icon: FoodIconName | null;
   tile: TileHue;
+  homemade: boolean;
   subtitle: string;
 }) {
   const { t } = useTranslation();
@@ -162,7 +173,7 @@ function FoodHeader({
   }
   return (
     <header className="flex items-center gap-3.5">
-      <Tile short={short} icon={icon} tile={tile} size="hero" />
+      <Tile short={short} icon={icon} tile={tile} size="hero" homemade={homemade} />
       <div className="min-w-0 flex-1">
         <h1 className="m-0 break-words text-[26px] font-extrabold leading-[1.15] hyphens-auto">
           {name(names)}

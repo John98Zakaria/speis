@@ -73,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 z-50 mx-auto flex max-w-md justify-center px-4"
+        className="pointer-events-none fixed inset-x-0 z-[70] mx-auto flex max-w-md justify-center px-4"
         style={{ bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }}
       >
         {toast && (
@@ -109,14 +109,21 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
-/** Sends a stock command, after any it needs first, and offers to undo it for five seconds. */
+/** Sends one or more stock commands, after any they need first, and offers to undo them for five seconds. */
 export function useUndoable(householdId: string) {
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
   return useCallback(
-    (next: Command, message: string, before: readonly Command[] = []) => {
-      send(...before, next);
-      toast({ message, undo: () => undo(next.id) });
+    (next: Command | readonly Command[], message: string, before: readonly Command[] = []) => {
+      const list = Array.isArray(next) ? next : [next];
+      if (list.length === 0) return;
+      send(...before, ...list);
+      toast({
+        message,
+        undo: () => {
+          for (const cmd of [...list].reverse()) undo(cmd.id);
+        },
+      });
     },
     [send, undo, toast],
   );

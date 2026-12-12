@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, searchFoods } from "../ui/model";
-import { SKELETON_KEYS, Tile, useName } from "../ui/parts";
+import { useOverlay } from "../ui/overlay";
+import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
 
-/** A sheet over the add screen. Closes on Escape and on the backdrop. */
+/** A sheet over the add screen. Closes on Escape, browser Back, and on the backdrop. */
 export function Sheet({
   label,
   onClose,
@@ -17,13 +18,7 @@ export function Sheet({
   children: ReactNode;
   tall?: boolean;
 }) {
-  useEffect(() => {
-    // A field inside that handles Escape itself marks it handled.
-    const key = (event: KeyboardEvent) =>
-      event.key === "Escape" && !event.defaultPrevented && onClose();
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
+  useOverlay(onClose);
   return (
     <div className="fixed inset-0 z-[60] mx-auto flex max-w-md flex-col justify-end">
       <button
@@ -117,6 +112,7 @@ export function FoodSearchPanel({
   onClose,
 }: SearchProps) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const foods = useFoods(householdId).data;
   const [query, setQuery] = useState(initialQuery);
   const input = useRef<HTMLInputElement>(null);
@@ -131,7 +127,7 @@ export function FoodSearchPanel({
           label={title}
           query={query}
           onQuery={setQuery}
-          onEnter={() => pickFirst(foods ?? [], query, onPick, onCreate)}
+          onEnter={() => pickFirst(foods ?? [], query, language, onPick, onCreate)}
           onEscape={onClose}
         />
         <button
@@ -192,6 +188,7 @@ export function InlineFoodSearch({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const foods = useFoods(householdId).data;
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -221,7 +218,7 @@ export function InlineFoodSearch({
           label={t("add.searchTitle.type")}
           query={query}
           onQuery={setQuery}
-          onEnter={() => pickFirst(foods ?? [], query, pick, create)}
+          onEnter={() => pickFirst(foods ?? [], query, language, pick, create)}
           onEscape={cancel}
           onFocus={() => {
             setFocused(true);
@@ -232,8 +229,8 @@ export function InlineFoodSearch({
         {searching && (
           <button
             type="button"
-            // Keeps the field focused until the click lands, so the button does not vanish first.
-            onMouseDown={(event) => event.preventDefault()}
+            // Keeps the field focused until the tap lands, so the button does not vanish first.
+            onPointerDown={(event) => event.preventDefault()}
             onClick={cancel}
             className="min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
           >
@@ -303,10 +300,11 @@ function SearchField({
 function pickFirst(
   foods: readonly FoodChoice[],
   query: string,
+  language: "de" | "en",
   onPick: (food: FoodChoice) => void,
   onCreate: (text: string) => void,
 ) {
-  const first = searchFoods(foods, query)[0];
+  const first = searchFoods(foods, query, language)[0];
   if (first) onPick(first);
   else if (query.trim()) onCreate(query.trim());
 }
@@ -325,13 +323,17 @@ function FoodMatches({
 }) {
   const { t } = useTranslation();
   const name = useName();
+  const language = useLanguage();
   const text = query.trim();
-  const matches = useMemo(() => searchFoods(foods, query), [foods, query]);
+  const matches = useMemo(() => searchFoods(foods, query, language), [foods, query, language]);
   const exact = matches.some((food) =>
     Object.values(food.names).some((n) => n.toLowerCase() === text.toLowerCase()),
   );
   return (
     <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
+      {!exact && (
+        <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />
+      )}
       {matches.slice(0, 20).map((food) => (
         <li key={food.id} className="border-divider border-t first:border-t-0">
           <button
@@ -355,9 +357,6 @@ function FoodMatches({
           </button>
         </li>
       ))}
-      {!exact && (
-        <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />
-      )}
     </ul>
   );
 }

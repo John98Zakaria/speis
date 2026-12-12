@@ -32,7 +32,10 @@ export function NameForm({
     setBusy(false);
   };
   return (
-    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-2.5 py-3">
+    <form
+      onSubmit={(event) => void submit(event)}
+      className="flex min-w-0 flex-1 flex-col gap-2.5 py-3"
+    >
       <label className="flex h-[50px] items-center rounded-[14px] border border-line bg-canvas px-3.5 focus-within:border-brand">
         <span className="sr-only">{label}</span>
         <input

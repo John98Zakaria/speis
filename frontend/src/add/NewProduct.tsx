@@ -44,6 +44,8 @@ export function NewProduct({
   initialName,
   locations,
   backLabel,
+  submitLabel,
+  showDate = true,
   onBack,
   onPickExisting,
   onAdd,
@@ -54,6 +56,10 @@ export function NewProduct({
   locations: readonly Location[];
   /** Where Back leads, when not to the scanner. */
   backLabel?: string;
+  /** Primary button text when not adding & scanning next. */
+  submitLabel?: string;
+  /** Whether a lot date can be set here (false when only creating a food to link/use). */
+  showDate?: boolean;
   onBack: () => void;
   onPickExisting: (food: FoodChoice) => void;
   onAdd: (add: NewProductAdd) => void;
@@ -77,7 +83,7 @@ export function NewProduct({
     locations[0];
   const days = info && location ? (kindDays(info.shelf_life_days, location.kind) ?? null) : null;
   const dateKind = expiry?.dateKind ?? info?.date_kind ?? "best_before";
-  const suggestions = text.trim().length >= 2 ? searchFoods(foods, text).slice(0, 4) : [];
+  const suggestions = text.trim().length >= 2 ? searchFoods(foods, text, language).slice(0, 4) : [];
   const ready = text.trim().length > 0 && info !== undefined && location !== undefined;
 
   const estimate = () => {
@@ -103,7 +109,12 @@ export function NewProduct({
       location_kind: location.kind,
       date_kind: dateKind,
     });
-    onAdd({ food: toPendingFood(create, categories), create, location, expiry });
+    onAdd({
+      food: toPendingFood(create, categories),
+      create,
+      location,
+      expiry: showDate ? expiry : null,
+    });
   };
 
   return (
@@ -114,16 +125,19 @@ export function NewProduct({
       footer={
         <div className="flex flex-col gap-1 px-4 pb-[max(20px,env(safe-area-inset-bottom))]">
           <PrimaryButton icon="plus" onClick={add} disabled={!ready}>
-            {t("flows.manual.addNext")}
+            {submitLabel ?? t("flows.manual.addNext")}
           </PrimaryButton>
-          <button
-            type="button"
-            onClick={() => setDating(true)}
-            className="inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-          >
-            <Icon name="calendar" size={16} />
-            {t("flows.manual.setRealDateInstead")}
-          </button>
+          {showDate && (
+            <button
+              type="button"
+              disabled={!info}
+              onClick={() => setDating(true)}
+              className="inline-flex min-h-11 items-center gap-1.5 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink disabled:opacity-45"
+            >
+              <Icon name="calendar" size={16} />
+              {t("flows.manual.setRealDateInstead")}
+            </button>
+          )}
         </div>
       }
     >

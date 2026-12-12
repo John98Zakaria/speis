@@ -17,9 +17,9 @@ export function useCanMove(householdId: string): boolean {
   return (useHousehold(householdId).data?.locations.length ?? 0) > 1;
 }
 
-/** The lot sheet has something to offer: another place, or a fix for the food it was added as. */
-export function opensSheet(canMove: boolean, item: StockItem): boolean {
-  return canMove || item.source !== null;
+/** The lot sheet always has at least "Change variety", plus destinations or "Not this?". */
+export function opensSheet(_canMove: boolean, _item: StockItem): boolean {
+  return true;
 }
 
 /**
@@ -70,18 +70,18 @@ export function MoveSheet({
     );
   };
 
+  const title = targets.length > 0 ? t("move.title", { name }) : name;
+
   return (
-    <Sheet label={t("move.title", { name })} onClose={onClose}>
+    <Sheet label={title} onClose={onClose}>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         <div>
-          <h2 className="m-0 text-[21px] font-extrabold leading-tight">
-            {t("move.title", { name })}
-          </h2>
+          <h2 className="m-0 text-[21px] font-extrabold leading-tight">{title}</h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
             {t("move.now", { place: item.location.name })}
           </p>
         </div>
-        {item.units > 1 && (
+        {targets.length > 0 && item.units > 1 && (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
             <span className="text-base font-extrabold">{t("move.howMany")}</span>
             <Stepper
@@ -93,23 +93,25 @@ export function MoveSheet({
             />
           </div>
         )}
-        <div className="flex flex-col gap-1.5">
-          {targets.map((location) => (
-            <button
-              key={location.id}
-              type="button"
-              onClick={() => moveTo(location)}
-              className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold"
-            >
-              <Icon
-                name={location.kind === "freezer" ? "snow" : "box"}
-                className={location.kind === "freezer" ? "text-freeze-ink" : "text-ink-3"}
-              />
-              <span className="min-w-0 flex-1 break-words">{location.name}</span>
-              <Icon name="chevronRight" className="text-ink-2" />
-            </button>
-          ))}
-        </div>
+        {targets.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            {targets.map((location) => (
+              <button
+                key={location.id}
+                type="button"
+                onClick={() => moveTo(location)}
+                className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold"
+              >
+                <Icon
+                  name={location.kind === "freezer" ? "snow" : "box"}
+                  className={location.kind === "freezer" ? "text-freeze-ink" : "text-ink-3"}
+                />
+                <span className="min-w-0 flex-1 break-words">{location.name}</span>
+                <Icon name="chevronRight" className="text-ink-2" />
+              </button>
+            ))}
+          </div>
+        )}
         <button
           type="button"
           onClick={() => setNaming(true)}

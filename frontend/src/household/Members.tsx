@@ -152,7 +152,7 @@ function InviteRow({ householdId }: { householdId: string }) {
       </span>
       <button type="button" onClick={() => void copy(invite.url)} className={SMALL_BUTTON}>
         <Icon name="copy" size={16} />
-        {t("household.copy")}
+        {t("household.copyLink")}
       </button>
       <button type="button" onClick={() => void share()} className={SMALL_BUTTON}>
         <Icon name="share" size={16} />

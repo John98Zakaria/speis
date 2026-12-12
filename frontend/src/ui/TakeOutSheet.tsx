@@ -4,7 +4,7 @@ import { Sheet } from "../add/FoodSearch";
 import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "./Icon";
 import type { StockItem } from "./model";
-import { useName } from "./parts";
+import { useLotName } from "./parts";
 import { type StockAction, useStockAction } from "./StockCard";
 
 export type TakeOut = "eaten" | "discarded";
@@ -47,7 +47,7 @@ export function TakeOutSheet({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const name = useName()(item.names);
+  const name = useLotName()(item, item.variant);
   const [units, setUnits] = useState(1);
   const take = (count: number) => {
     onClose();

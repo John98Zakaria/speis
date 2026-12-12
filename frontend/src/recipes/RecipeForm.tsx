@@ -1,11 +1,12 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createFoodCommand } from "../data/commands";
-import { useCommands, useFoodMap, useFoods } from "../data/queries";
+import { NewProduct, type NewProductAdd } from "../add/NewProduct";
+import type { CreateFoodCommand } from "../data/commands";
+import { useCommands, useFoodMap, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, namedExactly } from "../ui/model";
-import { useName } from "../ui/parts";
+import { useLanguage, useName } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { Stepper } from "./CookSheet";
 import {
@@ -19,6 +20,13 @@ import {
 import { RoundButton } from "./parts";
 
 const EMPTY: RecipeDraft = { name: "", servings: 2, steps: "", ingredients: [] };
+
+type CreatingIngredient = {
+  name: string;
+  amount: string;
+  staple: boolean;
+  saveAfter: boolean;
+};
 
 /** Name, portions, ingredients with amounts and staple switches, and free steps. */
 export function RecipeForm({
@@ -35,7 +43,15 @@ export function RecipeForm({
   const router = useRouter();
   const toast = useToast();
   const { send } = useCommands(householdId);
+  const locations = useHousehold(householdId).data?.locations ?? [];
   const [draft, setDraft] = useState<RecipeDraft>(recipe ?? EMPTY);
+  const [pendingFoods, setPendingFoods] = useState<
+    readonly { food: FoodChoice; command: CreateFoodCommand }[]
+  >([]);
+  const [creating, setCreating] = useState<CreatingIngredient | null>(null);
+  const commitPending = useRef<
+    (forSave: boolean) => { added: Ingredient | null; deferred: boolean }
+  >(() => ({ added: null, deferred: false }));
   const ids = useId();
   const change = (patch: Partial<RecipeDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const setIngredient = (foodId: string, patch: Partial<Ingredient>) =>
@@ -48,15 +64,27 @@ export function RecipeForm({
       ? router.history.back()
       : void navigate({ to: "/h/$householdId/recipes", params: { householdId } });
 
-  const save = (event: FormEvent) => {
-    event.preventDefault();
-    if (!draft.name.trim()) return;
-    send(saveRecipeCommand(recipeId, draft));
+  const finishSave = (finalDraft: RecipeDraft, extraCreates: readonly CreateFoodCommand[] = []) => {
+    const usedIds = new Set(finalDraft.ingredients.map((i) => i.foodId));
+    const creates = [
+      ...pendingFoods.filter((p) => usedIds.has(p.food.id)).map((p) => p.command),
+      ...extraCreates.filter((c) => usedIds.has(c.id)),
+    ];
+    send(...creates, saveRecipeCommand(recipeId, finalDraft));
     void navigate({
       to: "/h/$householdId/recipe/$recipeId",
       params: { householdId, recipeId },
       replace: true,
     });
+  };
+
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (!draft.name.trim()) return;
+    const { added, deferred } = commitPending.current(true);
+    if (deferred) return;
+    const finalDraft = added ? { ...draft, ingredients: [...draft.ingredients, added] } : draft;
+    finishSave(finalDraft);
   };
 
   const remove = () => {
@@ -67,6 +95,25 @@ export function RecipeForm({
       undo: () => send(saveRecipeCommand(recipeId, recipe)),
     });
     void navigate({ to: "/h/$householdId/recipes", params: { householdId }, replace: true });
+  };
+
+  const completeCreate = (food: FoodChoice, command?: CreateFoodCommand) => {
+    if (!creating) return;
+    const nextIngredient: Ingredient = {
+      foodId: food.id,
+      amount: creating.amount,
+      staple: creating.staple,
+    };
+    const nextDraft = draft.ingredients.some((i) => i.foodId === food.id)
+      ? draft
+      : { ...draft, ingredients: [...draft.ingredients, nextIngredient] };
+    if (command) setPendingFoods((current) => [...current, { food, command }]);
+    const shouldSave = creating.saveAfter;
+    setCreating(null);
+    setDraft(nextDraft);
+    if (shouldSave && nextDraft.name.trim()) {
+      finishSave(nextDraft, command ? [command] : []);
+    }
   };
 
   return (
@@ -121,11 +168,14 @@ export function RecipeForm({
         <Ingredients
           householdId={householdId}
           ingredients={draft.ingredients}
+          pendingFoods={pendingFoods.map((p) => p.food)}
+          commitRef={commitPending}
           onChange={setIngredient}
           onRemove={(foodId) =>
             change({ ingredients: draft.ingredients.filter((i) => i.foodId !== foodId) })
           }
           onAdd={(ingredient) => change({ ingredients: [...draft.ingredients, ingredient] })}
+          onCreate={(pending) => setCreating(pending)}
         />
       </section>
 
@@ -163,6 +213,21 @@ export function RecipeForm({
           {t("recipes.edit.save")}
         </button>
       </div>
+
+      {creating && (
+        <NewProduct
+          householdId={householdId}
+          barcode={null}
+          initialName={creating.name}
+          locations={locations}
+          backLabel={t("common.back")}
+          submitLabel={t("flows.manual.createAndUse")}
+          showDate={false}
+          onBack={() => setCreating(null)}
+          onPickExisting={(food) => completeCreate(food)}
+          onAdd={({ food, create }: NewProductAdd) => completeCreate(food, create)}
+        />
+      )}
     </form>
   );
 }
@@ -175,51 +240,71 @@ const SMALL_INPUT =
 function Ingredients({
   householdId,
   ingredients,
+  pendingFoods,
+  commitRef,
   onChange,
   onRemove,
   onAdd,
+  onCreate,
 }: {
   householdId: string;
   ingredients: readonly Ingredient[];
+  pendingFoods: readonly FoodChoice[];
+  commitRef: { current: (forSave: boolean) => { added: Ingredient | null; deferred: boolean } };
   onChange: (foodId: string, patch: Partial<Ingredient>) => void;
   onRemove: (foodId: string) => void;
   onAdd: (ingredient: Ingredient) => void;
+  onCreate: (pending: CreatingIngredient) => void;
 }) {
   const { t } = useTranslation();
   const name = useName();
-  const foods = useFoods(householdId).data ?? [];
-  const { send } = useCommands(householdId);
+  const language = useLanguage();
+  const catalogFoods = useFoods(householdId).data ?? [];
+  const foods = [...pendingFoods, ...catalogFoods];
   const byId = useFoodMap(householdId);
+  const pendingById = new Map(pendingFoods.map((f) => [f.id, f]));
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [amount, setAmount] = useState("");
   const [staple, setStaple] = useState(false);
   const used = new Set(ingredients.map((i) => i.foodId));
   const text = query.trim();
-  const found = text ? ingredientChoices(foods, text, used) : [];
+  const found = text ? ingredientChoices(foods, text, used, language) : [];
   const exact = found.some((f) => namedExactly(f.names, text));
 
-  const add = (foodId: string) => {
-    onAdd({ foodId, amount: amount.trim(), staple });
+  const reset = () => {
     setQuery("");
     setAmount("");
     setStaple(false);
+  };
+  const add = (foodId: string) => {
+    const next: Ingredient = { foodId, amount: amount.trim(), staple };
+    onAdd(next);
+    reset();
+    return next;
   };
   const pick = (food: FoodChoice) => {
     add(food.id);
     input.current?.focus();
   };
-  const create = () => {
-    const command = createFoodCommand(text);
-    send(command);
-    add(command.id);
+  const startCreate = (saveAfter = false) => {
+    onCreate({ name: text, amount: amount.trim(), staple, saveAfter });
+    reset();
   };
+  const commit = (forSave = false): { added: Ingredient | null; deferred: boolean } => {
+    if (!text) return { added: null, deferred: false };
+    const first = found[0];
+    if (first) return { added: add(first.id), deferred: false };
+    startCreate(forSave);
+    return { added: null, deferred: true };
+  };
+  commitRef.current = commit;
 
   return (
     <>
       <div className="overflow-hidden rounded-2xl bg-card">
         {ingredients.map((ingredient) => {
-          const food = byId?.get(ingredient.foodId);
+          const food = pendingById.get(ingredient.foodId) ?? byId?.get(ingredient.foodId);
           const label = food ? name(food.names) : t("recipes.detail.unknownFood");
           return (
             <div
@@ -265,9 +350,7 @@ function Ingredients({
               onKeyDown={(event) => {
                 if (event.key !== "Enter") return;
                 event.preventDefault();
-                const first = found[0];
-                if (first) pick(first);
-                else if (text) create();
+                if (commit().added) input.current?.focus();
               }}
               className="h-[38px] min-w-0 flex-1 rounded-[10px] border-2 border-brand bg-card px-2.5 text-[15px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2"
             />
@@ -304,7 +387,7 @@ function Ingredients({
                   type="button"
                   role="option"
                   aria-selected={found.length === 0}
-                  onClick={create}
+                  onClick={() => startCreate(false)}
                   className="pressable inline-flex min-h-9 items-center rounded-full border-[1.5px] border-dashed border-line bg-card px-3.5 text-sm font-bold text-ink"
                 >
                   {t("recipes.edit.createFood", { name: text })}
@@ -316,7 +399,10 @@ function Ingredients({
       </div>
       <button
         type="button"
-        onClick={() => input.current?.focus()}
+        onClick={() => {
+          const { deferred } = commit();
+          if (!deferred) input.current?.focus();
+        }}
         className="pressable flex min-h-11 items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed border-bar-off bg-transparent text-sm font-extrabold text-brand-ink"
       >
         <Icon name="plus" size={16} />

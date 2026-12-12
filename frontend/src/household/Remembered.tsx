@@ -1,9 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
+import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
-import { createFoodCommand, forgetLinkCommand, relinkCommand } from "../data/commands";
+import { forgetLinkCommand, relinkCommand } from "../data/commands";
 import { codeTail, localDate } from "../data/map";
+import { useHousehold } from "../data/queries";
 import type { Command } from "../data/speis";
 import { FixSearchSheet, GuessMark, useLinkWords } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
@@ -26,7 +28,14 @@ function useWhen(): (link: RememberedLink) => string {
 
 function LinkTile({ link }: { link: RememberedLink }) {
   if (link.food)
-    return <Tile short={link.food.short} icon={link.food.icon} tile={link.food.tile} />;
+    return (
+      <Tile
+        short={link.food.short}
+        icon={link.food.icon}
+        tile={link.food.tile}
+        homemade={link.food.homemade}
+      />
+    );
   return (
     <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-chip text-ink-3">
       <Icon name="ban" />
@@ -113,7 +122,9 @@ export function LinkSheet({
   const name = useName();
   const when = useWhen();
   const undoable = useUndoable(householdId);
+  const locations = useHousehold(householdId).data?.locations ?? [];
   const [searching, setSearching] = useState(false);
+  const [creating, setCreating] = useState<string | null>(null);
   const kind = t(`remembers.kind.${link.source}`);
   const { label: what, title } = useLinkWords(link.name, link.store);
 
@@ -126,14 +137,29 @@ export function LinkSheet({
       relinkCommand(link, food.id),
       t("remembers.relinked", { name: what, food: name(food.names) }),
     );
-  const create = (text: string) => {
-    const created = createFoodCommand(text);
+  const addNew = ({ create }: NewProductAdd) =>
     act(
-      relinkCommand(link, created.id),
-      t("remembers.relinked", { name: what, food: created.name }),
-      [created],
+      relinkCommand(link, create.id),
+      t("remembers.relinked", { name: what, food: create.name }),
+      [create],
     );
-  };
+
+  if (creating !== null) {
+    return (
+      <NewProduct
+        householdId={householdId}
+        barcode={null}
+        initialName={creating}
+        locations={locations}
+        backLabel={t("common.back")}
+        submitLabel={t("flows.manual.createAndUse")}
+        showDate={false}
+        onBack={() => setCreating(null)}
+        onPickExisting={relinkTo}
+        onAdd={addNew}
+      />
+    );
+  }
 
   if (searching) {
     return (
@@ -142,7 +168,7 @@ export function LinkSheet({
         title={title}
         source={link.source}
         onPick={relinkTo}
-        onCreate={create}
+        onCreate={setCreating}
         onClose={() => setSearching(false)}
       />
     );

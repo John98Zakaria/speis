@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FoodSearchPanel, Sheet } from "../add/FoodSearch";
+import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
-import { createFoodCommand, setFoodCommand } from "../data/commands";
+import { type CreateFoodCommand, setFoodCommand } from "../data/commands";
 import { codeTail } from "../data/map";
-import { useRememberedLinks } from "../data/queries";
+import { useHousehold, useRememberedLinks } from "../data/queries";
 import { Icon } from "./Icon";
 import type { FoodChoice, LinkKey, RememberedLink, StockItem } from "./model";
 import { useName } from "./parts";
@@ -127,17 +128,15 @@ export function FixLotSheet({
   const { t } = useTranslation();
   const name = useName();
   const undoable = useUndoable(householdId);
+  const locations = useHousehold(householdId).data?.locations ?? [];
+  const [creating, setCreating] = useState<string | null>(null);
   const link = useLinkOf(householdId, item.source);
   const { label: what, title } = useLinkWords(
     sourceName(item.source, link, item.variant),
     link?.store ?? null,
   );
 
-  const move = (
-    foodId: string | null,
-    message: string,
-    before: ReturnType<typeof createFoodCommand>[] = [],
-  ) => {
+  const move = (foodId: string | null, message: string, before: CreateFoodCommand[] = []) => {
     onClose();
     undoable(setFoodCommand(item, foodId), message, before);
   };
@@ -145,10 +144,25 @@ export function FixLotSheet({
     food.id === item.foodId
       ? onClose()
       : move(food.id, t("fix.moved", { name: what, food: name(food.names) }));
-  const create = (text: string) => {
-    const created = createFoodCommand(text, { location_kind: item.location.kind });
-    move(created.id, t("fix.moved", { name: what, food: created.name }), [created]);
-  };
+  const addNew = ({ create }: NewProductAdd) =>
+    move(create.id, t("fix.moved", { name: what, food: create.name }), [create]);
+
+  if (creating !== null) {
+    return (
+      <NewProduct
+        householdId={householdId}
+        barcode={null}
+        initialName={creating}
+        locations={locations}
+        backLabel={t("common.back")}
+        submitLabel={t("flows.manual.createAndUse")}
+        showDate={false}
+        onBack={() => setCreating(null)}
+        onPickExisting={pick}
+        onAdd={addNew}
+      />
+    );
+  }
 
   return (
     <FixSearchSheet
@@ -156,7 +170,7 @@ export function FixLotSheet({
       title={title}
       source={item.source.source}
       onPick={pick}
-      onCreate={create}
+      onCreate={setCreating}
       onClose={onClose}
     >
       <button

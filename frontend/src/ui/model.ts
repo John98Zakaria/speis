@@ -539,19 +539,37 @@ export function matchesQuery(text: string, query: string): boolean {
   return fold(text).includes(fold(query.trim()));
 }
 
+function rankMatch<T extends { names: Names }>(food: T, q: string, language: Language): number {
+  const tier = (name: string) => {
+    const n = fold(name);
+    if (n.startsWith(q)) return 0;
+    if (n.split(/[\s\-/]+/).some((word) => word.startsWith(q))) return 1;
+    return n.includes(q) ? 2 : 3;
+  };
+  const shown = tier(food.names[language] || food.names.de);
+  return shown < 3 ? shown : 3 + Math.min(...Object.values(food.names).map(tier));
+}
+
 /**
- * Foods whose name or alias contains the query. When none does, foods whose name or alias is
- * inside the query, longest first, so a typed "Milch vom Bauern" or "Bio-Eier" still offers
- * Milch or Eier.
+ * Foods whose name or alias contains the query, ranked with prefix and active-language matches
+ * first. When none contains the query, falls back to foods whose name or alias is inside the
+ * query, longest first, so "Milch vom Bauern" or "Bio-Eier" still offers Milch or Eier.
  */
 export function searchFoods<T extends { names: Names; aliases?: readonly string[] }>(
   foods: readonly T[],
   query: string,
+  language: Language = "de",
 ): T[] {
   const q = fold(query.trim());
   const terms = (food: T) => [...Object.values(food.names), ...(food.aliases ?? [])].map(fold);
   const direct = foods.filter((food) => terms(food).some((term) => term.includes(q)));
-  if (direct.length > 0) return direct;
+  if (direct.length > 0) {
+    if (q === "") return direct;
+    return direct
+      .map((food, index) => ({ food, index, rank: rankMatch(food, q, language) }))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map(({ food }) => food);
+  }
   const longest = (food: T) =>
     Math.max(
       ...terms(food).map((term) => (term.length >= 3 && q.includes(term) ? term.length : 0)),
@@ -577,21 +595,7 @@ export function suggestFoods<T extends { names: Names }>(
 ): T[] {
   const q = fold(query.trim());
   if (q === "") return [];
-  const tier = (name: string) => {
-    const n = fold(name);
-    if (n.startsWith(q)) return 0;
-    if (n.split(/[\s\-/]+/).some((word) => word.startsWith(q))) return 1;
-    return n.includes(q) ? 2 : 3;
-  };
-  const rank = (food: T) => {
-    const shown = tier(food.names[language] || food.names.de);
-    return shown < 3 ? shown : 3 + Math.min(...Object.values(food.names).map(tier));
-  };
-  return searchFoods(foods, query)
-    .map((food, index) => ({ food, index, rank: rank(food) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .slice(0, limit)
-    .map(({ food }) => food);
+  return searchFoods(foods, query, language).slice(0, limit);
 }
 
 /**
@@ -626,6 +630,21 @@ export function abandoned(item: StockItem, today: IsoDate): boolean {
     item.expiresOn !== null &&
     daysBetween(item.expiresOn, today) >= GONE_AFTER_DAYS
   );
+}
+
+/** True when `foodId` is on the shopping list and not yet checked off into the basket. */
+export function isOnShoppingList(
+  items: readonly ShoppingItem[] | undefined,
+  foodId: string,
+): boolean {
+  return (items ?? []).some((entry) => entry.foodId === foodId && !entry.checked);
+}
+
+/** Extracts the bare invite code from either a code or a pasted invite URL. */
+export function parseInviteCode(raw: string): string {
+  const trimmed = raw.trim();
+  const match = /\/invite\/([^/?#]+)/i.exec(trimmed);
+  return match?.[1] ? decodeURIComponent(match[1]).trim() : trimmed;
 }
 
 export function isUnsure(item: StockItem, today: IsoDate): boolean {

@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -11,12 +12,12 @@ import {
 import { ApiError } from "../data/api";
 import { rememberDeviceWelcomed, type TourStep } from "../data/device";
 import { keys, useData, useUpdateMe } from "../data/queries";
+import { useServerChange } from "../household/parts";
 import { type HomeScreenMode, useInstall } from "../pwa/install";
 import { signUp } from "../pwa/push";
 import { Icon, type IconName } from "../ui/Icon";
-import type { Me } from "../ui/model";
+import { type Me, parseInviteCode } from "../ui/model";
 import { Choice, PrimaryButton, SectionLabel } from "../ui/parts";
-import { useSettleNewcomer } from "./join";
 
 type Progress = { step: number; of: number };
 
@@ -26,14 +27,26 @@ function Page({
   children,
   footer,
   progress,
+  onBack,
 }: {
   children: ReactNode;
   footer?: ReactNode;
   progress: Progress;
+  onBack?: () => void;
 }) {
   const { t } = useTranslation();
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-5 pt-[max(36px,env(safe-area-inset-top))] pb-[max(34px,env(safe-area-inset-bottom))] text-ink">
+      {onBack && (
+        <button
+          type="button"
+          aria-label={t("common.back")}
+          onClick={onBack}
+          className="pressable -mt-2 flex size-11 shrink-0 items-center justify-center self-start rounded-full bg-track text-ink-3"
+        >
+          <Icon name="back" size={22} />
+        </button>
+      )}
       {children}
       <div className="mt-auto flex flex-col gap-2.5 pt-2">
         {footer}
@@ -95,7 +108,7 @@ export function CreateOrJoin({
   const data = useData();
   const queryClient = useQueryClient();
   const updateMe = useUpdateMe();
-  const settleNewcomer = useSettleNewcomer();
+  const navigate = useNavigate();
   const [name, setName] = useState(() => t("flows.welcome.defaultName"));
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -127,8 +140,9 @@ export function CreateOrJoin({
 
   const join = (event: FormEvent) => {
     event.preventDefault();
-    if (!code.trim()) return;
-    void run(async () => settleNewcomer((await data.acceptInvite(code.trim())).id));
+    const parsed = parseInviteCode(code);
+    if (!parsed) return;
+    void navigate({ to: "/invite/$code", params: { code: parsed } });
   };
 
   return (
@@ -224,11 +238,13 @@ export function Tour({
   progress,
   onDone,
   onSkip,
+  onBack,
 }: {
   step: TourStep;
   progress: Progress;
   onDone: () => void;
   onSkip: () => void;
+  onBack?: () => void;
 }) {
   const { t } = useTranslation();
   const { icon, stores } = TOUR[step];
@@ -237,6 +253,7 @@ export function Tour({
   return (
     <Page
       progress={progress}
+      onBack={onBack}
       footer={
         <>
           <PrimaryButton onClick={onDone}>{t("flows.welcome.tour.next")}</PrimaryButton>
@@ -332,10 +349,12 @@ export function HomeScreen({
   mode,
   progress,
   onDone,
+  onBack,
 }: {
   mode: HomeScreenMode;
   progress: Progress;
   onDone: () => void;
+  onBack?: () => void;
 }) {
   const { t } = useTranslation();
   const { installed, install } = useInstall();
@@ -355,6 +374,7 @@ export function HomeScreen({
     return (
       <Page
         progress={progress}
+        onBack={onBack}
         footer={
           <>
             <PrimaryButton icon="down" onClick={() => void prompt()} disabled={busy}>
@@ -390,6 +410,7 @@ export function HomeScreen({
   return (
     <Page
       progress={progress}
+      onBack={onBack}
       footer={
         <>
           <PrimaryButton onClick={onDone}>{t("flows.welcome.home.done")}</PrimaryButton>
@@ -493,14 +514,17 @@ export function Reminder({
   me,
   progress,
   onDone,
+  onBack,
 }: {
   me: Me;
   progress: Progress;
   onDone: () => void;
+  onBack?: () => void;
 }) {
   const { t } = useTranslation();
   const data = useData();
   const updateMe = useUpdateMe();
+  const change = useServerChange();
   const [time, setTime] = useState(me.digestTime);
   const [other, setOther] = useState(
     () => !(REMINDER_TIMES as readonly string[]).includes(me.digestTime),
@@ -521,17 +545,18 @@ export function Reminder({
       if ("Notification" in window && Notification.permission === "granted") {
         void signUp(data).catch(() => undefined);
       }
-      await updateMe({ digest_time: time });
     } catch {
-      setBusy(false);
-      return;
+      // Permission request failure should still allow saving the reminder preference.
     }
-    finish();
+    const ok = await change(() => updateMe({ digest_time: time }));
+    setBusy(false);
+    if (ok) finish();
   };
 
   return (
     <Page
       progress={progress}
+      onBack={onBack}
       footer={
         <>
           <button
