@@ -307,6 +307,7 @@ async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
         "name": "XQZJ VWKY",
         "units": 1,
         "match": {"type": "unknown", "product": None},
+        "unit_price_cents": 100,
     }
 
 

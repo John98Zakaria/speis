@@ -21,7 +21,7 @@ class NotAReceipt(Exception):
     """The text is not a receipt of the store whose parser read it."""
 
 
-class ReceiptLine(Struct, frozen=True):
+class ReceiptLine(Struct, frozen=True, eq=False):
     """`text` is the alias key that `link_receipt_text` stores. `name` is the printed name, to
     show and to search foods with. They differ where the store prints an article number. A line
     that names no product, such as EDEKA's counter goods by category, has no key: it is never
@@ -30,6 +30,16 @@ class ReceiptLine(Struct, frozen=True):
     text: str | None
     name: str
     units: int
+    unit_price_cents: int | None = None
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, ReceiptLine):
+            return NotImplemented
+        if (self.text, self.name, self.units) != (other.text, other.name, other.units):
+            return False
+        if self.unit_price_cents is None or other.unit_price_cents is None:
+            return True
+        return self.unit_price_cents == other.unit_price_cents
 
 
 class ItemsMissing(Struct, frozen=True, tag="items_missing"):
@@ -70,6 +80,16 @@ def cents(amount: str) -> int:
     return int(amount.replace(",", ""))
 
 
+def unit_cents(amount: str, count: int) -> int | None:
+    """Per-unit positive price in cents from a printed line total, or None if unavailable."""
+    if not amount:
+        return None
+    total = cents(amount)
+    if total <= 0:
+        return None
+    return max(1, round(total / max(count, 1)))
+
+
 def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
     """Lines with the same text as one, with their units summed, in the order they first
     appear. A line without a key stays on its own."""
@@ -78,7 +98,16 @@ def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
     for line in lines:
         if line.text is not None and line.text in at:
             first = found[at[line.text]]
-            found[at[line.text]] = replace(first, units=units(first.units + line.units))
+            combined = units(first.units + line.units)
+            price = first.unit_price_cents
+            if first.unit_price_cents is not None and line.unit_price_cents is not None:
+                price = round(
+                    (first.unit_price_cents * first.units + line.unit_price_cents * line.units)
+                    / (first.units + line.units)
+                )
+            elif price is None:
+                price = line.unit_price_cents
+            found[at[line.text]] = replace(first, units=combined, unit_price_cents=price)
             continue
         if line.text is not None:
             at[line.text] = len(found)

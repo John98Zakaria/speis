@@ -253,5 +253,6 @@ async def test_a_category_line_never_takes_a_food_linked_before(anna: Home) -> N
         "name": "BELEG WURST/SCHINKEN",
         "units": 1,
         "match": {"type": "unknown", "product": None},
+        "unit_price_cents": 144,
     }
     assert receipt["missing"] is None

@@ -1,0 +1,152 @@
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+from speis.config import Settings
+from speis.db.models import FoodReferencePrice, HouseholdImpactSettings
+from speis.foods.catalog import built_in_food_id
+from speis.receipts.kaufland import parse_kaufland
+from speis.receipts.rewe import parse_rewe
+from tests.conftest import MakeUser
+from tests.stock_helpers import CREAM, MILK, Home, command
+
+EGGS = str(built_in_food_id("eggs"))
+
+
+@pytest.fixture
+async def anna(make_user: MakeUser) -> Home:
+    return await Home.of(await make_user("Anna"))
+
+
+def at(when: datetime, cmd: dict[str, Any]) -> dict[str, Any]:
+    return cmd | {"occurred_at": when.isoformat()}
+
+
+async def test_impact_counts_rescued_near_expiry_and_excludes_far_and_undone(
+    anna: Home,
+) -> None:
+    now = datetime.now().astimezone()
+    soon = (now + timedelta(days=2)).date().isoformat()
+    far = (now + timedelta(days=20)).date().isoformat()
+
+    await anna.send(
+        at(now, anna.add(food_id=MILK, units=2, expires_on=soon)),
+        at(now, anna.add(food_id=MILK, units=1, expires_on=far)),
+        at(now, anna.add(food_id=CREAM, units=1, expires_on=soon, date_kind="use_by")),
+    )
+    undone = at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=soon)))
+    await anna.send(
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=soon))),
+        undone,
+        at(now, command("undo", event_id=undone["id"])),
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=far))),
+        at(now, command("discard", lot=anna.key(food_id=CREAM, expires_on=soon))),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?range=month")).json()
+
+    assert report["currency"] == "EUR"
+    # Only the 1 milk rescued near expiry counts as saved (DE catalog price: 115 cents, 1400g CO2e)
+    assert report["rescued_items"] == 1
+    assert report["rescued_cents"] == 115
+    assert report["co2e_saved_g"] == 1400
+    assert report["estimated_count"] == 1
+    assert report["exact_count"] == 0
+    # 1 cream discarded (DE catalog price: 119 cents)
+    assert report["wasted_cents"] == 119
+    assert report["tally"] == {"eaten": 2, "frozen": 0, "thrown_away": 1}
+    assert len(report["biggest_saves"]) == 1
+    assert report["biggest_saves"][0]["food_id"] == MILK
+
+    stats = (await anna.client.get(f"/api/households/{anna.id}/stats")).json()
+    assert stats["rescued_cents_this_month"] == 115
+    assert stats["co2e_saved_g_this_month"] == 1400
+
+
+async def test_receipt_price_is_exact_and_teaches_household_price_habit(anna: Home) -> None:
+    now = datetime.now().astimezone()
+    soon = (now + timedelta(days=1)).date().isoformat()
+    later = (now + timedelta(days=2)).date().isoformat()
+
+    # First milk added with exact eBon price of €1.89
+    add_ebon = anna.add(food_id=MILK, units=1, expires_on=soon) | {"unit_price_cents": 189}
+    # Second milk added later without a price (e.g. barcode scan) -> learns €1.89 habit!
+    add_scan = anna.add(food_id=MILK, units=1, expires_on=later)
+
+    await anna.send(
+        at(now, add_ebon),
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=soon))),
+        at(now, add_scan),
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=later))),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+
+    assert report["rescued_items"] == 2
+    assert report["rescued_cents"] == 189 + 189
+    assert report["exact_count"] == 1
+    assert report["estimated_count"] == 1
+
+
+async def test_piece_counted_food_prorates_pack_price_and_co2(anna: Home) -> None:
+    now = datetime.now().astimezone()
+    soon = (now + timedelta(days=1)).date().isoformat()
+
+    # 10-pack of eggs (catalog: 299 cents, 1800g CO2e). Eating 2 eggs = 20% of pack.
+    await anna.send(
+        at(now, anna.add(food_id=EGGS, units=10, expires_on=soon) | {"pack_size": 10}),
+        at(now, command("use_up", lot=anna.key(food_id=EGGS, expires_on=soon), units=2)),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+
+    assert report["rescued_cents"] == round(299 * 0.2)
+    assert report["co2e_saved_g"] == round(1800 * 0.2)
+
+
+async def test_austria_country_override_and_de_fallback(anna: Home, settings: Settings) -> None:
+    now = datetime.now().astimezone()
+    soon = (now + timedelta(days=1)).date().isoformat()
+
+    engine = create_async_engine(settings.database_url)
+    try:
+        async with AsyncSession(engine) as session:
+            session.add(
+                HouseholdImpactSettings(household_id=UUID(anna.id), country="AT", currency="EUR")
+            )
+            session.add(
+                FoodReferencePrice(
+                    food_id=UUID(MILK),
+                    country="AT",
+                    currency="EUR",
+                    unit_price_cents=159,
+                    source="catalog",
+                )
+            )
+            await session.commit()
+    finally:
+        await engine.dispose()
+
+    await anna.send(
+        at(now, anna.add(food_id=MILK, units=1, expires_on=soon)),
+        at(now, anna.add(food_id=CREAM, units=1, expires_on=soon, date_kind="use_by")),
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=soon))),
+        at(now, command("use_up", lot=anna.key(food_id=CREAM, expires_on=soon))),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+    # MILK uses AT override (159c), CREAM falls back cleanly to DE (119c)
+    assert report["rescued_cents"] == 159 + 119
+
+
+def test_pdf_parsers_extract_unit_price_cents() -> None:
+    rewe = parse_rewe("REWE Markt\nEUR\nJA! VOLLMILCH 3,5% 3,78 B\n2 Stk x 1,89\nSUMME EUR 3,78\n")
+    assert rewe.lines[0].units == 2
+    assert rewe.lines[0].unit_price_cents == 189
+
+    kaufland = parse_kaufland("Preis EUR\nK-Classic Milch 2 * 1,15 2,30 B\nSumme 2,30\n")
+    assert kaufland.lines[0].units == 2
+    assert kaufland.lines[0].unit_price_cents == 115

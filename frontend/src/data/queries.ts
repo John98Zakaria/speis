@@ -155,6 +155,14 @@ export function useWaste(householdId: string, month: string) {
   });
 }
 
+export function useImpact(householdId: string, range: "month" | "3m" | "year") {
+  const { data } = useSpeis();
+  return useQuery({
+    queryKey: keys.impact(householdId, range),
+    queryFn: () => data.impact(householdId, range),
+  });
+}
+
 /** The catalog's categories with their rough estimates, for naming a new food. */
 export function useCategories(householdId: string): CategoryInfo[] | undefined {
   const catalog = useQuery(foodsQuery(useSpeis(), householdId)).data;
@@ -586,6 +594,8 @@ export function useHouseholdAdmin(householdId: string) {
               thisMonth: old.thisMonth,
               lastMonthDiscarded: old.lastMonthDiscarded,
               rescuedThisWeek: old.rescuedThisWeek,
+              impactThisMonth: old.impactThisMonth,
+              impactLastMonth: old.impactLastMonth,
             }
           : next;
       });

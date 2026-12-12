@@ -54,7 +54,10 @@ def parse_wolt(text: str) -> ParsedReceipt:
             name = []
             key = receipt_text(printed)
             if not key.startswith(_FEES) and bought(key, item["amount"]):
-                items.append(ReceiptLine(key, printed, _units(item["quantity"])))
+                qty = _units(item["quantity"])
+                paid = _cents(item["amount"])
+                price = max(1, round(paid / qty)) if paid > 0 else None
+                items.append(ReceiptLine(key, printed, qty, price))
         elif _HEADER.fullmatch(line) or _GROUP.fullmatch(line):
             name = []
         elif line:

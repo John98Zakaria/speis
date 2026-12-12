@@ -70,6 +70,7 @@ from speis.stock.commands import (
     ShoppingSetQuantity,
     Undo,
 )
+from speis.stock.impact import record_event_impact, remember_receipt_price
 
 LOT_FIELDS = Lot.__struct_fields__
 
@@ -505,13 +506,29 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         record.links = await _relink(db, ctx, lot, command)
     if isinstance(command, Add):
         await _remember_add(db, ctx, command)
+        if command.unit_price_cents is not None:
+            await remember_receipt_price(db, ctx.household_id, source, command.unit_price_cents)
         packs = (
             command.units if command.pack_size is None else ceil(command.units / command.pack_size)
         )
         record.shopping = await _fulfil_shopping(db, ctx, command.food_id, packs)
-    elif isinstance(command, UseUp | Discard | Gone | SetLevel) and source in before:
+    elif isinstance(command, UseUp | Freeze | Discard | Gone | SetLevel) and source in before:
         food = await _require_food(db, ctx, source.food_id)
-        record.shopping = await _top_up(db, ctx, food, command.occurred_at)
+        if isinstance(command, UseUp | Freeze | Discard) and outcome.units > 0:
+            tag = command.__struct_config__.tag
+            assert isinstance(tag, str)
+            await record_event_impact(
+                db,
+                ctx.household_id,
+                command.id,
+                tag,
+                food,
+                source,
+                outcome.units,
+                command.occurred_at,
+            )
+        if isinstance(command, UseUp | Discard | Gone | SetLevel):
+            record.shopping = await _top_up(db, ctx, food, command.occurred_at)
     return record
 
 

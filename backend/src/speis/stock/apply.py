@@ -70,6 +70,7 @@ class Add(NormalizesVariant, Struct, tag="add", kw_only=True):
     pack_size: Units | None = None
     barcode: str | None = None
     receipt_text: str | None = None
+    unit_price_cents: Annotated[int, Meta(ge=1, le=100_000)] | None = None
 
 
 class UseUp(Struct, tag="use_up", kw_only=True):
