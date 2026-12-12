@@ -22,9 +22,9 @@ BARILLA GIRANDOLE	pasta
 BARILLA PESTO CALA	pesto
 BARILLA PESTO GENO	pesto
 BARILLA PESTO ROS.	pesto
-BARILLA SPAGHETTI	pasta
-BARILLA SPAGHETTI.	pasta
-BARILLA SPAGHETTO.	pasta
+BARILLA SPAGHETTI	spaghetti
+BARILLA SPAGHETTI.	spaghetti
+BARILLA SPAGHETTO.	spaghetti
 BASMATI REIS	rice
 BATTERIEN AAA 8STK	none
 BAUERNKRUSTE	bread
@@ -83,7 +83,7 @@ EIER A FREILAN OKT	eggs
 EIER FH WEISS	eggs
 EIER FREILANDHALT.	eggs
 ELSÄSS.FLAMMKUCHEN	frozen_pizza|ready_meal
-F&G RIND ENTRECOTE	beef
+F&G RIND ENTRECOTE	entrecote
 FALA OMA'S HEFE	baking_powder
 FANTA LEMON	soft_drinks
 FANTA LEMON O.Z.	soft_drinks
@@ -112,7 +112,7 @@ GAEA GR.OLIVEN	olives
 GALBANI MOZZARELLA	mozzarella
 GALLUS GRAND CRU	?
 GARNELEN ASC NATUR	shrimp
-GEFL.MORTADELLA	cold_cuts
+GEFL.MORTADELLA	mortadella
 GEROLST. MEDIUM	water
 GEROLST.MEDIUM	water
 GLÜCKSBLATT HHP 31	none
@@ -135,7 +135,7 @@ HAKLE TOIPA 8X130	none
 HE. WINTERMÜTZE SZ	none
 HEINZ TOMA.KETCHUP	ketchup
 HELL.REAL SQ.	mayonnaise
-HENGLEIN GNOCCHI	fresh_pasta
+HENGLEIN GNOCCHI	gnocchi
 HERTA FINESSE 100G	ham|cold_cuts
 HERZ.BRIOCHE BUN	rolls
 HERZ.BURGER BUNS	rolls
@@ -144,7 +144,7 @@ HERZ.EIER FLH	eggs
 HERZ.LFR H-MILCH	uht_milk
 HERZ.MANDARINEN	mandarins
 HERZ.MANGOS	mango
-HERZ.MORTADELLA	cold_cuts
+HERZ.MORTADELLA	mortadella
 HERZ.PROSCIUTTO	cured_ham
 HERZ.SALAMI SAU.	salami
 HERZ.SALAMI TRA.	salami
@@ -166,7 +166,7 @@ IGLO SCHLEMMERF.	fish_fillet
 IGLO STÄBCHEN	fish_fingers
 ISLÄN. RÄUCHER1.	smoked_salmon
 ITAL, SALAMI 100G	salami
-ITAL. MORTAD. 150G	cold_cuts
+ITAL. MORTAD. 150G	mortadella
 JA DOPPELKEKS	biscuits
 JA! MARKENBUTTER	butter
 Ja! Komfort Toilettenpapier 3-lagig, 4 x 220 Blatt	none
@@ -186,7 +186,7 @@ KERRYG.BURG.CHEDD.	cheddar|cheese_sliced
 KFAV GRANAPAD.150G	parmesan
 KFAV.GRANA PADANO	parmesan
 KFAV.SALAMI MILANO	salami
-KGOLD.MORTADELLA	cold_cuts
+KGOLD.MORTADELLA	mortadella
 KGOLD.SPIAN.PICC.	salami
 KIRI SAHNE ETUI	cream_cheese
 KLC ALU GRILLSCHAL	none
@@ -251,7 +251,7 @@ MINIROMATO. 500G	tomatoes
 MINUSL H-MILCH 1,5	uht_milk
 MINUSL H-SAHNE	cream
 MINUSL SAHNE Z.K.	cream
-MORTADELLA BOLOGNA	cold_cuts
+MORTADELLA BOLOGNA	mortadella
 MUTTI FEI.GEH.TOM.	canned_tomatoes
 MUTTI PASS.TOMATEN	passata
 MUTTI TOMAT.M.KNO.	canned_tomatoes|pasta_sauce
@@ -300,7 +300,7 @@ REX.MAX.DEOSTICK W	none
 ROAST CHICKEN	chicken_breast|chicken_legs|cold_cuts
 ROMANA-MINI	salad
 RUMPSTEAK PFEFFER	beef
-RUSTIKALES BAGUETT	bread
+RUSTIKALES BAGUETT	baguette
 Rewe Beste Wahl High Protein Pudding Vanille 200g	protein_pudding
 SALAKIS LEICHT	feta
 SALAME MILANO	salami
@@ -318,7 +318,7 @@ SELTERS MEDIUM	water
 SENSODYNE ZAHNCR.	none
 SERRANO	cured_ham
 SL ERDBEEREN	strawberries
-SPAGHETTI NO.12	pasta
+SPAGHETTI NO.12	spaghetti
 SPEISEKARTOFFEL	potatoes
 SPEISEQU. LF 250G	quark
 SPEISEZWIEBELN ROT	onions
@@ -369,7 +369,7 @@ YOPRO STRACI	protein_drink|protein_yogurt|protein_pudding
 YOUC.MANGO CHICKEN	ready_meal
 YOUCOOK PASTA	ready_meal
 ZUCCHINI KG	zucchini
-ZWIEBELBAGUETTE	bread
+ZWIEBELBAGUETTE	baguette
 ZWIEBELN ROT 1KG	onions
 ÄPFEL	apples
 ÄPFEL COSMIC CRISP	apples

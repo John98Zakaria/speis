@@ -378,6 +378,18 @@ class ShoppingEntryRow(Base):
     claimed_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
+class RetailBarcode(Base):
+    __tablename__ = "retail_barcodes"
+
+    barcode: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    name_de: Mapped[str | None]
+    name_en: Mapped[str | None]
+    brand: Mapped[str | None]
+    quantity: Mapped[str | None]
+    categories: Mapped[list[str]] = mapped_column(JSONB())
+
+
 class BarcodeAlias(Base):
     __tablename__ = "barcode_aliases"
     __table_args__ = (CheckConstraint("pack_size > 0", name="pack_size"),)

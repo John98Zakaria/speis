@@ -11,10 +11,13 @@ from msgspec import Struct
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.barcodes.off import fetch_product, without_brand
+from speis.barcodes.off import OffProduct, fetch_product, without_brand
+from speis.barcodes.retail import retail_product
 from speis.barcodes.rules import OffFood, is_valid_barcode, match_categories
 from speis.config import Settings
 from speis.db.models import BarcodeAlias, Food, User
+from speis.domain import Locale
+from speis.foods.product_names import barcode_match
 
 
 class Alias(Struct):
@@ -31,8 +34,7 @@ class Alias(Struct):
 
 
 class Product(Struct):
-    """What Open Food Facts calls the package, without its brand, shown as a hint and filled in
-    as the variety. Never stored by the server."""
+    """Package name and quantity shown as hints when resolving a barcode."""
 
     name: str | None
     quantity: str | None
@@ -99,28 +101,48 @@ class BarcodesController(Controller):
         ).one_or_none()
         if known is not None:
             return Known(*known)
-        off = await fetch_product(code, settings.public_url, settings.off_url)
-        if off is None:
-            return Unknown(product=None)
-        full_name = off.name(request.user.locale)
-        product = Product(
-            name=full_name and without_brand(full_name, off.brands),
-            quantity=off.quantity or None,
+        locale = request.user.locale
+        retail = await retail_product(db_session, code)
+        fallback = None
+        if retail is not None:
+            local = await _resolve_product(db_session, household_id, retail, locale)
+            if not isinstance(local, Product):
+                return local
+            fallback = local
+
+        # Only missing or unclassified, untagged products need a live lookup.
+        live = await fetch_product(code, settings.public_url, settings.off_url)
+        if live is None:
+            return Unknown(fallback)
+        result = await _resolve_product(db_session, household_id, live, locale)
+        if isinstance(result, Suggested):
+            return result
+        if fallback and fallback.name:
+            return Unknown(fallback)
+        return Unknown(result) if isinstance(result, Product) else result
+
+
+async def _resolve_product(
+    db: AsyncSession, household_id: UUID, source: OffProduct, locale: Locale
+) -> Suggested | Unknown | Product:
+    """Return a bare product hint only when missing categories warrant a live lookup."""
+    full_name = source.name(locale)
+    product = Product(
+        name=full_name and without_brand(full_name, source.brands),
+        quantity=source.quantity or None,
+    )
+    match = barcode_match(full_name or "", product.name or "", source.brands)
+    if match is None:
+        return Unknown(product)
+    if source.categories_tags:
+        rows = await db.execute(
+            select(Food.id, Food.off_categories, Food.off_name_words)
+            .where(Food.visible_to(household_id))
+            .order_by(Food.key)
         )
-        foods = (
-            await db_session.execute(
-                select(
-                    Food.id,
-                    Food.off_categories,
-                    Food.off_name_words,
-                )
-                .where(Food.visible_to(household_id))
-                .order_by(Food.key)
-            )
-        ).all()
-        matches = match_categories(
-            off.categories_tags, full_name or "", [OffFood(*row) for row in foods]
-        )
-        if not matches:
-            return Unknown(product=product)
-        return Suggested(food_ids=matches, product=product)
+        foods = [OffFood(*row) for row in rows]
+        if matches := match_categories(source.categories_tags, full_name or "", foods):
+            return Suggested(matches, product)
+    if match.preferred:
+        return Suggested([match.preferred], product)
+    return Unknown(product) if source.categories_tags else product

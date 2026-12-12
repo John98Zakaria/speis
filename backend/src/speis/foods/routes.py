@@ -19,6 +19,7 @@ from speis.foods.catalog import (
     load_catalog,
 )
 from speis.foods.predict import predicted_shelf_life
+from speis.foods.product_names import brand_food
 from speis.foods.terms import search_foods
 
 FREQUENT_COUNT = 24
@@ -208,7 +209,10 @@ class FoodsController(Controller):
         db_session: NamedDependency[AsyncSession],
         q: Annotated[str, QueryParameter(min_length=1, max_length=60)],
     ) -> list[FoodOut]:
-        ranked = await search_foods(db_session, household_id, q.strip(), SEARCH_LIMIT)
+        query = q.strip()
+        ranked = await search_foods(
+            db_session, household_id, query, SEARCH_LIMIT, preferred=brand_food(query)
+        )
         if not ranked:
             return []
         locations = await household_locations(db_session, household_id)

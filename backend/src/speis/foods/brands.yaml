@@ -1,0 +1,335 @@
+# Curated brand overrides, product-line families, and receipt till abbreviations.
+# Bulk German retail brand classifications (non_food, single_food, store_brand, multi_food)
+# live in retail_brands.tsv, derived from retail_barcodes + store snapshots via
+# `uv run python scripts/build_retail_brands.py`.
+#
+# Fields:
+# - aliases: alternate spellings and receipt till abbreviations
+# - default: default food for a single-food brand (overridden by `products` when present)
+# - products: food key -> explicit product-line/variant keywords
+# - allow_fallback: false for ambiguous words (like "Kinder") that require an explicit
+#   product clue and must never strip the prefix to guess a food.
+
+Milka:
+  default: chocolate
+  products:
+    ice_cream: [Ice Cream, Eis, Stieleis]
+    biscuits: [Choco Moo, Choco Pause, Cookies, Kekse, Sensations, Choco Grain]
+    cake: [Tender, Cake, Küchlein]
+
+Kinder:
+  allow_fallback: false
+  products:
+    chocolate:
+      - Bueno
+      - Riegel
+      - Schokolade
+      - Überraschung
+      - Surprise
+      - Country
+      - Pingui
+      - Maxi King
+      - Milch-Schnitte
+      - Milchschnitte
+      - Happy Hippo
+      - Choco Fresh
+      - Schoko-Bons
+      - Cards
+      - Weihn
+      - Joy
+      - Mini
+      - Friends
+      - Duo
+      - Tronky
+
+Haribo:
+  default: gummy_bears
+
+Ritter Sport:
+  default: chocolate
+
+Patros:
+  default: feta
+
+Salakis:
+  default: feta
+
+Gerolsteiner:
+  aliases: [Gerolst.]
+  default: water
+  products:
+    soft_drinks: [Limo, Schorle, Cola, Orange, Zitrone, Mate, Moment]
+
+Selters:
+  default: water
+
+Volvic:
+  default: water
+  products:
+    soft_drinks: [Touch, Tee, Juicy, Essence]
+
+Hohes C:
+  default: juice
+
+Capri-Sun:
+  default: juice
+
+Granini:
+  default: juice
+
+Rapps:
+  default: juice
+
+Fanta:
+  default: soft_drinks
+
+Fuze Tea:
+  aliases: [Fuzetea]
+  default: soft_drinks
+
+Crazy Wolf:
+  default: soft_drinks
+
+Deit:
+  default: soft_drinks
+
+Bizzl:
+  default: soft_drinks
+
+Paulaner:
+  aliases: [Paul.]
+  allow_fallback: false
+  products:
+    soft_drinks: [Spezi, Spezi Z., Spezi Zero, Limo, Fassbrause]
+    beer: [Weißbier, Weissbier, Hefe, Hell, Münchner Hell, Pils, Salvator, Radler, Naturradler]
+
+Krombacher:
+  default: beer
+  products:
+    soft_drinks: [Fassbrause, Spezi, Limo]
+
+Veltins:
+  default: beer
+  products:
+    soft_drinks: [Fassbrause]
+
+Schöfferhofer:
+  default: beer
+
+Stephans Bräu:
+  default: beer
+
+Barilla:
+  allow_fallback: false
+  products:
+    spaghetti: [Spaghetto, Spaghetti]
+    pasta:
+      - Girandole
+      - Penne
+      - Fusilli
+      - Rigatoni
+      - Farfalle
+      - Tagliatelle
+      - Linguine
+      - Capellini
+      - Maccheroni
+      - Tortiglioni
+      - Bavette
+      - Mezze Penne
+      - Classic Pasta
+      - Pasta
+    pasta_sauce: [Basissauce, Pasta-Sauce, Sauce, Sugo, Basilico, Arrabbiata, Napoletana, Bolognese, Ricotta, Toscana]
+
+Barilla Pesto:
+  default: pesto
+
+De Cecco:
+  aliases: [De Cec.]
+  products:
+    spaghetti: [Spaghetti]
+    pasta: [Capellini, Galletti, Penne, Fusilli, Rigatoni, Linguine, Farfalle, Tagliatelle, Maccheroni, Pasta]
+    oil: [Olivenöl, Olivenoel]
+    pesto: [Pesto]
+
+Delverde:
+  aliases: [Delv.]
+  default: pasta
+
+Mutti:
+  default: canned_tomatoes
+  products:
+    passata: [Passata]
+    tomato_paste: [Tomatenmark, Doppio, Triplo]
+    pasta_sauce: [Sugo, Sauce, Pesto]
+
+YouCook:
+  aliases: [Youc.]
+  default: ready_meal
+
+Maggi Guten Appetit:
+  aliases: [MA.GAT]
+  default: soup
+
+Maggi 5 Minuten Terrine:
+  aliases: [MA.TERR.]
+  default: ready_meal
+
+Maggi Asia Cup:
+  aliases: [MA.ASIA CUP]
+  default: ready_meal
+
+Herta Finesse:
+  default: cold_cuts
+
+Wagner Piccolinis:
+  aliases: [Original Wagner Piccolinis]
+  default: frozen_pizza
+
+Ostmann:
+  aliases: [Ostm.]
+  default: spices
+
+Kiri:
+  default: cream_cheese
+
+Fruchtzwerge:
+  default: quark
+
+Funny-frisch:
+  default: crisps
+  products:
+    salty_snacks: [Brezel, Cracker, Flips, Erdnussflips, Ringli]
+
+Chio:
+  default: crisps
+  products:
+    hummus: [Dip]
+    salty_snacks: [Popcorn, Cracker, Mikrowellen-Popcorn]
+
+Lorenz:
+  default: crisps
+  products:
+    salty_snacks: [Saltletts, Cracker, Salzstangen, Erdnusslocken, NicNac]
+
+Crispy Rob:
+  aliases: [Rob's]
+  default: crisps
+
+Iglo:
+  products:
+    fish_fillet: [Filegro, Schlemmerfilet, Schlemmer-Filet, Schlemmerf.]
+    frozen_spinach: [Rahm-Spinat, Rahmspinat, Blattspinat, Spinat]
+    fish_fingers: [Stäbchen, Fischstäbchen, Backfischstäbchen]
+
+Dr. Oetker Ristorante:
+  default: frozen_pizza
+
+Dr. Oetker Vitalis:
+  aliases: [Oetk. Vit., Oetk. V. W.]
+  default: muesli
+
+Coppenrath & Wiese:
+  aliases: [Copp.]
+  allow_fallback: false
+  products:
+    rolls: [Unsere Goldstücke, Brötchen, Broetchen, Aufbackbrötchen]
+    cake: [Festtagstorte, Bunte Sahneplatte, Torte, Kuchen, Sahnerolle, Strudel]
+
+Exquisa:
+  allow_fallback: false
+  products:
+    quark: [Quark-Genuss, Quark]
+    cake: [Käsekuchen-Snack, Käsekuchen]
+    cream_cheese: [Der Sahnige, Frischkäse, Fitline, Kräuter, Natur]
+
+Harry:
+  products:
+    toast: ["Sammy's Super-Sandwich", Sandwich, Toast]
+    bread: [Brot, Vital, Kruste, Vollkorn]
+
+Langnese:
+  products:
+    honey: [Flotte Biene, Flotte Biene Honig, Honig, Blütenhonig, Waldhonig]
+    ice_cream: [Cremissimo, Magnum, Cornetto, Nogger, Flutschfinger, Capri, Solero, Eis]
+
+Kölln:
+  aliases: [Koel.]
+  products:
+    oats: [Echte Kernige, Blütenzarte, Flocken, Haferflocken, Porridge]
+    muesli: [Müsli, Muesli, Mues., Knusper, Schoko, Hafer-Müsli]
+
+Mount Hagen:
+  default: coffee
+
+Jacobs:
+  default: coffee
+
+Dallmayr:
+  default: coffee
+
+Tchibo:
+  default: coffee
+
+Teekanne:
+  default: tea
+
+Ovomaltine:
+  allow_fallback: false
+  products:
+    chocolate_spread: [Crunchy Cream]
+    biscuits: [Crunchy Biscuit, Biscuit, Kekse]
+    muesli: [Crunchy Müsli, Müsli]
+    cocoa: [Original, Kakao, Pulver]
+
+Bonne Maman:
+  default: jam
+  products:
+    biscuits: [Biscuits, Madeleine, Madeleines, Tartelettes, Kekse]
+    pudding: [Mousse, Crème, Creme]
+
+Ehrmann High Protein Pudding:
+  aliases: [Ehrm. H. Prot. Pudd., Ehrm. Protein Pudd.]
+  default: protein_pudding
+
+Ehrmann High Protein Joghurt:
+  aliases: [Ehr. Protein Jogh.]
+  default: protein_yogurt
+
+Weihenstephan:
+  aliases: [Weihen., Weih.]
+  products:
+    butter: [Streichzart, Butter]
+    cream: [Kochcreme, Sahne, Schlagrahm]
+
+Meggle:
+  aliases: [Meg.]
+  products:
+    butter: [Streichzart, Kräuterbutter, Alpenbutter, Butter]
+    baguette: [Baguette, Laugenbaguette]
+    bread: [Ciabatta]
+
+Kerrygold:
+  aliases: [Kerryg.]
+  products:
+    butter: [Butter, Extra]
+    cheddar: [Cheddar, Chedd., Burg. Chedd.]
+
+Bonduelle:
+  aliases: [Bond.]
+  products:
+    corn_can: [Goldmais, Mais]
+    beans_can: [Kidneybohnen, Kichererbsen, Linsen, Bohnen]
+    canned_vegetables: [Erbsen, Champignons]
+
+Gutfried:
+  aliases: [Gutfr.]
+  products:
+    chicken_breast: [Hähnchen, Haehn., Brust]
+    cold_cuts: [Aufschnitt, Lyoner, Geflügelwurst, Fleischwurst]
+    sausages: [Wiener, Bockwurst, Geflügelwiener]
+
+Hellmann's:
+  aliases: [Hell.]
+  products:
+    mayonnaise: [Real, Real Sq., Mayo, Mayonnaise]
+    ketchup: [Ketchup]

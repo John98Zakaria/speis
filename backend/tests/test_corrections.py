@@ -220,3 +220,39 @@ async def test_an_aldi_line_is_never_named_by_its_article_number(anna: Home) -> 
         "ALDI 665935": None,
         "H-MILCH": "H-MILCH",
     }
+
+
+async def test_the_households_rucola_link_wins_on_a_new_receipt(anna: Home) -> None:
+    own = command("create_food", name="Rucola", category="vegetables", location_kind="fridge")
+    await anna.send(own, command("link_receipt_text", text="RUCOLA BIO", food_id=own["id"]))
+
+    receipt = (await anna.read_receipt(receipt_pdf("RUCOLA BIO    2,49 B"))).json()
+    assert receipt["items"][0]["match"]["food_id"] == own["id"]
+
+
+@pytest.mark.parametrize(
+    ("printed", "key"),
+    [
+        ("BAUERNSCHINKEN", "ham"),
+        ("BIO TOMATEN GESCHAELT", "canned_tomatoes"),
+        ("GEHACKTE TOMATEN 400G", "canned_tomatoes"),
+    ],
+)
+async def test_new_compounds_and_preparations(anna: Home, printed: str, key: str) -> None:
+    receipt = (await anna.read_receipt(receipt_pdf(f"{printed}    2,49 B"))).json()
+    assert receipt["items"][0]["match"]["food_ids"][0] == str(built_in_food_id(key))
+
+
+async def test_branded_flavour_keeps_household_matches_without_suggesting_fruit(anna: Home) -> None:
+    pdf = receipt_pdf("SMIRNOFF APFEL    2,49 B")
+    first = (await anna.read_receipt(pdf)).json()["items"][0]
+    assert first["match"]["type"] == "unknown"
+
+    drink = command("create_food", name="Smirnoff Apfel", category="drinks", location_kind="fridge")
+    await anna.send(drink)
+    second = (await anna.read_receipt(pdf)).json()["items"][0]
+    assert second["match"]["food_ids"] == [drink["id"]]
+
+    await anna.send(command("link_receipt_text", text=first["text"], food_id=drink["id"]))
+    linked = (await anna.read_receipt(pdf)).json()["items"][0]
+    assert linked["match"]["food_id"] == drink["id"]

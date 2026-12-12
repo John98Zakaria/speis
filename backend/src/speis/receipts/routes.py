@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.barcodes.routes import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import ReceiptAlias, WaitingReceipt
+from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.receipts.lines import AmountMissing, ItemsMissing, NotAReceipt, ParsedReceipt
 from speis.receipts.pdf import NotAPdf, pdf_text
@@ -279,15 +280,19 @@ async def match_receipt(
         )
     )
     aliases = {text: (food_id, variant) for text, food_id, variant in rows}
-    found = {
-        text: await search_foods(db, household_id, name, SUGGESTIONS)
-        for text, name in names.items()
-        if text not in aliases
-    }
     matches: dict[str, Resolution | NotFood] = {}
     for text, (food_id, variant) in aliases.items():
         matches[text] = NotFood() if food_id is None else Known(food_id, variant)
-    for text, ids in found.items():
+    for text, name in names.items():
+        if text in aliases:
+            continue
+        hints = receipt_match(name, store)
+        if hints is None:
+            matches[text] = Unknown(product=None)
+            continue
+        ids = await search_foods(
+            db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
+        )
         matches[text] = Suggested(food_ids=ids, product=None) if ids else Unknown(product=None)
     return Receipt(
         items=[
