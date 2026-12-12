@@ -156,6 +156,7 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
         "Winter-Access., 3er",
         ">DIG. KÜCHENWAAGE",
         "HOLZ-KÜCHENGERÄTE",
+        "TEIGSCHABER",
         "KÜCHENHELFER",
         "WC-STEIN",
         "Bekleidung Spaghetti Top Gr. M",
