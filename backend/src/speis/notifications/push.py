@@ -1,10 +1,13 @@
 """Sending pushes to the phones people signed up."""
 
+import ipaddress
 import logging
+import socket
 from collections.abc import Callable, Collection
 from datetime import datetime
 from functools import partial
 from typing import Literal, Protocol
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import anyio.to_thread
@@ -24,8 +27,50 @@ logger = logging.getLogger(__name__)
 # A push the phone could not get within this many seconds is not worth showing any more.
 TTL_SECONDS = 12 * 3600
 GONE = frozenset({404, 410})
+_BLOCKED_HOST_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home.arpa")
 
 Sessions = Callable[[], AsyncSession]
+
+
+def safe_push_host(endpoint: str) -> str | None:
+    """The lower-case hostname of an HTTPS push endpoint on a public-looking host without
+    credentials or non-default ports, or None if it could target internal/loopback services."""
+    try:
+        parsed = urlsplit(endpoint)
+        port = parsed.port
+    except ValueError:
+        return None
+    if parsed.scheme != "https" or parsed.username is not None or parsed.password is not None:
+        return None
+    if port not in (None, 443):
+        return None
+    host = (parsed.hostname or "").rstrip(".").lower()
+    if not host or "." not in host or host.endswith(_BLOCKED_HOST_SUFFIXES):
+        return None
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    return None
+
+
+def _resolves_to_public_ips(host: str, port: int = 443) -> bool:
+    """True when `host` resolves and every address is globally routable (not loopback, private,
+    link-local, multicast, or reserved)."""
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            return False
+        if not ip.is_global:
+            return False
+    return True
 
 
 class Push(Struct, frozen=True):
@@ -66,6 +111,13 @@ class WebPush:
         self.subject = subject
 
     async def __call__(self, subscription: PushSubscription, push: Push) -> PushResult:
+        host = safe_push_host(subscription.endpoint)
+        if host is None:
+            logger.warning("Refused push to unsafe endpoint %s", subscription.endpoint)
+            return "failed"
+        if not await anyio.to_thread.run_sync(_resolves_to_public_ips, host):
+            logger.warning("Refused push to non-public host %s", host)
+            return "failed"
         send = partial(
             webpush,
             subscription_info={

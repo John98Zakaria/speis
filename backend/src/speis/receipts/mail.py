@@ -5,7 +5,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from email.message import EmailMessage
-from email.utils import parseaddr
+from email.utils import getaddresses, parseaddr
 
 from speis.households.invites import ALPHABET
 
@@ -69,7 +69,9 @@ def verified_senders(message: EmailMessage, envelope_from: str) -> set[str]:
     `smtp.mailfrom` speaks for the envelope."""
     results = _cloudflare_results(message)
     senders: set[str] = set()
-    header_from = parseaddr(str(message.get("From", "")))[1].lower()
+    from_headers = message.get_all("From") or []
+    addresses = getaddresses([str(h) for h in from_headers]) if len(from_headers) == 1 else []
+    header_from = addresses[0][1].lower() if len(addresses) == 1 else ""
     domain = header_from.rpartition("@")[2]
     if "@" in header_from and any(
         (method == "dmarc" and result == "pass" and props.get("header.from", domain) == domain)

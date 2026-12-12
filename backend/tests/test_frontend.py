@@ -85,3 +85,12 @@ async def test_dotfiles_are_not_the_app_shell(site: AsyncTestClient, path: str) 
 
     assert response.status_code == 404
     assert response.text != INDEX
+
+
+async def test_responses_carry_security_headers(site: AsyncTestClient) -> None:
+    response = await site.get("/")
+
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "max-age=" in response.headers["strict-transport-security"]

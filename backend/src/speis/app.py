@@ -5,6 +5,7 @@ from litestar import Litestar, Router, get
 from litestar.di import NamedDependency, Provide
 from litestar.openapi import OpenAPIConfig
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
+from litestar.types import BeforeMessageSendHookHandler, Message, Scope
 from msgspec import Struct
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -53,6 +54,26 @@ class Health(Struct):
 async def health(db_session: NamedDependency[AsyncSession]) -> Health:
     await db_session.execute(text("select 1"))
     return Health(status="ok")
+
+
+def _security_headers(https: bool) -> BeforeMessageSendHookHandler:
+    headers: list[tuple[bytes, bytes]] = [
+        (b"x-content-type-options", b"nosniff"),
+        (b"x-frame-options", b"DENY"),
+        (b"referrer-policy", b"strict-origin-when-cross-origin"),
+    ]
+    if https:
+        headers.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
+
+    async def apply(message: Message, _: Scope) -> None:
+        if message["type"] != "http.response.start":
+            return
+        existing = {name.lower() for name, _ in message["headers"]}
+        added = [pair for pair in headers if pair[0] not in existing]
+        if added:
+            message["headers"] = [*message["headers"], *added]
+
+    return apply
 
 
 def create_app(settings: Settings | None = None, push: PushSender | None = None) -> Litestar:
@@ -113,7 +134,11 @@ def create_app(settings: Settings | None = None, push: PushSender | None = None)
         middleware=[OriginCheck(settings.public_url)],
         logging_config=logging_config(settings.log_format),
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},
-        before_send=[refresh_session_cookie, log_access],
+        before_send=[
+            _security_headers(settings.public_url.startswith("https://")),
+            refresh_session_cookie,
+            log_access,
+        ],
         lifespan=[forget_old_receipts_hourly(alchemy), *reminders],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
