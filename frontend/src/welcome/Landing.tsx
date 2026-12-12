@@ -3,12 +3,10 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_STORES, PHOTO_STORES, RECEIPT_STORES, ReceiptStores } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
+import { PublicLayout } from "./PublicLayout";
 
 export function Landing() {
-  const { t, i18n } = useTranslation();
-  const currentLang = i18n.language.startsWith("de") ? "de" : "en";
-  const nextLang = currentLang === "de" ? "en" : "de";
-
+  const { t } = useTranslation();
   useEffect(() => {
     document.title = t("landing.metaTitle");
     const meta = document.querySelector('meta[name="description"]');
@@ -18,55 +16,7 @@ export function Landing() {
   }, [t]);
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
-      <header className="sticky top-0 z-20 border-b border-line/80 bg-canvas/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-          <a
-            href="#top"
-            id="landing-brand"
-            className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-brand-ink"
-          >
-            <img src="/logo.svg" alt="" className="size-8" />
-            <span>Speis</span>
-          </a>
-
-          <nav
-            aria-label="Primary"
-            className="hidden items-center gap-7 text-sm font-bold text-ink-2 md:flex"
-          >
-            <a href="#problem" className="transition-colors hover:text-ink">
-              {t("landing.nav.features")}
-            </a>
-            <a href="#ereceipts" className="transition-colors hover:text-ink">
-              {t("landing.nav.receipts")}
-            </a>
-            <a href="#shopping" className="transition-colors hover:text-ink">
-              {t("landing.nav.shopping")}
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              id="landing-lang-toggle"
-              aria-label={t("landing.nav.language")}
-              onClick={() => void i18n.changeLanguage(nextLang)}
-              className="pressable inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-card px-3 text-xs font-extrabold uppercase tracking-wider text-ink-2 hover:text-ink"
-            >
-              <Icon name="globe" size={15} />
-              <span>{nextLang.toUpperCase()}</span>
-            </button>
-            <Link
-              to="/login"
-              id="landing-nav-signin"
-              className="pressable inline-flex min-h-10 items-center rounded-xl bg-brand px-4 text-sm font-extrabold text-white"
-            >
-              {t("landing.nav.signIn")}
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <PublicLayout landing>
       <main id="top">
         {/* Hero */}
         <section className="mx-auto max-w-5xl px-5 pt-12 pb-14 sm:px-8 sm:pt-18 sm:pb-20">
@@ -115,39 +65,28 @@ export function Landing() {
               </div>
 
               <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-                <li className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-4 py-3">
-                  <div>
-                    <p className="m-0 text-[15px] font-extrabold">
-                      {t("landing.hero.previewItem1")}
-                    </p>
-                    <p className="m-0 text-xs font-semibold text-ink-2">
-                      {t("landing.hero.previewItem1Meta")}
-                    </p>
-                  </div>
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-danger" />
-                </li>
-                <li className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-4 py-3">
-                  <div>
-                    <p className="m-0 text-[15px] font-extrabold">
-                      {t("landing.hero.previewItem2")}
-                    </p>
-                    <p className="m-0 text-xs font-semibold text-ink-2">
-                      {t("landing.hero.previewItem2Meta")}
-                    </p>
-                  </div>
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-fill" />
-                </li>
-                <li className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-4 py-3">
-                  <div>
-                    <p className="m-0 text-[15px] font-extrabold">
-                      {t("landing.hero.previewItem3")}
-                    </p>
-                    <p className="m-0 text-xs font-semibold text-ink-2">
-                      {t("landing.hero.previewItem3Meta")}
-                    </p>
-                  </div>
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-brand" />
-                </li>
+                {(
+                  [
+                    [1, "bg-danger"],
+                    [2, "bg-amber-fill"],
+                    [3, "bg-brand"],
+                  ] as const
+                ).map(([item, color]) => (
+                  <li
+                    key={item}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-4 py-3"
+                  >
+                    <div>
+                      <p className="m-0 text-[15px] font-extrabold">
+                        {t(`landing.hero.previewItem${item}`)}
+                      </p>
+                      <p className="m-0 text-xs font-semibold text-ink-2">
+                        {t(`landing.hero.previewItem${item}Meta`)}
+                      </p>
+                    </div>
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`} />
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
@@ -157,15 +96,7 @@ export function Landing() {
         <section id="problem" className="border-t border-line/70 bg-card/60 py-14 sm:py-20">
           <div className="mx-auto max-w-5xl px-5 sm:px-8">
             <div className="max-w-2xl">
-              <p className="m-0 text-xs font-extrabold uppercase tracking-[0.08em] text-brand-ink">
-                {t("landing.problem.eyebrow")}
-              </p>
-              <h2 className="mt-2 mb-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.02em] sm:text-[34px]">
-                {t("landing.problem.title")}
-              </h2>
-              <p className="mt-3 mb-0 text-base leading-relaxed text-ink-2">
-                {t("landing.problem.body")}
-              </p>
+              <SectionIntro section="problem" />
             </div>
 
             <div className="mt-8 grid gap-5 md:grid-cols-3">
@@ -212,15 +143,7 @@ export function Landing() {
         <section id="ocr" className="py-14 sm:py-20">
           <div className="mx-auto grid max-w-5xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-2 lg:gap-12">
             <div>
-              <p className="m-0 text-xs font-extrabold uppercase tracking-[0.08em] text-brand-ink">
-                {t("landing.ocr.eyebrow")}
-              </p>
-              <h2 className="mt-2 mb-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.02em] sm:text-[34px]">
-                {t("landing.ocr.title")}
-              </h2>
-              <p className="mt-3 mb-0 text-base leading-relaxed text-ink-2">
-                {t("landing.ocr.body")}
-              </p>
+              <SectionIntro section="ocr" />
 
               <ul className="mt-6 mb-0 flex list-none flex-col gap-3 p-0">
                 {(["point1", "point2", "point3"] as const).map((key) => (
@@ -292,15 +215,7 @@ export function Landing() {
         <section id="ereceipts" className="border-t border-line/70 bg-card/60 py-14 sm:py-20">
           <div className="mx-auto max-w-5xl px-5 sm:px-8">
             <div className="max-w-2xl">
-              <p className="m-0 text-xs font-extrabold uppercase tracking-[0.08em] text-brand-ink">
-                {t("landing.ereceipts.eyebrow")}
-              </p>
-              <h2 className="mt-2 mb-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.02em] sm:text-[34px]">
-                {t("landing.ereceipts.title")}
-              </h2>
-              <p className="mt-3 mb-0 text-base leading-relaxed text-ink-2">
-                {t("landing.ereceipts.body")}
-              </p>
+              <SectionIntro section="ereceipts" />
             </div>
 
             <div className="mt-8 grid gap-5 md:grid-cols-2">
@@ -395,15 +310,7 @@ export function Landing() {
             </div>
 
             <div className="order-1 lg:order-2">
-              <p className="m-0 text-xs font-extrabold uppercase tracking-[0.08em] text-brand-ink">
-                {t("landing.shopping.eyebrow")}
-              </p>
-              <h2 className="mt-2 mb-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.02em] sm:text-[34px]">
-                {t("landing.shopping.title")}
-              </h2>
-              <p className="mt-3 mb-0 text-base leading-relaxed text-ink-2">
-                {t("landing.shopping.body")}
-              </p>
+              <SectionIntro section="shopping" />
               <div className="mt-6 rounded-[20px] border border-line bg-card p-5">
                 <h3 className="m-0 text-lg font-extrabold text-brand-ink">
                   {t("landing.shopping.liveTitle")}
@@ -438,34 +345,22 @@ export function Landing() {
           </div>
         </section>
       </main>
-
-      <footer className="border-t border-line/80 py-8">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-5 text-sm text-ink-2 sm:flex-row sm:px-8">
-          <div className="flex items-center gap-2.5 font-bold">
-            <img src="/logo.svg" alt="" className="size-6" />
-            <span>{t("landing.footer.tagline")}</span>
-          </div>
-          <nav aria-label="Legal" className="flex flex-wrap items-center gap-5 font-extrabold">
-            <Link
-              to="/impressum"
-              id="landing-footer-impressum"
-              className="text-brand-ink hover:underline"
-            >
-              {t("landing.footer.impressum")}
-            </Link>
-            <Link
-              to="/datenschutz"
-              id="landing-footer-privacy"
-              className="text-brand-ink hover:underline"
-            >
-              {t("landing.footer.privacy")}
-            </Link>
-            <Link to="/login" className="text-brand-ink hover:underline">
-              {t("landing.footer.signIn")}
-            </Link>
-          </nav>
-        </div>
-      </footer>
-    </div>
+    </PublicLayout>
+  );
+}
+function SectionIntro({ section }: { section: "problem" | "ocr" | "ereceipts" | "shopping" }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className="m-0 text-xs font-extrabold uppercase tracking-[0.08em] text-brand-ink">
+        {t(`landing.${section}.eyebrow`)}
+      </p>
+      <h2 className="mt-2 mb-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.02em] sm:text-[34px]">
+        {t(`landing.${section}.title`)}
+      </h2>
+      <p className="mt-3 mb-0 text-base leading-relaxed text-ink-2">
+        {t(`landing.${section}.body`)}
+      </p>
+    </>
   );
 }
