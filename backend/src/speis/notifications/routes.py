@@ -3,17 +3,21 @@ from typing import Annotated, Any
 from litestar import Controller, Request, delete, get, put
 from litestar.datastructures import State
 from litestar.di import NamedDependency
+from litestar.exceptions import ClientException, ValidationException
 from litestar.params import JSONBody
 from msgspec import Meta, Struct
 from sqlalchemy import delete as sql_delete
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.config import Settings
 from speis.db.models import PushSubscription, User
+from speis.notifications.push import safe_push_host
 
 Endpoint = Annotated[str, Meta(pattern=r"^https://", max_length=2048)]
 Key = Annotated[str, Meta(min_length=1, max_length=256)]
+MAX_SUBSCRIPTIONS = 20
 
 
 class PushKey(Struct):
@@ -57,6 +61,25 @@ class PushSubscriptionController(Controller):
     ) -> None:
         """Signing up again updates the keys. An endpoint another person signed up moves to the
         caller, since the last person signed in on a browser owns it."""
+        if safe_push_host(data.endpoint) is None:
+            raise ValidationException("Push endpoint must be a public HTTPS host")
+        await db_session.execute(
+            select(User.id).where(User.id == request.user.id).with_for_update()
+        )
+        already_own = await db_session.scalar(
+            select(PushSubscription.id).where(
+                PushSubscription.user_id == request.user.id,
+                PushSubscription.endpoint == data.endpoint,
+            )
+        )
+        if already_own is None:
+            count = await db_session.scalar(
+                select(func.count())
+                .select_from(PushSubscription)
+                .where(PushSubscription.user_id == request.user.id)
+            )
+            if (count or 0) >= MAX_SUBSCRIPTIONS:
+                raise ClientException("too_many_subscriptions", status_code=409)
         fields = {"user_id": request.user.id, "p256dh": data.keys.p256dh, "auth": data.keys.auth}
         await db_session.execute(
             insert(PushSubscription)

@@ -8,10 +8,21 @@ import { localizedPath } from "../welcome/publicPaths";
 type LoginSearch = { error?: "sign_in_failed"; redirect?: string };
 
 /** Only a path on this site, so a crafted link cannot send someone elsewhere after sign-in. */
-function localPath(value: unknown): string | undefined {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
-    ? value
-    : undefined;
+export function localPath(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
+    return undefined;
+  }
+  if (value.includes("\\")) return undefined;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return undefined;
+  }
+  try {
+    const base = "https://speis.invalid";
+    return new URL(value, base).origin === base ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export const Route = createFileRoute("/login")({

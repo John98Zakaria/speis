@@ -820,7 +820,7 @@ async def _create_food(db: AsyncSession, ctx: Context, command: CreateFood) -> R
 
 async def _rename_food(db: AsyncSession, ctx: Context, command: RenameFood) -> Record:
     name = command.name.strip()
-    if not name:
+    if not name or "\x00" in name:
         raise Rejected("invalid_entry")
     food = await _require_own_food(db, ctx, command.food_id)
     food.name_de = food.name_en = name

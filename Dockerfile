@@ -19,6 +19,8 @@ RUN .venv/bin/python -c "from PIL import Image; from rapidocr import RapidOCR; R
 COPY backend/ ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 COPY --from=web /src/frontend/dist/client ./static
+RUN useradd --system --no-create-home --uid 10001 speis && chown -R speis:speis /app
+USER speis
 ENV PATH="/app/.venv/bin:$PATH" LITESTAR_APP=speis.app:create_app
 EXPOSE 8000
 HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"

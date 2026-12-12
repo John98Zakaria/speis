@@ -19,6 +19,11 @@ def client_ip(headers: Headers, peer: str | None) -> str:
     return peer or "-"
 
 
+def _sanitize(value: str) -> str:
+    """Replaces control characters such as CR/LF so untrusted headers cannot forge log lines."""
+    return "".join(ch if ch >= " " and ch != "\x7f" else " " for ch in value)
+
+
 async def log_access(message: Message, scope: Scope) -> None:
     """Logs one line per HTTP response with the visitor's address, country and user agent, which
     uvicorn's access log leaves out. A `before_send` hook, unlike middleware, also sees the 404s
@@ -29,12 +34,12 @@ async def log_access(message: Message, scope: Scope) -> None:
     peer = scope.get("client")
     query = scope.get("query_string", b"").decode("latin-1")
     fields = {
-        "client_ip": client_ip(headers, peer[0] if peer else None),
-        "country": headers.get("cf-ipcountry", "-"),
-        "method": scope.get("method", "-"),
-        "path": scope["path"] + (f"?{query}" if query else ""),
+        "client_ip": _sanitize(client_ip(headers, peer[0] if peer else None)),
+        "country": _sanitize(headers.get("cf-ipcountry", "-")),
+        "method": _sanitize(scope.get("method", "-")),
+        "path": _sanitize(scope["path"] + (f"?{query}" if query else "")),
         "status": message["status"],
-        "user_agent": headers.get("user-agent", "-"),
+        "user_agent": _sanitize(headers.get("user-agent", "-")),
     }
     logger.info(
         '%(client_ip)s %(country)s "%(method)s %(path)s" %(status)d "%(user_agent)s"',

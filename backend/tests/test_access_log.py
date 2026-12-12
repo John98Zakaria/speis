@@ -52,3 +52,9 @@ async def test_the_healthcheck_is_not_logged(
 
     assert response.status_code == 200
     assert not [r for r in caplog.records if r.name == "speis.access_log"]
+
+
+def test_control_characters_are_sanitized_in_access_log() -> None:
+    from speis.access_log import _sanitize
+
+    assert _sanitize("Mozilla/5.0\r\nFAKE LOG") == "Mozilla/5.0  FAKE LOG"

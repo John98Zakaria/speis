@@ -246,6 +246,21 @@ async def test_mail_from_someone_outside_the_household_is_dropped(
     assert await waiting(anna) == []
 
 
+async def test_mail_with_multiple_from_headers_is_dropped(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    address = await receipt_address(anna)
+    duplicate_from = b"From: eve@example.com\r\n" + receipt_mail(("eBon.pdf", REWE_EBON))
+    multi_address = receipt_mail(
+        ("eBon.pdf", REWE_EBON), sender="anna@example.com, eve@example.com"
+    )
+
+    for raw in (duplicate_from, multi_address):
+        response = await deliver(client, raw, address)
+        assert response.status_code == 204
+    assert await waiting(anna) == []
+
+
 @pytest.mark.parametrize(
     "authentication",
     [

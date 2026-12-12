@@ -221,13 +221,45 @@ async def test_a_phone_moves_to_the_person_who_signed_up_last(
     assert await subscriptions(settings) == [("Ben", ENDPOINT, "key-1")]
 
 
-@pytest.mark.parametrize("endpoint", ["http://push.example/1", "javascript:alert(1)", ""])
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://push.example/1",
+        "javascript:alert(1)",
+        "",
+        "https://127.0.0.1/push",
+        "https://169.254.169.254/latest/meta-data",
+        "https://[::1]/push",
+        "https://localhost/push",
+        "https://db/push",
+        "https://printer.local/push",
+        "https://user:pass@fcm.googleapis.com/fcm/send/1",
+        "https://fcm.googleapis.com:8443/fcm/send/1",
+    ],
+)
 async def test_an_endpoint_must_be_https(make_user: MakeUser, endpoint: str) -> None:
     anna = await make_user("Anna")
 
     response = await anna.put("/api/me/push-subscriptions", json=subscription(endpoint))
 
     assert response.status_code == 400
+
+
+async def test_a_user_cannot_register_unbounded_push_subscriptions(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    for i in range(20):
+        ok = await anna.put(
+            "/api/me/push-subscriptions",
+            json=subscription(f"https://fcm.googleapis.com/fcm/send/phone-{i}"),
+        )
+        assert ok.status_code == 204
+
+    too_many = await anna.put(
+        "/api/me/push-subscriptions",
+        json=subscription("https://fcm.googleapis.com/fcm/send/phone-overflow"),
+    )
+
+    assert too_many.status_code == 409
 
 
 async def test_signing_off_removes_only_the_callers_phone(
