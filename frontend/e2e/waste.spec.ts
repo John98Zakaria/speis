@@ -45,7 +45,7 @@ test("household impact shows savings, waste trends, month selection, and calcula
 
   // Settings shows the dark-green impact summary card and links to Eure Bilanz & Weggeworfen
   await page.goto(`/h/${householdId}/settings`);
-  await expect(page.getByText(/gespart · .*CO₂/)).toBeVisible();
+  await expect(page.getByText(/Warenwert .* · Fußabdruck .*CO₂e/)).toBeVisible();
   await page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" }).click();
 
   // Impact page header, hero savings (exact eBon yogurt = 1,89 €), usage rate, and streak
@@ -53,6 +53,10 @@ test("household impact shows savings, waste trends, month selection, and calcula
   await expect(page.getByText("1,89 €").first()).toBeVisible();
   await expect(page.getByText("33 % gegessen oder eingefroren")).toBeVisible();
   await expect(page.getByText(/^1 weniger als im \S+\. Gut gemacht\.$/)).toBeVisible();
+
+  await expect(page.getByText("Geschätzter Fußabdruck", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Die Schätzwerte beziehen sich/)).toBeVisible();
+  await expect(page.getByText(/CO₂e? vermieden|Wasser gespart|km Autofahrt/)).toHaveCount(0);
 
   // Biggest saves shows exact eBon tag, and wasted eBon item has exact minus (no tilde)
   const saves = page.locator("section", { hasText: "Größte Rettungen" });
@@ -77,5 +81,5 @@ test("household impact shows savings, waste trends, month selection, and calcula
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Verstanden" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Vor der Tonne gerettet")).toBeVisible();
+  await expect(page.getByText("Rund ums Ablaufdatum", { exact: true })).toBeVisible();
 });

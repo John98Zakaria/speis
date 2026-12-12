@@ -102,10 +102,11 @@ function MonthlyRecap({
         <span className="text-lg font-extrabold leading-snug">
           {t("flows.impact.recapTitle", {
             money: formatMoney(impact.savedCents, impact.currency, language, true),
-            co2: formatGrams(impact.co2eSavedG, language, true),
           })}
         </span>
-        <span className="text-xs font-semibold text-[#e2ece3]">{t("flows.impact.recapSub")}</span>
+        <span className="text-xs font-semibold text-[#e2ece3]">
+          {t("flows.impact.recapSub", { co2: formatGrams(impact.co2eSavedG, language) })}
+        </span>
       </Link>
     </div>
   );

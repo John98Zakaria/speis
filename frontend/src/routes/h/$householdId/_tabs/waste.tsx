@@ -6,7 +6,6 @@ import { useCategoryName, useFoods, useHousehold, useImpact } from "../../../../
 import { ROW } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
 import {
-  co2ToCarKm,
   formatGrams,
   formatLiters,
   formatMoney,
@@ -29,7 +28,7 @@ export const Route = createFileRoute("/h/$householdId/_tabs/waste")({
 type ImpactRange = "month" | "3m" | "year";
 
 const COLORS = { eaten: "var(--brand-ink)", frozen: "#8db5d9", thrownAway: "#e0907f" };
-const CAT_COLORS = ["#c96a4b", "#d49b38", "#2e6a4c", "#4f7fa3"];
+
 /** Months, oldest first, in which fewer things were thrown away than the month before. */
 function streakDown(counts: readonly number[]): number {
   let streak = 0;
@@ -83,13 +82,6 @@ function ImpactPage() {
     ? Math.max(100, ...impact.months.map((m) => Math.max(m.saved_cents, m.wasted_cents)))
     : 100;
   const activeMonth = impact?.months[selectedMonthIdx] ?? impact?.months.at(-1);
-  const totalCatCo2 = impact
-    ? Math.max(
-        1,
-        impact.categories.reduce((acc, c) => acc + c.co2e_g, 0),
-      )
-    : 1;
-
   return (
     <div className="flex flex-col gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))]">
       <div className="flex items-center gap-2">
@@ -163,18 +155,15 @@ function ImpactPage() {
                   </div>
                   <div className="rounded-2xl bg-white/10 p-3">
                     <div className="text-[24px] font-extrabold leading-none tabular-nums">
-                      {formatGrams(impact.co2e_saved_g, language, true)}
+                      {formatGrams(impact.weight_saved_g, language, true)}
                     </div>
                     <div className="mt-1 text-xs font-bold text-[#cfe3d5]">
-                      {t("flows.impact.co2Avoided")}
+                      {t("flows.impact.envFood")}
                     </div>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#e2ece3]">
                   <span>{t("flows.impact.rescuedItems", { count: impact.rescued_items })}</span>
-                  <span className="font-bold text-[#9fd3b4]">
-                    {t("flows.impact.carKm", { km: co2ToCarKm(impact.co2e_saved_g) })}
-                  </span>
                 </div>
               </>
             ) : (
@@ -312,65 +301,32 @@ function ImpactPage() {
           {impact.co2e_saved_g > 0 && (
             <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
               <SectionTitle>{t("flows.impact.envTitle")}</SectionTitle>
-              <div className="grid grid-cols-3 gap-2">
-                <div
-                  data-tile="green"
-                  className="rounded-2xl bg-[var(--tb)] p-2.5 text-center text-[var(--tf)]"
-                >
-                  <div className="text-sm font-extrabold tabular-nums">
-                    {formatGrams(impact.co2e_saved_g, language, true)}
+              <p className="m-0 text-sm text-ink-2">{t("flows.impact.envNote")}</p>
+              <dl className="m-0 divide-y divide-line text-sm">
+                {[
+                  [t("flows.impact.envFood"), formatGrams(impact.weight_saved_g, language)],
+                  [t("flows.impact.envCo2"), formatGrams(impact.co2e_saved_g, language)],
+                  [t("flows.impact.envWater"), formatLiters(impact.water_saved_l, language)],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex items-baseline justify-between gap-3 py-2">
+                    <dt className="text-ink-2">{label}</dt>
+                    <dd className="m-0 font-bold tabular-nums">{value}</dd>
                   </div>
-                  <div className="mt-0.5 text-xs font-bold opacity-85">
-                    {t("flows.impact.envCo2")}
-                  </div>
-                </div>
-                <div
-                  data-tile="cream"
-                  className="rounded-2xl bg-[var(--tb)] p-2.5 text-center text-[var(--tf)]"
-                >
-                  <div className="text-sm font-extrabold tabular-nums">
-                    {formatGrams(impact.weight_saved_g, language, true)}
-                  </div>
-                  <div className="mt-0.5 text-xs font-bold opacity-85">
-                    {t("flows.impact.envFood")}
-                  </div>
-                </div>
-                <div
-                  data-tile="blue"
-                  className="rounded-2xl bg-[var(--tb)] p-2.5 text-center text-[var(--tf)]"
-                >
-                  <div className="text-sm font-extrabold tabular-nums">
-                    {formatLiters(impact.water_saved_l, language)}
-                  </div>
-                  <div className="mt-0.5 text-xs font-bold opacity-85">
-                    {t("flows.impact.envWater")}
-                  </div>
-                </div>
-              </div>
+                ))}
+              </dl>
               {impact.categories.length > 0 && (
-                <div className="flex flex-col gap-2 pt-1">
-                  {impact.categories.map((cat, idx) => {
-                    const pct = Math.max(8, Math.round((cat.co2e_g / totalCatCo2) * 100));
-                    return (
-                      <div key={cat.category} className="flex flex-col gap-1">
-                        <div className="flex justify-between text-xs font-bold">
-                          <span>{categoryName(cat.category)}</span>
-                          <span className="text-ink-2">
-                            {formatGrams(cat.co2e_g, language, true)}
-                          </span>
-                        </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-track">
-                          <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${pct}%`,
-                              background: CAT_COLORS[idx % CAT_COLORS.length],
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="flex flex-col gap-2">
+                  <div className="text-xs font-bold text-ink-2">
+                    {t("flows.impact.envCategories")}
+                  </div>
+                  {impact.categories.map((cat) => (
+                    <div key={cat.category} className="flex justify-between gap-2 text-sm">
+                      <span>{categoryName(cat.category)}</span>
+                      <span className="tabular-nums text-ink-2">
+                        {formatGrams(cat.co2e_g, language)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
             </section>
@@ -398,7 +354,7 @@ function ImpactPage() {
                           {formatMoney(save.value_cents, impact.currency, language, !save.exact)}
                         </span>
                         <span className="block whitespace-nowrap text-[11px] font-bold text-ink-2">
-                          {formatGrams(save.co2e_g, language, false)} ·{" "}
+                          {formatGrams(save.co2e_g, language)} CO₂e ·{" "}
                           {save.exact ? t("flows.impact.exactTag") : t("flows.impact.estTag")}
                         </span>
                       </span>

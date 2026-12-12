@@ -41,10 +41,5 @@ export function formatGrams(grams: number, language: Language, estimated = true)
 
 export function formatLiters(liters: number, language: Language): string {
   const locale = language === "de" ? "de-DE" : "en-US";
-  return `${new Intl.NumberFormat(locale).format(Math.round(liters))} L`;
-}
-
-/** Average passenger car emits ~200 g CO₂e/km (UBA Germany). */
-export function co2ToCarKm(co2eGrams: number): number {
-  return Math.max(1, Math.round(co2eGrams / 200));
+  return `~${new Intl.NumberFormat(locale).format(Math.round(liters))} L`;
 }
