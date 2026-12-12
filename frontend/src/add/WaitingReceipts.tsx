@@ -49,13 +49,35 @@ export function WaitingReceipts({
   const change = useServerChange();
   const throwAway = useThrowAwayReceipt(householdId);
   const [folded, setFolded] = useState(() => isFolded(householdId));
-  if (receipts.length === 0) return null;
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const visible = receipts.filter((receipt) => !hidden.has(receipt.id));
+  if (visible.length === 0) return null;
   const toggle = () => {
     saveFolded(householdId, !folded);
     setFolded(!folded);
   };
-  const discard = async (id: string) => {
-    if (await change(() => throwAway(id))) toast({ message: t("add.waiting.thrownAway") });
+  const discard = (id: string) => {
+    setHidden((current) => new Set(current).add(id));
+    toast({
+      message: t("add.waiting.thrownAway"),
+      undo: () =>
+        setHidden((current) => {
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        }),
+      commit: () => {
+        void change(() => throwAway(id)).then((ok) => {
+          if (!ok) {
+            setHidden((current) => {
+              const next = new Set(current);
+              next.delete(id);
+              return next;
+            });
+          }
+        });
+      },
+    });
   };
   return (
     <section aria-label={t("add.waiting.label")} className="flex flex-col gap-2">
@@ -67,7 +89,7 @@ export function WaitingReceipts({
       >
         <Icon name="receipt" size={18} className="text-brand-ink" />
         <span className="flex-1 text-sm font-extrabold">
-          {t("add.waiting.count", { count: receipts.length })}
+          {t("add.waiting.count", { count: visible.length })}
         </span>
         <span className="text-[13px] font-bold text-ink-2">
           {folded ? t("add.waiting.unfold") : t("add.waiting.fold")}
@@ -76,7 +98,7 @@ export function WaitingReceipts({
       </button>
       {folded
         ? null
-        : receipts.map((receipt) => {
+        : visible.map((receipt) => {
             const title = t("add.waiting.title", {
               store: storeName(receipt.store) ?? receipt.store,
             });

@@ -10,6 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { convex, type Point, type Quad } from "../scanner/quad";
 import { Icon, type IconName } from "../ui/Icon";
+import { useOverlay } from "../ui/overlay";
 import { CameraBlocked } from "./CameraBlocked";
 import { flatPhoto, frameLooker, look, openPhoto, preview, takeStill } from "./scan";
 import { useCameraStream } from "./useCamera";
@@ -70,6 +71,7 @@ export function ReceiptScanner({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  useOverlay(onClose);
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "live" });
   const source = phase.kind === "taking" ? phase.source : null;
@@ -147,6 +149,14 @@ export function ReceiptScanner({
           source={phase.source.kind}
           onChange={(quad) => setPhase({ ...phase, quad })}
           onRetake={() => setPhase({ kind: "live" })}
+          onGallery={(files) => {
+            if (files.length === 1 && files[0]) {
+              setPhase({ kind: "taking", source: { kind: "gallery", file: files[0] } });
+            } else {
+              onFiles(files);
+            }
+          }}
+          onClose={onClose}
           onUse={() => void use()}
         />
       ) : (
@@ -289,6 +299,8 @@ function Check({
   source,
   onChange,
   onRetake,
+  onGallery,
+  onClose,
   onUse,
 }: {
   url: string;
@@ -299,10 +311,13 @@ function Check({
   source: Source["kind"];
   onChange: (quad: Quad) => void;
   onRetake: () => void;
+  onGallery: (files: File[]) => void;
+  onClose: () => void;
   onUse: () => void;
 }) {
   const { t } = useTranslation();
   const svg = useRef<SVGSVGElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const keysHint = useId();
   const long = Math.max(width, height);
@@ -327,9 +342,19 @@ function Check({
 
   return (
     <>
-      <div className="shrink-0 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3">
-        <h1 className="m-0 text-[22px] font-extrabold leading-tight">{t("add.scan.check")}</h1>
-        <p className="m-0 text-[13px] font-semibold text-[#dfe5df]">{t("add.scan.checkHint")}</p>
+      <div className="flex shrink-0 items-center gap-3 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-3">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("add.scan.close")}
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"
+        >
+          <Icon name="close" size={22} />
+        </button>
+        <div className="min-w-0">
+          <h1 className="m-0 text-[22px] font-extrabold leading-tight">{t("add.scan.check")}</h1>
+          <p className="m-0 text-[13px] font-semibold text-[#dfe5df]">{t("add.scan.checkHint")}</p>
+        </div>
       </div>
       <div className="relative min-h-0 flex-1 px-3">
         <svg
@@ -408,9 +433,23 @@ function Check({
         </p>
       </div>
       <div className="flex shrink-0 gap-2 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+        {source === "gallery" && (
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            multiple
+            className="sr-only"
+            onChange={(event) => {
+              const files = [...(event.currentTarget.files ?? [])];
+              event.currentTarget.value = "";
+              if (files.length > 0) onGallery(files);
+            }}
+          />
+        )}
         <button
           type="button"
-          onClick={onRetake}
+          onClick={() => (source === "gallery" ? picker.current?.click() : onRetake())}
           disabled={busy}
           className="pressable flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-[16px] bg-white/15 text-[15px] font-extrabold disabled:opacity-50"
         >

@@ -18,7 +18,7 @@ import { Reminder } from "../../../../household/Reminder";
 import { GuessMark } from "../../../../ui/FixSheet";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
-import type { Household, Language } from "../../../../ui/model";
+import { type Household, type Language, parseInviteCode } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
 import { PageTitle, SectionTitle, Segmented, useLanguage } from "../../../../ui/parts";
 
@@ -32,12 +32,16 @@ function HouseholdSettings() {
   const household = useHousehold(householdId).data;
   const language = useLanguage();
   const setLanguage = useSetLanguage();
+  const change = useServerChange();
   const signOutAndForget = useSignOut();
   const navigate = useNavigate();
 
   const changeLanguage = (next: Language) => {
+    const previous = language;
     void i18n.changeLanguage(next);
-    setLanguage.mutate(next);
+    void change(() => setLanguage.mutateAsync(next)).then((ok) => {
+      if (!ok) void i18n.changeLanguage(previous);
+    });
   };
 
   const signOut = async () => {
@@ -219,8 +223,8 @@ function JoinWithCode() {
   const [code, setCode] = useState("");
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const trimmed = code.trim();
-    if (trimmed) void navigate({ to: "/invite/$code", params: { code: trimmed } });
+    const parsed = parseInviteCode(code);
+    if (parsed) void navigate({ to: "/invite/$code", params: { code: parsed } });
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">

@@ -29,18 +29,25 @@ function Welcome() {
   const mode = homeScreenMode(currentDevice(), useInstall().canPrompt);
   const offered = (step: WelcomeStep) => step !== "home" || mode !== "skip";
   const [from] = useState(() => STEPS.indexOf(search.step ?? "household"));
-  const [step, setStep] = useState(() => STEPS.slice(from).find(offered) ?? "notify");
+  const fallback = STEPS.slice(from).find(offered) ?? "notify";
+  const step = search.step && offered(search.step) ? search.step : fallback;
   const steps = STEPS.slice(from).filter((s) => s === step || offered(s));
-  const index = steps.indexOf(step);
-  const next = () => setStep(steps[index + 1] ?? "notify");
-  const skipTour = () => setStep(steps.find((s, i) => i > index && !isTour(s)) ?? "notify");
+  const index = Math.max(0, steps.indexOf(step));
+  const go = (target: WelcomeStep) => void navigate({ to: "/welcome", search: { step: target } });
+  const next = () => go(steps[index + 1] ?? "notify");
+  const prev = index > 0 ? () => go(steps[index - 1] ?? fallback) : undefined;
+  const skipTour = () => go(steps.find((s, i) => i > index && !isTour(s)) ?? "notify");
   const progress = { step: index + 1, of: steps.length };
 
   if (!me) return null;
   if (step === "household") return <CreateOrJoin me={me} progress={progress} onDone={next} />;
   if (isTour(step)) {
-    return <Tour step={step} progress={progress} onDone={next} onSkip={skipTour} />;
+    return <Tour step={step} progress={progress} onDone={next} onSkip={skipTour} onBack={prev} />;
   }
-  if (step === "home") return <HomeScreen mode={mode} progress={progress} onDone={next} />;
-  return <Reminder me={me} progress={progress} onDone={() => void navigate({ to: "/" })} />;
+  if (step === "home") {
+    return <HomeScreen mode={mode} progress={progress} onDone={next} onBack={prev} />;
+  }
+  return (
+    <Reminder me={me} progress={progress} onDone={() => void navigate({ to: "/" })} onBack={prev} />
+  );
 }

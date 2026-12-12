@@ -273,7 +273,7 @@ function Row({
 }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
-  const claimer = claims ? item.claimedBy : null;
+  const claimer = claims && !item.checked ? item.claimedBy : null;
   const undoable = useUndoable(householdId);
   const [open, setOpen] = useState(false);
   const setUnits = (units: number) => send(shoppingQuantityCommand(item, units));

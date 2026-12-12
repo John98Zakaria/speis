@@ -1,6 +1,12 @@
 import { normalizeVariant } from "../data/apply";
+import {
+  type CreateCategoryCommand,
+  type CreateFoodCommand,
+  creationCommands,
+  type FoodCreation,
+} from "../data/commands";
 import type { Command } from "../data/speis";
-import type { FoodChoice, Missing, Receipt } from "../ui/model";
+import type { DateKind, FoodChoice, IsoDate, Location, Missing, Receipt } from "../ui/model";
 import {
   commit,
   type Draft,
@@ -44,11 +50,21 @@ export type ReceiptReview = {
   missing: Missing | null;
   /** The store that printed it, so its links say where a line came from. */
   store: string;
+  /** Custom foods created during review; sent only when the receipt is actually added. */
+  pendingCreates?: readonly FoodCreation[];
 };
 
 export type ReceiptEvent =
   | { type: "toggle"; index: number }
-  | { type: "pick"; index: number; food: FoodChoice }
+  | {
+      type: "pick";
+      index: number;
+      food: FoodChoice;
+      create?: CreateFoodCommand;
+      createCategory?: CreateCategoryCommand;
+      location?: Location;
+      expiry?: { expiresOn: IsoDate; dateKind: DateKind } | null;
+    }
   | { type: "not_food"; index: number }
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
@@ -84,7 +100,7 @@ export function receiptReview(
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked, missing, store };
+  return { rows, linked, missing, store, pendingCreates: [] };
 }
 
 export function receipt(
@@ -114,11 +130,18 @@ export function receipt(
             : row,
         ),
       );
-    case "pick":
-      return withRows(
-        sameText((row) => ({
-          kind: "food",
-          draft: draftFor(event.food, context, {
+    case "pick": {
+      const existing = review.pendingCreates ?? [];
+      const { create, createCategory } = event;
+      const pendingCreates =
+        create && !existing.some((c) => c.create.id === create.id)
+          ? [...existing, { create, createCategory }]
+          : existing;
+      return {
+        ...review,
+        pendingCreates,
+        rows: sameText((row) => {
+          let draft = draftFor(event.food, context, {
             units: row.units,
             receiptText: row.text,
             variant: keptVariant(
@@ -126,11 +149,20 @@ export function receipt(
               event.food,
               printedProduct(row),
             ),
-          }),
-          checked: true,
-          suggested: false,
-        })),
-      );
+            ...(event.location ? { location: event.location } : {}),
+          });
+          if (event.expiry) {
+            draft = editDraft(draft, { type: "set_expiry", ...event.expiry }, context);
+          }
+          return {
+            kind: "food",
+            draft,
+            checked: true,
+            suggested: false,
+          };
+        }),
+      };
+    }
     case "not_food":
       return withRows(sameText(() => ({ kind: "not_food" })));
     case "is_food":
@@ -156,15 +188,17 @@ export function receipt(
  * suggestion is no choice, so it links nothing.
  */
 export function commitReceipt(
-  { rows, linked, store }: ReceiptReview,
+  { rows, linked, store, pendingCreates = [] }: ReceiptReview,
   context: UnpackContext,
 ): { entries: SessionEntry[]; send: Command[] } {
   const entries: SessionEntry[] = [];
   const adds: Command[] = [];
+  const usedFoodIds = new Set<string>();
   const chosen = new Map<string, Choice & { name: string; picked: boolean }>();
   for (const { text, name, line } of rows) {
     if (line.kind === "needs_food" || (line.kind === "food" && !line.checked)) continue;
     if (line.kind === "food") {
+      usedFoodIds.add(line.draft.food.id);
       const added = commit(line.draft, context);
       entries.push(added.entry);
       adds.push(...added.send);
@@ -196,5 +230,6 @@ export function commitReceipt(
         name: choice.name,
       }),
     );
-  return { entries, send: [...adds, ...links] };
+  const creates = pendingCreates.filter((c) => usedFoodIds.has(c.create.id));
+  return { entries, send: [...creationCommands(...creates), ...adds, ...links] };
 }

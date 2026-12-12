@@ -119,7 +119,9 @@
     "nothingTitle": "Noch nichts zu prüfen",
     "nothingBody": "Sobald etwas im Vorrat ist, gehst du es hier in einer Minute durch.",
     "goneDone": "{{name}} ist weg",
-    "lessDone": "{{name}}: jetzt {{level}}"
+    "lessDone": "{{name}}: jetzt {{level}}",
+    "unsureTitle": "Unsichere prüfen",
+    "lessCounted": "{{name}} — noch {{left}}"
   },
   "detail": {
     "inStock_one": "{{count}} im Haus",
@@ -340,9 +342,11 @@
         "label": "Ein anderes Postfach von dir",
         "placeholder": "du@web.de",
         "add": "Hinzufügen",
-        "remove": "{{email}} entfernen"
+        "remove": "{{email}} entfernen",
+        "removed": "{{email}} entfernt"
       }
-    }
+    },
+    "copyLink": "Link kopieren"
   },
   "add": {
     "close": "Auspacken beenden",
@@ -430,7 +434,8 @@
         "receipt_too_large": "Die Datei ist zu groß für einen Kassenbon.",
         "offline": "Einen Kassenbon einlesen geht nur mit Internet.",
         "failed": "Das hat nicht geklappt. Versuch es noch einmal."
-      }
+      },
+      "useFood": "Für Bon verwenden"
     },
     "scan": {
       "title": "Kassenbon fotografieren",
@@ -598,6 +603,8 @@
       "category": "Kategorie",
       "chooseCategory": "Kategorie auswählen",
       "addCategory": "Kategorie hinzufügen",
+      "nameTooLong": "Bitte kürze den Namen auf höchstens 60 Zeichen.",
+      "reservedCategory": "Diese Kategorie ist für selbst gekochte Reste reserviert. Wähle einen anderen Namen.",
       "categoryName": "Name der Kategorie",
       "estimateBody": "Die Kategorie bestimmt die Schätzung und die Datumsart.",
       "bestBeforeBody": "Mindestens haltbar: Ist es vorbei, schau und riech, bevor du es wegwirfst.",
@@ -605,7 +612,8 @@
       "checkIt": "{{when}}, prüfen",
       "binIt": "{{when}}, zu verbrauchen",
       "setRealDateInstead": "Lieber echtes Datum eintragen",
-      "addNext": "Hinzufügen & weiter"
+      "addNext": "Hinzufügen & weiter",
+      "createAndUse": "Anlegen & wählen"
     },
     "quick": {
       "title": "Schnell hinzufügen",
@@ -621,7 +629,8 @@
       "addToStock": "In den Vorrat",
       "less": "Ein {{name}} weniger",
       "added_one": "{{count}} Teil dazu",
-      "added_other": "{{count}} Teile dazu"
+      "added_other": "{{count}} Teile dazu",
+      "noMatches": "Kein passendes Lebensmittel"
     },
     "homemade": {
       "mark": "Selbst gemacht",

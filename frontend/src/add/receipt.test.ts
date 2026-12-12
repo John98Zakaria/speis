@@ -322,4 +322,56 @@ describe("receipt review list", () => {
       ["SAHNE", null, true, "rewe", "SAHNE"],
     ]);
   });
+
+  it("defers create_food until commit and applies location and expiry to all matching lines", () => {
+    const oatMilk = { ...milk, id: "oat-milk", names: { de: "Hafermilch", en: "Oat milk" } };
+    const createCmd = {
+      type: "create_food" as const,
+      id: "oat-milk",
+      occurred_at: "2026-12-05T10:00:00Z",
+      name: "Hafermilch",
+      category: "new-category",
+      location_kind: "pantry" as const,
+      date_kind: "best_before" as const,
+    };
+    const createCategory = {
+      type: "create_category" as const,
+      id: createCmd.category,
+      name: "Plant drinks",
+      occurred_at: createCmd.occurred_at,
+    };
+    const state = review(
+      [waterLine, waterLine],
+      [
+        {
+          type: "pick",
+          index: 0,
+          food: oatMilk,
+          createCategory,
+          create: createCmd,
+          location: locations[1] as Location,
+          expiry: { expiresOn: "2027-01-10", dateKind: "best_before" },
+        },
+      ],
+    );
+    const sent = commitReceipt(state, context()).send;
+    expect(sent.slice(0, 2)).toEqual([createCategory, createCmd]);
+    expect(
+      state.rows.map((r) =>
+        r.line.kind === "food" ? [r.line.draft.location.id, r.line.draft.expiresOn] : null,
+      ),
+    ).toEqual([
+      ["pantry", "2027-01-10"],
+      ["pantry", "2027-01-10"],
+    ]);
+    // Unchecking all rows using the created food omits create_food from commit.
+    const unchecked = review(
+      [waterLine],
+      [
+        { type: "pick", index: 0, food: oatMilk, create: createCmd, createCategory },
+        { type: "toggle", index: 0 },
+      ],
+    );
+    expect(commitReceipt(unchecked, context()).send).toEqual([]);
+  });
 });

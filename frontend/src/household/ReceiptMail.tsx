@@ -112,29 +112,50 @@ function GmailGuide({ email, confirmation }: { email: string; confirmation: Reac
  * member signs in with Google, and their eBons may arrive somewhere else. */
 function OtherMailboxes({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const change = useServerChange();
   const { mailboxes, add, remove } = useReceiptMailboxes(householdId);
   const [address, setAddress] = useState("");
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const visible = mailboxes.filter((mailbox) => !hidden.has(mailbox));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = address.trim();
     if (!trimmed || add.isPending) return;
     if (await change(() => add.mutateAsync(trimmed))) setAddress("");
   };
+  const drop = (mailbox: string) => {
+    setHidden((current) => new Set(current).add(mailbox));
+    const restore = () =>
+      setHidden((current) => {
+        const next = new Set(current);
+        next.delete(mailbox);
+        return next;
+      });
+    toast({
+      message: t("household.receiptMail.mailboxes.removed", { email: mailbox }),
+      undo: restore,
+      commit: () => {
+        void change(() => remove.mutateAsync(mailbox)).then((ok) => {
+          if (!ok) restore();
+        });
+      },
+    });
+  };
   return (
     <div className="flex flex-col gap-2 border-divider border-t px-3.5 py-3">
       <p className="m-0 text-sm font-bold">{t("household.receiptMail.mailboxes.title")}</p>
       <p className={TEXT}>{t("household.receiptMail.mailboxes.hint")}</p>
-      {mailboxes.length > 0 && (
+      {visible.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {mailboxes.map((mailbox) => (
+          {visible.map((mailbox) => (
             <li key={mailbox} className="flex min-h-11 items-center gap-2">
               <span className="min-w-0 flex-1 break-all text-sm font-semibold">{mailbox}</span>
               <IconButton
                 icon="bin"
                 label={t("household.receiptMail.mailboxes.remove", { email: mailbox })}
                 disabled={remove.isPending}
-                onClick={() => void change(() => remove.mutateAsync(mailbox))}
+                onClick={() => drop(mailbox)}
               />
             </li>
           ))}
@@ -173,6 +194,7 @@ function Forwarding({
   email: string;
   guide: Guide | undefined;
 }) {
+  const change = useServerChange();
   const { requests, done } = useForwardingRequests(householdId);
   const own =
     guide &&
@@ -183,7 +205,7 @@ function Forwarding({
   const card = (request: ApiForwardingRequest) => (
     <ForwardingRequest
       request={request}
-      done={() => done.mutate(request.id)}
+      done={() => void change(() => done.mutateAsync(request.id))}
       pending={done.isPending}
     />
   );
@@ -213,13 +235,19 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
   const copy = useCopy();
   const email = useMe().data?.email;
   const { address, replace } = useReceiptAddress(householdId);
+  const [replacing, setReplacing] = useState(false);
   if (!address || !email) return null;
   const guide = guideFor(email);
 
-  const renew = async () => {
-    if (await change(() => replace.mutateAsync())) {
-      toast({ message: t("household.receiptMail.replaced") });
-    }
+  const renew = () => {
+    setReplacing(true);
+    toast({
+      message: t("household.receiptMail.replaced"),
+      undo: () => setReplacing(false),
+      commit: () => {
+        void change(() => replace.mutateAsync()).finally(() => setReplacing(false));
+      },
+    });
   };
 
   return (
@@ -244,8 +272,8 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
             </button>
             <button
               type="button"
-              disabled={replace.isPending}
-              onClick={() => void renew()}
+              disabled={replace.isPending || replacing}
+              onClick={renew}
               className={SMALL_BUTTON}
             >
               <Icon name="undo" size={16} />

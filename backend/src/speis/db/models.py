@@ -175,6 +175,14 @@ class Location(Base):
 
 class FoodCategory(Base):
     __tablename__ = "food_categories"
+    __table_args__ = (
+        Index(
+            "uq_food_categories_household_name",
+            "household_id",
+            func.lower(sql_text("name")),
+            unique=True,
+        ),
+    )
 
     household_id: Mapped[UUID] = mapped_column(
         ForeignKey("households.id", ondelete="CASCADE"), primary_key=True

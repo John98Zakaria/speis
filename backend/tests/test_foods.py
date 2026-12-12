@@ -1,3 +1,5 @@
+import asyncio
+
 import msgspec
 import pytest
 from litestar.testing import AsyncTestClient
@@ -292,3 +294,47 @@ async def test_syncing_skips_a_custom_food_that_holds_a_new_built_in_id(
         ).one()
     await engine.dispose()
     assert tuple(row) == (None, household_id, "Tofu")
+
+
+async def test_same_category_from_two_devices_keeps_both_foods(make_user: MakeUser) -> None:
+    home = await Home.of(await make_user("Anna"))
+    first = command("create_category", name="  Für   Gäste ")
+    second = command("create_category", name="für gäste")
+    foods = [
+        command("create_food", name=name, category=category["id"], location_kind="pantry")
+        for name, category in [("Mix", first), ("Cracker", second)]
+    ]
+    await home.send(first, foods[0])
+    await home.send(second)
+    # A retried command and a later batch may both use the second phone's key.
+    assert [r["status"] for r in await home.send(second, foods[1])] == ["duplicate", "applied"]
+    body = await catalog(home.client)
+    assert [c["key"] for c in body["categories"] if c["name"]["de"].lower() == "für gäste"] == [
+        first["id"]
+    ]
+    by_id = {f["id"]: f for f in body["foods"]}
+    assert [by_id[f["id"]]["category"] for f in foods] == [first["id"], first["id"]]
+    other = await Home.of(await make_user("Ben"))
+    await other.send(command("create_category", name="Für Gäste"))
+    assert (await other.send(foods[1]))[0]["status"] == "rejected"
+    for label in ["Reste", "LEFTOVERS", "Fleisch"]:
+        assert (await home.send(command("create_category", name=label)))[0]["status"] == "rejected"
+
+
+async def test_concurrent_category_creations_resolve_in_the_same_batch(make_user: MakeUser) -> None:
+    home = await Home.of(await make_user("Anna"))
+
+    async def create(label: str, food_name: str) -> str:
+        category = command("create_category", name=label)
+        food = command(
+            "create_food", name=food_name, category=category["id"], location_kind="pantry"
+        )
+        assert [r["status"] for r in await home.send(category, food)] == ["applied", "applied"]
+        return food["id"]
+
+    ids = await asyncio.gather(create("Camping", "Mix"), create(" CAMPING ", "Bars"))
+    body = await catalog(home.client)
+    keys = [c["key"] for c in body["categories"] if c["name"]["en"].lower() == "camping"]
+    assert len(keys) == 1
+    by_id = {food["id"]: food for food in body["foods"]}
+    assert all(by_id[food_id]["category"] == keys[0] for food_id in ids)

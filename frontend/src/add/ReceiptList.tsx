@@ -1,9 +1,10 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, variantFrom } from "../data/apply";
-import { useCommands } from "../data/queries";
+import { creationCategories, type FoodCreation } from "../data/commands";
 import { Icon } from "../ui/Icon";
 import type { FoodChoice, Location, Missing } from "../ui/model";
+import { useOverlay } from "../ui/overlay";
 import {
   Checkbox,
   PrimaryButton,
@@ -43,6 +44,7 @@ function sections(rows: readonly ReceiptRow[]) {
  */
 export function ReceiptList({
   rows,
+  pendingCreates = [],
   missing,
   householdId,
   locations,
@@ -51,6 +53,7 @@ export function ReceiptList({
   onClose,
 }: {
   rows: readonly ReceiptRow[];
+  pendingCreates?: readonly FoodCreation[];
   missing: Missing | null;
   householdId: string;
   locations: readonly Location[];
@@ -60,7 +63,7 @@ export function ReceiptList({
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
-  const { send } = useCommands(householdId);
+  useOverlay(onClose);
   const [editing, setEditing] = useState<number | null>(null);
   const [dating, setDating] = useState(false);
   const [picking, setPicking] = useState<number | null>(null);
@@ -76,15 +79,9 @@ export function ReceiptList({
     setPicking(null);
   };
 
-  /** A food named on New product is created at once and picked for its line. */
-  const create = (
-    index: number,
-    { food, create, createCategory, location, expiry }: NewProductAdd,
-  ) => {
-    send(...(createCategory ? [createCategory, create] : [create]));
-    onChange({ type: "pick", index, food });
-    onChange({ type: "set_location", index, location });
-    if (expiry) onChange({ type: "set_expiry", index, ...expiry });
+  /** A food named on New product is queued on the receipt and picked for all matching lines. */
+  const create = (index: number, product: NewProductAdd) => {
+    onChange({ type: "pick", index, ...product });
     setCreating(null);
   };
 
@@ -196,7 +193,7 @@ export function ReceiptList({
         </PrimaryButton>
       </div>
 
-      {edited && (
+      {edited && picking === null && creating === null && (
         <Sheet label={edited.row.name} onClose={() => setEditing(null)}>
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
             <DraftForm
@@ -228,7 +225,7 @@ export function ReceiptList({
           </div>
         </Sheet>
       )}
-      {dating && edited && (
+      {dating && edited && picking === null && creating === null && (
         <SetDateSheet
           name={lotName(edited.line.draft.food, normalizeVariant(edited.line.draft.variant))}
           current={edited.line.draft}
@@ -261,8 +258,10 @@ export function ReceiptList({
           householdId={householdId}
           barcode={null}
           initialName={creating.name}
+          pendingCategories={creationCategories(pendingCreates)}
           locations={locations}
           backLabel={t("add.receipt.back")}
+          submitLabel={t("add.receipt.useFood")}
           onBack={() => setCreating(null)}
           onPickExisting={(food) => {
             onChange({ type: "pick", index: creating.index, food });

@@ -7,7 +7,14 @@ import { groupByCategory, recentSearches, rememberSearch } from "../../../../hav
 import { HaveAnswer } from "../../../../have/HaveAnswer";
 import { Icon } from "../../../../ui/Icon";
 import { type StockItem, shortLabel, urgencyGroup } from "../../../../ui/model";
-import { SectionTitle, SkeletonList, Tile, useName, useToday } from "../../../../ui/parts";
+import {
+  SectionTitle,
+  SkeletonList,
+  Tile,
+  useLanguage,
+  useName,
+  useToday,
+} from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory_/have")({
   validateSearch: (search: Record<string, unknown>): { q?: string } =>
@@ -17,6 +24,7 @@ export const Route = createFileRoute("/h/$householdId/_tabs/inventory_/have")({
 
 function DoIHave() {
   const { t } = useTranslation();
+  const language = useLanguage();
   const { householdId } = Route.useParams();
   const { q = "" } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -27,7 +35,7 @@ function DoIHave() {
     setQuery(next);
     void navigate({ search: next.trim() ? { q: next } : {}, replace: true });
   };
-  const result = foods && stock ? searchHave(foods, stock, query) : null;
+  const result = foods && stock ? searchHave(foods, stock, query, language) : null;
   const remember = () => result?.food && rememberSearch(householdId, result.food.id);
 
   return (
