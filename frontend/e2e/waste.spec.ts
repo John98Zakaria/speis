@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
-test("household impact shows savings, waste trends, month selection, and count-only toggle", async ({
+test("household impact shows savings, waste trends, month selection, and calculation details", async ({
   page,
 }) => {
   const householdId = await signIn(page);
@@ -70,11 +70,12 @@ test("household impact shows savings, waste trends, month selection, and count-o
   await trendSection.locator("button").nth(4).click();
   await expect(trendSection.getByText(/Weggeworfen:/)).toBeVisible();
 
-  // Transparency sheet toggles count-only mode cleanly
+  // The calculation sheet explains estimates without offering to hide them.
   await page.getByRole("button", { name: /So wird gerechnet/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("checkbox").click();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Verstanden" }).click();
-  await expect(page.getByText("Vor der Tonne gerettet")).toBeHidden();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Vor der Tonne gerettet")).toBeVisible();
 });

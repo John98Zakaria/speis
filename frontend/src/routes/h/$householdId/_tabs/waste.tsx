@@ -30,16 +30,6 @@ type ImpactRange = "month" | "3m" | "year";
 
 const COLORS = { eaten: "var(--brand-ink)", frozen: "#8db5d9", thrownAway: "#e0907f" };
 const CAT_COLORS = ["#c96a4b", "#d49b38", "#2e6a4c", "#4f7fa3"];
-const HIDE_ESTIMATES_KEY = "speis:hideImpactEstimates";
-
-function readHideEstimates(): boolean {
-  try {
-    return localStorage.getItem(HIDE_ESTIMATES_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 /** Months, oldest first, in which fewer things were thrown away than the month before. */
 function streakDown(counts: readonly number[]): number {
   let streak = 0;
@@ -61,23 +51,9 @@ function ImpactPage() {
   const [range, setRange] = useState<ImpactRange>("month");
   const [selectedMonthIdx, setSelectedMonthIdx] = useState<number>(5);
   const [showMethod, setShowMethod] = useState(false);
-  const [hideEstimates, setHideEstimates] = useState(readHideEstimates);
-
   const impact = useImpact(householdId, range).data;
   const foods = useFoods(householdId).data ?? [];
   const members = useHousehold(householdId).data?.members ?? [];
-
-  const toggleHideEstimates = () => {
-    setHideEstimates((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(HIDE_ESTIMATES_KEY, next ? "1" : "0");
-      } catch {
-        // Ignore storage errors in private browsing.
-      }
-      return next;
-    });
-  };
 
   const monthName = (date: IsoDate, style: "short" | "long") =>
     new Intl.DateTimeFormat(language, { month: style, timeZone: "UTC" }).format(
@@ -160,56 +136,53 @@ function ImpactPage() {
         <SkeletonList count={4} />
       ) : (
         <>
-          {!hideEstimates && (
-            <section className="flex flex-col gap-3 rounded-[22px] bg-[#1f4d36] p-4 text-white">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-extrabold uppercase tracking-[0.04em] text-[#cfe3d5]">
-                  {t("flows.impact.rescuedKicker")}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowMethod(true)}
-                  className="pressable rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-[#e2ece3]"
-                >
-                  ~ {t("flows.impact.howCalculated")}
-                </button>
-              </div>
+          <section className="flex flex-col gap-3 rounded-[22px] bg-[#1f4d36] p-4 text-white">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-extrabold uppercase tracking-[0.04em] text-[#cfe3d5]">
+                {t("flows.impact.rescuedKicker")}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowMethod(true)}
+                className="pressable rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-[#e2ece3]"
+              >
+                ~ {t("flows.impact.howCalculated")}
+              </button>
+            </div>
 
-              {impact.rescued_items > 0 ? (
-                <>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-2xl bg-white/10 p-3">
-                      <div className="text-[24px] font-extrabold leading-none tabular-nums">
-                        {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
-                      </div>
-                      <div className="mt-1 text-xs font-bold text-[#cfe3d5]">
-                        {t("flows.impact.saved")}
-                      </div>
+            {impact.rescued_items > 0 ? (
+              <>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-2xl bg-white/10 p-3">
+                    <div className="text-[24px] font-extrabold leading-none tabular-nums">
+                      {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
                     </div>
-                    <div className="rounded-2xl bg-white/10 p-3">
-                      <div className="text-[24px] font-extrabold leading-none tabular-nums">
-                        {formatGrams(impact.co2e_saved_g, language, true)}
-                      </div>
-                      <div className="mt-1 text-xs font-bold text-[#cfe3d5]">
-                        {t("flows.impact.co2Avoided")}
-                      </div>
+                    <div className="mt-1 text-xs font-bold text-[#cfe3d5]">
+                      {t("flows.impact.saved")}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#e2ece3]">
-                    <span>{t("flows.impact.rescuedItems", { count: impact.rescued_items })}</span>
-                    <span className="font-bold text-[#9fd3b4]">
-                      {t("flows.impact.carKm", { km: co2ToCarKm(impact.co2e_saved_g) })}
-                    </span>
+                  <div className="rounded-2xl bg-white/10 p-3">
+                    <div className="text-[24px] font-extrabold leading-none tabular-nums">
+                      {formatGrams(impact.co2e_saved_g, language, true)}
+                    </div>
+                    <div className="mt-1 text-xs font-bold text-[#cfe3d5]">
+                      {t("flows.impact.co2Avoided")}
+                    </div>
                   </div>
-                </>
-              ) : (
-                <p className="m-0 text-sm font-semibold text-[#e2ece3]">
-                  {t("flows.impact.emptyHero")}
-                </p>
-              )}
-            </section>
-          )}
-
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#e2ece3]">
+                  <span>{t("flows.impact.rescuedItems", { count: impact.rescued_items })}</span>
+                  <span className="font-bold text-[#9fd3b4]">
+                    {t("flows.impact.carKm", { km: co2ToCarKm(impact.co2e_saved_g) })}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <p className="m-0 text-sm font-semibold text-[#e2ece3]">
+                {t("flows.impact.emptyHero")}
+              </p>
+            )}
+          </section>
           {before &&
             currentMonthTally &&
             (currentMonthTally.thrown_away > 0 || before.tally.thrown_away > 0) && (
@@ -222,18 +195,7 @@ function ImpactPage() {
             )}
 
           <section className="flex flex-col gap-2.5 rounded-[20px] bg-card p-4">
-            <div className="flex items-center justify-between gap-2">
-              <SectionTitle>{t("flows.impact.usageTitle")}</SectionTitle>
-              {hideEstimates && (
-                <button
-                  type="button"
-                  onClick={() => setShowMethod(true)}
-                  className="text-xs font-bold text-brand-ink"
-                >
-                  {t("flows.impact.howCalculated")}
-                </button>
-              )}
-            </div>
+            <SectionTitle>{t("flows.impact.usageTitle")}</SectionTitle>
             <span className="text-[20px] font-extrabold leading-tight">
               {totalOutcomes > 0
                 ? t("flows.impact.usageHeadline", { pct: usagePct })
@@ -277,7 +239,7 @@ function ImpactPage() {
             </div>
           </section>
 
-          {!hideEstimates && impact.months.some((m) => m.saved_cents > 0 || m.wasted_cents > 0) && (
+          {impact.months.some((m) => m.saved_cents > 0 || m.wasted_cents > 0) && (
             <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
               <div className="flex items-center justify-between gap-2">
                 <SectionTitle>{t("flows.impact.trendTitle")}</SectionTitle>
@@ -347,7 +309,7 @@ function ImpactPage() {
             </section>
           )}
 
-          {!hideEstimates && impact.co2e_saved_g > 0 && (
+          {impact.co2e_saved_g > 0 && (
             <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
               <SectionTitle>{t("flows.impact.envTitle")}</SectionTitle>
               <div className="grid grid-cols-3 gap-2">
@@ -414,7 +376,7 @@ function ImpactPage() {
             </section>
           )}
 
-          {!hideEstimates && impact.biggest_saves.length > 0 && (
+          {impact.biggest_saves.length > 0 && (
             <section className="flex flex-col gap-1.5">
               <SectionTitle>{t("flows.impact.biggestSaves")}</SectionTitle>
               <div className="overflow-hidden rounded-2xl bg-card">
@@ -463,7 +425,7 @@ function ImpactPage() {
                     }
                     aside={
                       <span className="shrink-0 text-right">
-                        {!hideEstimates && top.wasted_cents > 0 && (
+                        {top.wasted_cents > 0 && (
                           <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-danger-ink">
                             {formatWastedMoney(
                               top.wasted_cents,
@@ -506,7 +468,7 @@ function ImpactPage() {
                       detail={`${formatDate(localDate(entry.occurred_at), language, "short")} · ${t("flows.waste.thrownAway")}`}
                       aside={
                         <span className="inline-flex shrink-0 items-center gap-2">
-                          {!hideEstimates && entry.wasted_cents > 0 && (
+                          {entry.wasted_cents > 0 && (
                             <span className="whitespace-nowrap text-xs font-extrabold tabular-nums text-danger-ink">
                               {formatWastedMoney(
                                 entry.wasted_cents,
@@ -568,22 +530,6 @@ function ImpactPage() {
                 </div>
               ))}
             </div>
-            <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-line pt-3">
-              <span>
-                <span className="block text-xs font-extrabold">
-                  {t("flows.impact.toggleLabel")}
-                </span>
-                <span className="block text-xs font-semibold text-ink-2">
-                  {t("flows.impact.toggleSub")}
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                checked={!hideEstimates}
-                onChange={toggleHideEstimates}
-                className="size-5 accent-brand"
-              />
-            </label>
             <button
               type="button"
               onClick={() => setShowMethod(false)}
