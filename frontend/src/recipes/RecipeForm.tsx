@@ -2,7 +2,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
-import type { CreateFoodCommand } from "../data/commands";
+import { creationCategories, creationCommands } from "../data/commands";
 import { useCommands, useFoodMap, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, namedExactly } from "../ui/model";
@@ -45,9 +45,7 @@ export function RecipeForm({
   const { send } = useCommands(householdId);
   const locations = useHousehold(householdId).data?.locations ?? [];
   const [draft, setDraft] = useState<RecipeDraft>(recipe ?? EMPTY);
-  const [pendingFoods, setPendingFoods] = useState<
-    readonly { food: FoodChoice; command: CreateFoodCommand }[]
-  >([]);
+  const [pendingFoods, setPendingFoods] = useState<readonly NewProductAdd[]>([]);
   const [creating, setCreating] = useState<CreatingIngredient | null>(null);
   const commitPending = useRef<
     (forSave: boolean) => { added: Ingredient | null; deferred: boolean }
@@ -64,13 +62,11 @@ export function RecipeForm({
       ? router.history.back()
       : void navigate({ to: "/h/$householdId/recipes", params: { householdId } });
 
-  const finishSave = (finalDraft: RecipeDraft, extraCreates: readonly CreateFoodCommand[] = []) => {
+  const finishSave = (finalDraft: RecipeDraft, extra?: NewProductAdd) => {
     const usedIds = new Set(finalDraft.ingredients.map((i) => i.foodId));
-    const creates = [
-      ...pendingFoods.filter((p) => usedIds.has(p.food.id)).map((p) => p.command),
-      ...extraCreates.filter((c) => usedIds.has(c.id)),
-    ];
-    send(...creates, saveRecipeCommand(recipeId, finalDraft));
+    const entries = extra ? [...pendingFoods, extra] : pendingFoods;
+    const creates = entries.filter((entry) => usedIds.has(entry.food.id));
+    send(...creationCommands(...creates), saveRecipeCommand(recipeId, finalDraft));
     void navigate({
       to: "/h/$householdId/recipe/$recipeId",
       params: { householdId, recipeId },
@@ -97,7 +93,7 @@ export function RecipeForm({
     void navigate({ to: "/h/$householdId/recipes", params: { householdId }, replace: true });
   };
 
-  const completeCreate = (food: FoodChoice, command?: CreateFoodCommand) => {
+  const completeCreate = (food: FoodChoice, entry?: NewProductAdd) => {
     if (!creating) return;
     const nextIngredient: Ingredient = {
       foodId: food.id,
@@ -107,115 +103,119 @@ export function RecipeForm({
     const nextDraft = draft.ingredients.some((i) => i.foodId === food.id)
       ? draft
       : { ...draft, ingredients: [...draft.ingredients, nextIngredient] };
-    if (command) setPendingFoods((current) => [...current, { food, command }]);
+    if (entry) setPendingFoods((current) => [...current, entry]);
     const shouldSave = creating.saveAfter;
     setCreating(null);
     setDraft(nextDraft);
     if (shouldSave && nextDraft.name.trim()) {
-      finishSave(nextDraft, command ? [command] : []);
+      finishSave(nextDraft, entry);
     }
   };
 
   return (
-    <form
-      onSubmit={save}
-      className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(112px+env(safe-area-inset-bottom))]"
-    >
-      <div className="flex items-center gap-2.5">
-        <RoundButton label={t("recipes.edit.cancel")} icon="close" onClick={leave} />
-        <h1 className="m-0 text-[22px] font-extrabold">
-          {recipe ? t("recipes.edit.title") : t("recipes.edit.titleNew")}
-        </h1>
-      </div>
+    <>
+      <form
+        onSubmit={save}
+        className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(112px+env(safe-area-inset-bottom))]"
+      >
+        <div className="flex items-center gap-2.5">
+          <RoundButton label={t("recipes.edit.cancel")} icon="close" onClick={leave} />
+          <h1 className="m-0 text-[22px] font-extrabold">
+            {recipe ? t("recipes.edit.title") : t("recipes.edit.titleNew")}
+          </h1>
+        </div>
 
-      <div className="flex items-end gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <label htmlFor={`${ids}-name`} className={LABEL}>
-            {t("recipes.edit.name")}
+        <div className="flex items-end gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <label htmlFor={`${ids}-name`} className={LABEL}>
+              {t("recipes.edit.name")}
+            </label>
+            <input
+              id={`${ids}-name`}
+              value={draft.name}
+              maxLength={80}
+              required
+              placeholder={t("recipes.edit.namePlaceholder")}
+              onChange={(event) => change({ name: event.target.value })}
+              className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-brand"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className={LABEL}>{t("recipes.edit.portions")}</span>
+            <span className="flex h-[52px] items-center rounded-[14px] border-[1.5px] border-line bg-card px-1">
+              <Stepper
+                value={draft.servings}
+                onChange={(servings) => change({ servings })}
+                fewer={t("recipes.cook.fewer")}
+                more={t("recipes.cook.more")}
+                compact
+              />
+            </span>
+          </div>
+        </div>
+
+        <section className="flex flex-col gap-1.5">
+          <div className={`${LABEL} mr-2.5 flex gap-2`}>
+            <span className="flex-1">{t("recipes.edit.ingredients")}</span>
+            <span className="w-[120px] normal-case tracking-normal">
+              {t("recipes.edit.amount")}
+            </span>
+            <span className="w-11 text-center normal-case tracking-normal">
+              {t("recipes.edit.staple")}
+            </span>
+          </div>
+          <Ingredients
+            householdId={householdId}
+            ingredients={draft.ingredients}
+            pendingFoods={pendingFoods.map((p) => p.food)}
+            commitRef={commitPending}
+            onChange={setIngredient}
+            onRemove={(foodId) =>
+              change({ ingredients: draft.ingredients.filter((i) => i.foodId !== foodId) })
+            }
+            onAdd={(ingredient) => change({ ingredients: [...draft.ingredients, ingredient] })}
+            onCreate={(pending) => setCreating(pending)}
+          />
+        </section>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${ids}-steps`} className={LABEL}>
+            {t("recipes.edit.steps")}
           </label>
-          <input
-            id={`${ids}-name`}
-            value={draft.name}
-            maxLength={80}
-            required
-            placeholder={t("recipes.edit.namePlaceholder")}
-            onChange={(event) => change({ name: event.target.value })}
-            className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-brand"
+          <textarea
+            id={`${ids}-steps`}
+            value={draft.steps}
+            maxLength={4000}
+            rows={4}
+            onChange={(event) => change({ steps: event.target.value })}
+            className="min-h-[76px] resize-y rounded-[14px] border-[1.5px] border-line bg-card px-3.5 py-2.5 text-sm font-semibold leading-[1.4] text-ink outline-none focus:border-brand"
           />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <span className={LABEL}>{t("recipes.edit.portions")}</span>
-          <span className="flex h-[52px] items-center rounded-[14px] border-[1.5px] border-line bg-card px-1">
-            <Stepper
-              value={draft.servings}
-              onChange={(servings) => change({ servings })}
-              fewer={t("recipes.cook.fewer")}
-              more={t("recipes.cook.more")}
-              compact
-            />
-          </span>
+
+        {recipe && (
+          <button
+            type="button"
+            onClick={remove}
+            className="pressable mt-1 inline-flex min-h-11 items-center justify-center gap-2 self-center px-4 text-[15px] font-extrabold text-danger-ink"
+          >
+            <Icon name="bin" size={18} />
+            {t("recipes.edit.delete")}
+          </button>
+        )}
+
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
+          <button
+            type="submit"
+            disabled={!draft.name.trim()}
+            className="pressable flex min-h-14 w-full items-center justify-center rounded-[18px] bg-brand text-[17px] font-extrabold text-white disabled:opacity-50"
+          >
+            {t("recipes.edit.save")}
+          </button>
         </div>
-      </div>
-
-      <section className="flex flex-col gap-1.5">
-        <div className={`${LABEL} mr-2.5 flex gap-2`}>
-          <span className="flex-1">{t("recipes.edit.ingredients")}</span>
-          <span className="w-[120px] normal-case tracking-normal">{t("recipes.edit.amount")}</span>
-          <span className="w-11 text-center normal-case tracking-normal">
-            {t("recipes.edit.staple")}
-          </span>
-        </div>
-        <Ingredients
-          householdId={householdId}
-          ingredients={draft.ingredients}
-          pendingFoods={pendingFoods.map((p) => p.food)}
-          commitRef={commitPending}
-          onChange={setIngredient}
-          onRemove={(foodId) =>
-            change({ ingredients: draft.ingredients.filter((i) => i.foodId !== foodId) })
-          }
-          onAdd={(ingredient) => change({ ingredients: [...draft.ingredients, ingredient] })}
-          onCreate={(pending) => setCreating(pending)}
-        />
-      </section>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${ids}-steps`} className={LABEL}>
-          {t("recipes.edit.steps")}
-        </label>
-        <textarea
-          id={`${ids}-steps`}
-          value={draft.steps}
-          maxLength={4000}
-          rows={4}
-          onChange={(event) => change({ steps: event.target.value })}
-          className="min-h-[76px] resize-y rounded-[14px] border-[1.5px] border-line bg-card px-3.5 py-2.5 text-sm font-semibold leading-[1.4] text-ink outline-none focus:border-brand"
-        />
-      </div>
-
-      {recipe && (
-        <button
-          type="button"
-          onClick={remove}
-          className="pressable mt-1 inline-flex min-h-11 items-center justify-center gap-2 self-center px-4 text-[15px] font-extrabold text-danger-ink"
-        >
-          <Icon name="bin" size={18} />
-          {t("recipes.edit.delete")}
-        </button>
-      )}
-
-      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
-        <button
-          type="submit"
-          disabled={!draft.name.trim()}
-          className="pressable flex min-h-14 w-full items-center justify-center rounded-[18px] bg-brand text-[17px] font-extrabold text-white disabled:opacity-50"
-        >
-          {t("recipes.edit.save")}
-        </button>
-      </div>
-
+      </form>
       {creating && (
         <NewProduct
+          pendingCategories={creationCategories(pendingFoods)}
           householdId={householdId}
           barcode={null}
           initialName={creating.name}
@@ -225,10 +225,10 @@ export function RecipeForm({
           showDate={false}
           onBack={() => setCreating(null)}
           onPickExisting={(food) => completeCreate(food)}
-          onAdd={({ food, create }: NewProductAdd) => completeCreate(food, create)}
+          onAdd={(product) => completeCreate(product.food, product)}
         />
       )}
-    </form>
+    </>
   );
 }
 

@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, variantFrom } from "../data/apply";
+import { creationCategories, type FoodCreation } from "../data/commands";
 import { Icon } from "../ui/Icon";
 import type { FoodChoice, Location, Missing } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
@@ -43,6 +44,7 @@ function sections(rows: readonly ReceiptRow[]) {
  */
 export function ReceiptList({
   rows,
+  pendingCreates = [],
   missing,
   householdId,
   locations,
@@ -51,6 +53,7 @@ export function ReceiptList({
   onClose,
 }: {
   rows: readonly ReceiptRow[];
+  pendingCreates?: readonly FoodCreation[];
   missing: Missing | null;
   householdId: string;
   locations: readonly Location[];
@@ -77,8 +80,8 @@ export function ReceiptList({
   };
 
   /** A food named on New product is queued on the receipt and picked for all matching lines. */
-  const create = (index: number, { food, create, location, expiry }: NewProductAdd) => {
-    onChange({ type: "pick", index, food, create, location, expiry });
+  const create = (index: number, product: NewProductAdd) => {
+    onChange({ type: "pick", index, ...product });
     setCreating(null);
   };
 
@@ -255,6 +258,7 @@ export function ReceiptList({
           householdId={householdId}
           barcode={null}
           initialName={creating.name}
+          pendingCategories={creationCategories(pendingCreates)}
           locations={locations}
           backLabel={t("add.receipt.back")}
           submitLabel={t("add.receipt.useFood")}

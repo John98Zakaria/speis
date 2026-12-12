@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "./api";
 import type { ApiStock, Command, SpeisData } from "./speis";
 import { createSync, keys } from "./sync";
 
@@ -20,12 +21,13 @@ const add = {
 } as Command;
 
 /** A server that takes every batch; `stockFails` makes the next stock fetch fail. */
-function setUp() {
+function setUp(invalidId?: string) {
   const batches: Command[][] = [];
   const state = { stockFails: false };
   const data = {
     send: async (_: string, commands: Command[]) => {
       batches.push(commands);
+      if (commands.some((c) => c.id === invalidId)) throw new ApiError(400, "validation");
       return commands.map((c) => ({ id: c.id, status: "applied" }));
     },
     foods: async () => catalog,
@@ -51,6 +53,28 @@ async function sentButUnseen() {
 }
 
 describe("sync", () => {
+  it("isolates malformed commands without losing valid changes on either side", async () => {
+    const { sync, batches } = setUp("bad");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const valid = { ...add, id: "last" };
+    try {
+      sync.enqueue(HOUSEHOLD, [
+        { command: add },
+        { command: { ...add, id: "bad" } },
+        { command: valid },
+      ]);
+      await sync.settled();
+      expect(batches.filter((batch) => batch.every((c) => c.id !== "bad")).flat()).toEqual([
+        add,
+        valid,
+      ]);
+      expect(sync.entries()).toEqual([]);
+      expect(log).toHaveBeenCalledOnce();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("keeps a batch whose stock fetch failed, so it still shows, and does not send it again", async () => {
     const { sync, batches, queryClient } = await sentButUnseen();
     expect(sync.entries()).toEqual([{ householdId: HOUSEHOLD, command: add, sent: true }]);
@@ -83,6 +107,27 @@ describe("sync", () => {
           occurred_at: "2026-12-05T10:00:00+01:00",
           food_id: "milk",
           min_quantity: 4,
+        },
+      },
+    ]);
+    await sync.settled();
+    expect(foodsWhenDropped).toBe(catalog);
+  });
+
+  it("refreshes foods before a create_category command leaves the outbox", async () => {
+    const { sync, queryClient } = setUp();
+    let foodsWhenDropped: unknown;
+    sync.subscribe(() => {
+      if (sync.entries().length === 0)
+        foodsWhenDropped = queryClient.getQueryData(keys.foods(HOUSEHOLD));
+    });
+    sync.enqueue(HOUSEHOLD, [
+      {
+        command: {
+          type: "create_category",
+          id: "cat-1",
+          occurred_at: "2026-12-05T10:00:00+01:00",
+          name: "Reiseproviant",
         },
       },
     ]);

@@ -3,10 +3,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCategories, useFoods, useStock } from "../../../../data/queries";
 import { searchHave } from "../../../../have/answer";
-import { CATEGORY_ORDER, recentSearches, rememberSearch } from "../../../../have/browse";
+import { groupByCategory, recentSearches, rememberSearch } from "../../../../have/browse";
 import { HaveAnswer } from "../../../../have/HaveAnswer";
 import { Icon } from "../../../../ui/Icon";
-import { type StockItem, urgencyGroup } from "../../../../ui/model";
+import { type StockItem, shortLabel, urgencyGroup } from "../../../../ui/model";
 import {
   SectionTitle,
   SkeletonList,
@@ -106,17 +106,15 @@ function Browse({
   const name = useName();
   const today = useToday();
   const foods = useFoods(householdId).data ?? [];
-  const catalogCategories = useCategories(householdId);
+  const catalogCategories = useCategories(householdId) ?? [];
   const recent = recentSearches(householdId).flatMap((id) => foods.find((f) => f.id === id) ?? []);
-  const categories = CATEGORY_ORDER.flatMap((category) => {
-    const items = stock.filter((item) => item.category === category);
-    const first = items[0];
-    if (!first) return [];
-    const groups = items.map((item) => urgencyGroup(item.expiresOn, today));
-    const urgency = groups.includes("today") ? "today" : groups.includes("next3") ? "soon" : null;
-    const icon = catalogCategories?.find((c) => c.key === category)?.icon ?? null;
-    return [{ category, count: items.length, tile: first.tile, icon, urgency }];
-  });
+  const categories = groupByCategory(stock, catalogCategories, t("inventory.categoryLabel")).map(
+    ({ key: category, names, icon, tile, items }) => {
+      const groups = items.map((item) => urgencyGroup(item.expiresOn, today));
+      const urgency = groups.includes("today") ? "today" : groups.includes("next3") ? "soon" : null;
+      return { category, names, count: items.length, tile, icon, urgency };
+    },
+  );
 
   return (
     <>
@@ -150,7 +148,7 @@ function Browse({
             {t("recipes.have.browse")}
           </SectionTitle>
           <div className="grid grid-cols-3 gap-2">
-            {categories.map(({ category, count, tile, icon, urgency }) => (
+            {categories.map(({ category, names, count, tile, icon, urgency }) => (
               <Link
                 key={category}
                 to="/h/$householdId/inventory/have/$category"
@@ -159,15 +157,15 @@ function Browse({
               >
                 <Tile
                   short={{
-                    de: t(`category.${category}`).slice(0, 2),
-                    en: t(`category.${category}`).slice(0, 2),
+                    de: shortLabel(names.de),
+                    en: shortLabel(names.en),
                   }}
                   icon={icon}
                   tile={tile}
                   size="category"
                 />
-                <span className="line-clamp-2 text-sm font-extrabold leading-tight">
-                  {t(`category.${category}`)}
+                <span className="line-clamp-2 break-words text-sm font-extrabold leading-tight">
+                  {name(names)}
                 </span>
                 <span className="text-xs font-semibold text-ink-2">
                   {t("recipes.have.items", { count })}

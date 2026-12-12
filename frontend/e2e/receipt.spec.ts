@@ -71,10 +71,10 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
     await expect(stores.getByRole("img", { name: store })).toBeVisible();
   }
   await expect(page.getByLabel("eBon einlesen (PDF)")).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
   );
   await expect(page.getByRole("button", { name: "Bon-Foto" })).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi oder REWE als Foto, den Bon in der EDEKA-App als Screenshots. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
   );
 });
 
@@ -108,7 +108,9 @@ test("a receipt from another store names the stores it reads", async ({ page }) 
   await upload(page, "lidl.pdf", textPdf("LIDL", "Milch 1,19 A", "zu zahlen 1,19"));
 
   await expect(
-    page.getByText("Speis liest Kassenbons von Kaufland, REWE, Nahkauf, EDEKA und Wolt Market."),
+    page.getByText(
+      "Speis findet in diesem PDF keine Artikel, die die Summe ergeben. Jeden eBon liest es von Kaufland, REWE, Nahkauf, EDEKA und Wolt Market.",
+    ),
   ).toBeVisible();
 });
 
@@ -140,8 +142,8 @@ test("a line nobody knows is named once on New product", async ({ page }) => {
   await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
   await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
   await product.getByLabel("Name").fill("Bio Feldsalat");
-  await product.getByRole("button", { name: "Gemüse" }).click();
-  await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
+  await product.getByRole("button", { name: "Für Bon verwenden" }).click();
 
   await expect(product).toBeHidden();
   await expect(list.getByRole("checkbox", { name: "Bio Feldsalat · XQZJ VWKY" })).toBeChecked();
@@ -432,7 +434,9 @@ test("a photo of no receipt names the stores it reads from a photo", async ({ pa
   );
 
   await expect(
-    page.getByText("Speis liest Fotos und Screenshots von Kassenbons von Aldi, REWE und EDEKA."),
+    page.getByText(
+      "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, REWE und EDEKA, von anderen Läden, wenn jeder Preis scharf ist.",
+    ),
   ).toBeVisible({
     timeout: 30_000,
   });

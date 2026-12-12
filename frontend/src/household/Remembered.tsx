@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
-import { forgetLinkCommand, relinkCommand } from "../data/commands";
+import { creationCommands, forgetLinkCommand, relinkCommand } from "../data/commands";
 import { codeTail, localDate } from "../data/map";
 import { useHousehold } from "../data/queries";
 import type { Command } from "../data/speis";
@@ -137,11 +137,11 @@ export function LinkSheet({
       relinkCommand(link, food.id),
       t("remembers.relinked", { name: what, food: name(food.names) }),
     );
-  const addNew = ({ create }: NewProductAdd) =>
+  const addNew = (product: NewProductAdd) =>
     act(
-      relinkCommand(link, create.id),
-      t("remembers.relinked", { name: what, food: create.name }),
-      [create],
+      relinkCommand(link, product.create.id),
+      t("remembers.relinked", { name: what, food: product.create.name }),
+      creationCommands(product),
     );
 
   if (creating !== null) {

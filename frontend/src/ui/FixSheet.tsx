@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { FoodSearchPanel, Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
-import { type CreateFoodCommand, setFoodCommand } from "../data/commands";
+import { creationCommands, setFoodCommand } from "../data/commands";
 import { codeTail } from "../data/map";
 import { useHousehold, useRememberedLinks } from "../data/queries";
+import type { Command } from "../data/speis";
 import { Icon } from "./Icon";
 import type { FoodChoice, LinkKey, RememberedLink, StockItem } from "./model";
 import { useName } from "./parts";
@@ -136,7 +137,7 @@ export function FixLotSheet({
     link?.store ?? null,
   );
 
-  const move = (foodId: string | null, message: string, before: CreateFoodCommand[] = []) => {
+  const move = (foodId: string | null, message: string, before: Command[] = []) => {
     onClose();
     undoable(setFoodCommand(item, foodId), message, before);
   };
@@ -144,8 +145,12 @@ export function FixLotSheet({
     food.id === item.foodId
       ? onClose()
       : move(food.id, t("fix.moved", { name: what, food: name(food.names) }));
-  const addNew = ({ create }: NewProductAdd) =>
-    move(create.id, t("fix.moved", { name: what, food: create.name }), [create]);
+  const addNew = (product: NewProductAdd) =>
+    move(
+      product.create.id,
+      t("fix.moved", { name: what, food: product.create.name }),
+      creationCommands(product),
+    );
 
   if (creating !== null) {
     return (

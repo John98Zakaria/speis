@@ -6,11 +6,11 @@ from litestar import Controller, get
 from litestar.di import NamedDependency
 from litestar.params import FromPath, QueryParameter
 from msgspec import Struct
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodHabit, Location, pack_size
-from speis.domain import Category, DateKind, LocationKind
+from speis.db.models import Food, FoodCategory, FoodHabit, Location, pack_size
+from speis.domain import Category, DateKind, LocationKind, StockKind, TileHue
 from speis.foods.catalog import (
     Names,
     ShelfLife,
@@ -28,12 +28,12 @@ SEARCH_LIMIT = 20
 class CategoryOut(Struct):
     key: Category
     name: Names
-    tile_bg: str
-    tile_fg: str
-    icon: str
+    tile: TileHue
+    icon: str | None
     """An icon name, for a tile that stands for the whole category."""
     shelf_life_days: ShelfLife
     date_kind: DateKind
+    location_kind: StockKind
 
 
 class FoodOut(Struct):
@@ -167,18 +167,35 @@ class FoodsController(Controller):
     ) -> FoodCatalog:
         locations = await household_locations(db_session, household_id)
         rows = await household_foods(db_session, household_id)
+        custom_categories = await db_session.scalars(
+            select(FoodCategory)
+            .where(FoodCategory.household_id == household_id)
+            .order_by(func.lower(FoodCategory.name), FoodCategory.key)
+        )
         return FoodCatalog(
             categories=[
                 CategoryOut(
                     key=c.key,
                     name=c.name,
-                    tile_bg=c.tile[0],
-                    tile_fg=c.tile[1],
+                    tile=c.tile,
                     icon=c.icon,
                     shelf_life_days=c.shelf_life_days,
                     date_kind=c.date_kind,
+                    location_kind=c.location,
                 )
                 for c in load_catalog().categories
+            ]
+            + [
+                CategoryOut(
+                    key=c.key,
+                    name=Names(de=c.name, en=c.name),
+                    tile="grey",
+                    icon=None,
+                    shelf_life_days=ShelfLife(),
+                    date_kind="best_before",
+                    location_kind="pantry",
+                )
+                for c in custom_categories
             ],
             foods=[food_out(food, habit, locations) for food, habit in rows],
             frequent=frequent_foods(rows),

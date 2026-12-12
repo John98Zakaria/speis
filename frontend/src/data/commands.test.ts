@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Location, StockItem } from "../ui/model";
-import { moveCommand } from "./commands";
+import { createCategoryCommand, moveCommand } from "./commands";
 
 const fridge: Location = { id: "fridge", name: "Kühlschrank", kind: "fridge" };
 const freezer: Location = { id: "freezer", name: "Gefrierschrank", kind: "freezer" };
@@ -64,5 +64,14 @@ describe("moveCommand", () => {
   it("only moves between freezers, keeping the freezer date", () => {
     const second: Location = { id: "chest", name: "Truhe", kind: "freezer" };
     expect(moveCommand(lot(freezer, 1), second, today)).toMatchObject({ type: "move" });
+  });
+});
+
+describe("createCategoryCommand", () => {
+  it("trims and collapses whitespace in the category name", () => {
+    expect(createCategoryCommand("  Für   Gäste \t ")).toMatchObject({
+      type: "create_category",
+      name: "Für Gäste",
+    });
   });
 });

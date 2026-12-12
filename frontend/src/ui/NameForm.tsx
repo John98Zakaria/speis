@@ -8,6 +8,7 @@ export function NameForm({
   initial = "",
   placeholder,
   submitLabel,
+  validate,
   onSubmit,
   onCancel,
   children,
@@ -16,6 +17,7 @@ export function NameForm({
   initial?: string;
   placeholder?: string;
   submitLabel: string;
+  validate?: (name: string) => string | undefined;
   onSubmit: (name: string) => Promise<unknown>;
   onCancel?: () => void;
   children?: ReactNode;
@@ -23,10 +25,11 @@ export function NameForm({
   const { t } = useTranslation();
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const error = validate?.(name.trim());
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed || error || busy) return;
     setBusy(true);
     await onSubmit(trimmed);
     setBusy(false);
@@ -40,6 +43,7 @@ export function NameForm({
         <span className="sr-only">{label}</span>
         <input
           value={name}
+          aria-invalid={Boolean(error)}
           onChange={(event) => setName(event.target.value)}
           placeholder={placeholder}
           maxLength={60}
@@ -49,11 +53,12 @@ export function NameForm({
           className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
         />
       </label>
+      {error && <p role="alert">{error}</p>}
       {children}
       <div className="flex gap-2">
         <button
           type="submit"
-          disabled={!name.trim() || busy}
+          disabled={!name.trim() || Boolean(error) || busy}
           className="pressable inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 font-extrabold text-white disabled:opacity-50"
         >
           <Icon name="check" size={18} />

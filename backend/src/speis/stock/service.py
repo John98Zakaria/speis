@@ -15,6 +15,7 @@ from speis.db.models import (
     BarcodeAlias,
     EventRow,
     Food,
+    FoodCategory,
     FoodHabit,
     FoodTerm,
     Location,
@@ -24,7 +25,7 @@ from speis.db.models import (
     pack_size,
 )
 from speis.domain import Level
-from speis.foods.catalog import catalog_shelf_life, tile_label
+from speis.foods.catalog import built_in_categories, catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
 from speis.receipts.aldi import readable_name
@@ -51,6 +52,7 @@ from speis.stock.commands import (
     UNDOABLE,
     Command,
     CommandResult,
+    CreateCategory,
     CreateFood,
     ForgetLink,
     LinkBarcode,
@@ -190,6 +192,8 @@ async def run_commands(
 
 async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
     match command:
+        case CreateCategory():
+            return await _create_category(db, ctx, command)
         case CreateFood():
             return await _create_food(db, ctx, command)
         case RenameFood():
@@ -734,12 +738,64 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
     return Record(food_id=command.food_id, shopping=[await _replace_entry(db, ctx, key, new)])
 
 
+async def _create_category(db: AsyncSession, ctx: Context, command: CreateCategory) -> Record:
+    if not command.name or "\x00" in command.name or command.id.version != 4:
+        raise Rejected("invalid_entry")
+    if any(
+        command.name.casefold() in (c.name.de.casefold(), c.name.en.casefold())
+        for c in built_in_categories().values()
+    ):
+        raise Rejected("invalid_entry")
+    await db.execute(
+        pg_insert(FoodCategory)
+        .values(household_id=ctx.household_id, key=str(command.id), name=command.name)
+        .on_conflict_do_nothing(
+            index_elements=[FoodCategory.household_id, func.lower(FoodCategory.name)]
+        )
+    )
+    return Record()
+
+
+async def _category_key(db: AsyncSession, ctx: Context, key: str) -> str:
+    if key in built_in_categories():
+        return key
+    try:
+        parsed = UUID(key)
+    except ValueError as exc:
+        raise Rejected("invalid_entry") from exc
+    if str(parsed) != key or parsed.version != 4:
+        raise Rejected("invalid_entry")
+    if await db.get(FoodCategory, (ctx.household_id, key)) is not None:
+        return key
+
+    # Two offline phones may create the same category under different ids.
+    # Its event resolves the losing id even when the food arrives in a later batch.
+    name = await db.scalar(
+        select(EventRow.payload["command"]["name"].astext).where(
+            EventRow.household_id == ctx.household_id,
+            EventRow.id == parsed,
+            EventRow.kind == "create_category",
+        )
+    )
+    if name:
+        canonical = await db.scalar(
+            select(FoodCategory.key).where(
+                FoodCategory.household_id == ctx.household_id,
+                func.lower(FoodCategory.name) == func.lower(name),
+            )
+        )
+        if canonical:
+            return canonical
+    raise Rejected("invalid_entry")
+
+
 async def _create_food(db: AsyncSession, ctx: Context, command: CreateFood) -> Record:
     name = command.name.strip()
     # Built-in foods have UUIDv5 ids. A client-chosen v5 id could squat a food a later
     # catalog adds, and that food's sync would then fail.
-    if not name or command.id.version != 4:
+    if not name or "\x00" in name or command.id.version != 4:
         raise Rejected("invalid_entry")
+    category = await _category_key(db, ctx, command.category)
     await db.execute(
         insert(Food).values(
             id=command.id,
@@ -750,7 +806,7 @@ async def _create_food(db: AsyncSession, ctx: Context, command: CreateFood) -> R
             short_de=tile_label(name),
             short_en=tile_label(name),
             aliases=[],
-            category=command.category,
+            category=category,
             location_kind=command.location_kind,
             shelf_life_days={},
             opened_days=None,

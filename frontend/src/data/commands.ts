@@ -148,7 +148,31 @@ export function undoCommand(commandId: string): Command {
   return { type: "undo", ...stamp(), event_id: commandId };
 }
 
+export type CreateCategoryCommand = Extract<Command, { type: "create_category" }>;
 export type CreateFoodCommand = Extract<Command, { type: "create_food" }>;
+
+export type FoodCreation = { create: CreateFoodCommand; createCategory?: CreateCategoryCommand };
+
+/** Several foods in the same unsaved receipt or recipe can share one new category. */
+export function creationCategories(entries: readonly FoodCreation[]): CreateCategoryCommand[] {
+  const categories = new Map<string, CreateCategoryCommand>();
+  for (const { createCategory } of entries) {
+    if (createCategory) categories.set(createCategory.id, createCategory);
+  }
+  return [...categories.values()];
+}
+
+export function creationCommands(...entries: FoodCreation[]): Command[] {
+  return [...creationCategories(entries), ...entries.map((entry) => entry.create)];
+}
+
+export function normalizeCategoryName(name: string): string {
+  return name.trim().replace(/\s+/gu, " ");
+}
+
+export function createCategoryCommand(name: string): CreateCategoryCommand {
+  return { type: "create_category", ...stamp(), name: normalizeCategoryName(name) };
+}
 
 export function createFoodCommand(
   name: string,

@@ -14,7 +14,14 @@ import {
 import { SectionLabel, Tile, useLanguage, useName } from "../ui/parts";
 import { AddPage } from "./AddPage";
 
-const LOOSE: ReadonlySet<Category> = new Set(["vegetables", "fruit", "bread"]);
+const LOOSE: ReadonlySet<Category> = new Set([
+  "vegetables",
+  "fresh_herbs",
+  "mushrooms",
+  "fruit",
+  "bread",
+  "cake",
+]);
 
 export type QuickPick = { food: FoodChoice; units: number };
 

@@ -1,5 +1,10 @@
 import { normalizeVariant } from "../data/apply";
-import type { CreateFoodCommand } from "../data/commands";
+import {
+  type CreateCategoryCommand,
+  type CreateFoodCommand,
+  creationCommands,
+  type FoodCreation,
+} from "../data/commands";
 import type { Command } from "../data/speis";
 import type { DateKind, FoodChoice, IsoDate, Location, Missing, Receipt } from "../ui/model";
 import {
@@ -46,7 +51,7 @@ export type ReceiptReview = {
   /** The store that printed it, so its links say where a line came from. */
   store: string;
   /** Custom foods created during review; sent only when the receipt is actually added. */
-  pendingCreates?: readonly CreateFoodCommand[];
+  pendingCreates?: readonly FoodCreation[];
 };
 
 export type ReceiptEvent =
@@ -56,6 +61,7 @@ export type ReceiptEvent =
       index: number;
       food: FoodChoice;
       create?: CreateFoodCommand;
+      createCategory?: CreateCategoryCommand;
       location?: Location;
       expiry?: { expiresOn: IsoDate; dateKind: DateKind } | null;
     }
@@ -126,9 +132,10 @@ export function receipt(
       );
     case "pick": {
       const existing = review.pendingCreates ?? [];
+      const { create, createCategory } = event;
       const pendingCreates =
-        event.create && !existing.some((c) => c.id === event.create?.id)
-          ? [...existing, event.create]
+        create && !existing.some((c) => c.create.id === create.id)
+          ? [...existing, { create, createCategory }]
           : existing;
       return {
         ...review,
@@ -223,6 +230,6 @@ export function commitReceipt(
         name: choice.name,
       }),
     );
-  const creates = pendingCreates.filter((c) => usedFoodIds.has(c.id));
-  return { entries, send: [...creates, ...adds, ...links] };
+  const creates = pendingCreates.filter((c) => usedFoodIds.has(c.create.id));
+  return { entries, send: [...creationCommands(...creates), ...adds, ...links] };
 }

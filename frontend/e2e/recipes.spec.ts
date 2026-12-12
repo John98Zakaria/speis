@@ -38,7 +38,7 @@ test("write a recipe, see what is at home, cook it and keep the leftovers", asyn
   await page.getByRole("button", { name: "Parmesan auf die Einkaufsliste" }).click();
   await expect(page.getByText("Parmesan steht auf der Einkaufsliste")).toBeVisible();
 
-  await page.getByRole("link", { name: "Rezepte" }).click();
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
   await expect(page.getByText("Verbraucht, was bald abläuft")).toBeVisible();
   await page.getByRole("link", { name: "Bald essen" }).click();
   await expect(page.getByText("Heute kochen")).toBeVisible();
@@ -112,6 +112,45 @@ test("do I have: yes, no, probably, and a kind of food", async ({ page }) => {
 
   await page.getByRole("link", { name: "Bald essen" }).click();
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
-  await page.getByRole("link", { name: "Zurück zu Bald essen" }).click();
+  await page.getByRole("button", { name: "Zurück zu Bald essen" }).click();
   await expect(page).toHaveURL(new RegExp(`/h/${householdId}$`));
+});
+
+test("two draft ingredients share one category and are saved with their recipe", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await page.getByRole("link", { name: "Rezepte" }).click();
+  await page.getByRole("link", { name: "Rezept anlegen" }).click();
+  await page.getByLabel("Name").fill("Reiseteller");
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  const ingredient = page.getByLabel("Neue Zutat");
+  const categories = product.getByLabel("Kategorie", { exact: true });
+  await ingredient.fill("Xqz Reisemix");
+  await page.getByRole("option", { name: /^Neu: / }).click();
+  await product.getByRole("button", { name: "Kategorie hinzufügen" }).click();
+  await product.getByLabel("Name der Kategorie").fill("Reiseproviant");
+  await product.getByRole("button", { name: "Speichern" }).click();
+  const key = await categories.inputValue();
+  await product.getByRole("button", { name: "Anlegen & wählen" }).click();
+  await ingredient.fill("Xqz Reisebrot");
+  await page.getByRole("option", { name: /^Neu: / }).click();
+  await categories.selectOption({ label: "Reiseproviant" });
+  await expect(categories).toHaveValue(key);
+  await product.getByRole("button", { name: "Anlegen & wählen" }).click();
+  const catalog = async () => (await page.request.get(`/api/households/${id}/foods`)).json();
+  expect((await catalog()).categories).not.toContainEqual(expect.objectContaining({ key }));
+  const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
+  await page.getByRole("button", { name: "Speichern" }).click();
+  const response = await saved;
+  expect(
+    response
+      .request()
+      .postDataJSON()
+      .map((c: { type: string }) => c.type),
+  ).toEqual(["create_category", "create_food", "create_food", "save_recipe"]);
+  expect(
+    (await catalog()).foods.filter((f: { category: string }) => f.category === key),
+  ).toHaveLength(2);
+  await expect(page.getByRole("heading", { name: "Reiseteller" })).toBeVisible();
 });

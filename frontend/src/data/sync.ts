@@ -52,6 +52,7 @@ const LINK_COMMANDS = new Set<Command["type"]>([
 ]);
 
 const FOOD_COMMANDS = new Set<Command["type"]>([
+  "create_category",
   "create_food",
   "rename_food",
   "set_pack_size",
@@ -116,21 +117,37 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
   const sentIds = (householdId: string) =>
     entries.filter((e) => e.sent && e.householdId === householdId).map((e) => e.command.id);
 
+  // A malformed command from an older client can invalidate the whole request.
+  // Retry smaller batches in order so categories still precede their foods.
+  async function submit(householdId: string, commands: Command[]): Promise<void> {
+    try {
+      const results = await data.send(householdId, commands);
+      for (const result of results) {
+        if (result.status === "rejected") {
+          console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError && [400, 413, 422].includes(error.status))) throw error;
+      if (commands.length === 1) {
+        console.error("Speis: invalid command", commands[0]?.id, error);
+        return;
+      }
+      const middle = Math.floor(commands.length / 2);
+      await submit(householdId, commands.slice(0, middle));
+      await submit(householdId, commands.slice(middle));
+    }
+  }
+
   async function send(householdId: string, batch: readonly OutboxEntry[]): Promise<boolean> {
     const unsent = batch.filter((entry) => !entry.sent);
     for (const entry of batch) inFlight.add(entry.command.id);
     try {
-      if (unsent.length > 0) {
-        const results = await data.send(
+      if (unsent.length > 0)
+        await submit(
           householdId,
           unsent.map((entry) => entry.command),
         );
-        for (const result of results) {
-          if (result.status === "rejected") {
-            console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
-          }
-        }
-      }
       const done = new Set(batch.map((entry) => entry.command.id));
       const fresh = await refresh(householdId, done).catch(() => undefined);
       if (!fresh) {

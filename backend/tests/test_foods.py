@@ -1,3 +1,5 @@
+import asyncio
+
 import msgspec
 import pytest
 from litestar.testing import AsyncTestClient
@@ -9,6 +11,7 @@ from speis.config import Settings
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.sync import sync_foods
 from tests.conftest import MakeUser, main_household
+from tests.stock_helpers import Home, command
 
 MILK = str(built_in_food_id("milk"))
 
@@ -57,12 +60,82 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
     assert body["categories"][0] == {
         "key": "dairy",
         "name": {"de": "Milchprodukte & Eier", "en": "Dairy & eggs"},
-        "tile_bg": "#E3EEF4",
-        "tile_fg": "#2F5266",
+        "tile": "blue",
         "icon": "milk",
         "shelf_life_days": {"fridge": 7, "freezer": 60, "pantry": 30},
         "date_kind": "best_before",
+        "location_kind": "fridge",
     }
+
+
+async def test_custom_categories_are_reusable_and_scoped_to_the_household(
+    make_user: MakeUser,
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    ben = await Home.of(await make_user("Ben"))
+    create = command("create_category", name="  Für   Gäste  ")
+    key = create["id"]
+    food = command("create_food", name="Olivenmix", category=key, location_kind="pantry")
+    add = anna.add(food["id"], location_id=anna.pantry, expires_on=None)
+
+    assert [r["status"] for r in await anna.send(create, food, add, create)] == [
+        "applied",
+        "applied",
+        "applied",
+        "duplicate",
+    ]
+    assert (await anna.lots())[0]["expires_on"] is None
+
+    body = await catalog(anna.client)
+    assert next(c for c in body["categories"] if c["key"] == key)["name"] == {
+        "de": "Für Gäste",
+        "en": "Für Gäste",
+    }
+    assert next(food for food in body["foods"] if food["key"] == "cake")["category"] == "cake"
+    assert next(f for f in body["foods"] if f["id"] == food["id"])["category"] == key
+    assert key not in {category["key"] for category in (await catalog(ben.client))["categories"]}
+    assert (await ben.send(food))[0]["status"] == "rejected"
+
+
+async def test_custom_category_and_food_validation_rejects_bad_entries(
+    make_user: MakeUser,
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    bad_commands = [
+        command("create_category", name="   "),
+        command("create_category", name="Bad\x00Name"),
+        command("create_category", id=MILK, name="Squatted"),
+        command("create_food", name="Ghost", category="unknown_key", location_kind="pantry"),
+        command("create_food", name="Ghost", category=MILK, location_kind="pantry"),
+        command("create_food", name="Bad\x00Food", category="pantry", location_kind="pantry"),
+    ]
+
+    results = await anna.send(*bad_commands)
+
+    assert [(r["status"], r["reason"]) for r in results] == [
+        ("rejected", "invalid_entry"),
+    ] * len(bad_commands)
+
+
+async def test_new_built_in_categories_provide_shelf_life_estimates_for_custom_foods(
+    make_user: MakeUser,
+) -> None:
+    anna = await Home.of(await make_user("Anna"))
+    cake = command("create_food", name="Erdbeerkuchen", category="cake", location_kind="pantry")
+    salami = command(
+        "create_food",
+        name="Trüffelsalami",
+        category="cold_cuts",
+        location_kind="fridge",
+        date_kind="use_by",
+    )
+    assert [r["status"] for r in await anna.send(cake, salami)] == ["applied", "applied"]
+
+    body = await catalog(anna.client)
+    by_id = {food["id"]: food for food in body["foods"]}
+    assert by_id[cake["id"]]["predicted_days"][anna.pantry] == 3
+    assert by_id[cake["id"]]["predicted_days"][anna.fridge] == 4
+    assert by_id[salami["id"]]["predicted_days"][anna.fridge] == 7
 
 
 async def test_the_catalog_suggests_the_types_of_flour(make_user: MakeUser) -> None:
@@ -78,6 +151,36 @@ async def test_the_catalog_asks_for_the_variety_of_spices_and_tea(make_user: Mak
 
     asking = {food["key"] for food in body["foods"] if food["needs_variant"]}
     assert asking == {"spices", "tea"}
+
+
+async def test_catalog_sync_reclassifies_existing_flammkuchen_dough(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    home = await Home.of(await make_user("Anna"))
+    food_id = str(built_in_food_id("puff_pastry"))
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("update foods set category = 'frozen', name_de = 'Blätterteig' where id = :id"),
+            {"id": food_id},
+        )
+    await engine.dispose()
+    add = home.add(food_id, variant="Frischer Flammkuchenteig")
+    assert (await home.send(add))[0]["status"] == "applied"
+    before = await home.lots()
+
+    await run_sync_foods(settings.database_url)
+
+    assert await home.lots() == before
+    body = await catalog(home.client)
+    dough = next(food for food in body["foods"] if food["id"] == food_id)
+    group = next(
+        category for category in body["categories"] if category["key"] == dough["category"]
+    )
+    assert dough["name"] == {"de": "Frischer Teig", "en": "Fresh dough"}
+    assert group["key"] == "fresh_pasta"
+    assert group["name"]["en"] == "Fresh pasta & dough"
+    assert "Flammkuchenteig" in dough["variants"]
 
 
 async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None:
@@ -111,6 +214,8 @@ async def test_a_new_household_sees_the_starter_set(make_user: MakeUser) -> None
         ("BERT.GRILL OLIVEN.", "oil"),
         ("SUPREMA CALABRESE", "frozen_pizza"),
         ("Oliven", "olives"),
+        ("Frischer Flammkuchenteig", "puff_pastry"),
+        ("Blätterteig", "puff_pastry"),
     ],
 )
 async def test_search_finds_both_languages_and_spellings(
@@ -189,3 +294,47 @@ async def test_syncing_skips_a_custom_food_that_holds_a_new_built_in_id(
         ).one()
     await engine.dispose()
     assert tuple(row) == (None, household_id, "Tofu")
+
+
+async def test_same_category_from_two_devices_keeps_both_foods(make_user: MakeUser) -> None:
+    home = await Home.of(await make_user("Anna"))
+    first = command("create_category", name="  Für   Gäste ")
+    second = command("create_category", name="für gäste")
+    foods = [
+        command("create_food", name=name, category=category["id"], location_kind="pantry")
+        for name, category in [("Mix", first), ("Cracker", second)]
+    ]
+    await home.send(first, foods[0])
+    await home.send(second)
+    # A retried command and a later batch may both use the second phone's key.
+    assert [r["status"] for r in await home.send(second, foods[1])] == ["duplicate", "applied"]
+    body = await catalog(home.client)
+    assert [c["key"] for c in body["categories"] if c["name"]["de"].lower() == "für gäste"] == [
+        first["id"]
+    ]
+    by_id = {f["id"]: f for f in body["foods"]}
+    assert [by_id[f["id"]]["category"] for f in foods] == [first["id"], first["id"]]
+    other = await Home.of(await make_user("Ben"))
+    await other.send(command("create_category", name="Für Gäste"))
+    assert (await other.send(foods[1]))[0]["status"] == "rejected"
+    for label in ["Reste", "LEFTOVERS", "Fleisch"]:
+        assert (await home.send(command("create_category", name=label)))[0]["status"] == "rejected"
+
+
+async def test_concurrent_category_creations_resolve_in_the_same_batch(make_user: MakeUser) -> None:
+    home = await Home.of(await make_user("Anna"))
+
+    async def create(label: str, food_name: str) -> str:
+        category = command("create_category", name=label)
+        food = command(
+            "create_food", name=food_name, category=category["id"], location_kind="pantry"
+        )
+        assert [r["status"] for r in await home.send(category, food)] == ["applied", "applied"]
+        return food["id"]
+
+    ids = await asyncio.gather(create("Camping", "Mix"), create(" CAMPING ", "Bars"))
+    body = await catalog(home.client)
+    keys = [c["key"] for c in body["categories"] if c["name"]["en"].lower() == "camping"]
+    assert len(keys) == 1
+    by_id = {food["id"]: food for food in body["foods"]}
+    assert all(by_id[food_id]["category"] == keys[0] for food_id in ids)

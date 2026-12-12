@@ -4,10 +4,12 @@ import type { Lot } from "./apply";
 import {
   piecesIn,
   shoppingId,
+  toCategories,
   toFood,
   toFoods,
   toHistory,
   toHousehold,
+  toPendingFood,
   toReceipt,
   toRememberedLinks,
   toScanResult,
@@ -48,7 +50,26 @@ function food(id: string, de: string, extra: Partial<ApiFood> = {}): ApiFood {
 }
 
 const catalog: ApiCatalog = {
-  categories: [],
+  categories: [
+    {
+      key: "dairy",
+      name: { de: "Milchprodukte & Eier", en: "Dairy & eggs" },
+      tile: "blue",
+      icon: "milk",
+      shelf_life_days: { fridge: 7 },
+      date_kind: "best_before",
+      location_kind: "fridge",
+    },
+    {
+      key: "spreads",
+      name: { de: "Aufstriche", en: "Spreads" },
+      tile: "red",
+      icon: "jar",
+      shelf_life_days: { fridge: 30, pantry: 90 },
+      date_kind: "best_before",
+      location_kind: "fridge",
+    },
+  ],
   foods: [
     food("cream", "Sahne", { add_count: 9 }),
     food("milk", "Milch", { add_count: 3 }),
@@ -512,5 +533,39 @@ describe("toFood", () => {
     expect(toFood(food("milk", "Milch", { icon: "milk" })).icon).toBe("milk");
     expect(toFood(food("kale", "Grünkohl", { icon: "kale-from-a-newer-server" })).icon).toBeNull();
     expect(toFood(food("own", "Omas Soße", { custom: true, icon: null })).icon).toBeNull();
+  });
+
+  it("falls back to grey tile for custom categories", () => {
+    const customKey = "00000000-0000-4000-8000-000000000099";
+    const pending = toPendingFood(
+      {
+        type: "create_food",
+        id: "f1",
+        occurred_at: "2026-12-04T18:00:00+01:00",
+        name: "Olivenmix",
+        category: customKey,
+        location_kind: "pantry",
+      },
+      toCategories(catalog, []),
+    );
+    expect(pending.tile).toBe("grey");
+    expect(pending.kindDays).toEqual({});
+  });
+});
+
+describe("toCategories", () => {
+  it("appends pending custom categories sorted by name and deduplicates synced ones", () => {
+    const at = "2026-12-04T18:00:00+01:00";
+    const categories = toCategories(catalog, [
+      { type: "create_category", id: "c2", occurred_at: at, name: "  Vorrat   Gäste " },
+      { type: "create_category", id: "c1", occurred_at: at, name: "apéro" },
+      { type: "create_category", id: "dairy", occurred_at: at, name: "Duplicate" },
+    ]);
+    expect(categories.map((c) => [c.key, c.name.de, c.tile, c.icon])).toEqual([
+      ["dairy", "Milchprodukte & Eier", "blue", "milk"],
+      ["spreads", "Aufstriche", "red", "jar"],
+      ["c1", "apéro", "grey", null],
+      ["c2", "Vorrat Gäste", "grey", null],
+    ]);
   });
 });

@@ -8,25 +8,19 @@ LocationKind = Literal["fridge", "freezer", "pantry", "other"]
 StockKind = Literal["fridge", "freezer", "pantry"]
 Level = Literal["full", "half", "low"]
 DateKind = Literal["use_by", "best_before"]
-Category = Literal[
-    "dairy",
-    "cheese",
-    "meat",
-    "fish",
-    "vegetables",
-    "fruit",
-    "bread",
-    "frozen",
-    "leftovers",
-    "pantry",
-    "spices",
-    "canned",
-    "spreads",
-    "sauces",
-    "snacks",
-    "drinks",
-    "petfood",
+TileHue = Literal[
+    "cream",
+    "green",
+    "peach",
+    "lilac",
+    "blue",
+    "red",
+    "butter",
+    "amber",
+    "grey",
+    "tin",
 ]
+Category = Annotated[str, Meta(min_length=1, max_length=60)]
 
 VARIANT_LENGTH = 40
 Variant = Annotated[str, Meta(max_length=VARIANT_LENGTH)]

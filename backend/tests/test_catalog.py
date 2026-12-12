@@ -13,6 +13,10 @@ def test_the_catalog_file_is_valid() -> None:
     assert len(catalog.foods) >= 150
     assert {food.category for food in catalog.foods} == {c.key for c in catalog.categories}
     assert all(food.shelf_life_days.__getattribute__(food.location) for food in catalog.foods)
+    assert all(
+        category.shelf_life_days.__getattribute__(category.location)
+        for category in catalog.categories
+    )
 
 
 def test_fresh_meat_fish_and_cream_default_to_use_by() -> None:
@@ -35,6 +39,20 @@ def test_a_catalog_with_duplicate_keys_is_rejected() -> None:
 
     with pytest.raises(msgspec.ValidationError, match="unique"):
         msgspec.convert(data, Catalog)
+
+
+def test_a_catalog_with_unknown_or_duplicate_categories_is_rejected() -> None:
+    raw = msgspec.yaml.encode(load_catalog())
+
+    dup = msgspec.yaml.decode(raw)
+    dup["categories"].append(dup["categories"][0])
+    with pytest.raises(msgspec.ValidationError, match="category keys must be unique"):
+        msgspec.convert(dup, Catalog)
+
+    unknown = msgspec.yaml.decode(raw)
+    unknown["foods"][0]["category"] = "nonexistent"
+    with pytest.raises(msgspec.ValidationError, match="unknown categories"):
+        msgspec.convert(unknown, Catalog)
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFoods } from "../data/queries";
+import { useCategoryName, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, searchFoods } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
@@ -157,7 +157,13 @@ export function FoodSearchPanel({
             <FoodGrid foods={foods} onPick={onPick} limit={16} />
           </>
         ) : (
-          <FoodMatches foods={foods} query={query} onPick={onPick} onCreate={onCreate} />
+          <FoodMatches
+            householdId={householdId}
+            foods={foods}
+            query={query}
+            onPick={onPick}
+            onCreate={onCreate}
+          />
         )}
       </div>
     </>
@@ -241,7 +247,13 @@ export function InlineFoodSearch({
       {query.trim() === "" ? (
         children
       ) : foods ? (
-        <FoodMatches foods={foods} query={query} onPick={pick} onCreate={create} />
+        <FoodMatches
+          householdId={householdId}
+          foods={foods}
+          query={query}
+          onPick={pick}
+          onCreate={create}
+        />
       ) : (
         <FoodGridSkeleton />
       )}
@@ -311,11 +323,13 @@ function pickFirst(
 
 /** The foods matching what was typed, and a new food when none is called exactly that. */
 function FoodMatches({
+  householdId,
   foods,
   query,
   onPick,
   onCreate,
 }: {
+  householdId: string;
   foods: readonly FoodChoice[];
   query: string;
   onPick: (food: FoodChoice) => void;
@@ -323,6 +337,7 @@ function FoodMatches({
 }) {
   const { t } = useTranslation();
   const name = useName();
+  const categoryName = useCategoryName(householdId);
   const language = useLanguage();
   const text = query.trim();
   const matches = useMemo(() => searchFoods(foods, query, language), [foods, query, language]);
@@ -351,7 +366,7 @@ function FoodMatches({
             <span className="flex-1">
               {name(food.names)}
               <span className="block text-xs font-semibold text-ink-2">
-                {t(`category.${food.category}`)}
+                {categoryName(food.category)}
               </span>
             </span>
           </button>

@@ -46,7 +46,7 @@ import {
 import { type CameraStatus, useCamera } from "../../../add/useCamera";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { ApiError } from "../../../data/api";
-import { newId, nowIso } from "../../../data/commands";
+import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
 import {
   keys,
@@ -404,7 +404,8 @@ function Unpack() {
     toastAdded(t("flows.quick.added", { count: addedCount(entries) }), since);
   };
 
-  const addNewProduct = ({ food, create, location, expiry }: NewProductAdd) => {
+  const addNewProduct = (product: NewProductAdd) => {
+    const { food, location, expiry } = product;
     const barcode = newProduct?.barcode;
     const shoppingItem =
       newProduct && "shoppingItem" in newProduct ? newProduct.shoppingItem : undefined;
@@ -418,7 +419,7 @@ function Unpack() {
       ...(barcode ? { barcode } : {}),
       ...(expiry ? { expiry: { ...expiry, estimated: false } } : {}),
       ...(shoppingItem ? { shoppingItem } : {}),
-      before: [create],
+      before: creationCommands(product),
     });
     setOverlay(null);
   };
@@ -504,6 +505,7 @@ function Unpack() {
     return (
       <ReceiptList
         rows={review.rows}
+        pendingCreates={review.pendingCreates}
         missing={review.missing}
         householdId={householdId}
         locations={household.locations}
@@ -816,10 +818,10 @@ function Unpack() {
           showDate={false}
           onBack={() => setOverlay({ kind: "notThis", id: fixingNew.entry?.id ?? "" })}
           onPickExisting={(food) => fixingNew.entry && fixEntry(fixingNew.entry, food)}
-          onAdd={({ food, create }) => {
+          onAdd={(product) => {
             if (!fixingNew.entry) return;
-            send(create);
-            fixEntry(fixingNew.entry, food);
+            send(...creationCommands(product));
+            fixEntry(fixingNew.entry, product.food);
           }}
         />
       )}
