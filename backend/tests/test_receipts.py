@@ -2,6 +2,7 @@ import random
 import time
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -478,13 +479,8 @@ async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
 async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    searched: list[str] = []
-
-    async def counted(session: object, household_id: object, text: str, limit: int) -> list:
-        searched.append(text)
-        return []
-
-    monkeypatch.setattr(routes, "search_foods", counted)
+    search = AsyncMock(return_value=[])
+    monkeypatch.setattr(routes, "search_foods", search)
     items = [f"A{n:04d}  1,00 B" for n in range(routes.MAX_LINES + 1)]
 
     response = await anna.read_receipt(receipt_pdf(*items))
@@ -493,7 +489,7 @@ async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
     assert response.status_code == 413
     assert response.json()["detail"] == "receipt_too_large"
     assert fits.status_code == 200
-    assert len(searched) == routes.MAX_LINES
+    assert search.await_count == routes.MAX_LINES
 
 
 async def test_an_upload_over_the_limit_is_refused_as_too_large(anna: Home) -> None:
@@ -530,14 +526,8 @@ async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> N
 async def test_a_text_printed_twice_is_one_row_searched_once(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    searched: list[str] = []
-    search = routes.search_foods
-
-    async def counted(session: object, household_id: object, text: str, limit: int) -> object:
-        searched.append(text)
-        return await search(session, household_id, text, limit)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(routes, "search_foods", counted)
+    search = AsyncMock(wraps=routes.search_foods)
+    monkeypatch.setattr(routes, "search_foods", search)
 
     response = await anna.read_receipt(
         receipt_pdf("MILCH  1,19 B", "BROT  2,49 B", "MILCH  1,19 B")
@@ -545,4 +535,4 @@ async def test_a_text_printed_twice_is_one_row_searched_once(
 
     items = [(item["text"], item["units"]) for item in response.json()["items"]]
     assert items == [("MILCH", 2), ("BROT", 1)]
-    assert searched == ["MILCH", "BROT"]
+    assert [call.args[2] for call in search.await_args_list] == ["MILCH", "BROT"]

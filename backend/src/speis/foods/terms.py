@@ -20,9 +20,13 @@ _SEARCH = text(
     cross join query
     left join food_habits h on h.food_id = t.food_id and h.household_id = :household_id
     where (t.household_id is null or t.household_id = :household_id)
-      and (t.term % query.q or query.q <% t.term or starts_with(t.term, query.q))
+      and t.food_id <> all(cast(:excluded as uuid[]))
+      and (t.food_id = :preferred or t.term % query.q or query.q <% t.term
+           or starts_with(t.term, query.q))
     group by t.food_id, h.add_count
-    order by max(
+    order by (cast(:preferred as uuid) is not null and bool_or(t.term = query.q)) desc,
+      (t.food_id = :preferred) desc,
+      max(
         greatest(similarity(t.term, query.q), word_similarity(query.q, t.term))
         + case when starts_with(t.term, query.q) or starts_with(query.q, t.term || ' ')
             then 0.5 else 0 end
@@ -51,9 +55,28 @@ async def insert_terms(
         )
 
 
-async def search_foods(db: AsyncSession, household_id: UUID, q: str, limit: int) -> list[UUID]:
+async def search_foods(
+    db: AsyncSession,
+    household_id: UUID,
+    q: str,
+    limit: int,
+    *,
+    preferred: UUID | None = None,
+    excluded: frozenset[UUID] = frozenset(),
+) -> list[UUID]:
     """Built-in and household foods whose terms resemble `q`, best match first. A term that `q`
     starts with as a whole word counts like a prefix, in typed search and on receipts alike: the
     first word names the product and the rest its variety, so "YOPRO BLAUBEERE" and "Gouda jung"
     find YoPro and Gouda, not Blaubeeren and Joghurt."""
-    return list(await db.scalars(_SEARCH, {"q": q, "household_id": household_id, "limit": limit}))
+    return list(
+        await db.scalars(
+            _SEARCH,
+            {
+                "q": q,
+                "household_id": household_id,
+                "limit": limit,
+                "preferred": preferred,
+                "excluded": list(excluded),
+            },
+        )
+    )

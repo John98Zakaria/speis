@@ -79,7 +79,8 @@ async def empty_tables(settings: Settings) -> None:
         tables = await connection.scalars(
             text(
                 "select tablename from pg_tables"
-                " where schemaname = 'public' and tablename <> 'alembic_version'"
+                " where schemaname = 'public'"
+                " and tablename not in ('alembic_version', 'retail_barcodes')"
             )
         )
         await connection.execute(text(f"truncate {', '.join(tables)} cascade"))
