@@ -1,42 +1,33 @@
-import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { PublicLayout } from "./PublicLayout";
+import { localizedPath, type PublicPath } from "./publicPaths";
 
 export function LegalPage({
-  metaTitle,
+  path,
   title,
   children,
 }: {
-  metaTitle: string;
+  path: PublicPath;
   title: string;
   children: ReactNode;
 }) {
-  const { t } = useTranslation();
-  useEffect(() => {
-    document.title = metaTitle;
-  }, [metaTitle]);
-
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith("de") ? "de" : "en";
   return (
-    <PublicLayout>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-extrabold text-brand-ink hover:underline"
+    <PublicLayout path={path}>
+      <main className="site-width legal-reading">
+        <a
+          className="inline-flex min-h-11 items-center gap-2 font-extrabold"
+          href={localizedPath("/", lang)}
         >
           <Icon name="back" size={16} />
-          <span>{t("legal.backHome")}</span>
-        </Link>
-
-        <h1 className="mt-4 mb-2 text-[30px] font-extrabold leading-[1.15] tracking-[-0.02em] sm:text-[36px]">
-          {title}
-        </h1>
-        <p className="m-0 text-sm font-semibold text-ink-2">{t("legal.lastUpdated")}</p>
-
-        <div className="mt-8 flex flex-col gap-6 rounded-[24px] border border-line bg-card p-6 sm:p-8">
-          {children}
-        </div>
+          {t("legal.backHome")}
+        </a>
+        <h1>{title}</h1>
+        <p>{t("legal.lastUpdated")}</p>
+        <article>{children}</article>
       </main>
     </PublicLayout>
   );

@@ -8,6 +8,7 @@ import { OfflineBanner } from "../../../ui/OfflineBanner";
 import { PendingMarker } from "../../../ui/PendingMarker";
 
 export const Route = createFileRoute("/h/$householdId")({
+  ssr: false,
   beforeLoad: async ({ context, params, location }) => {
     const query = meQuery(context.speis.data);
     let me = await context.queryClient.ensureQueryData(query);

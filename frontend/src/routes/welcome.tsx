@@ -8,6 +8,7 @@ import { CreateOrJoin, HomeScreen, Reminder, Tour } from "../welcome/steps";
 const STEPS: readonly WelcomeStep[] = WELCOME_STEPS;
 
 export const Route = createFileRoute("/welcome")({
+  ssr: false,
   validateSearch: (search: Record<string, unknown>): { step?: WelcomeStep } =>
     STEPS.includes(search.step as WelcomeStep) ? { step: search.step as WelcomeStep } : {},
   beforeLoad: async ({ context }) => {

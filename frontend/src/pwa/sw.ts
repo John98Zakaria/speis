@@ -7,15 +7,24 @@ import {
 } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
 
+import { publicLanguage } from "../welcome/publicPaths";
+
 declare let self: ServiceWorkerGlobalScope;
 
 /** What the server sends, as `notifications/push.py` `Push`. */
 type Push = { title: string; body: string; url: string; tag: string };
 
-precacheAndRoute(self.__WB_MANIFEST);
+precacheAndRoute(self.__WB_MANIFEST, {
+  // Match Litestar even when a shared public URL has a query string or trailing slash.
+  urlManipulation: ({ url }) => {
+    const path = url.pathname.replace(/\/$/, "") || "/";
+    if (!publicLanguage(path)) return [];
+    return [new URL(path === "/" ? "/index.html" : `${path}.html`, url)];
+  },
+});
 cleanupOutdatedCaches();
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/api\//] }),
+  new NavigationRoute(createHandlerBoundToURL("/app.html"), { denylist: [/^\/api\//] }),
 );
 
 // A new version takes over at once, and `update.ts` reloads the open pages onto it.

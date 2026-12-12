@@ -1,366 +1,231 @@
-import { Link } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { EMAIL_STORES, PHOTO_STORES, RECEIPT_STORES, ReceiptStores } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
+import { shortNames } from "../ui/model";
+import { Tile } from "../ui/parts";
 import { PublicLayout } from "./PublicLayout";
+
+function StartLink({ bottom = false }: { bottom?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <a
+      className="site-start pressable"
+      href="/login"
+      id={bottom ? "landing-bottom-cta" : "landing-hero-cta"}
+    >
+      {t(bottom ? "landing.cta.button" : "landing.hero.ctaPrimary")}
+      <Icon name="down" className="-rotate-90" />
+    </a>
+  );
+}
+
+function PantryPreview() {
+  const { t } = useTranslation();
+  return (
+    <div className="pantry-photo">
+      <img
+        src="/groceries-800.webp"
+        srcSet="/groceries-800.webp 800w, /groceries-1280.webp 1280w"
+        sizes="(max-width: 759px) 94vw, (max-width: 1250px) 46vw, 560px"
+        alt=""
+        fetchPriority="high"
+        width="800"
+        height="800"
+      />
+      <svg className="sun-marks" viewBox="0 0 66 64" aria-hidden="true">
+        <path
+          d="M9 29Q14 10 20 3M26 38Q43 18 53 15M37 54Q50 49 63 50"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+      </svg>
+      <aside className="pantry-note" aria-label={t("landing.hero.previewTitle")}>
+        <div className="flex items-center gap-2">
+          <Icon name="bell" size={18} />
+          <strong>{t("landing.hero.previewTitle")}</strong>
+          <span className="note-count">3</span>
+        </div>
+        <ul>
+          {(
+            [
+              ["tomato", "green", 1],
+              ["leafy-green", "green", 2],
+              ["milk", "blue", 3],
+            ] as const
+          ).map(([icon, tile, n]) => (
+            <li key={icon}>
+              <Tile
+                icon={icon}
+                tile={tile}
+                size="sm"
+                short={shortNames(t(`landing.hero.previewItem${n}`))}
+              />
+              {t(`landing.hero.previewItem${n}`)}
+              <span className="expiry-label">{t(`landing.hero.previewItem${n}Meta`)}</span>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    </div>
+  );
+}
+
+function ReceiptGuide() {
+  const { t } = useTranslation();
+  return (
+    <section className="site-band" id="ereceipts">
+      <div className="site-width site-pair">
+        <div className="receipt-scene" id="ocr" aria-hidden="true">
+          <div className="paper">
+            <strong>
+              <Icon name="scan" size={21} />
+              {t("landing.ocr.mockHeader")}
+            </strong>
+            {([1, 2, 3] as const).map((n) => (
+              <div key={n}>
+                <span>{t(`landing.ocr.mockLine${n}`)}</span>
+                {t(`landing.ocr.mockFood${n}`)}
+                <Icon name="check" size={18} />
+              </div>
+            ))}
+            <div className="paper-code" />
+          </div>
+        </div>
+        <div>
+          <h2>{t("landing.ocr.title")}</h2>
+          <p>{t("landing.ocr.body")}</p>
+          {(
+            [
+              ["camera", "ocr", PHOTO_STORES],
+              ["receipt", "pdf", RECEIPT_STORES],
+              ["mail", "mail", EMAIL_STORES],
+            ] as const
+          ).map(([icon, key, stores]) => (
+            <details key={key} className="receipt-method" name="receipts" open={key === "ocr"}>
+              <summary>
+                <Icon name={icon} size={22} />
+                {t(`landing.ereceipts.${key}Title`)}
+                <Icon name="plus" className="ml-auto" />
+              </summary>
+              <p>{t(`landing.ereceipts.${key}Body`)}</p>
+              <ReceiptStores stores={stores} label={t("landing.ereceipts.storesLabel")} />
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Shopping() {
+  const { t } = useTranslation();
+  return (
+    <section id="shopping" className="site-width site-pair">
+      <div>
+        <h2>{t("landing.shopping.title")}</h2>
+        <p>{t("landing.shopping.body")}</p>
+        <h3>{t("landing.shopping.liveTitle")}</h3>
+        <p>{t("landing.shopping.liveBody")}</p>
+      </div>
+      <div className="shopping-scene">
+        <div className="shopping-preview">
+          <strong>
+            <span />
+            {t("landing.shopping.mockStatus")}
+          </strong>
+          <ul>
+            {(
+              [
+                ["milk", "blue", 1],
+                ["bread-loaf", "cream", 2],
+                ["sprout", "green", 3],
+              ] as const
+            ).map(([icon, tile, n]) => (
+              <li key={icon}>
+                <Tile
+                  icon={icon}
+                  tile={tile}
+                  size="md"
+                  short={shortNames(t(`landing.shopping.mockItem${n}`))}
+                />
+                <div>
+                  <b>{t(`landing.shopping.mockItem${n}`)}</b>
+                  <span>{t(`landing.shopping.mockClaim${n}`)}</span>
+                </div>
+                {n === 1 && <Icon name="check" className="ml-auto" size={22} />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function Landing() {
   const { t } = useTranslation();
-  useEffect(() => {
-    document.title = t("landing.metaTitle");
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) {
-      meta.setAttribute("content", t("landing.metaDescription"));
-    }
-  }, [t]);
-
   return (
-    <PublicLayout landing>
-      <main id="top">
-        {/* Hero */}
-        <section className="mx-auto max-w-5xl px-5 pt-12 pb-14 sm:px-8 sm:pt-18 sm:pb-20">
-          <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
-            <div className="flex flex-col items-start gap-5">
-              <h1 className="m-0 text-[36px] font-extrabold leading-[1.08] tracking-[-0.025em] sm:text-[48px]">
-                {t("landing.hero.title")}
-              </h1>
-              <p className="m-0 max-w-xl text-[17px] leading-relaxed text-ink-2 sm:text-lg">
-                {t("landing.hero.subtitle")}
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Link
-                  to="/login"
-                  id="landing-hero-cta"
-                  className="pressable inline-flex min-h-[52px] items-center gap-2 rounded-2xl bg-brand px-6 text-base font-extrabold text-white shadow-sm"
-                >
-                  <span>{t("landing.hero.ctaPrimary")}</span>
-                  <Icon name="chevronRight" size={18} />
-                </Link>
-                <a
-                  href="#problem"
-                  id="landing-hero-secondary"
-                  className="pressable inline-flex min-h-[52px] items-center rounded-2xl border border-line bg-card px-5 text-base font-extrabold text-ink hover:border-brand/40"
-                >
-                  {t("landing.hero.ctaSecondary")}
-                </a>
-              </div>
+    <PublicLayout path="/">
+      <main>
+        <section className="site-width pantry-hero">
+          <div>
+            <h1>
+              {t("landing.hero.title")}{" "}
+              <em>
+                {t("landing.hero.accent")}
+                <svg aria-hidden="true" viewBox="0 0 300 18" preserveAspectRatio="none">
+                  <path fill="currentColor" d="M1 14C54 2 203 -6 296 10q8 4 0 5C202 5 76 9 5 18Z" />
+                </svg>
+              </em>
+            </h1>
+            <p>{t("landing.hero.subtitle")}</p>
+            <div className="hero-actions">
+              <StartLink />
+              <a href="#problem" id="landing-hero-secondary">
+                {t("landing.hero.ctaSecondary")} <Icon name="down" size={17} />
+              </a>
             </div>
-
-            {/* Eat-soon preview card */}
-            <div
-              aria-hidden="true"
-              className="rounded-[24px] border border-line bg-card p-5 shadow-sm sm:p-6"
-            >
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-                    <Icon name="leaf" size={18} />
-                  </span>
-                  <span className="text-base font-extrabold">{t("landing.hero.previewTitle")}</span>
-                </div>
-                <span className="rounded-full bg-amber-fill/35 px-3 py-1 text-xs font-extrabold text-amber-ink">
-                  {t("landing.hero.previewBadge")}
+          </div>
+          <PantryPreview />
+        </section>
+        <div className="store-line site-width">
+          <span>{t("landing.hero.stores")}</span>
+          <ReceiptStores
+            stores={[...RECEIPT_STORES, ...PHOTO_STORES.filter((store) => store.key === "aldi")]}
+          />
+        </div>
+        <section id="problem" className="site-width how-it-works">
+          <h2>{t("landing.problem.title")}</h2>
+          <div>
+            {(
+              [
+                ["scan", 1],
+                ["fridgeCheck", 2],
+                ["basket", 3],
+              ] as const
+            ).map(([icon, n]) => (
+              <article key={icon}>
+                <span>
+                  <Icon name={icon} size={29} strokeWidth={1.8} />
                 </span>
-              </div>
-
-              <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-                {(
-                  [
-                    [1, "bg-danger"],
-                    [2, "bg-amber-fill"],
-                    [3, "bg-brand"],
-                  ] as const
-                ).map(([item, color]) => (
-                  <li
-                    key={item}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-4 py-3"
-                  >
-                    <div>
-                      <p className="m-0 text-[15px] font-extrabold">
-                        {t(`landing.hero.previewItem${item}`)}
-                      </p>
-                      <p className="m-0 text-xs font-semibold text-ink-2">
-                        {t(`landing.hero.previewItem${item}Meta`)}
-                      </p>
-                    </div>
-                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`} />
-                  </li>
-                ))}
-              </ul>
-            </div>
+                <h3>{t(`landing.problem.card${n}Title`)}</h3>
+                <p>{t(`landing.problem.card${n}Body`)}</p>
+              </article>
+            ))}
           </div>
         </section>
-
-        {/* Problem & Manual Tracking Friction */}
-        <section id="problem" className="border-t border-line/70 bg-card/60 py-14 sm:py-20">
-          <div className="mx-auto max-w-5xl px-5 sm:px-8">
-            <div className="max-w-2xl">
-              <SectionIntro section="problem" />
-            </div>
-
-            <div className="mt-8 grid gap-5 md:grid-cols-3">
-              <article className="rounded-[20px] border border-line bg-card p-5">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-chip text-chip-ink">
-                  <Icon name="bin" size={20} />
-                </span>
-                <h3 className="mt-4 mb-0 text-lg font-extrabold">
-                  {t("landing.problem.card1Title")}
-                </h3>
-                <p className="mt-2 mb-0 text-sm leading-relaxed text-ink-2">
-                  {t("landing.problem.card1Body")}
-                </p>
-              </article>
-
-              <article className="rounded-[20px] border border-line bg-card p-5">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-chip text-chip-ink">
-                  <Icon name="basket" size={20} />
-                </span>
-                <h3 className="mt-4 mb-0 text-lg font-extrabold">
-                  {t("landing.problem.card2Title")}
-                </h3>
-                <p className="mt-2 mb-0 text-sm leading-relaxed text-ink-2">
-                  {t("landing.problem.card2Body")}
-                </p>
-              </article>
-
-              <article className="rounded-[20px] border border-line bg-brand-soft/65 p-5">
-                <p className="m-0 text-xs font-extrabold uppercase tracking-[0.08em] text-brand-ink">
-                  {t("landing.problem.frictionEyebrow")}
-                </p>
-                <h3 className="mt-2 mb-0 text-lg font-extrabold text-ink">
-                  {t("landing.problem.frictionTitle")}
-                </h3>
-                <p className="mt-2 mb-0 text-sm leading-relaxed text-ink-2">
-                  {t("landing.problem.frictionBody")}
-                </p>
-              </article>
-            </div>
+        <ReceiptGuide />
+        <Shopping />
+        <section className="site-width site-cta">
+          <div>
+            <h2>{t("landing.cta.title")}</h2>
+            <p>{t("landing.cta.body")}</p>
           </div>
-        </section>
-
-        {/* Receipt OCR & Barcode Scan */}
-        <section id="ocr" className="py-14 sm:py-20">
-          <div className="mx-auto grid max-w-5xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-2 lg:gap-12">
-            <div>
-              <SectionIntro section="ocr" />
-
-              <ul className="mt-6 mb-0 flex list-none flex-col gap-3 p-0">
-                {(["point1", "point2", "point3"] as const).map((key) => (
-                  <li key={key} className="flex items-start gap-3 text-sm font-semibold text-ink">
-                    <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
-                      <Icon name="check" size={14} strokeWidth={2.5} />
-                    </span>
-                    <span className="leading-relaxed">{t(`landing.ocr.${key}`)}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-6">
-                <ReceiptStores stores={PHOTO_STORES} />
-              </div>
-            </div>
-
-            {/* OCR Mockup */}
-            <div
-              aria-hidden="true"
-              className="rounded-[24px] border border-line bg-card p-5 shadow-sm sm:p-6"
-            >
-              <div className="mb-4 flex items-center justify-between gap-2 border-b border-divider pb-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-                    <Icon name="camera" size={18} />
-                  </span>
-                  <span className="text-sm font-extrabold">{t("landing.ocr.mockHeader")}</span>
-                </div>
-                <Icon name="receipt" size={18} className="text-ink-2" />
-              </div>
-
-              <div className="flex flex-col gap-2.5">
-                {(
-                  [
-                    ["mockLine1", "mockFood1"],
-                    ["mockLine2", "mockFood2"],
-                    ["mockLine3", "mockFood3"],
-                  ] as const
-                ).map(([rawKey, foodKey]) => (
-                  <div
-                    key={rawKey}
-                    className="flex items-center justify-between gap-3 rounded-2xl bg-canvas/80 px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="m-0 truncate font-mono text-[11px] font-bold tracking-wide text-ink-2">
-                        {t(`landing.ocr.${rawKey}`)}
-                      </p>
-                      <p className="m-0 mt-0.5 text-sm font-extrabold text-ink">
-                        {t(`landing.ocr.${foodKey}`)}
-                      </p>
-                    </div>
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
-                      <Icon name="check" size={14} strokeWidth={2.5} />
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-brand py-3 text-sm font-extrabold text-white">
-                <Icon name="plus" size={16} />
-                <span>{t("landing.ocr.mockAction")}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* eReceipts: PDF Import & Email Forwarder */}
-        <section id="ereceipts" className="border-t border-line/70 bg-card/60 py-14 sm:py-20">
-          <div className="mx-auto max-w-5xl px-5 sm:px-8">
-            <div className="max-w-2xl">
-              <SectionIntro section="ereceipts" />
-            </div>
-
-            <div className="mt-8 grid gap-5 md:grid-cols-2">
-              <article className="flex flex-col justify-between gap-5 rounded-[22px] border border-line bg-card p-6">
-                <div>
-                  <span className="flex size-11 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-                    <Icon name="receipt" size={22} />
-                  </span>
-                  <h3 className="mt-4 mb-0 text-xl font-extrabold">
-                    {t("landing.ereceipts.pdfTitle")}
-                  </h3>
-                  <p className="mt-2 mb-0 text-sm leading-relaxed text-ink-2">
-                    {t("landing.ereceipts.pdfBody")}
-                  </p>
-                </div>
-                <div className="border-t border-divider pt-4">
-                  <ReceiptStores
-                    stores={RECEIPT_STORES}
-                    label={t("landing.ereceipts.storesLabel")}
-                  />
-                </div>
-              </article>
-
-              <article className="flex flex-col justify-between gap-5 rounded-[22px] border border-line bg-card p-6">
-                <div>
-                  <span className="flex size-11 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-                    <Icon name="mail" size={22} />
-                  </span>
-                  <h3 className="mt-4 mb-0 text-xl font-extrabold">
-                    {t("landing.ereceipts.mailTitle")}
-                  </h3>
-                  <p className="mt-2 mb-0 text-sm leading-relaxed text-ink-2">
-                    {t("landing.ereceipts.mailBody")}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-3 border-t border-divider pt-4">
-                  <div className="inline-flex items-center gap-2 self-start rounded-xl bg-canvas px-3 py-1.5 font-mono text-xs font-bold text-ink">
-                    <Icon name="mail" size={14} className="text-brand-ink" />
-                    <span>{t("landing.ereceipts.mailChip")}</span>
-                  </div>
-                  <ReceiptStores stores={EMAIL_STORES} label={t("landing.ereceipts.storesLabel")} />
-                </div>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        {/* Shopping List & "I'm shopping" */}
-        <section id="shopping" className="py-14 sm:py-20">
-          <div className="mx-auto grid max-w-5xl items-center gap-10 px-5 sm:px-8 lg:grid-cols-2 lg:gap-12">
-            {/* Live shopping trip mockup */}
-            <div
-              aria-hidden="true"
-              className="order-2 rounded-[24px] border border-line bg-card p-5 shadow-sm sm:p-6 lg:order-1"
-            >
-              <div className="rounded-2xl bg-basket px-4 py-3">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-brand-ink">
-                  <Icon name="basket" size={18} />
-                  <span>{t("landing.shopping.mockStatus")}</span>
-                </div>
-                <p className="m-0 mt-0.5 text-xs font-semibold text-ink-2">
-                  {t("landing.shopping.mockHint")}
-                </p>
-              </div>
-
-              <ul className="m-0 mt-4 flex list-none flex-col gap-2.5 p-0">
-                <li className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-4 py-3">
-                  <span className="text-[15px] font-extrabold">
-                    {t("landing.shopping.mockItem1")}
-                  </span>
-                  <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-extrabold text-brand-ink">
-                    {t("landing.shopping.mockClaim1")}
-                  </span>
-                </li>
-                <li className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-4 py-3">
-                  <span className="text-[15px] font-extrabold">
-                    {t("landing.shopping.mockItem2")}
-                  </span>
-                  <span className="rounded-full border border-line bg-card px-3 py-1 text-xs font-extrabold text-ink">
-                    {t("landing.shopping.mockClaim2")}
-                  </span>
-                </li>
-                <li className="flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-4 py-3">
-                  <span className="text-[15px] font-extrabold">
-                    {t("landing.shopping.mockItem3")}
-                  </span>
-                  <span className="rounded-full bg-amber-fill/35 px-3 py-1 text-xs font-extrabold text-amber-ink">
-                    {t("landing.shopping.mockBadge3")}
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="order-1 lg:order-2">
-              <SectionIntro section="shopping" />
-              <div className="mt-6 rounded-[20px] border border-line bg-card p-5">
-                <h3 className="m-0 text-lg font-extrabold text-brand-ink">
-                  {t("landing.shopping.liveTitle")}
-                </h3>
-                <p className="mt-2 mb-0 text-sm leading-relaxed text-ink-2">
-                  {t("landing.shopping.liveBody")}
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Closing CTA */}
-        <section className="mx-auto max-w-5xl px-5 pb-16 sm:px-8 sm:pb-24">
-          <div className="flex flex-col items-start justify-between gap-6 rounded-[28px] bg-brand px-6 py-10 text-white sm:flex-row sm:items-center sm:px-10 sm:py-12">
-            <div className="max-w-xl">
-              <h2 className="m-0 text-[26px] font-extrabold leading-[1.15] sm:text-[32px]">
-                {t("landing.cta.title")}
-              </h2>
-              <p className="mt-2.5 mb-0 text-base leading-relaxed text-white/85">
-                {t("landing.cta.body")}
-              </p>
-            </div>
-            <Link
-              to="/login"
-              id="landing-bottom-cta"
-              className="pressable inline-flex min-h-[52px] shrink-0 items-center gap-2 rounded-2xl bg-white px-6 text-base font-extrabold text-brand"
-            >
-              <span>{t("landing.cta.button")}</span>
-              <Icon name="chevronRight" size={18} />
-            </Link>
-          </div>
+          <StartLink bottom />
         </section>
       </main>
     </PublicLayout>
-  );
-}
-function SectionIntro({ section }: { section: "problem" | "ocr" | "ereceipts" | "shopping" }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <p className="m-0 text-xs font-extrabold uppercase tracking-[0.08em] text-brand-ink">
-        {t(`landing.${section}.eyebrow`)}
-      </p>
-      <h2 className="mt-2 mb-0 text-[28px] font-extrabold leading-[1.15] tracking-[-0.02em] sm:text-[34px]">
-        {t(`landing.${section}.title`)}
-      </h2>
-      <p className="mt-3 mb-0 text-base leading-relaxed text-ink-2">
-        {t(`landing.${section}.body`)}
-      </p>
-    </>
   );
 }

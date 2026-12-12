@@ -1027,81 +1027,72 @@
   },
   "landing": {
     "metaTitle": "Speis — Know what is in your fridge, pantry, and freezer",
-    "metaDescription": "Stop throwing food away. Speis tracks your fridge, pantry, and freezer using receipt OCR, eBon PDF import, automatic email forwarding, and a live shared shopping list.",
+    "metaDescription": "Scan receipts or import digital receipts to track groceries, see what expires soon, and share a live shopping list with your household.",
     "nav": {
       "features": "Features",
       "receipts": "Receipts",
-      "shopping": "Shopping",
+      "shopping": "Shopping list",
       "signIn": "Sign in",
-      "language": "Language"
+      "menu": "Main menu",
+      "lightMode": "Switch to light mode",
+      "darkMode": "Switch to dark mode"
     },
     "hero": {
-      "title": "Stop forgetting what is already in your kitchen.",
-      "subtitle": "Food waste rarely happens because you don't care—it happens because you can't see what's hiding behind the milk. Speis keeps track of your fridge, freezer, and pantry without the busywork.",
+      "title": "Your kitchen,",
+      "accent": "at a glance.",
+      "subtitle": "Speis reads your receipts, reminds you what to eat soon, and keeps one shopping list for everyone in your household.",
       "ctaPrimary": "Get started free",
-      "ctaSecondary": "See how it works",
+      "ctaSecondary": "How it works",
       "previewTitle": "Eat soon",
-      "previewBadge": "3 items need attention",
-      "previewItem1": "Greek Yogurt",
-      "previewItem1Meta": "Fridge · 2 days left",
-      "previewItem2": "Baby Spinach",
-      "previewItem2Meta": "Fridge · 3 days left",
-      "previewItem3": "Oat Milk",
-      "previewItem3Meta": "Pantry · 5 days left"
+      "previewItem1": "Tomatoes",
+      "previewItem1Meta": "Today",
+      "previewItem2": "Baby spinach",
+      "previewItem2Meta": "2 days",
+      "previewItem3": "Whole milk",
+      "previewItem3Meta": "4 days",
+      "stores": "Reads receipts from"
     },
     "problem": {
-      "eyebrow": "The problem",
-      "title": "You already bought it. It's just buried on the third shelf.",
-      "body": "Every week, good food gets thrown out because it slipped out of sight—or you buy a second bag of carrots because you weren't sure at the store.",
-      "card1Title": "Forgotten at the back",
-      "card1Body": "Yogurt, herbs, and leftovers quietly expire while newer groceries get pushed in front of them.",
-      "card2Title": "Double-buying at the store",
-      "card2Body": "Standing in the aisle guessing whether you still have butter or pasta sauce at home.",
-      "frictionEyebrow": "Why spreadsheets fail",
-      "frictionTitle": "Tracking every item by hand is way too tedious.",
-      "frictionBody": "Typing 25 groceries after every shop, picking storage locations, and guessing best-before dates takes forever. Nobody keeps that up for more than a few days—and you shouldn't have to."
+      "title": "How Speis works",
+      "card1Title": "Add your groceries",
+      "card1Body": "Snap a photo of a receipt or forward it by email. Speis identifies the groceries for you.",
+      "card2Title": "Use food in time",
+      "card2Body": "See what to eat first across your fridge, freezer, and pantry before you start cooking.",
+      "card3Title": "Shop together",
+      "card3Body": "Low stock goes on your shared list. See who’s picking up each item while you shop."
     },
     "ocr": {
-      "eyebrow": "Receipt OCR & Barcode Scan",
-      "title": "Snap your paper receipt. Speis reads the whole shop.",
-      "body": "Instead of typing item by item, point your camera at a paper receipt—or pick screenshots from your gallery. Speis OCR reads every line, recognizes the food, picks fridge, freezer, or pantry, and estimates when it expires.",
-      "point1": "Automatic perspective & edge detection for crumpled paper receipts",
-      "point2": "Remembers your store's cryptic abbreviations after one confirmation",
-      "point3": "Prefer scanning as you unpack? Hold any barcode up to the camera—no button to press",
-      "mockHeader": "Receipt read · 4 items found",
+      "title": "From receipt to pantry.",
+      "body": "Speis identifies each item, suggests where to store it, and estimates how long it will keep. Review your groceries and confirm the list.",
+      "mockHeader": "Receipt read · 3 items",
       "mockLine1": "BIO VOLLMILCH 3,8%",
       "mockFood1": "Whole Milk · Fridge · ~7 days",
       "mockLine2": "RISPENTOMATEN 500G",
       "mockFood2": "Tomatoes · Pantry · ~6 days",
       "mockLine3": "TK ERBSEN JUNG",
-      "mockFood3": "Frozen Peas · Freezer · ~180 days",
-      "mockAction": "Add all to stock"
+      "mockFood3": "Frozen Peas · Freezer · ~180 days"
     },
     "ereceipts": {
-      "eyebrow": "Put inbox clutter to work",
-      "title": "Tired of eReceipts filling up your email inbox?",
-      "body": "Supermarkets already send you digital receipts—they just sit unread in your inbox. Speis turns those eReceipts into a live inventory of everything you bought.",
-      "pdfTitle": "eBon PDF Import",
-      "pdfBody": "Download the eBon PDF from your REWE or Kaufland app and drop it into Speis. Every item is parsed and ready to stock in seconds.",
-      "mailTitle": "Automatic Email Forwarder",
-      "mailBody": "Every household gets its own Speis receipt address. Forward eBons from REWE, EDEKA, or Wolt Market—or set a one-time auto-forward filter in Gmail, Outlook, or Yahoo—and your pantry updates itself.",
-      "mailChip": "your-household@bon.speis.app",
-      "storesLabel": "Works with digital receipts from"
+      "ocrTitle": "Photograph a receipt",
+      "ocrBody": "Take a photo or upload a screenshot. You can also scan individual barcodes as you unpack.",
+      "pdfTitle": "Upload a PDF receipt",
+      "pdfBody": "Save the digital receipt from your supermarket app and open the PDF in Speis.",
+      "mailTitle": "Forward by email",
+      "mailBody": "Send digital receipts to your household’s Speis address. Set up an email forwarding rule to do this automatically.",
+      "storesLabel": "Supported stores"
     },
     "shopping": {
-      "eyebrow": "Shared shopping list",
-      "title": "Always know what to buy—and who is at the store right now.",
-      "body": "When something runs out or gets low, Speis puts it on your household shopping list automatically. No more texting back and forth from the supermarket.",
-      "liveTitle": "“I'm shopping” live trip mode",
-      "liveBody": "Tap “I'm shopping” when you head out. Everyone at home gets a heads-up and can still add last-minute items while you're in the aisle. Shopping together? Claim items with “I'll get it” so nothing gets bought twice.",
+      "title": "One list for everyone.",
+      "body": "When you’re running low on something, Speis adds it to the household shopping list.",
+      "liveTitle": "Already at the store?",
+      "liveBody": "Tap “I’m shopping” so everyone at home can add last-minute items. Use “I’ll get it” to divide up the list and avoid buying things twice.",
       "mockStatus": "Maya is shopping, since 17:42",
-      "mockHint": "You can still add items to the list",
       "mockItem1": "Whole Milk",
-      "mockClaim1": "Maya is getting it",
+      "mockClaim1": "Picked up by Maya",
       "mockItem2": "Sourdough Bread",
-      "mockClaim2": "I'll get it",
+      "mockClaim2": "Still needed",
       "mockItem3": "Fresh Basil",
-      "mockBadge3": "Added just now"
+      "mockClaim3": "Just added"
     },
     "cta": {
       "title": "Waste less food. Spend less time tracking it.",
@@ -1110,9 +1101,9 @@
     },
     "footer": {
       "tagline": "Speis — Household pantry, fridge & freezer tracker.",
-      "signIn": "Sign in",
       "impressum": "Legal Notice (Impressum)",
-      "privacy": "Privacy Policy"
+      "privacy": "Privacy Policy",
+      "legal": "Legal"
     }
   },
   "legal": {
@@ -1120,6 +1111,7 @@
     "lastUpdated": "Last updated: December 2026",
     "impressum": {
       "metaTitle": "Legal Notice (Impressum) — Speis",
+      "metaDescription": "Provider and contact details for Speis, editorial responsibility and information about consumer dispute resolution.",
       "title": "Legal Notice (Impressum)",
       "ddgHeading": "Information pursuant to § 5 DDG",
       "providerPlaceholder": "Max Mustermann\nc/o Impressum-Service\nMusterstraße 12\n10115 Berlin\nGermany",
@@ -1132,6 +1124,7 @@
     },
     "privacy": {
       "metaTitle": "Privacy Policy — Speis",
+      "metaDescription": "Learn how Speis handles your personal data during sign-in, pantry tracking and receipt imports, and how to exercise your privacy rights.",
       "title": "Privacy Policy",
       "intro": "This privacy policy explains how Speis processes personal data when you use our website and web application, in accordance with the GDPR (DSGVO) and the German TDDDG.",
       "controllerHeading": "1. Data Controller",

@@ -1,35 +1,44 @@
 import tailwindcss from "@tailwindcss/vite";
-import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { configDefaults } from "vitest/config";
 import { manifest } from "./src/pwa/manifest.ts";
+import { localizedPath, publicPaths } from "./src/welcome/publicPaths.ts";
 
-/**
- * Gives each build an id, in the code as `__BUILD_ID__` and on the server as `/version.json`, so
- * an app the service worker still serves from an older build can tell a newer one is out.
- */
-function buildId(): Plugin {
-  const id = Date.now().toString(36);
-  return {
-    name: "speis-build-id",
-    config: (_, { command }) => ({
-      define: { __BUILD_ID__: JSON.stringify(command === "build" ? id : "dev") },
-    }),
-    generateBundle() {
-      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ id }) });
-    },
-  };
-}
+const origin = new URL(process.env.SITE_URL || "https://speis.jsorial.com").origin;
+const publicPages = publicPaths.flatMap((path) =>
+  (["de", "en"] as const).map((lang) => ({ path: localizedPath(path, lang) })),
+);
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  define: {
+    ...(command === "serve" && { __BUILD_ID__: JSON.stringify("dev") }),
+    __SITE_URL__: JSON.stringify(origin),
+  },
   plugins: [
-    buildId(),
-    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    tanstackStart({
+      pages: [
+        ...publicPages,
+        { path: "/robots.txt", sitemap: { exclude: true } },
+        { path: "/version.json", sitemap: { exclude: true } },
+      ],
+      prerender: {
+        enabled: true,
+        autoStaticPathsDiscovery: false,
+        crawlLinks: false,
+        autoSubfolderIndex: false,
+        failOnError: true,
+      },
+      spa: { enabled: command === "build", maskPath: "/login", prerender: { outputPath: "/app" } },
+      sitemap: { host: origin },
+    }),
     react(),
     tailwindcss(),
     VitePWA({
+      outDir: "dist/client",
+      injectRegister: false,
       strategies: "injectManifest",
       srcDir: "src/pwa",
       filename: "sw.ts",
@@ -37,7 +46,8 @@ export default defineConfig({
       includeAssets: ["favicon.ico", "apple-touch-icon-180x180.png"],
       manifest,
       injectManifest: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,wasm}"],
+        minify: true,
+        globPatterns: ["**/*.{js,css,html,ico,png,webp,svg,woff2,wasm}"],
       },
     }),
   ],
@@ -45,4 +55,4 @@ export default defineConfig({
   server: {
     proxy: { "/api": process.env.SPEIS_API ?? "http://localhost:8000" },
   },
-});
+}));

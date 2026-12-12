@@ -57,6 +57,7 @@ export function useNewVersion(): boolean {
       return () => listeners.delete(listener);
     },
     () => newer,
+    () => false,
   );
 }
 

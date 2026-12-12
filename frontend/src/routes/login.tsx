@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery, useData } from "../data/queries";
+import { localizedPath } from "../welcome/publicPaths";
 
 type LoginSearch = { error?: "sign_in_failed"; redirect?: string };
 
@@ -14,6 +15,7 @@ function localPath(value: unknown): string | undefined {
 }
 
 export const Route = createFileRoute("/login")({
+  ssr: false,
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
     ...(search.error === "sign_in_failed" ? { error: "sign_in_failed" } : {}),
     ...(localPath(search.redirect) ? { redirect: localPath(search.redirect) } : {}),
@@ -26,7 +28,8 @@ export const Route = createFileRoute("/login")({
 });
 
 function Login() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language.startsWith("de") ? "de" : "en";
   const { error, redirect: next = "/" } = Route.useSearch();
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 bg-canvas p-6 text-center">
@@ -56,12 +59,12 @@ function Login() {
         aria-label="Legal"
         className="flex justify-center gap-5 pt-2 text-xs font-bold text-ink-2"
       >
-        <Link to="/impressum" className="hover:text-ink hover:underline">
+        <a href={localizedPath("/impressum", lang)} className="hover:text-ink hover:underline">
           {t("landing.footer.impressum")}
-        </Link>
-        <Link to="/datenschutz" className="hover:text-ink hover:underline">
+        </a>
+        <a href={localizedPath("/datenschutz", lang)} className="hover:text-ink hover:underline">
           {t("landing.footer.privacy")}
-        </Link>
+        </a>
       </nav>
     </main>
   );

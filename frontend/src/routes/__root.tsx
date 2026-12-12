@@ -1,14 +1,79 @@
-import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
-import type { Speis } from "../data/queries";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createRootRouteWithContext,
+  HeadContent,
+  Outlet,
+  Scripts,
+  useHydrated,
+  useRouterState,
+} from "@tanstack/react-router";
+import { useMemo } from "react";
+import { I18nextProvider, useTranslation } from "react-i18next";
+import { type Speis, SpeisContext } from "../data/queries";
+import { browserLanguage, createI18n } from "../i18n";
+import styles from "../index.css?url";
 import { ToastProvider } from "../ui/toast";
 import { UpdateBanner } from "../ui/UpdateBanner";
+import { publicLanguage } from "../welcome/publicPaths";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient; speis: Speis }>()({
-  component: () => (
-    <ToastProvider>
-      <UpdateBanner />
-      <Outlet />
-    </ToastProvider>
-  ),
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1.0, viewport-fit=cover" },
+      { title: "Speis" },
+    ],
+    links: [
+      { rel: "stylesheet", href: styles },
+      { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+      { rel: "icon", href: "/logo.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon-180x180.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+    ],
+  }),
+  component: Root,
 });
+
+function Root() {
+  const { queryClient, speis } = Route.useRouteContext();
+  const lang = useRouterState({ select: (state) => publicLanguage(state.location.pathname) });
+  const i18n = useMemo(
+    () => createI18n(lang ?? (import.meta.env.SSR ? "de" : browserLanguage(navigator.languages))),
+    [lang],
+  );
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SpeisContext.Provider value={speis}>
+        <I18nextProvider i18n={i18n}>
+          <Document isPublic={!!lang} />
+        </I18nextProvider>
+      </SpeisContext.Provider>
+    </QueryClientProvider>
+  );
+}
+
+function Document({ isPublic }: { isPublic: boolean }) {
+  const { i18n } = useTranslation();
+  const hydrated = useHydrated();
+  return (
+    <html lang={isPublic || hydrated ? i18n.language : "de"}>
+      <head>
+        <HeadContent />
+        {!isPublic && (
+          <>
+            <meta name="theme-color" content="#f5f2ea" media="(prefers-color-scheme: light)" />
+            <meta name="theme-color" content="#151a17" media="(prefers-color-scheme: dark)" />
+            <meta name="robots" content="noindex" />
+          </>
+        )}
+      </head>
+      <body>
+        <ToastProvider>
+          <UpdateBanner />
+          <Outlet />
+        </ToastProvider>
+        <Scripts />
+      </body>
+    </html>
+  );
+}
