@@ -5,7 +5,7 @@ import re
 from msgspec import Struct
 from msgspec.structs import replace
 
-from speis.stock.apply import MAX_UNITS
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
 _SKIPPED = ("PFAND", "LEERG", "COUPON", "RABATT")
@@ -21,7 +21,7 @@ class NotAReceipt(Exception):
     """The text is not a receipt of the store whose parser read it."""
 
 
-class ReceiptLine(Struct, frozen=True, eq=False):
+class ReceiptLine(Struct, frozen=True):
     """`text` is the alias key that `link_receipt_text` stores. `name` is the printed name, to
     show and to search foods with. They differ where the store prints an article number. A line
     that names no product, such as EDEKA's counter goods by category, has no key: it is never
@@ -31,15 +31,6 @@ class ReceiptLine(Struct, frozen=True, eq=False):
     name: str
     units: int
     unit_price_cents: int | None = None
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, ReceiptLine):
-            return NotImplemented
-        if (self.text, self.name, self.units) != (other.text, other.name, other.units):
-            return False
-        if self.unit_price_cents is None or other.unit_price_cents is None:
-            return True
-        return self.unit_price_cents == other.unit_price_cents
 
 
 class ItemsMissing(Struct, frozen=True, tag="items_missing"):
@@ -85,9 +76,9 @@ def unit_cents(amount: str, count: int) -> int | None:
     if not amount:
         return None
     total = cents(amount)
-    if total <= 0:
+    if not 0 < total <= MAX_UNIT_PRICE_CENTS * count:
         return None
-    return max(1, round(total / max(count, 1)))
+    return max(1, round(total / count))
 
 
 def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:

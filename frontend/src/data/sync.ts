@@ -108,6 +108,7 @@ export function createSync(data: SpeisData, queryClient: QueryClient) {
       keys.foods(householdId),
       ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],
+      ["impact", householdId],
       ...(recipes ? [keys.recipes(householdId)] : []),
     ]) {
       void queryClient.invalidateQueries({ queryKey: key });

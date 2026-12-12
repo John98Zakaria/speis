@@ -5,7 +5,8 @@ from statistics import median_low
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, delete, select
+from msgspec import Struct
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +22,7 @@ from speis.db.models import (
     LotPrice,
     pack_size,
 )
+from speis.domain import PriceSource
 from speis.foods.catalog import catalog_footprint, catalog_price_cents
 from speis.stock.apply import LotKey
 
@@ -38,14 +40,69 @@ async def household_locale_settings(db: AsyncSession, household_id: UUID) -> tup
     return row.country, row.currency
 
 
+class Price(Struct, frozen=True):
+    cents: int
+    currency: str
+    source: PriceSource = "receipt"
+
+
+async def lot_price(db: AsyncSession, household_id: UUID, key: LotKey) -> Price | None:
+    row = await db.scalar(
+        select(LotPrice).where(
+            LotPrice.household_id == household_id,
+            LotPrice.food_id == key.food_id,
+            LotPrice.location_id == key.location_id,
+            LotPrice.expires_on.is_not_distinct_from(key.expires_on),
+            LotPrice.variant.is_not_distinct_from(key.variant),
+        )
+    )
+    return Price(row.unit_price_cents, row.currency, row.price_source) if row else None
+
+
+async def set_lot_price(
+    db: AsyncSession, household_id: UUID, key: LotKey, price: Price | None
+) -> None:
+    if price is None:
+        await db.execute(
+            delete(LotPrice).where(
+                LotPrice.household_id == household_id,
+                LotPrice.food_id == key.food_id,
+                LotPrice.location_id == key.location_id,
+                LotPrice.expires_on.is_not_distinct_from(key.expires_on),
+                LotPrice.variant.is_not_distinct_from(key.variant),
+            )
+        )
+        return
+    values = dict(unit_price_cents=price.cents, currency=price.currency, price_source=price.source)
+    stmt = pg_insert(LotPrice).values(
+        id=uuid4(),
+        household_id=household_id,
+        food_id=key.food_id,
+        location_id=key.location_id,
+        expires_on=key.expires_on,
+        variant=key.variant,
+        **values,
+    )
+    await db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[
+                LotPrice.household_id,
+                LotPrice.food_id,
+                LotPrice.location_id,
+                LotPrice.expires_on,
+                LotPrice.variant,
+            ],
+            set_=values,
+        )
+    )
+
+
 async def remember_receipt_price(
     db: AsyncSession,
     household_id: UUID,
     key: LotKey,
     unit_price_cents: int,
 ) -> None:
-    """Stores an exact receipt price on the lot key and updates the household's price habit."""
-    _, currency = await household_locale_settings(db, household_id)
     habit = await db.get(FoodPriceHabit, (household_id, key.food_id))
     recent = [*(habit.recent_unit_prices_cents if habit else []), unit_price_cents][
         -MAX_RECENT_PRICES:
@@ -62,130 +119,16 @@ async def remember_receipt_price(
         )
     )
 
-    existing = await db.scalar(
-        select(LotPrice).where(
-            LotPrice.household_id == household_id,
-            LotPrice.food_id == key.food_id,
-            LotPrice.location_id == key.location_id,
-            LotPrice.expires_on.is_not_distinct_from(key.expires_on),
-            LotPrice.variant.is_not_distinct_from(key.variant),
-        )
-    )
-    if existing is not None:
-        existing.unit_price_cents = unit_price_cents
-        existing.currency = currency
-        existing.price_source = "receipt"
-    else:
-        db.add(
-            LotPrice(
-                id=uuid4(),
-                household_id=household_id,
-                food_id=key.food_id,
-                location_id=key.location_id,
-                expires_on=key.expires_on,
-                variant=key.variant,
-                unit_price_cents=unit_price_cents,
-                currency=currency,
-                price_source="receipt",
-            )
-        )
-
-
-async def carry_lot_price(
-    db: AsyncSession,
-    household_id: UUID,
-    source: LotKey,
-    dests: list[LotKey],
-    *,
-    source_kept: bool,
-) -> None:
-    """Moves or copies a lot's exact receipt price when its key changes (SetExpiry, Move,
-    SetVariant, SetFood, Open, Freeze)."""
-    if not dests:
-        return
-    existing = await db.scalar(
-        select(LotPrice).where(
-            LotPrice.household_id == household_id,
-            LotPrice.food_id == source.food_id,
-            LotPrice.location_id == source.location_id,
-            LotPrice.expires_on.is_not_distinct_from(source.expires_on),
-            LotPrice.variant.is_not_distinct_from(source.variant),
-        )
-    )
-    if existing is None:
-        return
-    unit_price_cents = existing.unit_price_cents
-    currency = existing.currency
-    price_source = existing.price_source
-    for dest in dests:
-        target = await db.scalar(
-            select(LotPrice).where(
-                LotPrice.household_id == household_id,
-                LotPrice.food_id == dest.food_id,
-                LotPrice.location_id == dest.location_id,
-                LotPrice.expires_on.is_not_distinct_from(dest.expires_on),
-                LotPrice.variant.is_not_distinct_from(dest.variant),
-            )
-        )
-        if target is not None:
-            target.unit_price_cents = unit_price_cents
-            target.currency = currency
-            target.price_source = price_source
-        else:
-            db.add(
-                LotPrice(
-                    id=uuid4(),
-                    household_id=household_id,
-                    food_id=dest.food_id,
-                    location_id=dest.location_id,
-                    expires_on=dest.expires_on,
-                    variant=dest.variant,
-                    unit_price_cents=unit_price_cents,
-                    currency=currency,
-                    price_source=price_source,
-                )
-            )
-        if dest.food_id != source.food_id and price_source == "receipt":
-            habit = await db.get(FoodPriceHabit, (household_id, dest.food_id))
-            recent = [*(habit.recent_unit_prices_cents if habit else []), unit_price_cents][
-                -MAX_RECENT_PRICES:
-            ]
-            habit_stmt = pg_insert(FoodPriceHabit).values(
-                household_id=household_id,
-                food_id=dest.food_id,
-                recent_unit_prices_cents=recent,
-            )
-            await db.execute(
-                habit_stmt.on_conflict_do_update(
-                    index_elements=[FoodPriceHabit.household_id, FoodPriceHabit.food_id],
-                    set_={"recent_unit_prices_cents": habit_stmt.excluded.recent_unit_prices_cents},
-                )
-            )
-    if not source_kept:
-        await db.execute(delete(LotPrice).where(LotPrice.id == existing.id))
-
 
 async def resolve_unit_price(
     db: AsyncSession,
     household_id: UUID,
     food: Food,
-    key: LotKey,
+    price: Price | None,
 ) -> tuple[int, str, bool]:
-    """3-tier price cascade: exact lot receipt -> household median -> country ref -> DE/category.
-    Returns (unit_price_cents, currency, value_exact)."""
-    lot_price = await db.scalar(
-        select(LotPrice).where(
-            and_(
-                LotPrice.household_id == household_id,
-                LotPrice.food_id == key.food_id,
-                LotPrice.location_id == key.location_id,
-                LotPrice.expires_on.is_not_distinct_from(key.expires_on),
-                LotPrice.variant.is_not_distinct_from(key.variant),
-            )
-        )
-    )
-    if lot_price is not None:
-        return lot_price.unit_price_cents, lot_price.currency, lot_price.price_source == "receipt"
+    """Prefer a lot receipt, then the household median, then regional and catalog prices."""
+    if price is not None:
+        return price.cents, price.currency, price.source == "receipt"
 
     country, currency = await household_locale_settings(db, household_id)
 
@@ -219,6 +162,7 @@ async def record_event_impact(
     key: LotKey,
     units: int,
     occurred_at: datetime,
+    price: Price | None,
 ) -> None:
     """Snapshots money and environmental impact onto `event_impacts` at write time."""
     if kind not in ("use_up", "freeze", "discard") or units <= 0:
@@ -229,7 +173,9 @@ async def record_event_impact(
     per_pack = pack_size(food, habit)
     packs = units / per_pack if per_pack is not None and per_pack > 0 else float(units)
 
-    unit_price_cents, currency, value_exact = await resolve_unit_price(db, household_id, food, key)
+    unit_price_cents, currency, value_exact = await resolve_unit_price(
+        db, household_id, food, price
+    )
     avg_weight_g, co2e_g, water_l = await resolve_footprint(db, food)
 
     local_day = occurred_at.astimezone(ZoneInfo(household.timezone)).date()

@@ -11,7 +11,7 @@ from speis.foods.catalog import built_in_food_id
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.rewe import parse_rewe
 from tests.conftest import MakeUser
-from tests.stock_helpers import CREAM, MILK, Home, command
+from tests.stock_helpers import CREAM, MILK, NOW, Home, command
 
 EGGS = str(built_in_food_id("eggs"))
 
@@ -103,6 +103,7 @@ async def test_piece_counted_food_prorates_pack_price_and_co2(anna: Home) -> Non
 
     report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
 
+    assert report["rescued_items"] == report["estimated_count"] == 2
     assert report["rescued_cents"] == round(299 * 0.2)
     assert report["co2e_saved_g"] == round(1800 * 0.2)
 
@@ -238,3 +239,54 @@ async def test_ebon_lot_price_survives_set_expiry_move_variant_and_food_changes(
     assert report["wasted_cents"] == 189
     assert report["entries"][0]["exact"] is True
     assert report["top_wasted"][0]["exact"] is True
+
+
+async def test_reusing_empty_lot_key_does_not_reuse_receipt(anna: Home) -> None:
+    soon = datetime.fromisoformat(NOW).date().isoformat()
+    key = anna.key(food_id=MILK, expires_on=soon)
+    add = anna.add(food_id=MILK, units=1, expires_on=soon)
+    await anna.send(
+        add | {"unit_price_cents": 189},
+        command("use_up", lot=key),
+        anna.add(food_id=MILK, units=1, expires_on=soon),
+        command("discard", lot=key),
+    )
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
+    assert report["entries"][0]["wasted_cents"] == 189
+    assert report["entries"][0]["exact"] is False
+
+
+async def test_undo_restores_price_on_original_lot(anna: Home) -> None:
+    soon = datetime.fromisoformat(NOW).date().isoformat()
+    key = anna.key(food_id=MILK, expires_on=soon)
+    move = command("move", lot=key, to_location_id=anna.pantry)
+    discard = command("discard", lot=key)
+    await anna.send(
+        anna.add(food_id=MILK, units=1, expires_on=soon) | {"unit_price_cents": 189},
+        move,
+        command("undo", event_id=move["id"]),
+        discard,
+        command("undo", event_id=discard["id"]),
+        command("use_up", lot=key),
+    )
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
+    assert report["exact_count"] == 1
+    assert report["rescued_cents"] == 189
+
+
+def test_unusable_price_does_not_invalidate_stock_command() -> None:
+    rewe = parse_rewe("REWE Markt\nEUR\nMILCH 1234,56 B\nSUMME EUR 1234,56\n")
+    assert rewe.lines[0].unit_price_cents is None
+
+
+async def test_mixed_receipt_prices_are_estimated(anna: Home) -> None:
+    key = anna.key(food_id=MILK, expires_on="2026-12-05")
+    await anna.send(
+        anna.add(food_id=MILK, units=1, expires_on="2026-12-05") | {"unit_price_cents": 189},
+        anna.add(food_id=MILK, units=1, expires_on="2026-12-05") | {"unit_price_cents": 129},
+        command("use_up", lot=key, units=2),
+        command("discard", lot=key),
+    )
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
+    assert report["estimated_count"] == 2
+    assert report["entries"] == []

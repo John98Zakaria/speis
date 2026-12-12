@@ -485,6 +485,7 @@ class StockController(Controller):
                     EventRow.household_id == household_id,
                     EventRow.undone_by.is_(None),
                     EventRow.kind.in_(("use_up", "freeze", "discard")),
+                    EventRow.units > 0,
                     EventRow.occurred_at >= at(range_start),
                     EventRow.occurred_at < at(range_end),
                 )
@@ -547,11 +548,11 @@ class StockController(Controller):
                 co2e_saved_g += co2_g
                 weight_saved_g += w_g
                 water_saved_l += wat_l
-                rescued_items += 1
+                rescued_items += row.units
                 if is_exact:
-                    exact_count += 1
+                    exact_count += row.units
                 else:
-                    estimated_count += 1
+                    estimated_count += row.units
                 if category:
                     cat_co2[category] += co2_g
                     cat_cents[category] += val_cents
