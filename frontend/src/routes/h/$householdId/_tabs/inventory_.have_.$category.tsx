@@ -1,9 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { useStock } from "../../../../data/queries";
-import { CATEGORY_ORDER } from "../../../../have/browse";
+import { useCategoryName, useStock } from "../../../../data/queries";
 import { Icon } from "../../../../ui/Icon";
-import { byFood, type Category, relativeDay, type StockItem } from "../../../../ui/model";
+import { byFood, relativeDay, type StockItem } from "../../../../ui/model";
 import {
   LevelBars,
   Pill,
@@ -19,17 +18,12 @@ export const Route = createFileRoute("/h/$householdId/_tabs/inventory_/have_/$ca
   component: CategoryView,
 });
 
-function isCategory(value: string): value is Category {
-  return (CATEGORY_ORDER as readonly string[]).includes(value);
-}
-
 function CategoryView() {
   const { t } = useTranslation();
   const { householdId, category } = Route.useParams();
   const stock = useStock(householdId).data;
-  const items = isCategory(category)
-    ? (stock ?? []).filter((item) => item.category === category)
-    : [];
+  const categoryName = useCategoryName(householdId)(category);
+  const items = (stock ?? []).filter((item) => item.category === category);
   const groups = byFood(items).map((group) => group.lots);
 
   return (
@@ -44,9 +38,7 @@ function CategoryView() {
           <Icon name="back" size={22} />
         </Link>
         <div className="min-w-0">
-          <h1 className="m-0 text-2xl font-extrabold leading-[1.2]">
-            {isCategory(category) ? t(`category.${category}`) : category}
-          </h1>
+          <h1 className="m-0 break-words text-2xl font-extrabold leading-[1.2]">{categoryName}</h1>
           <div className="text-[13px] font-semibold text-ink-2">
             {t("recipes.have.categorySub", {
               items: t("recipes.have.items", { count: items.length }),

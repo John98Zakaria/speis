@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useHousehold, useStock } from "../../../../data/queries";
-import { CATEGORY_ORDER } from "../../../../have/browse";
+import { useCategories, useHousehold, useStock } from "../../../../data/queries";
+import { groupByCategory } from "../../../../have/browse";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
@@ -29,6 +29,7 @@ import {
   useLanguage,
   useLotKind,
   useLotName,
+  useName,
   useToday,
 } from "../../../../ui/parts";
 
@@ -40,6 +41,8 @@ function Inventory() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const lotName = useLotName();
+  const name = useName();
+  const catalogCategories = useCategories(householdId) ?? [];
   const groupName = ({ lots: [first] }: FoodGroup) => (first ? lotName(first, first.variant) : "");
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
@@ -54,10 +57,14 @@ function Inventory() {
   const inLocation = items.filter((i) => !locationId || i.location.id === locationId);
   const inCategory = items.filter((i) => !category || i.category === category);
   const shown = inLocation.filter((i) => !category || i.category === category);
-  const categories = CATEGORY_ORDER.flatMap((key) => {
-    const count = inLocation.filter((i) => i.category === key).length;
-    return count > 0 || key === category ? [{ key, count }] : [];
-  });
+  const fallbackCategory = t("inventory.categoryLabel");
+  const categories = groupByCategory(inLocation, catalogCategories, fallbackCategory, category).map(
+    ({ key, names, items: grouped }) => ({
+      key,
+      count: grouped.length,
+      label: name(names),
+    }),
+  );
   const sections =
     !locationId || category
       ? (household?.locations ?? []).map((l) => ({
@@ -65,11 +72,13 @@ function Inventory() {
           title: l.name,
           items: shown.filter((i) => i.location.id === l.id),
         }))
-      : [...new Set(shown.map((i) => i.category))].sort().map((category) => ({
-          key: category,
-          title: t(`category.${category}`),
-          items: shown.filter((i) => i.category === category),
-        }));
+      : groupByCategory(shown, catalogCategories, fallbackCategory).map(
+          ({ key, names, items: grouped }) => ({
+            key,
+            title: name(names),
+            items: grouped,
+          }),
+        );
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-[max(24px,env(safe-area-inset-top))]">
@@ -111,13 +120,13 @@ function Inventory() {
               aria-label={t("inventory.categoryLabel")}
               className="m-0 -mt-1 min-w-0 border-0 no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4"
             >
-              {categories.map(({ key, count }) => (
+              {categories.map(({ key, count, label }) => (
                 <FilterChip
                   key={key}
                   on={category === key}
                   onClick={() => setCategory(category === key ? null : key)}
                 >
-                  {t(`category.${key}`)} · {count}
+                  {label} · {count}
                 </FilterChip>
               ))}
             </fieldset>

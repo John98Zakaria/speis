@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from msgspec import Meta, Struct
+from msgspec import Meta, Struct, structs
 
 from speis.domain import Category, DateKind, LocationKind, NormalizesVariant, Variant
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
@@ -29,6 +29,17 @@ RECEIPT_TEXT_LENGTH = 80
 ReceiptText = Annotated[str, Meta(min_length=1, max_length=RECEIPT_TEXT_LENGTH)]
 StoreKey = Annotated[str, Meta(min_length=1, max_length=20)]
 LinkSource = Literal["barcode", "receipt_line"]
+
+
+class CreateCategory(Struct, tag="create_category", kw_only=True):
+    """A reusable category for this household. The command id becomes the category key."""
+
+    id: UUID
+    occurred_at: datetime
+    name: FoodName
+
+    def __post_init__(self) -> None:
+        structs.force_setattr(self, "name", " ".join(self.name.split()))
 
 
 class CreateFood(Struct, tag="create_food", kw_only=True):
@@ -182,6 +193,7 @@ Command = (
     | Confirm
     | SetVariant
     | SetFood
+    | CreateCategory
     | CreateFood
     | RenameFood
     | SetPackSize
@@ -213,6 +225,7 @@ CommandKind = Literal[
     "confirm",
     "set_variant",
     "set_food",
+    "create_category",
     "create_food",
     "rename_food",
     "set_pack_size",

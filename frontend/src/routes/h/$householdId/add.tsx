@@ -51,6 +51,7 @@ import { codeTail, toPendingFood } from "../../../data/map";
 import {
   keys,
   type ReceiptUpload,
+  useCategories,
   useCommands,
   useFoods,
   useHousehold,
@@ -145,6 +146,7 @@ function Unpack() {
   const today = useToday();
   const household = useHousehold(householdId).data;
   const foods = useFoods(householdId).data;
+  const categories = useCategories(householdId) ?? [];
   const shopping = useShopping(householdId).data;
   const trip = useTrips(householdId);
   const { send, undo: undoCommand } = useCommands(householdId);
@@ -393,7 +395,7 @@ function Unpack() {
     toastAdded(t("flows.quick.added", { count: addedCount(entries) }), since);
   };
 
-  const addNewProduct = ({ food, create, location, expiry }: NewProductAdd) => {
+  const addNewProduct = ({ food, create, createCategory, location, expiry }: NewProductAdd) => {
     const barcode = newProduct?.barcode;
     const open = stateRef.current.sheet;
     if (open.kind === "draft" && !open.draft.barcode) step({ type: "discard" });
@@ -404,7 +406,7 @@ function Unpack() {
       location,
       ...(barcode ? { barcode } : {}),
       ...(expiry ? { expiry: { ...expiry, estimated: false } } : {}),
-      before: [create],
+      before: createCategory ? [createCategory, create] : [create],
     });
     setOverlay(null);
   };
@@ -775,7 +777,7 @@ function Unpack() {
           onCreate={(text) => {
             const created = createFoodCommand(text, { location_kind: fixing.location.kind });
             send(created);
-            fixEntry(fixing, toPendingFood(created));
+            fixEntry(fixing, toPendingFood(created, categories));
           }}
           onClose={() => setOverlay(null)}
         />

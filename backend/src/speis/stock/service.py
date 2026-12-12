@@ -15,6 +15,7 @@ from speis.db.models import (
     BarcodeAlias,
     EventRow,
     Food,
+    FoodCategory,
     FoodHabit,
     FoodTerm,
     Location,
@@ -24,7 +25,7 @@ from speis.db.models import (
     pack_size,
 )
 from speis.domain import Level
-from speis.foods.catalog import catalog_shelf_life, tile_label
+from speis.foods.catalog import built_in_categories, catalog_shelf_life, tile_label
 from speis.foods.predict import predicted_shelf_life, remember_shelf_life
 from speis.foods.terms import insert_terms
 from speis.receipts.aldi import readable_name
@@ -51,6 +52,7 @@ from speis.stock.commands import (
     UNDOABLE,
     Command,
     CommandResult,
+    CreateCategory,
     CreateFood,
     ForgetLink,
     LinkBarcode,
@@ -190,6 +192,8 @@ async def run_commands(
 
 async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
     match command:
+        case CreateCategory():
+            return await _create_category(db, ctx, command)
         case CreateFood():
             return await _create_food(db, ctx, command)
         case RenameFood():
@@ -734,11 +738,35 @@ async def _shopping(db: AsyncSession, ctx: Context, command: ShoppingCommand) ->
     return Record(food_id=command.food_id, shopping=[await _replace_entry(db, ctx, key, new)])
 
 
+def _is_custom_category_key(key: str) -> bool:
+    try:
+        parsed = UUID(key)
+    except ValueError:
+        return False
+    return str(parsed) == key and parsed.version == 4
+
+
+async def _create_category(db: AsyncSession, ctx: Context, command: CreateCategory) -> Record:
+    if not command.name or "\x00" in command.name or command.id.version != 4:
+        raise Rejected("invalid_entry")
+    await db.execute(
+        insert(FoodCategory).values(
+            household_id=ctx.household_id, key=str(command.id), name=command.name
+        )
+    )
+    return Record()
+
+
 async def _create_food(db: AsyncSession, ctx: Context, command: CreateFood) -> Record:
     name = command.name.strip()
     # Built-in foods have UUIDv5 ids. A client-chosen v5 id could squat a food a later
     # catalog adds, and that food's sync would then fail.
-    if not name or command.id.version != 4:
+    if not name or "\x00" in name or command.id.version != 4:
+        raise Rejected("invalid_entry")
+    if command.category not in built_in_categories() and (
+        not _is_custom_category_key(command.category)
+        or await db.get(FoodCategory, (ctx.household_id, command.category)) is None
+    ):
         raise Rejected("invalid_entry")
     await db.execute(
         insert(Food).values(

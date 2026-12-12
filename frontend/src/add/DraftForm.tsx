@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeVariant, VARIANT_LENGTH } from "../data/apply";
+import { useCategoryName } from "../data/queries";
 import { Stepper } from "../recipes/CookSheet";
 import { Icon } from "../ui/Icon";
 import {
@@ -34,7 +35,15 @@ export function useExpiryLine() {
   };
 }
 
-function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => void }) {
+function EstimateCard({
+  draft,
+  category,
+  onSetDate,
+}: {
+  draft: Draft;
+  category: string;
+  onSetDate: () => void;
+}) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
@@ -56,7 +65,7 @@ function EstimateCard({ draft, onSetDate }: { draft: Draft; onSetDate: () => voi
               ? t("flows.add.noEstimateLine")
               : estimated
                 ? t("flows.add.estimateLine", {
-                    category: t(`category.${draft.food.category}`),
+                    category,
                     kind: kind.toLowerCase(),
                   })
                 : t("flows.add.exactLine", { kind: kind.toLowerCase() })}
@@ -180,8 +189,9 @@ export function DraftForm({
   const name = useName();
   const language = useLanguage();
   const foodName = name(draft.food.names);
+  const category = useCategoryName(householdId)(draft.food.category);
   const chips = useVariantChips(householdId, draft.food.id, draft.food.variants);
-  const meta = [draft.productName ?? hint ?? t(`category.${draft.food.category}`)];
+  const meta = [draft.productName ?? hint ?? category];
   if (onList) meta.push(t("flows.add.onYourList"));
 
   return (
@@ -264,7 +274,7 @@ export function DraftForm({
         </div>
       )}
 
-      <EstimateCard draft={draft} onSetDate={onSetDate} />
+      <EstimateCard draft={draft} category={category} onSetDate={onSetDate} />
 
       <div>
         <div className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">

@@ -12,6 +12,7 @@ import {
 } from "../../../data/commands";
 import { isCounted } from "../../../data/map";
 import {
+  useCategoryName,
   useCommands,
   useFoods,
   useHistory,
@@ -67,6 +68,7 @@ function FoodDetail() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const name = useName();
+  const categoryName = useCategoryName(householdId);
   const foods = useFoods(householdId);
   const stock = useStock(householdId);
   const food = foods.data?.find((f) => f.id === foodId);
@@ -103,7 +105,7 @@ function FoodDetail() {
             short={food?.short ?? first?.short ?? shortNames(names.de)}
             icon={food?.icon ?? first?.icon ?? null}
             tile={food?.tile ?? first?.tile ?? "grey"}
-            subtitle={`${t(`category.${food?.category ?? first?.category ?? "pantry"}`)} · ${
+            subtitle={`${categoryName(food?.category ?? first?.category ?? "pantry")} · ${
               units > 0 ? t("detail.inStock", { count: units }) : t("detail.noneLeft")
             }`}
           />

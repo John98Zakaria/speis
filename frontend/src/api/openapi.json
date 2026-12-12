@@ -1663,6 +1663,9 @@
                                             "$ref": "#/components/schemas/SetFood"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/CreateCategory"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/CreateFood"
                                         },
                                         {
@@ -3656,37 +3659,36 @@
                 "properties": {
                     "key": {
                         "type": "string",
-                        "enum": [
-                            "dairy",
-                            "cheese",
-                            "meat",
-                            "fish",
-                            "vegetables",
-                            "fruit",
-                            "bread",
-                            "frozen",
-                            "leftovers",
-                            "pantry",
-                            "spices",
-                            "canned",
-                            "spreads",
-                            "sauces",
-                            "snacks",
-                            "drinks",
-                            "petfood"
-                        ]
+                        "maxLength": 60,
+                        "minLength": 1
                     },
                     "name": {
                         "$ref": "#/components/schemas/Names"
                     },
-                    "tile_bg": {
-                        "type": "string"
-                    },
-                    "tile_fg": {
-                        "type": "string"
+                    "tile": {
+                        "type": "string",
+                        "enum": [
+                            "cream",
+                            "green",
+                            "peach",
+                            "lilac",
+                            "blue",
+                            "red",
+                            "butter",
+                            "amber",
+                            "grey",
+                            "tin"
+                        ]
                     },
                     "icon": {
-                        "type": "string"
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "shelf_life_days": {
                         "$ref": "#/components/schemas/ShelfLife"
@@ -3697,6 +3699,14 @@
                             "use_by",
                             "best_before"
                         ]
+                    },
+                    "location_kind": {
+                        "type": "string",
+                        "enum": [
+                            "fridge",
+                            "freezer",
+                            "pantry"
+                        ]
                     }
                 },
                 "type": "object",
@@ -3704,10 +3714,10 @@
                     "date_kind",
                     "icon",
                     "key",
+                    "location_kind",
                     "name",
                     "shelf_life_days",
-                    "tile_bg",
-                    "tile_fg"
+                    "tile"
                 ],
                 "title": "CategoryOut"
             },
@@ -3775,6 +3785,35 @@
                 ],
                 "title": "Confirm"
             },
+            "CreateCategory": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "minLength": 1
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "create_category"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "occurred_at",
+                    "type"
+                ],
+                "title": "CreateCategory"
+            },
             "CreateFood": {
                 "properties": {
                     "id": {
@@ -3792,25 +3831,8 @@
                     },
                     "category": {
                         "type": "string",
-                        "enum": [
-                            "dairy",
-                            "cheese",
-                            "meat",
-                            "fish",
-                            "vegetables",
-                            "fruit",
-                            "bread",
-                            "frozen",
-                            "leftovers",
-                            "pantry",
-                            "spices",
-                            "canned",
-                            "spreads",
-                            "sauces",
-                            "snacks",
-                            "drinks",
-                            "petfood"
-                        ]
+                        "maxLength": 60,
+                        "minLength": 1
                     },
                     "location_kind": {
                         "type": "string",
@@ -3927,6 +3949,7 @@
                             "confirm",
                             "set_variant",
                             "set_food",
+                            "create_category",
                             "create_food",
                             "rename_food",
                             "set_pack_size",
@@ -4017,6 +4040,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/SetFood"
+                            },
+                            {
+                                "$ref": "#/components/schemas/CreateCategory"
                             },
                             {
                                 "$ref": "#/components/schemas/CreateFood"
@@ -4180,25 +4206,8 @@
                     },
                     "category": {
                         "type": "string",
-                        "enum": [
-                            "dairy",
-                            "cheese",
-                            "meat",
-                            "fish",
-                            "vegetables",
-                            "fruit",
-                            "bread",
-                            "frozen",
-                            "leftovers",
-                            "pantry",
-                            "spices",
-                            "canned",
-                            "spreads",
-                            "sauces",
-                            "snacks",
-                            "drinks",
-                            "petfood"
-                        ]
+                        "maxLength": 60,
+                        "minLength": 1
                     },
                     "location_kind": {
                         "type": "string",

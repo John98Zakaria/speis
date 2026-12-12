@@ -318,3 +318,48 @@ async def test_catalog_promotion_preserves_stock_shopping_and_undo(
     await engine.dispose()
     assert (await home.send(stock_command("undo", event_id=add["id"])))[0]["status"] == "applied"
     assert await home.lots() == []
+
+
+async def test_food_categories_migration_downgrades_foods_and_events(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    config = alembic_config(settings)
+    home = await Home.of(await make_user("Anna"))
+    create_cat = stock_command("create_category", name="Reiseproviant")
+    custom_food = stock_command(
+        "create_food", name="Reisemix", category=create_cat["id"], location_kind="pantry"
+    )
+    cake_food = stock_command(
+        "create_food", name="Apfelstrudel", category="cake", location_kind="pantry"
+    )
+    results = await home.send(create_cat, custom_food, cake_food)
+    assert all(r["status"] == "applied" for r in results)
+
+    await asyncio.to_thread(command.downgrade, config, "d34c09be12af")
+    engine = create_async_engine(settings.database_url)
+    async with engine.connect() as conn:
+        categories = (
+            await conn.execute(
+                text("select id::text, category from foods where id in (:a, :b)"),
+                {"a": custom_food["id"], "b": cake_food["id"]},
+            )
+        ).all()
+        assert dict(categories) == {custom_food["id"]: "pantry", cake_food["id"]: "pantry"}
+        assert (
+            await conn.scalar(text("select count(*) from events where kind = 'create_category'"))
+            == 0
+        )
+        event_cats = (
+            await conn.execute(
+                text(
+                    "select id::text, payload->'command'->>'category'"
+                    " from events where id in (:a, :b)"
+                ),
+                {"a": custom_food["id"], "b": cake_food["id"]},
+            )
+        ).all()
+        assert dict(event_cats) == {custom_food["id"]: "pantry", cake_food["id"]: "pantry"}
+        assert await conn.scalar(text("select to_regclass('public.food_categories')")) is None
+    await engine.dispose()
+
+    await asyncio.to_thread(command.upgrade, config, "head")

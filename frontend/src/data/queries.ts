@@ -13,9 +13,11 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
 import type {
+  Category,
   FoodChoice,
   Household,
   Language,
@@ -28,10 +30,10 @@ import type {
   ShoppingTrip,
   WaitingReceipt,
 } from "../ui/model";
-import { useLanguage } from "../ui/parts";
+import { useLanguage, useName } from "../ui/parts";
 import type { CategoryInfo } from "./map";
 import {
-  toCategory,
+  toCategories,
   toFoods,
   toHistory,
   toHousehold,
@@ -155,8 +157,32 @@ export function useWaste(householdId: string, month: string) {
 
 /** The catalog's categories with their rough estimates, for naming a new food. */
 export function useCategories(householdId: string): CategoryInfo[] | undefined {
-  const categories = useQuery(foodsQuery(useSpeis(), householdId)).data?.categories;
-  return useMemo(() => categories?.map(toCategory), [categories]);
+  const catalog = useQuery(foodsQuery(useSpeis(), householdId)).data;
+  const pending = usePending(householdId);
+  return useMemo(() => (catalog ? toCategories(catalog, pending) : undefined), [catalog, pending]);
+}
+
+export function useCategoryMap(
+  householdId: string,
+): ReadonlyMap<Category, CategoryInfo> | undefined {
+  const categories = useCategories(householdId);
+  return useMemo(
+    () => (categories ? new Map(categories.map((entry) => [entry.key, entry])) : undefined),
+    [categories],
+  );
+}
+
+export function useCategoryName(householdId: string): (key: Category) => string {
+  const { t } = useTranslation();
+  const name = useName();
+  const categories = useCategoryMap(householdId);
+  return useCallback(
+    (key: Category) => {
+      const category = categories?.get(key);
+      return category ? name(category.name) : t("inventory.categoryLabel");
+    },
+    [categories, name, t],
+  );
 }
 
 export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice> | undefined {

@@ -1,22 +1,28 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type CreateFoodCommand, createFoodCommand } from "../data/commands";
-import { toPendingFood } from "../data/map";
+import {
+  type CreateCategoryCommand,
+  type CreateFoodCommand,
+  createCategoryCommand,
+  createFoodCommand,
+  normalizeCategoryName,
+} from "../data/commands";
+import { pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import {
   addDays,
-  CATEGORY_KIND,
   type Category,
   durationLabel,
   type FoodChoice,
   formatDate,
   kindDays,
   type Location,
+  namedExactly,
   searchFoods,
 } from "../ui/model";
+import { NameForm } from "../ui/NameForm";
 import {
-  Choice,
   PrimaryButton,
   SectionLabel,
   Segmented,
@@ -30,6 +36,7 @@ import { AddPage, EstimateBox } from "./AddPage";
 export type NewProductAdd = {
   food: FoodChoice;
   create: CreateFoodCommand;
+  createCategory?: CreateCategoryCommand;
   location: Location;
   expiry: DateChoice | null;
 };
@@ -63,19 +70,23 @@ export function NewProduct({
   const language = useLanguage();
   const today = useToday();
   const foods = useFoods(householdId).data ?? [];
-  const categories = (useCategories(householdId) ?? []).filter((c) => c.key !== "leftovers");
+  const catalogCategories = useCategories(householdId);
+  const [draftCategories, setDraftCategories] = useState<CreateCategoryCommand[]>([]);
+  const allCategories = [...(catalogCategories ?? []), ...draftCategories.map(pendingCategory)];
+  const categories = allCategories.filter((c) => c.key !== "leftovers");
   const [text, setText] = useState(initialName);
   const [category, setCategory] = useState<Category | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
   const [expiry, setExpiry] = useState<DateChoice | null>(null);
   const [dating, setDating] = useState(false);
+  const [creatingCategory, setCreatingCategory] = useState(false);
 
   const info = categories.find((c) => c.key === category);
   const location =
     locations.find((l) => l.id === locationId) ??
-    (category ? locations.find((l) => l.kind === CATEGORY_KIND[category]) : undefined) ??
+    locations.find((l) => l.kind === info?.location_kind) ??
     locations[0];
-  const days = info && location ? (kindDays(info.shelf_life_days, location.kind) ?? null) : null;
+  const days = info && location ? kindDays(info.shelf_life_days, location.kind) : null;
   const dateKind = expiry?.dateKind ?? info?.date_kind ?? "best_before";
   const suggestions = text.trim().length >= 2 ? searchFoods(foods, text).slice(0, 4) : [];
   const ready = text.trim().length > 0 && info !== undefined && location !== undefined;
@@ -96,6 +107,24 @@ export function NewProduct({
   };
   const box = estimate();
 
+  const chooseCategory = (key: Category | null) => {
+    setCategory(key);
+    setLocationId(null);
+  };
+
+  const saveCategory = async (label: string) => {
+    const normalized = normalizeCategoryName(label);
+    const existing = allCategories.find((entry) => namedExactly(entry.name, normalized));
+    if (existing) {
+      if (existing.key !== "leftovers") chooseCategory(existing.key);
+    } else {
+      const command = createCategoryCommand(normalized);
+      setDraftCategories((prev) => [...prev, command]);
+      chooseCategory(command.id);
+    }
+    setCreatingCategory(false);
+  };
+
   const add = () => {
     if (!info || !location) return;
     const create = createFoodCommand(text, {
@@ -103,7 +132,14 @@ export function NewProduct({
       location_kind: location.kind,
       date_kind: dateKind,
     });
-    onAdd({ food: toPendingFood(create, categories), create, location, expiry });
+    const createCategory = draftCategories.find((command) => command.id === info.key);
+    onAdd({
+      food: toPendingFood(create, categories),
+      create,
+      ...(createCategory ? { createCategory } : {}),
+      location,
+      expiry,
+    });
   };
 
   return (
@@ -164,26 +200,42 @@ export function NewProduct({
           </fieldset>
         )}
       </div>
-      <fieldset
-        aria-label={t("flows.manual.category")}
-        className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0"
-      >
-        <SectionLabel>{t("flows.manual.category")}</SectionLabel>
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-col gap-1.5">
+        <SectionLabel htmlFor="new-product-category">{t("flows.manual.category")}</SectionLabel>
+        <select
+          id="new-product-category"
+          value={category ?? ""}
+          disabled={!catalogCategories}
+          onChange={(event) => chooseCategory(event.target.value || null)}
+          className="h-[52px] w-full rounded-[14px] border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink focus:border-brand"
+        >
+          <option value="">{t("flows.manual.chooseCategory")}</option>
           {categories.map((c) => (
-            <Choice
-              key={c.key}
-              on={category === c.key}
-              onClick={() => {
-                setCategory(c.key);
-                setLocationId(null);
-              }}
-            >
-              {t(`category.${c.key}`)}
-            </Choice>
+            <option key={c.key} value={c.key}>
+              {name(c.name)}
+            </option>
           ))}
-        </div>
-      </fieldset>
+        </select>
+        {creatingCategory ? (
+          <NameForm
+            label={t("flows.manual.categoryName")}
+            placeholder={t("flows.manual.categoryName")}
+            submitLabel={t("common.save")}
+            onSubmit={saveCategory}
+            onCancel={() => setCreatingCategory(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            disabled={!catalogCategories}
+            onClick={() => setCreatingCategory(true)}
+            className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-xl px-2 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+          >
+            <Icon name="plus" size={16} />
+            {t("flows.manual.addCategory")}
+          </button>
+        )}
+      </div>
       {info && (
         <EstimateBox
           title={box.title}
@@ -194,7 +246,9 @@ export function NewProduct({
                     dateKind === "use_by" ? "expiry.useBy" : "expiry.bestBefore",
                   ).toLowerCase(),
                 })
-              : `${t("flows.manual.estimateBody")} ${t(dateKind === "use_by" ? "flows.manual.useByBody" : "flows.manual.bestBeforeBody")}`
+              : days === null
+                ? t("flows.add.noEstimateLine")
+                : `${t("flows.manual.estimateBody")} ${t(dateKind === "use_by" ? "flows.manual.useByBody" : "flows.manual.bestBeforeBody")}`
           }
           badge={box.badge}
         />

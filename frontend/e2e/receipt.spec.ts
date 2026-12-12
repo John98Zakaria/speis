@@ -140,7 +140,7 @@ test("a line nobody knows is named once on New product", async ({ page }) => {
   await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
   await picker.getByRole("button", { name: "„XQZJ VWKY“ als neues Lebensmittel" }).click();
   await product.getByLabel("Name").fill("Bio Feldsalat");
-  await product.getByRole("button", { name: "Gemüse" }).click();
+  await product.getByLabel("Kategorie", { exact: true }).selectOption("vegetables");
   await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
 
   await expect(product).toBeHidden();

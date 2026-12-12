@@ -46,7 +46,7 @@ test("a receipt line added as the wrong food is fixed from the lot, and Speis re
   const fix = page.getByRole("dialog", { name: "Was ist MEERSALZSCHINKEN?" });
   await fix.getByRole("searchbox").fill("Schinken");
   await fix
-    .getByRole("button", { name: /^Schinken Fleisch/ })
+    .getByRole("button", { name: /^Schinken Wurst & Aufschnitt/ })
     .first()
     .click();
   await expect(page.getByText("MEERSALZSCHINKEN ist jetzt Schinken")).toBeVisible();

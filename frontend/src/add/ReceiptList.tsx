@@ -77,8 +77,11 @@ export function ReceiptList({
   };
 
   /** A food named on New product is created at once and picked for its line. */
-  const create = (index: number, { food, create, location, expiry }: NewProductAdd) => {
-    send(create);
+  const create = (
+    index: number,
+    { food, create, createCategory, location, expiry }: NewProductAdd,
+  ) => {
+    send(...(createCategory ? [createCategory, create] : [create]));
     onChange({ type: "pick", index, food });
     onChange({ type: "set_location", index, location });
     if (expiry) onChange({ type: "set_expiry", index, ...expiry });

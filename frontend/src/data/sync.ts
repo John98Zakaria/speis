@@ -52,6 +52,7 @@ const LINK_COMMANDS = new Set<Command["type"]>([
 ]);
 
 const FOOD_COMMANDS = new Set<Command["type"]>([
+  "create_category",
   "create_food",
   "rename_food",
   "set_pack_size",

@@ -49,7 +49,7 @@ async function main() {
       throttleTime: 100,
     }),
     maxAge: WEEK_MS,
-    buster: "1",
+    buster: "2",
     dehydrateOptions: {
       shouldDehydrateQuery: (query) =>
         query.state.status === "success" &&

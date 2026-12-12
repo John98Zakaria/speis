@@ -1,11 +1,10 @@
 from functools import cache
 from pathlib import Path
-from typing import get_args
 from uuid import UUID, uuid5
 
 import msgspec
 
-from speis.domain import Category, DateKind, StockKind, Variant
+from speis.domain import Category, DateKind, StockKind, TileHue, Variant
 
 SPEIS_NAMESPACE = UUID("6f1c7a52-3d0e-4b8e-9a51-0c8f2e7d4b19")
 CATALOG_PATH = Path(__file__).with_name("foods.yaml")
@@ -25,8 +24,9 @@ class ShelfLife(msgspec.Struct, frozen=True, omit_defaults=True, forbid_unknown_
 class CatalogCategory(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     key: Category
     name: Names
-    tile: tuple[str, str]
+    tile: TileHue
     icon: str
+    location: StockKind
     shelf_life_days: ShelfLife
     date_kind: DateKind = "best_before"
 
@@ -59,13 +59,16 @@ class Catalog(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     foods: list[CatalogFood]
 
     def __post_init__(self) -> None:
+        category_keys = [c.key for c in self.categories]
+        if len(set(category_keys)) != len(category_keys):
+            raise ValueError("category keys must be unique")
         keys = [food.key for food in self.foods]
         if len(set(keys)) != len(keys):
             raise ValueError("food keys must be unique")
         if missing := set(self.starter) - set(keys):
             raise ValueError(f"starter foods not in the catalog: {sorted(missing)}")
-        if [c.key for c in self.categories] != list(get_args(Category)):
-            raise ValueError("categories must match the Category type, in order")
+        if unknown := {food.category for food in self.foods} - set(category_keys):
+            raise ValueError(f"foods reference unknown categories: {sorted(unknown)}")
 
 
 def built_in_food_id(key: str) -> UUID:
@@ -93,10 +96,14 @@ def food_icon(key: str | None) -> str | None:
     return _food_icons().get(key) if key is not None else None
 
 
+@cache
+def built_in_categories() -> dict[str, CatalogCategory]:
+    return {category.key: category for category in load_catalog().categories}
+
+
 def catalog_shelf_life(food_days: dict[str, int], category: Category, kind: str) -> int | None:
-    """A built-in food's own shelf life at this kind of location. A custom food has none, so it
-    gets its category's rough estimate."""
+    """Use the food's own shelf life or the defaults from its built-in category."""
     if food_days:
         return food_days.get(kind)
-    shelf_life = next(c.shelf_life_days for c in load_catalog().categories if c.key == category)
-    return getattr(shelf_life, kind, None)
+    defaults = built_in_categories().get(category)
+    return getattr(defaults.shelf_life_days, kind, None) if defaults else None

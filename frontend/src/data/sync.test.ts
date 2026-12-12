@@ -90,6 +90,27 @@ describe("sync", () => {
     expect(foodsWhenDropped).toBe(catalog);
   });
 
+  it("refreshes foods before a create_category command leaves the outbox", async () => {
+    const { sync, queryClient } = setUp();
+    let foodsWhenDropped: unknown;
+    sync.subscribe(() => {
+      if (sync.entries().length === 0)
+        foodsWhenDropped = queryClient.getQueryData(keys.foods(HOUSEHOLD));
+    });
+    sync.enqueue(HOUSEHOLD, [
+      {
+        command: {
+          type: "create_category",
+          id: "cat-1",
+          occurred_at: "2026-12-05T10:00:00+01:00",
+          name: "Reiseproviant",
+        },
+      },
+    ]);
+    await sync.settled();
+    expect(foodsWhenDropped).toBe(catalog);
+  });
+
   it("drops sent commands when a stock query fetches the stock", async () => {
     const { sync, queryClient } = await sentButUnseen();
     await sync.stock(HOUSEHOLD);

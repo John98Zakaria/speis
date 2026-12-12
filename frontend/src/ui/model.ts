@@ -11,17 +11,7 @@ export type Names = Record<Language, string>;
 export type Level = "full" | "half" | "low";
 export type DateKind = "use_by" | "best_before";
 export type LocationKind = "fridge" | "freezer" | "pantry" | "other";
-export type TileHue =
-  | "cream"
-  | "green"
-  | "peach"
-  | "lilac"
-  | "blue"
-  | "red"
-  | "butter"
-  | "amber"
-  | "grey"
-  | "tin";
+export type TileHue = components["schemas"]["CategoryOut"]["tile"];
 export type MemberHue = "blue" | "peach" | "green" | "lilac";
 export type Category = components["schemas"]["FoodOut"]["category"];
 export type LotKey = components["schemas"]["LotKey"];
@@ -477,27 +467,6 @@ export function monthGrid(month: IsoDate): IsoDate[] {
   }
   return days;
 }
-
-/** Where a new food of this category usually goes. */
-export const CATEGORY_KIND: Record<Category, LocationKind> = {
-  dairy: "fridge",
-  cheese: "fridge",
-  meat: "fridge",
-  fish: "fridge",
-  vegetables: "fridge",
-  fruit: "pantry",
-  bread: "pantry",
-  frozen: "freezer",
-  leftovers: "fridge",
-  pantry: "pantry",
-  spices: "pantry",
-  canned: "pantry",
-  spreads: "fridge",
-  sauces: "pantry",
-  snacks: "pantry",
-  drinks: "pantry",
-  petfood: "pantry",
-};
 
 /** A category's rough shelf life in this kind of place, if it has one. */
 export function kindDays(

@@ -173,6 +173,16 @@ class Location(Base):
     sort_order: Mapped[int]
 
 
+class FoodCategory(Base):
+    __tablename__ = "food_categories"
+
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+
+
 class Food(Base):
     __tablename__ = "foods"
     __table_args__ = (

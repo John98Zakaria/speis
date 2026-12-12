@@ -40,26 +40,6 @@ import type {
   Resolution,
 } from "./speis";
 
-const CATEGORY_TILE: Record<Category, TileHue> = {
-  dairy: "blue",
-  cheese: "amber",
-  meat: "peach",
-  fish: "blue",
-  vegetables: "green",
-  fruit: "red",
-  bread: "cream",
-  frozen: "blue",
-  leftovers: "grey",
-  pantry: "cream",
-  spices: "amber",
-  canned: "tin",
-  spreads: "red",
-  sauces: "butter",
-  snacks: "lilac",
-  drinks: "grey",
-  petfood: "peach",
-};
-
 const MEMBER_HUES: readonly MemberHue[] = ["blue", "peach", "green", "lilac"];
 
 /** The local calendar date of a timestamp. */
@@ -139,7 +119,7 @@ function foodIcon(name: string | null): FoodIconName | null {
   return name !== null && Object.hasOwn(FOOD_ICONS, name) ? (name as FoodIconName) : null;
 }
 
-export function toFood(food: ApiFood): FoodChoice {
+export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): FoodChoice {
   return {
     id: food.id,
     names: food.name,
@@ -147,7 +127,7 @@ export function toFood(food: ApiFood): FoodChoice {
     short: food.short,
     icon: foodIcon(food.icon),
     category: food.category,
-    tile: CATEGORY_TILE[food.category],
+    tile: tiles?.get(food.category) ?? "grey",
     locationKind: food.location_kind,
     defaultLocationId: food.default_location_id,
     predictedDays: food.predicted_days,
@@ -169,14 +149,45 @@ export type CategoryInfo = Omit<ApiCatalog["categories"][number], "icon"> & {
   icon: FoodIconName | null;
 };
 
-export function toCategory(category: ApiCatalog["categories"][number]): CategoryInfo {
-  return { ...category, icon: foodIcon(category.icon) };
+export function pendingCategory(
+  command: Extract<Command, { type: "create_category" }>,
+): CategoryInfo {
+  const name = command.name.trim().replace(/\s+/gu, " ");
+  return {
+    key: command.id,
+    name: { de: name, en: name },
+    tile: "grey",
+    icon: null,
+    shelf_life_days: {},
+    date_kind: "best_before",
+    location_kind: "pantry",
+  };
+}
+
+export function toCategories(catalog: ApiCatalog, pending: readonly Command[]): CategoryInfo[] {
+  const categories = catalog.categories.map((category) => ({
+    ...category,
+    icon: foodIcon(category.icon),
+  }));
+  const known = new Set(categories.map((category) => category.key));
+  const queued: CategoryInfo[] = [];
+  for (const command of pending) {
+    if (command.type !== "create_category" || known.has(command.id)) continue;
+    queued.push(pendingCategory(command));
+    known.add(command.id);
+  }
+  queued.sort(
+    (a, b) =>
+      a.name.de.localeCompare(b.name.de, undefined, { sensitivity: "base" }) ||
+      a.key.localeCompare(b.key),
+  );
+  return [...categories, ...queued];
 }
 
 /** A custom food that only exists in the outbox so far. Its estimates come from its category. */
 export function toPendingFood(
   command: Extract<Command, { type: "create_food" }>,
-  categories: readonly Pick<CategoryInfo, "key" | "shelf_life_days">[] = [],
+  categories: readonly Pick<CategoryInfo, "key" | "tile" | "shelf_life_days">[] = [],
 ): FoodChoice {
   const category = categories.find((c) => c.key === command.category);
   return {
@@ -186,7 +197,7 @@ export function toPendingFood(
     short: shortNames(command.name),
     icon: null,
     category: command.category,
-    tile: CATEGORY_TILE[command.category],
+    tile: category?.tile ?? "grey",
     locationKind: command.location_kind,
     defaultLocationId: null,
     predictedDays: {},
@@ -229,8 +240,10 @@ function withPending(food: FoodChoice, pending: readonly Command[]): FoodChoice 
 /** The household's frequent foods first, then the rest by how often they were added. */
 export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): FoodChoice[] {
   const rank = new Map(catalog.frequent.map((id, index) => [id, index]));
+  const categories = toCategories(catalog, pending);
+  const tiles = new Map(categories.map((c) => [c.key, c.tile]));
   const created = pending.flatMap((c) =>
-    c.type === "create_food" ? [toPendingFood(c, catalog.categories)] : [],
+    c.type === "create_food" ? [toPendingFood(c, categories)] : [],
   );
   const known = new Set(catalog.foods.map((f) => f.id));
   return [
@@ -243,7 +256,7 @@ export function toFoods(catalog: ApiCatalog, pending: readonly Command[] = []): 
           b.add_count - a.add_count ||
           a.name.de.localeCompare(b.name.de),
       )
-      .map(toFood),
+      .map((food) => toFood(food, tiles)),
   ].map((food) => withPending(food, pending));
 }
 

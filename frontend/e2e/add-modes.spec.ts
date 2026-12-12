@@ -37,7 +37,7 @@ test("the wrong suggestion can become a new food of its own", async ({ page }) =
   await other.getByRole("button", { name: "„Semmelknödel“ als neues Lebensmittel" }).click();
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await product.getByLabel("Name").fill("Semmelknödel");
-  await product.getByRole("button", { name: "Vorrat", exact: true }).click();
+  await product.getByLabel("Kategorie", { exact: true }).selectOption("pantry");
   await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
@@ -112,4 +112,50 @@ test("Cancel leaves the search and brings back the page", async ({ page }) => {
   await expect(search).toHaveValue("");
   await expect(cancel).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Häufig" })).toBeVisible();
+});
+
+test("a household category can be created, reused, and browsed in the inventory", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Brot" }).click();
+  await page.getByRole("button", { name: "Nicht das?" }).click();
+
+  const other = page.getByRole("region", { name: "Anderes Lebensmittel wählen" });
+  await other.getByRole("searchbox").fill("Reiseproviantmix");
+  await other.getByRole("button", { name: "„Reiseproviantmix“ als neues Lebensmittel" }).click();
+
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  const categories = product.getByLabel("Kategorie", { exact: true });
+  await expect(categories.getByRole("option", { name: "Kuchen & süßes Gebäck" })).toHaveCount(1);
+  await product.getByRole("button", { name: "Kategorie hinzufügen" }).click();
+  await product.getByLabel("Name der Kategorie").fill("Reiseproviant");
+  await product.getByRole("button", { name: "Speichern" }).click();
+  const customOption = categories.getByRole("option", { name: "Reiseproviant" });
+  const key = await customOption.getAttribute("value");
+  expect(key).toBeTruthy();
+  await expect(categories).toHaveValue(key ?? "");
+  await expect(product.getByText("Keine Schätzung")).toBeVisible();
+
+  await categories.selectOption("cake");
+  await categories.selectOption({ label: "Reiseproviant" });
+  await product.getByRole("button", { name: "Hinzufügen & weiter" }).click();
+  await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
+
+  await expect
+    .poll(async () => {
+      const result = await page.request.get(`/api/households/${householdId}/foods`);
+      const body = await result.json();
+      return body.foods.find(
+        (food: { name: { de: string } }) => food.name.de === "Reiseproviantmix",
+      )?.category;
+    })
+    .toBe(key);
+  await page.reload();
+  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Hab ich noch …?" }).click();
+  await page.getByRole("link", { name: /^Reiseproviant/ }).click();
+  await expect(page.getByRole("heading", { name: "Reiseproviant" })).toBeVisible();
+  await expect(page.getByText("Reiseproviantmix", { exact: true })).toBeVisible();
 });
